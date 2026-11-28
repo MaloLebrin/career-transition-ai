@@ -8,6 +8,7 @@ import { UserEmailService } from '#services/user_email_service'
 import { userToAdvisorDto } from '#shared/helpers/advisor/mappers'
 import type { InviteAdvisorInput } from '#shared/types/advisor/invite_advisor'
 import { inject } from '@adonisjs/core'
+import db from '@adonisjs/lucid/services/db'
 import { randomBytes } from 'node:crypto'
 
 @inject()
@@ -22,23 +23,32 @@ export class AdvisorService {
     const emailTaken = 'Cet email est déjà utilisé par un compte existant.'
     await this.userEmails.assertAvailable(input.email, { message: emailTaken })
 
-    await this.team.assertAdvisorSeatAvailable(input.organizationId)
-
+    // Licence, compte et jeton en une transaction, sous le verrou de l'organisation
+    // (#173) : deux invitations simultanées ne prennent pas la dernière licence, et
+    // une invitation avortée ne laisse ni compte ni jeton. L'e-mail part après le commit.
     const tempPassword = randomBytes(32).toString('hex')
-    const user = await this.userEmails.guardWrite(
+    const { user, token, organization } = await this.userEmails.guardWrite(
       () =>
-        User.create({
-          organizationId: input.organizationId,
-          email: input.email,
-          name: input.name,
-          password: tempPassword,
-          role: input.role,
+        db.transaction(async (trx) => {
+          await this.team.assertAdvisorSeatAvailable(input.organizationId, trx)
+          const created = await User.create(
+            {
+              organizationId: input.organizationId,
+              email: input.email,
+              name: input.name,
+              password: tempPassword,
+              role: input.role,
+            },
+            { client: trx }
+          )
+          return {
+            user: created,
+            token: await OnboardingToken.createForUser(created.id, { client: trx }),
+            organization: await Organization.findOrFail(input.organizationId, { client: trx }),
+          }
         }),
       emailTaken
     )
-
-    const token = await OnboardingToken.createForUser(user.id)
-    const organization = await Organization.findOrFail(input.organizationId)
 
     await this.onboardingMailService.sendInviteAdvisorLink({
       user,

@@ -5,7 +5,6 @@ import EmployeeAlreadyExistsException from '#exceptions/employee_already_exists_
 import { EmployeeAlreadyOnboardedError, EmployeeNotFoundError } from '#exceptions/employee_errors'
 import { CandidateLicenseLimitReachedError } from '#exceptions/team_errors'
 import Employee from '#models/employee'
-import Organization from '#models/organization'
 import OnboardingToken from '#models/onboarding_token'
 import User from '#models/user'
 import { OnboardingMailService } from '#services/onboarding_mail_service'
@@ -16,11 +15,13 @@ import { MAX_LICENSES_CANDIDATES } from '#shared/constants/organisation'
 import { LIST_PAGE_SIZE } from '#shared/constants/pagination'
 import type { EmployeeListParams } from '#shared/types/employee/list'
 import type { Paginated } from '#shared/types/pagination'
+import { lockOrganization } from '#utils/organization_lock'
 import { paginationMeta, whereAnyColumnContains } from '#utils/pagination'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import type { CreateEmployeeInput, UpdateEmployeeInput } from '#shared/types/employee/inputs'
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 
 type CreateEmployeeOptions = {
   /** Crée aussi le compte du candidat et lui envoie son lien d'onboarding par e-mail. */
@@ -51,10 +52,19 @@ export class EmployeesService {
     await employee.save()
   }
 
-  /** Sort la fiche des archives : `onboarding` tant que le compte n'est pas activé, sinon `active`. */
+  /**
+   * Sort la fiche des archives : `onboarding` tant que le compte n'est pas activé, sinon `active`.
+   * Une fiche archivée ne compte pas dans `MAX_LICENSES_CANDIDATES` : la sortir
+   * reprend une licence, vérifiée sous le verrou de l'organisation (#173).
+   */
   public async restore(employee: Employee): Promise<void> {
-    employee.status = employee.onboarded ? EMPLOYEES_STATUS.ACTIVE : EMPLOYEES_STATUS.ONBOARDING
-    await employee.save()
+    await db.transaction(async (trx) => {
+      if (employee.status === EMPLOYEES_STATUS.ARCHIVED) {
+        await this.assertCandidateSeatAvailable(employee.organizationId, trx)
+      }
+      employee.status = employee.onboarded ? EMPLOYEES_STATUS.ACTIVE : EMPLOYEES_STATUS.ONBOARDING
+      await employee.useTransaction(trx).save()
+    })
   }
 
   /**
@@ -165,11 +175,22 @@ export class EmployeesService {
   /**
    * Plafond `MAX_LICENSES_CANDIDATES` de fiches par cabinet (#71), fiches
    * archivées exclues. L'organisation plateforme (particuliers B2C) n'est pas limitée.
+   *
+   * Prend le verrou de l'organisation dans `trx` (#173) : l'appelant crée ou
+   * restaure ensuite la fiche dans cette même transaction, si bien que deux
+   * requêtes simultanées ne prennent jamais ensemble la dernière licence.
+   * Sans `trx`, simple contrôle (aucune écriture à protéger).
    */
-  public async assertCandidateSeatAvailable(organizationId: number): Promise<void> {
-    const organization = await Organization.find(organizationId)
+  public async assertCandidateSeatAvailable(
+    organizationId: number,
+    trx?: TransactionClientContract
+  ): Promise<void> {
+    if (!trx) {
+      return db.transaction((own) => this.assertCandidateSeatAvailable(organizationId, own))
+    }
+    const organization = await lockOrganization(trx, organizationId)
     if (organization?.isPlatform) return
-    const row = await Employee.query()
+    const row = await Employee.query({ client: trx })
       .where('organizationId', organizationId)
       .whereNot('status', EMPLOYEES_STATUS.ARCHIVED)
       .count('* as total')
@@ -184,8 +205,6 @@ export class EmployeesService {
     options?: CreateEmployeeOptions
   ): Promise<EmployeeDto> {
     const sendInvite = options?.sendInvite ?? false
-
-    await this.assertCandidateSeatAvailable(input.organizationId)
 
     let existingUser: User | null = null
     if (sendInvite) {
@@ -212,10 +231,12 @@ export class EmployeesService {
       }
     }
 
-    // Compte + fiche en une transaction ; le lien d'onboarding n'est envoyé
-    // qu'une fois la fiche enregistrée, jamais pour une création avortée.
+    // Licence, compte et fiche en une transaction, sous le verrou de
+    // l'organisation (#173) ; le lien d'onboarding n'est envoyé qu'une fois la
+    // fiche enregistrée, jamais pour une création avortée.
     const { employee, user } = await this.userEmails.guardWrite(() =>
       db.transaction(async (trx) => {
+        await this.assertCandidateSeatAvailable(input.organizationId, trx)
         let account: User | null = existingUser
         if (sendInvite && !account) {
           // Aucun utilisateur encore existant : on crée le compte.

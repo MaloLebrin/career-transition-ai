@@ -30,6 +30,7 @@ import type {
 } from '#shared/types/expert_request/admin'
 import type { CreateExpertRequestInput } from '#shared/types/expert_request/inputs'
 import type { ExpertRequestView, ExpertSupportView } from '#shared/types/expert_request/views'
+import { onUniqueViolation } from '#utils/unique_violation'
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
@@ -44,6 +45,9 @@ import { DateTime } from 'luxon'
  * index unique partiel). Les super admins sont notifiés, puis assignent un
  * expert interne ou refusent (#105).
  */
+/** Index unique partiel « une demande `pending` par candidat » (migration `1780100000005`). */
+const EXPERT_REQUEST_ONE_PENDING_INDEX = 'expert_requests_one_pending_per_employee'
+
 @inject()
 export class ExpertRequestsService {
   constructor(
@@ -89,13 +93,25 @@ export class ExpertRequestsService {
       .first()
     if (pending) throw new ExpertRequestAlreadyPendingError()
 
-    const request = await ExpertRequest.create({
-      employeeId: employee.id,
-      organizationId: employee.organizationId,
-      message: input.message.trim(),
-      availability: input.availability?.trim() || null,
-      status: EXPERT_REQUEST_STATUSES.PENDING,
-    })
+    // Deux envois simultanés passent tous deux le contrôle ci-dessus : l'index
+    // unique partiel refuse le second, traduit en 409 au lieu d'une 500 (#173).
+    const request = await onUniqueViolation(
+      EXPERT_REQUEST_ONE_PENDING_INDEX,
+      (trx) =>
+        ExpertRequest.create(
+          {
+            employeeId: employee.id,
+            organizationId: employee.organizationId,
+            message: input.message.trim(),
+            availability: input.availability?.trim() || null,
+            status: EXPERT_REQUEST_STATUSES.PENDING,
+          },
+          { client: trx }
+        ),
+      () => {
+        throw new ExpertRequestAlreadyPendingError()
+      }
+    )
 
     await this.notifications.expertRequested(employee, request)
     await this.alertTeam(employee, request)

@@ -31,6 +31,7 @@ import type {
 } from '#shared/types/chat/views'
 import { chatMessageView } from '#transformers/chat_message_transformer'
 import { canSubscribeToChatConversation } from '#utils/transmit_authorization'
+import { onUniqueViolation } from '#utils/unique_violation'
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
 import transmit from '@adonisjs/transmit/services/main'
@@ -46,6 +47,9 @@ const EFFECTIVE_EXPERT_SQL = `COALESCE(
   CASE WHEN advisor.organization_id = ? AND advisor.deleted_at IS NULL THEN employees.advisor_id END,
   chat_conversations.assigned_expert_user_id
 )`
+
+/** Contrainte `unique()` de `chat_conversations.employee_id` (une conversation par candidat). */
+const CHAT_CONVERSATION_EMPLOYEE_UNIQUE = 'chat_conversations_employee_id_unique'
 
 type ConversationRow = {
   conversation: ChatConversation
@@ -73,10 +77,20 @@ export class ChatService {
 
   // ----- Candidat -----
 
-  /** Conversation du candidat, créée à la première visite. */
+  /**
+   * Conversation du candidat, créée à la première visite. Deux premières visites
+   * simultanées (deux onglets) : l'index unique `employee_id` refuse la seconde
+   * insertion, qui relit la conversation gagnante au lieu d'une 500 (#173).
+   */
   public async conversationForCandidate(user: User): Promise<ChatConversation> {
     const employee = await this.ownEmployee(user)
-    return ChatConversation.firstOrCreate({ employeeId: employee.id }, { employeeId: employee.id })
+    const existing = await ChatConversation.findBy('employeeId', employee.id)
+    if (existing) return existing
+    return onUniqueViolation(
+      CHAT_CONVERSATION_EMPLOYEE_UNIQUE,
+      (trx) => ChatConversation.create({ employeeId: employee.id }, { client: trx }),
+      () => ChatConversation.findByOrFail('employeeId', employee.id)
+    )
   }
 
   public async candidatePage(
@@ -177,8 +191,12 @@ export class ChatService {
     input: SendChatMessageInput
   ): Promise<ChatMessage> {
     const row = await this.accessibleRow(expert, conversationId)
+    // Même prise conditionnelle que `claim` (#173) : deux experts qui répondent
+    // ensemble à une conversation de la file, un seul la prend ; l'autre reçoit
+    // une 404 au lieu d'écraser l'attribution.
     if (row.effectiveExpertId === null) {
-      row.conversation.assignedExpertUserId = expert.id
+      await this.takeFromQueue(expert, conversationId)
+      await row.conversation.refresh()
     }
     const message = await this.persist(row.conversation, expert.id, CHAT_AUTHOR_ROLES.EXPERT, input)
 
@@ -199,16 +217,22 @@ export class ChatService {
     if (row.effectiveExpertId === expert.id) return row.conversation
     if (row.effectiveExpertId !== null) throw new ChatConversationNotFoundError()
 
-    // Mise à jour conditionnelle : deux experts qui prennent ensemble, un seul l'emporte.
+    await this.takeFromQueue(expert, conversationId)
+    await row.conversation.refresh()
+    return row.conversation
+  }
+
+  /**
+   * Mise à jour conditionnelle : deux experts qui prennent ensemble, un seul
+   * l'emporte ; le perdant reçoit `ChatConversationNotFoundError` (404).
+   */
+  private async takeFromQueue(expert: User, conversationId: number): Promise<void> {
     const claimed = await ChatConversation.query()
       .where('id', conversationId)
       .whereNull('assignedExpertUserId')
       .update({ assignedExpertUserId: expert.id })
     const affected = Array.isArray(claimed) ? Number(claimed[0]) : Number(claimed)
     if (affected === 0) throw new ChatConversationNotFoundError()
-
-    await row.conversation.refresh()
-    return row.conversation
   }
 
   public async markReadAsExpert(expert: User, conversationId: number): Promise<void> {
@@ -250,19 +274,22 @@ export class ChatService {
     const body = input.body.trim()
     if (!body) throw new ChatMessageEmptyError()
 
-    const message = await ChatMessage.create({
-      conversationId: conversation.id,
-      authorUserId,
-      authorRole,
-      body,
+    // Message et horodatages de la conversation ensemble ou pas du tout (#173) ;
+    // diffusion après le commit, jamais pour un message annulé.
+    const message = await db.transaction(async (trx) => {
+      const created = await ChatMessage.create(
+        { conversationId: conversation.id, authorUserId, authorRole, body },
+        { client: trx }
+      )
+      conversation.lastMessageAt = created.createdAt
+      if (authorRole === CHAT_AUTHOR_ROLES.CANDIDATE) {
+        conversation.candidateLastReadAt = created.createdAt
+      } else {
+        conversation.expertLastReadAt = created.createdAt
+      }
+      await conversation.useTransaction(trx).save()
+      return created
     })
-    conversation.lastMessageAt = message.createdAt
-    if (authorRole === CHAT_AUTHOR_ROLES.CANDIDATE) {
-      conversation.candidateLastReadAt = message.createdAt
-    } else {
-      conversation.expertLastReadAt = message.createdAt
-    }
-    await conversation.save()
 
     transmit.broadcast(chatChannel(conversation.id), { ...chatMessageView(message) })
     return message

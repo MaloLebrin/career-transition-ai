@@ -1,13 +1,11 @@
 import EmailAlreadyUsedException from '#exceptions/email_already_used_exception'
 import User from '#models/user'
+import { isUniqueViolation } from '#utils/unique_violation'
 import type { UserEmailCheckOptions } from '#shared/types/auth/user_email'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 
 /** Index unique `users (lower(email))` posé par la migration `1791000000007` (#169). */
 export const USERS_EMAIL_UNIQUE_INDEX = 'users_email_lower_unique'
-
-/** Code PostgreSQL `unique_violation`. */
-const PG_UNIQUE_VIOLATION = '23505'
 
 /**
  * Unicité des e-mails de compte (#169) : une adresse appartient à un seul
@@ -45,9 +43,7 @@ export class UserEmailService {
 
   /** Erreur PostgreSQL levée par l'index unique des e-mails de compte ? */
   public static isUniqueViolation(error: unknown): boolean {
-    if (typeof error !== 'object' || error === null) return false
-    const { code, constraint } = error as { code?: unknown; constraint?: unknown }
-    return code === PG_UNIQUE_VIOLATION && constraint === USERS_EMAIL_UNIQUE_INDEX
+    return isUniqueViolation(error, USERS_EMAIL_UNIQUE_INDEX)
   }
 
   /**

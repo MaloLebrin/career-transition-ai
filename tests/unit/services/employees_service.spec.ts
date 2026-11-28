@@ -507,6 +507,41 @@ test.group('EmployeesService — actions du conseiller (#72)', (group) => {
     assert.equal(pending.status, EMPLOYEES_STATUS.ONBOARDING)
   })
 
+  test('restore : refuse de sortir une fiche des archives au plafond de licences (#173)', async ({
+    assert,
+  }) => {
+    const org = await createOrganization()
+    const archived = await EmployeeFactory.merge({
+      organizationId: org.id,
+      status: EMPLOYEES_STATUS.ARCHIVED,
+    }).create()
+    await EmployeeFactory.merge({ organizationId: org.id }).createMany(MAX_LICENSES_CANDIDATES)
+
+    await assert.rejects(() => service.restore(archived), CandidateLicenseLimitReachedError)
+    await archived.refresh()
+    assert.equal(archived.status, EMPLOYEES_STATUS.ARCHIVED)
+
+    // Une licence libérée : la fiche sort des archives.
+    const one = await Employee.query()
+      .where('organizationId', org.id)
+      .whereNot('id', archived.id)
+      .firstOrFail()
+    await service.archive(one)
+    await service.restore(archived)
+    await archived.refresh()
+    assert.notEqual(archived.status, EMPLOYEES_STATUS.ARCHIVED)
+  })
+
+  test('restore : une fiche déjà active ne reprend pas de licence', async ({ assert }) => {
+    const org = await createOrganization()
+    await EmployeeFactory.merge({ organizationId: org.id }).createMany(MAX_LICENSES_CANDIDATES)
+    const active = await Employee.query().where('organizationId', org.id).firstOrFail()
+
+    await service.restore(active)
+    await active.refresh()
+    assert.notEqual(active.status, EMPLOYEES_STATUS.ARCHIVED)
+  })
+
   test('resendOnboardingLink : refuse un candidat déjà onboardé (erreur de domaine 409)', async ({
     assert,
   }) => {
