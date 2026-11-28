@@ -2,28 +2,53 @@ import env from '#start/env'
 import app from '@adonisjs/core/services/app'
 
 /**
- * Envoi d'e-mails (voir docs/MAIL.md), issue #19.
+ * Envoi d'e-mails (voir docs/MAIL.md), issues #19 et #177.
  *
- * En production, `MAIL_PROVIDER=resend` n'envoie qu'avec un domaine vérifié
- * chez Resend : sans lui, Resend restreint l'envoi à l'adresse du compte et les
- * testeurs ne reçoivent rien, sans erreur visible côté serveur avant le premier
- * envoi. `console` (repli sans domaine) n'a aucune exigence ici.
+ * En production :
+ * - `MAIL_PROVIDER=resend` est exigé. Le fournisseur `console` écrit les
+ *   e-mails dans les journaux (destinataire et liens de prise de contrôle de
+ *   compte) : il n'est accepté qu'avec `MAIL_ALLOW_CONSOLE_IN_PRODUCTION=true`
+ *   (tests de fumée, dépannage), et sa sortie est alors masquée ;
+ * - `MAIL_FROM_EMAIL` est exigé au démarrage, pas au premier envoi ;
+ * - Resend n'envoie qu'avec un domaine vérifié : sans lui, l'envoi est
+ *   restreint à l'adresse du compte et les testeurs ne reçoivent rien, sans
+ *   erreur visible côté serveur avant le premier envoi.
  */
-export const MAIL_PRODUCTION_ENV = ['MAIL_PROVIDER', 'RESEND_API_KEY', 'MAIL_FROM_EMAIL'] as const
+export const MAIL_PRODUCTION_ENV = [
+  'MAIL_PROVIDER',
+  'RESEND_API_KEY',
+  'MAIL_FROM_EMAIL',
+  'MAIL_ALLOW_CONSOLE_IN_PRODUCTION',
+] as const
 
-/** Problèmes de configuration qui empêcheraient l'envoi réel en production. */
+type MailProductionEnv = (typeof MAIL_PRODUCTION_ENV)[number]
+
+/** Problèmes de configuration qui empêcheraient un envoi sûr en production. */
 export function mailProductionErrors(
-  read: (name: (typeof MAIL_PRODUCTION_ENV)[number]) => string | undefined
+  read: (name: MailProductionEnv) => string | boolean | undefined
 ): string[] {
-  if (read('MAIL_PROVIDER') !== 'resend') return []
-
   const errors: string[] = []
-  if (!read('RESEND_API_KEY')?.trim()) errors.push('RESEND_API_KEY manquante')
+  const provider = read('MAIL_PROVIDER') ?? 'console'
 
-  const from = read('MAIL_FROM_EMAIL')?.trim().toLowerCase()
+  if (provider !== 'resend') {
+    const allowed = String(read('MAIL_ALLOW_CONSOLE_IN_PRODUCTION') ?? '').trim() === 'true'
+    if (!allowed) {
+      errors.push(
+        `MAIL_PROVIDER=${provider} refusé : les e-mails (destinataires, liens de connexion) ` +
+          'finiraient dans les journaux ; utiliser resend, ou MAIL_ALLOW_CONSOLE_IN_PRODUCTION=true ' +
+          'pour un test de fumée'
+      )
+    }
+  } else if (!String(read('RESEND_API_KEY') ?? '').trim()) {
+    errors.push('RESEND_API_KEY manquante')
+  }
+
+  const from = String(read('MAIL_FROM_EMAIL') ?? '')
+    .trim()
+    .toLowerCase()
   if (!from) {
     errors.push('MAIL_FROM_EMAIL manquante')
-  } else if (from.endsWith('@resend.dev')) {
+  } else if (provider === 'resend' && from.endsWith('@resend.dev')) {
     errors.push(
       'MAIL_FROM_EMAIL en @resend.dev : domaine non vérifié, envoi restreint à l’adresse du compte Resend'
     )

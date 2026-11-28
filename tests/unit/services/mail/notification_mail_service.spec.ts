@@ -124,7 +124,7 @@ test.group('NotificationMailService.sendForNotification', () => {
           service.sendForNotification(
             makeNotification({ type: NOTIFICATION_TYPES.EXERCISE_COMPLETED, title: 't' })
           ),
-        'MAIL_FROM_EMAIL is required in production to send notification emails.'
+        'MAIL_FROM_EMAIL is required in production to send emails.'
       )
     )
     assert.lengthOf(sent, 0)

@@ -2,26 +2,12 @@ import type PasswordResetToken from '#models/password_reset_token'
 import { PASSWORD_RESET_TOKEN_TTL_MINUTES } from '#models/password_reset_token'
 import type User from '#models/user'
 import { MailService } from '#services/mail/mail_service'
+import { resolveFromAddress } from '#services/mail/from_address'
 import type { MailAddress } from '#services/mail/types'
-import env from '#start/env'
 import { appUrl } from '#utils/app_url'
 import { inject } from '@adonisjs/core'
-import app from '@adonisjs/core/services/app'
 
-function resolveFromAddress(): MailAddress {
-  const email = String(env.get('MAIL_FROM_EMAIL') ?? '').trim()
-  const name = String(env.get('MAIL_FROM_NAME') ?? '').trim()
-
-  if (email) {
-    return { email, name: name || undefined }
-  }
-
-  if (!app.inProduction) {
-    return { email: 'security@resend.dev', name: 'Sécurité' }
-  }
-
-  throw new Error('MAIL_FROM_EMAIL is required in production to send emails.')
-}
+const FROM_FALLBACK: MailAddress = { email: 'security@resend.dev', name: 'Sécurité' }
 
 /**
  * E-mails liés au mot de passe (#68) : lien de réinitialisation et
@@ -44,7 +30,7 @@ export class PasswordMailService {
     const link = appUrl(`/auth/password-reset/${token.plainToken}`)
 
     await this.mail.send({
-      from: resolveFromAddress(),
+      from: resolveFromAddress(FROM_FALLBACK),
       to: { email: user.email, name: user.name },
       subject: 'Réinitialisez votre mot de passe',
       text: [
@@ -63,7 +49,7 @@ export class PasswordMailService {
 
   public async sendPasswordChanged({ user }: { user: User }): Promise<void> {
     await this.mail.send({
-      from: resolveFromAddress(),
+      from: resolveFromAddress(FROM_FALLBACK),
       to: { email: user.email, name: user.name },
       subject: 'Votre mot de passe a été modifié',
       text: [

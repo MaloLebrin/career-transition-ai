@@ -177,6 +177,11 @@ jobs:
       DB_DATABASE: test
       DB_SSL: false
       AI_PROVIDER: none
+      # Garde mail du démarrage (config/mail.ts, #177) : console refusé en
+      # production sans ce drapeau ; sortie masquée, aucun envoi réel.
+      MAIL_PROVIDER: console
+      MAIL_ALLOW_CONSOLE_IN_PRODUCTION: true
+      MAIL_FROM_EMAIL: smoke@example.com
       # Exigées au démarrage en production (config/cloudinary.ts) ; factices,
       # aucun fichier n'est envoyé pendant le smoke.
       CLOUDINARY_CLOUD_NAME: smoke
@@ -260,6 +265,9 @@ jobs:
           DB_DATABASE=test
           DB_SSL=false
           AI_PROVIDER=none
+          MAIL_PROVIDER=console
+          MAIL_ALLOW_CONSOLE_IN_PRODUCTION=true
+          MAIL_FROM_EMAIL=smoke@example.com
           CLOUDINARY_CLOUD_NAME=smoke
           CLOUDINARY_API_KEY=smoke-key
           CLOUDINARY_API_SECRET=smoke-secret

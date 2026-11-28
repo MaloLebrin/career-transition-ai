@@ -30,6 +30,9 @@ sed \
   -e 's#^CLOUDINARY_API_SECRET=.*#CLOUDINARY_API_SECRET=smoke-secret#' \
   -e 's#^AI_PROVIDER=.*#AI_PROVIDER=none#' \
   -e 's#^ADMIN_PASSWORD=.*#ADMIN_PASSWORD=smoke-test-admin-password#' \
+  -e 's#^MAIL_PROVIDER=.*#MAIL_PROVIDER=console#' \
+  -e 's#^RESEND_API_KEY=.*#\# RESEND_API_KEY=#' \
+  -e 's#^\# MAIL_ALLOW_CONSOLE_IN_PRODUCTION=.*#MAIL_ALLOW_CONSOLE_IN_PRODUCTION=true#' \
   .env.example > .env
 
 compose() { docker compose -f compose.yml "$@"; }

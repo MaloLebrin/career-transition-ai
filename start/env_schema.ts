@@ -39,7 +39,10 @@ export const envSchema = {
   |----------------------------------------------------------
   | `DB_URL` ou le jeu `DB_HOST/DB_PORT/DB_USER/DB_DATABASE` : la
   | complétude est vérifiée dans config/database.ts. `DB_SSL` vaut
-  | `true` par défaut ; `false` pour un Postgres sans TLS.
+  | `true` par défaut ; `false` pour un Postgres sans TLS. Le certificat
+  | du serveur est vérifié (#177) : `DB_SSL_CA` (PEM) pour une CA privée,
+  | `DB_SSL_REJECT_UNAUTHORIZED=false` seulement pour un Postgres local
+  | à certificat auto-signé.
   */
   DB_URL: Env.schema.string.optional(),
   DB_HOST: Env.schema.string.optional({ format: 'host' }),
@@ -48,6 +51,8 @@ export const envSchema = {
   DB_PASSWORD: Env.schema.string.optional(),
   DB_DATABASE: Env.schema.string.optional(),
   DB_SSL: Env.schema.boolean.optional(),
+  DB_SSL_CA: Env.schema.string.optional(),
+  DB_SSL_REJECT_UNAUTHORIZED: Env.schema.boolean.optional(),
 
   /*
   |----------------------------------------------------------
@@ -135,11 +140,14 @@ export const envSchema = {
   |----------------------------------------------------------
   | E-mails — voir docs/MAIL.md
   |----------------------------------------------------------
-  | `MAIL_PROVIDER` : `console` par défaut. `MAIL_FROM_EMAIL` est
-  | exigé à l'envoi en production (services mail). `MAIL_RESEND_TEST_*`
-  | ne sert qu'hors production (boîtes de test Resend).
+  | `MAIL_PROVIDER` : `console` par défaut, refusé en production sauf
+  | `MAIL_ALLOW_CONSOLE_IN_PRODUCTION=true` (tests de fumée, #177).
+  | `MAIL_FROM_EMAIL` est exigé au démarrage en production
+  | (config/mail.ts). `MAIL_RESEND_TEST_*` ne sert qu'hors production
+  | (boîtes de test Resend).
   */
   MAIL_PROVIDER: Env.schema.enum.optional(['console', 'resend'] as const),
+  MAIL_ALLOW_CONSOLE_IN_PRODUCTION: Env.schema.boolean.optional(),
   MAIL_FROM_EMAIL: Env.schema.string.optional(),
   MAIL_FROM_NAME: Env.schema.string.optional(),
   RESEND_API_KEY: Env.schema.string.optional(),

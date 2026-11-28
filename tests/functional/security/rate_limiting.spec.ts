@@ -3,7 +3,12 @@ import User from '#models/user'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import { RATE_LIMIT_ERROR_KEY, rateLimitMessage } from '#shared/helpers/rate_limit'
 import ExerciseResult from '#models/exercise_result'
-import { EXERCISE_DRAFT_LIMIT, EXERCISE_RESULT_LIMIT } from '#start/limiter'
+import {
+  DOCUMENT_UPLOAD_LIMIT,
+  EXERCISE_DRAFT_LIMIT,
+  EXERCISE_RESULT_LIMIT,
+  PDF_EXPORT_LIMIT,
+} from '#start/limiter'
 import { EXERCICE_RESULTS_TYPES, exerciceResultStatusValues } from '#shared/constants/exercises'
 import { SupportPlanStepExerciseFactory } from '#database/factories/support_plan_step_exercise_factory'
 import { SupportPlanStepFactory } from '#database/factories/support_plan_step_factory'
@@ -541,5 +546,114 @@ test.group('Rate limiting — sauvegarde d’exercice, M5 (functional)', (group)
     }
     const blocked = await client.post(url).loginAs(user).json(body).redirects(0)
     blocked.assertStatus(429)
+  })
+})
+
+/**
+ * Endpoints coûteux (#177) : génération de PDF (rendu synchrone + dépôt
+ * Cloudinary) et dépôt de documents (quota Cloudinary, plafond contourné en
+ * déposant puis supprimant). Quota par compte : la requête est comptée avant
+ * le contrôleur, d'où des fiches inexistantes (404) ou un dépôt sans fichier
+ * (erreur de validation) — aucun rendu ni envoi pendant le test.
+ */
+test.group('Rate limiting — PDF et documents, #177 (functional)', (group) => {
+  group.each.setup(() => truncateDb())
+
+  const MISSING_EMPLOYEE = 999_999
+
+  async function exhaust(
+    assert: { notEqual: (a: unknown, b: unknown) => void },
+    limit: number,
+    send: (i: number) => Promise<{ status: () => number }>
+  ) {
+    for (let i = 0; i < limit; i++) {
+      const attempt = await send(i)
+      assert.notEqual(attempt.status(), 429)
+    }
+  }
+
+  test(`GET …/dossier : la ${PDF_EXPORT_LIMIT + 1}ᵉ génération en une minute renvoie 429, par compte`, async ({
+    assert,
+    client,
+  }) => {
+    const advisor = await createAdvisor()
+    const other = await createAdvisor()
+    const url = `/dashboard/conseiller/employees/${MISSING_EMPLOYEE}/dossier`
+
+    await exhaust(assert, PDF_EXPORT_LIMIT, (i) =>
+      client
+        .get(url)
+        .loginAs(advisor)
+        .header('X-Forwarded-For', `203.0.113.${i + 1}`)
+        .redirects(0)
+    )
+
+    const blocked = await client.get(url).loginAs(advisor).redirects(0)
+    blocked.assertStatus(429)
+    assert.exists(blocked.header('retry-after'))
+
+    const free = await client.get(url).loginAs(other).redirects(0)
+    assert.notEqual(free.status(), 429)
+  })
+
+  test('dossier et export de synthèse (conseiller et candidat) partagent le quota PDF', async ({
+    assert,
+    client,
+  }) => {
+    const advisor = await createAdvisor()
+    const base = `/dashboard/conseiller/employees/${MISSING_EMPLOYEE}`
+    const urls = [`${base}/dossier`, `${base}/synthesis/pdf`, `${base}/synthesis/pdf/1/retry`]
+
+    await exhaust(assert, PDF_EXPORT_LIMIT, (i) => {
+      const url = urls[i % urls.length]
+      const request = url.endsWith('/dossier') ? client.get(url) : client.post(url)
+      return request.loginAs(advisor).redirects(0)
+    })
+
+    const blocked = await client.post(`${base}/synthesis/pdf`).loginAs(advisor).redirects(0)
+    blocked.assertStatus(429)
+
+    const { user } = await createCandidate()
+    await exhaust(assert, PDF_EXPORT_LIMIT, () =>
+      client.post('/dashboard/candidat/synthesis/pdf').loginAs(user).redirects(0)
+    )
+    const candidateBlocked = await client
+      .post('/dashboard/candidat/synthesis/pdf')
+      .loginAs(user)
+      .redirects(0)
+    candidateBlocked.assertStatus(429)
+  })
+
+  test(`POST …/documents : le ${DOCUMENT_UPLOAD_LIMIT + 1}ᵉ dépôt en une minute renvoie 429 (candidat)`, async ({
+    assert,
+    client,
+  }) => {
+    const { user } = await createCandidate()
+
+    await exhaust(assert, DOCUMENT_UPLOAD_LIMIT, () =>
+      client.post('/dashboard/candidat/documents').loginAs(user).redirects(0)
+    )
+
+    const blocked = await client.post('/dashboard/candidat/documents').loginAs(user).redirects(0)
+    blocked.assertStatus(429)
+    assert.exists(blocked.header('retry-after'))
+  })
+
+  test('POST …/documents côté conseiller : 429 au-delà du quota, compteur distinct du PDF', async ({
+    assert,
+    client,
+  }) => {
+    const advisor = await createAdvisor()
+    const base = `/dashboard/conseiller/employees/${MISSING_EMPLOYEE}`
+
+    await exhaust(assert, DOCUMENT_UPLOAD_LIMIT, () =>
+      client.post(`${base}/documents`).loginAs(advisor).redirects(0)
+    )
+    const blocked = await client.post(`${base}/documents`).loginAs(advisor).redirects(0)
+    blocked.assertStatus(429)
+
+    // Quota de dépôt épuisé : la génération de PDF garde son propre compteur.
+    const pdf = await client.get(`${base}/dossier`).loginAs(advisor).redirects(0)
+    assert.notEqual(pdf.status(), 429)
   })
 })

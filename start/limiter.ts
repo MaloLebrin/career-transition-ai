@@ -25,6 +25,12 @@ export const EXERCISE_DRAFT_LIMIT = 60
 /** Quota de `throttleExerciseResult` (résultats finaux, requêtes par minute et par compte). */
 export const EXERCISE_RESULT_LIMIT = 20
 
+/** Quota de `throttlePdfExport` (génération de PDF, requêtes par minute et par compte, #177). */
+export const PDF_EXPORT_LIMIT = 10
+
+/** Quota de `throttleDocumentUpload` (dépôts de documents, requêtes par minute et par compte, #177). */
+export const DOCUMENT_UPLOAD_LIMIT = 10
+
 type ThrottleException = InstanceType<typeof errors.E_TOO_MANY_REQUESTS>
 
 function frenchMessage(error: ThrottleException) {
@@ -219,6 +225,36 @@ export const throttleChatMessage = limiter.define(
   ({ auth, request }: HttpContext) => {
     return limiter
       .allowRequests(30)
+      .every('1 minute')
+      .usingKey(auth.user ? `user_${auth.user.id}` : clientIp(request))
+      .limitExceeded(frenchMessage)
+  }
+)
+
+/**
+ * Génération de PDF (#177) : dossier candidat (rendu synchrone), export de la
+ * synthèse et sa relance, côté conseiller et candidat. Chaque appel coûte un
+ * rendu (CPU) et un dépôt Cloudinary. 10/min par compte (après `auth()`).
+ */
+export const throttlePdfExport = limiter.define('pdf_export', ({ auth, request }: HttpContext) => {
+  return limiter
+    .allowRequests(PDF_EXPORT_LIMIT)
+    .every('1 minute')
+    .usingKey(auth.user ? `user_${auth.user.id}` : clientIp(request))
+    .limitExceeded(frenchMessage)
+})
+
+/**
+ * Dépôt de documents candidat (#177), côté candidat et conseiller : le plafond
+ * `MAX_CANDIDATE_DOCUMENTS` se contourne en déposant puis en supprimant, et
+ * chaque dépôt consomme le quota Cloudinary. 10/min par compte, compteur
+ * distinct de `throttlePdfExport`.
+ */
+export const throttleDocumentUpload = limiter.define(
+  'document_upload',
+  ({ auth, request }: HttpContext) => {
+    return limiter
+      .allowRequests(DOCUMENT_UPLOAD_LIMIT)
       .every('1 minute')
       .usingKey(auth.user ? `user_${auth.user.id}` : clientIp(request))
       .limitExceeded(frenchMessage)

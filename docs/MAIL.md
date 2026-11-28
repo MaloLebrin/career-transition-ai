@@ -27,6 +27,8 @@ Toutes ces variables sont déclarées dans `start/env_schema.ts` et lues via `en
 
 - Valeurs supportées actuellement : `console`, `resend`
 - Défaut : `console` (si la variable n’est pas définie)
+- Production : `resend` exigé au démarrage (#177). `console` n'y est accepté qu'avec `MAIL_ALLOW_CONSOLE_IN_PRODUCTION=true` (tests de fumée)
+- Sortie `console` : brute en développement ; ailleurs (test, production), adresse du destinataire réduite à `c***@domaine`, nom omis et liens remplacés par `[lien masqué]` — les liens portent des jetons de réinitialisation, d'onboarding et de vérification d'e-mail
 
 Exemple :
 
@@ -188,9 +190,9 @@ Sans domaine vérifié, Resend n'envoie qu'à l'adresse de ton propre compte : l
 
 6. Vérifier : créer un candidat test depuis l'UI super admin → l'e-mail d'onboarding arrive, expédié par `MAIL_FROM_EMAIL` (le provider Resend transmet l'expéditeur du message tel quel).
 
-**Garde au démarrage** (`config/mail.ts`) : en production avec `MAIL_PROVIDER=resend`, le serveur refuse de démarrer si `RESEND_API_KEY` ou `MAIL_FROM_EMAIL` manque, ou si l'expéditeur est encore en `@resend.dev` (domaine non vérifié). Message : `Mail : … (voir docs/MAIL.md)`.
+**Garde au démarrage** (`config/mail.ts`) : en production, le serveur refuse de démarrer si `MAIL_FROM_EMAIL` manque, si `MAIL_PROVIDER` n'est pas `resend` (sauf `MAIL_ALLOW_CONSOLE_IN_PRODUCTION=true`, #177), et, avec `resend`, si `RESEND_API_KEY` manque ou si l'expéditeur est encore en `@resend.dev` (domaine non vérifié). Message : `Mail : … (voir docs/MAIL.md)`. L'expéditeur est résolu par une seule fonction, `resolveFromAddress` (`app/services/mail/from_address.ts`), partagée par tous les services mail.
 
-**Repli sans domaine** : `MAIL_PROVIDER=console` (+ `MAIL_FROM_EMAIL=onboarding@resend.dev`, requis en production par les services mail). Les e-mails sont écrits dans les logs ; le super admin y récupère le lien d'onboarding et le transmet à la main (`docs/DEPLOYMENT.md` §3.5).
+**Plus de repli sans domaine en production** (#177) : `MAIL_PROVIDER=console` écrivait destinataires et liens valides dans les logs de l'hébergeur et les breadcrumbs Sentry. Il est refusé au démarrage ; avec `MAIL_ALLOW_CONSOLE_IN_PRODUCTION=true` (tests de fumée), la sortie est masquée et aucun lien n'est récupérable.
 
 ---
 

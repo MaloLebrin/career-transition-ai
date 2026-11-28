@@ -1,9 +1,11 @@
 import { middleware } from '#start/kernel'
 import {
   throttleDataExport,
+  throttleDocumentUpload,
   throttleEmailVerification,
   throttleExerciseDraft,
   throttleExerciseResult,
+  throttlePdfExport,
 } from '#start/limiter'
 import router from '@adonisjs/core/services/router'
 
@@ -31,12 +33,12 @@ router
         router.get('/exercises', [ExerciseResultsController, 'exerciseListCandidat'])
         router.get('/exercises/:type', [ExerciseResultsController, 'showDashboardCandidat'])
         router.get('/synthesis', [EmployeeSynthesesController, 'showCandidate'])
-        router.post('/synthesis/pdf', [
-          EmployeeSynthesesController,
-          'generateShareablePdfCandidate',
-        ])
+        router
+          .post('/synthesis/pdf', [EmployeeSynthesesController, 'generateShareablePdfCandidate'])
+          .use(throttlePdfExport)
         router
           .post('/documents', [CandidateDocumentsController, 'store'])
+          .use(throttleDocumentUpload)
           .as('candidat.documents.store')
         router
           .get('/documents/:mediaId', [CandidateDocumentsController, 'download'])

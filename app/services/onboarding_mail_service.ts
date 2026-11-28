@@ -2,27 +2,12 @@ import type OnboardingToken from '#models/onboarding_token'
 import type Organization from '#models/organization'
 import type User from '#models/user'
 import { MailService } from '#services/mail/mail_service'
+import { resolveFromAddress } from '#services/mail/from_address'
 import type { MailAddress } from '#services/mail/types'
-import env from '#start/env'
 import { appUrl } from '#utils/app_url'
 import { inject } from '@adonisjs/core'
-import app from '@adonisjs/core/services/app'
 
-function resolveFromAddress(): MailAddress {
-  const email = String(env.get('MAIL_FROM_EMAIL') ?? '').trim()
-  const name = String(env.get('MAIL_FROM_NAME') ?? '').trim()
-
-  if (email) {
-    return { email, name: name || undefined }
-  }
-
-  // test-first / local dev: allow running without domain verification
-  if (!app.inProduction) {
-    return { email: 'onboarding@resend.dev', name: 'Onboarding' }
-  }
-
-  throw new Error('MAIL_FROM_EMAIL is required in production to send emails.')
-}
+const FROM_FALLBACK: MailAddress = { email: 'onboarding@resend.dev', name: 'Onboarding' }
 
 /**
  * Secret du lien : seule l'instance renvoyée par `OnboardingToken.createForUser`
@@ -49,7 +34,7 @@ export class OnboardingMailService {
     const link = appUrl(`/onboarding/${plainTokenOf(token)}`)
 
     await this.mail.send({
-      from: resolveFromAddress(),
+      from: resolveFromAddress(FROM_FALLBACK),
       to: { email: user.email, name: user.name },
       subject: 'Créez votre mot de passe',
       text: [
@@ -77,7 +62,7 @@ export class OnboardingMailService {
     const link = appUrl(`/onboarding/${plainTokenOf(token)}`)
 
     await this.mail.send({
-      from: resolveFromAddress(),
+      from: resolveFromAddress(FROM_FALLBACK),
       to: { email: user.email, name: user.name },
       subject: `Invitation à rejoindre l'organisation ${organization.name}`,
       text: [

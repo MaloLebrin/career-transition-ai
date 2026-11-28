@@ -16,7 +16,8 @@ const dbConfig = defineConfig({
     postgres: {
       client: 'pg',
       // `DB_URL` ou le jeu `DB_*` ; `DB_SSL=false` pour un Postgres sans TLS
-      // (compose local, base de test). Voir app/utils/database_connection.ts.
+      // (compose local, base de test). Certificat vérifié par défaut,
+      // `DB_SSL_CA` pour une CA privée. Voir app/utils/database_connection.ts.
       connection: buildPostgresConnection({
         DB_URL: env.get('DB_URL'),
         DB_HOST: env.get('DB_HOST'),
@@ -25,6 +26,8 @@ const dbConfig = defineConfig({
         DB_PASSWORD: env.get('DB_PASSWORD'),
         DB_DATABASE: env.get('DB_DATABASE'),
         DB_SSL: env.get('DB_SSL'),
+        DB_SSL_CA: env.get('DB_SSL_CA'),
+        DB_SSL_REJECT_UNAUTHORIZED: env.get('DB_SSL_REJECT_UNAUTHORIZED'),
       }),
       /**
        * Knex garde 2 connexions par défaut. Neon suspend le compute (ou le

@@ -1,26 +1,12 @@
 import type Notification from '#models/notification'
 import type User from '#models/user'
 import { MailService } from '#services/mail/mail_service'
+import { resolveFromAddress } from '#services/mail/from_address'
 import type { MailAddress } from '#services/mail/types'
 import { NOTIFICATION_TYPES, type NotificationType } from '#shared/constants/notifications'
-import env from '#start/env'
 import { inject } from '@adonisjs/core'
-import app from '@adonisjs/core/services/app'
 
-function resolveFromAddress(): MailAddress {
-  const email = String(env.get('MAIL_FROM_EMAIL') ?? '').trim()
-  const name = String(env.get('MAIL_FROM_NAME') ?? '').trim()
-
-  if (email) {
-    return { email, name: name || undefined }
-  }
-
-  if (!app.inProduction) {
-    return { email: 'notifications@resend.dev', name: 'Notifications' }
-  }
-
-  throw new Error('MAIL_FROM_EMAIL is required in production to send notification emails.')
-}
+const FROM_FALLBACK: MailAddress = { email: 'notifications@resend.dev', name: 'Notifications' }
 
 const SUBJECT_BY_TYPE: Record<NotificationType, string> = {
   [NOTIFICATION_TYPES.PDF_EXPORT_COMPLETED]: 'Votre export PDF est prêt',
@@ -52,7 +38,7 @@ export class NotificationMailService {
     if (notification.body) bodyLines.push('', notification.body)
 
     await this.mail.send({
-      from: resolveFromAddress(),
+      from: resolveFromAddress(FROM_FALLBACK),
       to: { email: notification.user.email, name: notification.user.name },
       subject,
       text: bodyLines.join('\n'),

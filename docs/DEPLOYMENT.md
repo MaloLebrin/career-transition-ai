@@ -54,7 +54,10 @@ DB_SSL: Env.schema.boolean.optional(),
 
 ```ts
 const dbUrl = env.get('DB_URL')
-const ssl = env.get('DB_SSL', true) ? { rejectUnauthorized: false } : false
+// Certificat vérifié (#177) : `buildSslConfig` de app/utils/database_connection.ts
+const ssl = env.get('DB_SSL', true)
+  ? { rejectUnauthorized: env.get('DB_SSL_REJECT_UNAUTHORIZED', true), ca: env.get('DB_SSL_CA') }
+  : false
 
 postgres: {
   client: 'pg',
@@ -72,7 +75,7 @@ postgres: {
 },
 ```
 
-Règle : `DB_URL` **ou** le jeu `DB_*`, jamais un mélange partiel. `DB_SSL=false` uniquement pour un Postgres local/conteneur sans TLS.
+Règle : `DB_URL` **ou** le jeu `DB_*`, jamais un mélange partiel. `DB_SSL=false` uniquement pour un Postgres local/conteneur sans TLS. Le certificat du serveur est vérifié (#177) : CA publique de Node par défaut (Neon, Render), `DB_SSL_CA` (PEM) pour une CA privée ; `DB_SSL_REJECT_UNAUTHORIZED=false` seulement pour un Postgres local auto-signé. Avec un `sslmode` dans `DB_URL`, `pg` relit l'URL et l'option prime (`sslmode=require` y vaut `verify-full`) : une CA privée passe alors par `sslrootcert`.
 
 ### 0.3 Sortir le seed de comptes de la migration (bloquant : `migration:run` exige `ADMIN_PASSWORD`)
 
@@ -151,6 +154,8 @@ Avec ce `trustProxy`, `request.ip()` renvoie l'entrée la plus à **gauche** de 
 | `POST /auth/register`     | 3 / heure                                | IP                      |
 | `POST /contact-requests`  | 3 / heure (2 e-mails Resend par demande) | IP                      |
 | `POST /onboarding/:token` | 10 / minute                              | IP                      |
+
+Endpoints coûteux (#177), clé = compte (appliqués après `auth()`) : `throttlePdfExport` (10 / minute : `GET …/employees/:id/dossier`, `POST …/synthesis/pdf` conseiller et candidat, relance `POST …/synthesis/pdf/:exportId/retry`) et `throttleDocumentUpload` (10 / minute, compteur distinct : `POST …/documents` conseiller et candidat — le plafond `MAX_CANDIDATE_DOCUMENTS` se contournait en déposant puis supprimant). La liste complète des limiteurs est dans `CLAUDE.md`.
 
 Au-delà : 429 avec `Retry-After` et `X-RateLimit-*`. Une requête Inertia reçoit à la place un redirect back (303) avec `flash.error` et `errors.rateLimit` (`app/exceptions/handler.ts`). Store `database` (`LIMITER_STORE=database`, défaut, `config/limiter.ts`, #172) : compteurs dans la table `rate_limits` (migration `1791000000009_create_rate_limits_table`), partagés par toutes les instances web et conservés au redémarrage ; toutes les 5 minutes, suppression des lignes expirées depuis plus d'une heure (une ligne expirée peut donc rester ~65 minutes, sans effet sur le décompte). Clé de `throttleLogin` : IP + SHA-256 de l'e-mail saisi, jamais l'adresse en clair (colonne `varchar(255)`). `LIMITER_STORE=memory` : compteurs propres au process, remis à zéro au redémarrage (dépannage seulement). En test, `limiter.clear()` vide la table avant chaque test functional (`tests/bootstrap.ts`).
 
@@ -400,35 +405,33 @@ docker compose run --rm --entrypoint node app ace.js migration:rollback --force 
 
 ### 3.5 Créer les comptes testeurs (beta)
 
-Le super admin crée l'organisation puis les conseillers/candidats depuis l'UI. Avec un domaine vérifié (`MAIL_PROVIDER=resend`, [MAIL.md](MAIL.md#domaine-vérifié-production-issue-19)), chaque testeur reçoit son lien d'onboarding par e-mail. En repli sans domaine (`MAIL_PROVIDER=console`), récupérer les liens d'onboarding :
+Le super admin crée l'organisation puis les conseillers/candidats depuis l'UI. Avec un domaine vérifié (`MAIL_PROVIDER=resend`, [MAIL.md](MAIL.md#domaine-vérifié-production-issue-19)), chaque testeur reçoit son lien d'onboarding par e-mail. Les liens sont à usage unique et expirent (voir `docs/ONBOARDING.md`).
 
-```bash
-docker compose logs app --since 10m | grep -i 'onboarding'
-```
-
-et les transmettre manuellement (message privé). Les liens sont à usage unique et expirent (voir `docs/ONBOARDING.md`).
+Plus de repli `console` en production (#177) : il écrivait destinataires et liens de prise de contrôle de compte dans les journaux de l'hébergeur et dans Sentry. Le serveur refuse de démarrer avec `MAIL_PROVIDER=console`, sauf `MAIL_ALLOW_CONSOLE_IN_PRODUCTION=true` (tests de fumée), et la sortie console masque alors adresses et liens : aucun lien n'est récupérable dans les logs.
 
 ---
 
 ## 4. Incidents courants
 
-| Symptôme                                                                      | Cause probable                                                                 | Action                                                                                                                                       |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| 500 sur toutes les pages, log `ERR_MODULE_NOT_FOUND …/build/build/ssr/ssr.js` | §0.1 non appliqué                                                              | Corriger `config/inertia.ts` / `config/vite.ts`, rebuild.                                                                                    |
-| Boot : `E_MISSING_ENV` / `Missing environment variable`                       | variable vide ou absente (une valeur vide compte comme absente)                | Comparer avec §5.                                                                                                                            |
-| `The server does not support SSL connections`                                 | `DB_SSL` absent/`true` face à un Postgres sans TLS                             | `DB_SSL=false` (compose).                                                                                                                    |
-| `ADMIN_PASSWORD est requis…` pendant `migration:run`                          | §0.3 non appliqué                                                              | Vider la migration de seed ; définir `ADMIN_PASSWORD` pour le seeder.                                                                        |
-| Worker : `No jobs found for locations`                                        | glob relatif au `cwd` (§0.4) ou image lancée depuis `build/`                   | Appliquer §0.4 ; en Docker, passer par l'entrypoint (`worker`) ou `--entrypoint node … ace.js` depuis `/app`.                                |
-| Export PDF `completed` mais téléchargement « fichier introuvable »            | PDF purgé (30 jours) ou supprimé de Cloudinary, identifiants d'un autre compte | Régénérer l'export ; vérifier que web et worker ont les mêmes `CLOUDINARY_*` ([§ stockage des fichiers](#stockage-des-fichiers-cloudinary)). |
-| Démarrage : `Cloudinary : variables manquantes`                               | `CLOUDINARY_*` absentes en production                                          | Les renseigner sur le web **et** le worker.                                                                                                  |
-| Exports PDF ne passent jamais en `completed`                                  | pas de worker (ou `QUEUE_DRIVER=database` sans `queue:work`)                   | `docker compose ps worker`, logs ; en mono-process utiliser `QUEUE_DRIVER=sync`.                                                             |
-| Lien d'onboarding en `http://`                                                | `trustProxy` par défaut (`loopback`)                                           | §0.6.                                                                                                                                        |
-| SSE coupés toutes les ~60–100 s, reconnexions en boucle                       | proxy qui bufferise / pas de keep-alive                                        | `flush_interval -1` (Caddy), `pingInterval: '30s'` (§0.6).                                                                                   |
-| Analyse IA vide avec message d'erreur                                         | rate-limit plan Experiment / clé absente                                       | Vérifier `MISTRAL_API_KEY`, limites dans la console Mistral ; le job retente 2 fois.                                                         |
-| E-mail non reçu par un testeur (Resend)                                       | domaine non vérifié : envoi restreint à ton adresse                            | Vérifier le domaine ([MAIL.md](MAIL.md#domaine-vérifié-production-issue-19)), ou `MAIL_PROVIDER=console`.                                    |
-| Démarrage : `Mail : RESEND_API_KEY manquante` / `MAIL_FROM_EMAIL …`           | `MAIL_PROVIDER=resend` incomplet, ou expéditeur encore en `@resend.dev`        | Renseigner `RESEND_API_KEY` et `MAIL_FROM_EMAIL=no-reply@<ton-domaine>` (domaine vérifié), ou revenir à `console`.                           |
-| Oracle : instance disparue                                                    | récupération « idle » Always Free                                              | Restaurer depuis sauvegarde sur une nouvelle instance ; passer en PAYG.                                                                      |
-| OOM / redémarrages                                                            | pas de plafond V8 sur 512 Mo                                                   | `NODE_OPTIONS=--max-old-space-size=384` (web), `256` (worker).                                                                               |
+| Symptôme                                                                        | Cause probable                                                                 | Action                                                                                                                                       |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 500 sur toutes les pages, log `ERR_MODULE_NOT_FOUND …/build/build/ssr/ssr.js`   | §0.1 non appliqué                                                              | Corriger `config/inertia.ts` / `config/vite.ts`, rebuild.                                                                                    |
+| Boot : `E_MISSING_ENV` / `Missing environment variable`                         | variable vide ou absente (une valeur vide compte comme absente)                | Comparer avec §5.                                                                                                                            |
+| `The server does not support SSL connections`                                   | `DB_SSL` absent/`true` face à un Postgres sans TLS                             | `DB_SSL=false` (compose).                                                                                                                    |
+| `ADMIN_PASSWORD est requis…` pendant `migration:run`                            | §0.3 non appliqué                                                              | Vider la migration de seed ; définir `ADMIN_PASSWORD` pour le seeder.                                                                        |
+| Worker : `No jobs found for locations`                                          | glob relatif au `cwd` (§0.4) ou image lancée depuis `build/`                   | Appliquer §0.4 ; en Docker, passer par l'entrypoint (`worker`) ou `--entrypoint node … ace.js` depuis `/app`.                                |
+| Export PDF `completed` mais téléchargement « fichier introuvable »              | PDF purgé (30 jours) ou supprimé de Cloudinary, identifiants d'un autre compte | Régénérer l'export ; vérifier que web et worker ont les mêmes `CLOUDINARY_*` ([§ stockage des fichiers](#stockage-des-fichiers-cloudinary)). |
+| Démarrage : `Cloudinary : variables manquantes`                                 | `CLOUDINARY_*` absentes en production                                          | Les renseigner sur le web **et** le worker.                                                                                                  |
+| Exports PDF ne passent jamais en `completed`                                    | pas de worker (ou `QUEUE_DRIVER=database` sans `queue:work`)                   | `docker compose ps worker`, logs ; en mono-process utiliser `QUEUE_DRIVER=sync`.                                                             |
+| Lien d'onboarding en `http://`                                                  | `trustProxy` par défaut (`loopback`)                                           | §0.6.                                                                                                                                        |
+| SSE coupés toutes les ~60–100 s, reconnexions en boucle                         | proxy qui bufferise / pas de keep-alive                                        | `flush_interval -1` (Caddy), `pingInterval: '30s'` (§0.6).                                                                                   |
+| Analyse IA vide avec message d'erreur                                           | rate-limit plan Experiment / clé absente                                       | Vérifier `MISTRAL_API_KEY`, limites dans la console Mistral ; le job retente 2 fois.                                                         |
+| E-mail non reçu par un testeur (Resend)                                         | domaine non vérifié : envoi restreint à ton adresse                            | Vérifier le domaine ([MAIL.md](MAIL.md#domaine-vérifié-production-issue-19)).                                                                |
+| Démarrage : `Mail : RESEND_API_KEY manquante` / `MAIL_FROM_EMAIL …`             | `MAIL_PROVIDER=resend` incomplet, ou expéditeur encore en `@resend.dev`        | Renseigner `RESEND_API_KEY` et `MAIL_FROM_EMAIL=no-reply@<ton-domaine>` (domaine vérifié).                                                   |
+| Démarrage : `Mail : MAIL_PROVIDER=console refusé …`                             | `console` (ou `MAIL_PROVIDER` absent) en production (#177)                     | `MAIL_PROVIDER=resend` ; `MAIL_ALLOW_CONSOLE_IN_PRODUCTION=true` seulement pour un test de fumée.                                            |
+| `self-signed certificate` / `unable to verify the first certificate` (Postgres) | certificat du serveur non reconnu (#177)                                       | `DB_SSL_CA` avec la CA du fournisseur ; `DB_SSL_REJECT_UNAUTHORIZED=false` seulement en local.                                               |
+| Oracle : instance disparue                                                      | récupération « idle » Always Free                                              | Restaurer depuis sauvegarde sur une nouvelle instance ; passer en PAYG.                                                                      |
+| OOM / redémarrages                                                              | pas de plafond V8 sur 512 Mo                                                   | `NODE_OPTIONS=--max-old-space-size=384` (web), `256` (worker).                                                                               |
 
 ---
 
@@ -446,6 +449,7 @@ Modèle à copier : [`.env.production.example`](../.env.production.example) (le 
 | `SESSION_DRIVER`                                                          | oui                                                 | `cookie`                                                                                                                                                                                                                                                                         |
 | `DB_URL` **ou** `DB_HOST`+`DB_PORT`+`DB_USER`+`DB_PASSWORD`+`DB_DATABASE` | oui (l'un des deux)                                 | Postgres managé : URL `?sslmode=require` ; compose : `DB_HOST=postgres`                                                                                                                                                                                                          |
 | `DB_SSL`                                                                  | non (défaut `true`)                                 | `false` seulement pour un Postgres sans TLS                                                                                                                                                                                                                                      |
+| `DB_SSL_CA`, `DB_SSL_REJECT_UNAUTHORIZED`                                 | non (défaut : CA publiques, vérification active)    | CA privée au format PEM (`\n` acceptés sur une ligne) ; `DB_SSL_REJECT_UNAUTHORIZED=false` seulement pour un Postgres local auto-signé, jamais en production (#177)                                                                                                              |
 | `QUEUE_DRIVER`                                                            | oui                                                 | `sync` (mono-process) ou `database` (worker) ; pas de `redis` (aucun adapter)                                                                                                                                                                                                    |
 | `TRANSMIT_TRANSPORT`                                                      | non (défaut `postgres`)                             | `postgres` : diffusions du worker relayées au web par `LISTEN/NOTIFY` (§0.6) ; `none` seulement en mono-process                                                                                                                                                                  |
 | `LIMITER_STORE`                                                           | non (défaut `database`)                             | `database` : compteurs du rate limiting dans `rate_limits`, partagés et persistants (§0.6)                                                                                                                                                                                       |
@@ -464,8 +468,9 @@ Modèle à copier : [`.env.production.example`](../.env.production.example) (le 
 | `SENTRY_ENVIRONMENT`                                                      | non (défaut `NODE_ENV`)                             | `production`, `staging`… pour séparer les environnements dans Sentry                                                                                                                                                                                                             |
 | `SENTRY_RELEASE`                                                          | non                                                 | sha du commit déployé (`git rev-parse HEAD`)                                                                                                                                                                                                                                     |
 
-| `MAIL_PROVIDER` | non (défaut `console`) | `resend` avec un domaine vérifié (garde au démarrage, `config/mail.ts`) ; `console` écrit les e-mails dans les logs |
-| `MAIL_FROM_EMAIL` | **oui en production** (vérifié à l'envoi, même en `console` ; au démarrage avec `resend`) | adresse du domaine vérifié, jamais `@resend.dev` avec `resend` |
+| `MAIL_PROVIDER` | **`resend` en production** (défaut `console`) | `resend` avec un domaine vérifié (garde au démarrage, `config/mail.ts`) ; `console` refusé au démarrage en production (#177) |
+| `MAIL_ALLOW_CONSOLE_IN_PRODUCTION` | non (défaut `false`) | `true` : accepte `console` en production (test de fumée) ; sortie masquée (adresse, liens) hors développement |
+| `MAIL_FROM_EMAIL` | **oui en production** (vérifié au démarrage, #177) | adresse du domaine vérifié, jamais `@resend.dev` avec `resend` |
 | `MAIL_FROM_NAME` | non | nom d'expéditeur |
 | `RESEND_API_KEY` | si `MAIL_PROVIDER=resend` | clé Resend |
 | `ADMIN_CONTACT_EMAIL` | non | destinataire des demandes de contact / démo |
