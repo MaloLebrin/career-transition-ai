@@ -2,6 +2,7 @@ import Employee from '#models/employee'
 import Organization from '#models/organization'
 import User from '#models/user'
 import { AccountDisabledError } from '#exceptions/auth_errors'
+import { EmailChangeLinkNotSentError } from '#exceptions/email_verification_errors'
 import { PlatformOrganizationMissingError } from '#exceptions/platform_errors'
 import { AuthService } from '#services/auth_service'
 import type { EmailVerificationService } from '#services/email_verification_service'
@@ -202,6 +203,27 @@ test.group('AuthService', (group) => {
     )
     await user.refresh()
     assert.notEqual(user.name, 'Autre')
+  })
+
+  test('updateProfile : lien de changement d’adresse non envoyé, le nom est tout de même enregistré', async ({
+    assert,
+  }) => {
+    const user = await createAdvisor()
+    const oldEmail = user.email
+    const emailVerification = {
+      requestEmailChange: async () => {
+        throw new EmailChangeLinkNotSentError()
+      },
+    } as unknown as EmailVerificationService
+    const service = new AuthService(undefined, emailVerification)
+
+    await assert.rejects(
+      () => service.updateProfile(user, { name: 'Claire Dupont', email: 'nouvelle@example.com' }),
+      EmailChangeLinkNotSentError
+    )
+    await user.refresh()
+    assert.equal(user.name, 'Claire Dupont')
+    assert.equal(user.email, oldEmail)
   })
 })
 

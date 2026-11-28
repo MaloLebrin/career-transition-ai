@@ -1,5 +1,6 @@
 import type { UserSessionDto } from '#dtos/auth_dto'
 import { AccountDisabledError } from '#exceptions/auth_errors'
+import { EmailChangeLinkNotSentError } from '#exceptions/email_verification_errors'
 import InvalidCredentialsException from '#exceptions/invalid_credentials_exception'
 import OrganizationNameAlreadyUsedException from '#exceptions/organization_name_already_used_exception'
 import Employee from '#models/employee'
@@ -167,19 +168,28 @@ export class AuthService {
   }
 
   /**
-   * Updates the authenticated user's profile (name, email).
-   */
-  /**
    * Profil conseiller / admin : le nom change tout de suite ; une nouvelle
    * adresse reçoit un lien de confirmation et ne remplace l'actuelle qu'au
    * clic (#143). Adresse déjà prise → `EmailChangeConflictError`, rien n'est modifié.
+   * Lien non envoyé (`EmailChangeLinkNotSentError`) : l'adresse est refusée mais
+   * le nom, valide, est tout de même enregistré.
    */
   public async updateProfile(user: User, input: UpdateProfileInput): Promise<UpdateProfileResult> {
-    const pendingEmail = await this.emailVerification.requestEmailChange(user, input.email)
+    let pendingEmail: string | null
+    try {
+      pendingEmail = await this.emailVerification.requestEmailChange(user, input.email)
+    } catch (error) {
+      if (error instanceof EmailChangeLinkNotSentError) await this.saveName(user, input.name)
+      throw error
+    }
 
-    user.name = input.name
-    await user.save()
+    await this.saveName(user, input.name)
     return { pendingEmail }
+  }
+
+  private async saveName(user: User, name: string): Promise<void> {
+    user.name = name
+    await user.save()
   }
 
   public toSession(user: User): UserSessionDto {
