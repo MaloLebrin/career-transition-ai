@@ -17,6 +17,11 @@ sans limite, absente de l'export RGPD.
   suppression d'un document (`MediaService.delete`) inscrit aussi son fichier
   dans la transaction, et la purge RGPD lit les exports PDF sous verrou dans
   sa transaction.
+- **Export en vol.** La purge inscrit aussi la clé attendue de chaque export
+  PDF ; un fichier absent reste 24 h dans l'outbox
+  (`FILE_DELETION_ABSENT_GRACE_HOURS`), le temps qu'un job de génération en
+  cours le téléverse et qu'il soit supprimé au passage suivant.
+- **Seeder.** `PendingFileDeletionSeeder` (deux fichiers fictifs, rejouable).
 - **Purge nocturne.** `purgeExpiredPdfExports` passe par l'outbox : chaque
   fichier est traité à part, la clé est retirée même si Cloudinary échoue, et le
   job a 3 tentatives au lieu d'une.

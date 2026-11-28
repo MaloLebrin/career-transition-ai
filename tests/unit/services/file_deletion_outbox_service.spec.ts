@@ -3,6 +3,7 @@ import ProcessPendingFileDeletionsJob from '#jobs/process_pending_file_deletions
 import PendingFileDeletion from '#models/pending_file_deletion'
 import { setErrorReporter } from '#services/error_tracking_service'
 import {
+  FILE_DELETION_ABSENT_GRACE_HOURS,
   FILE_DELETION_REPORTED_ATTEMPTS,
   FileDeletionOutboxService,
 } from '#services/file_deletion_outbox_service'
@@ -87,15 +88,37 @@ test.group('FileDeletionOutboxService', (group) => {
 
   test('destroy supprime les fichiers et les retire de l’outbox', async ({ assert }) => {
     const assets = await stored(cloud, 'a', 'b')
-    await outbox.enqueue([...assets, asset('absent')])
+    await outbox.enqueue(assets)
 
-    const result = await outbox.destroy([...assets, asset('absent')])
+    const result = await outbox.destroy(assets)
 
-    // Déjà absent : rien à détruire, mais retiré de l'outbox.
     assert.deepEqual(result, { destroyed: 2, failed: 0 })
     assert.isFalse(cloud.has(assets[0].publicId))
     assert.equal(await outbox.pendingCount(), 0)
     assert.lengthOf(reported, 0)
+  })
+
+  test('fichier absent : gardé pendant le délai de grâce (upload tardif), retiré ensuite', async ({
+    assert,
+  }) => {
+    const late = asset('late')
+    const old = asset('old')
+    await outbox.enqueue([late])
+    await PendingFileDeletionFactory.merge({
+      ...old,
+      createdAt: DateTime.now().minus({ hours: FILE_DELETION_ABSENT_GRACE_HOURS + 1 }),
+    }).create()
+
+    const result = await outbox.destroy([late, old])
+
+    assert.deepEqual(result, { destroyed: 0, failed: 0 })
+    assert.deepEqual(await pendingIds(), [late.publicId])
+
+    // Un job d'export en vol téléverse le PDF après la purge : le passage suivant le supprime.
+    await cloud.uploadBuffer(new Uint8Array([1]), late)
+    assert.deepEqual(await outbox.drain(), { destroyed: 1, failed: 0 })
+    assert.isFalse(cloud.has(late.publicId))
+    assert.equal(await outbox.pendingCount(), 0)
   })
 
   test('un échec est signalé, inscrit, et n’arrête pas les suivants', async ({ assert }) => {
@@ -219,8 +242,11 @@ test.group('FileDeletionOutboxService', (group) => {
 
     assert.deepEqual(result, { destroyed: 1, failed: 0 })
     assert.isFalse(cloud.has(a.publicId))
-    // La ligne reste : le job la retirera (fichier déjà absent).
+    // La ligne reste : le job la retirera (fichier déjà absent, passé le délai de grâce).
     assert.equal(await outbox.pendingCount(), 1)
+    await PendingFileDeletion.query()
+      .where('publicId', a.publicId)
+      .update({ created_at: DateTime.now().minus({ days: 2 }).toSQL() })
     await outbox.drain()
     assert.equal(await outbox.pendingCount(), 0)
   })

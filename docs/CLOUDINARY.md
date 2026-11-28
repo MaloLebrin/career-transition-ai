@@ -65,9 +65,11 @@ Toute suppression de fichier candidat (PDF, document) passe par l'outbox
   fichiers suivants ;
 - `ProcessPendingFileDeletionsJob` (queue `default`, chaque heure à la 20e
   minute, `start/scheduler.ts`) retente l'outbox par lots de 200, les moins
-  récemment essayés d'abord. Un fichier n'est jamais retiré de l'outbox sans
-  avoir été supprimé : `SELECT count(*) FROM pending_file_deletions` doit
-  revenir à 0 ; une ligne dont `attempts` grimpe est à examiner (clé, droits).
+  récemment essayés d'abord. Un fichier présent n'est jamais retiré de
+  l'outbox sans avoir été supprimé (un fichier absent l'est après le délai de
+  grâce, ci-dessous) : `SELECT count(*) FROM pending_file_deletions WHERE
+attempts > 0` doit revenir à 0 ; une ligne dont `attempts` grimpe est à
+  examiner (clé, droits).
 
 Cas couverts :
 
@@ -77,6 +79,10 @@ Cas couverts :
   documents. Les lignes `pdf_exports` partent en cascade avec la fiche et les
   lignes `media` dans la transaction (pas de clé étrangère vers l'entité) :
   l'outbox est la seule trace des fichiers à retirer si le stockage échoue.
+  La purge inscrit aussi la clé attendue de chaque export (`pdfExportKey`),
+  même sans fichier : un job de génération en vol qui téléverserait le PDF
+  après la purge est rattrapé. Un fichier absent reste donc dans l'outbox
+  `FILE_DELETION_ABSENT_GRACE_HOURS` (24 h) avant d'en être retiré.
 - Document : à sa suppression par le candidat (ses propres dépôts) ou par un
   conseiller du cabinet (un échec l'inscrit dans l'outbox).
 - Logo : l'ancien fichier au remplacement, le fichier à la suppression

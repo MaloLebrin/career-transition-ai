@@ -7,7 +7,7 @@ import { buildDossierArchive } from '#services/dossier_export_service'
 import { employeeMediaOwner } from '#services/candidate_documents_service'
 import { MediaService } from '#services/media_service'
 import { FileDeletionOutboxService } from '#services/file_deletion_outbox_service'
-import { pdfExportAsset } from '#services/pdf_storage_service'
+import { pdfExportAsset, pdfExportKey } from '#services/pdf_storage_service'
 import { MEDIA_ENTITY_TYPES } from '#shared/constants/media'
 import { NOTE_VISIBILITY } from '#shared/constants/note'
 import type { CloudinaryAsset } from '#shared/types/storage/cloudinary'
@@ -323,6 +323,22 @@ function notificationsAbout(employeeId: number) {
 }
 
 /**
+ * Fichiers des exports PDF à supprimer : la clé enregistrée et la clé attendue
+ * (`pdfExportKey`) — celle-ci couvre un export en cours dont le job
+ * téléverserait le PDF après la purge (#175, retenté par l'outbox pendant
+ * `FILE_DELETION_ABSENT_GRACE_HOURS`). Une clé hors exports est ignorée.
+ */
+function pdfExportFiles(pdfExports: PdfExport[]): CloudinaryAsset[] {
+  const keys = pdfExports.flatMap((pdf) => [
+    pdf.filePath,
+    pdf.organizationId ? pdfExportKey(pdf.organizationId, pdf.id) : null,
+  ])
+  return [...new Set(keys)]
+    .map((key) => (key ? pdfExportAsset(key) : null))
+    .filter((asset): asset is CloudinaryAsset => asset !== null)
+}
+
+/**
  * Effacement définitif d'un candidat.
  *
  * - La fiche `employees` est supprimée ; les clés étrangères `ON DELETE
@@ -364,9 +380,7 @@ export async function purgeCandidate(employeeId: number): Promise<CandidatePurge
     const pdfExports = await PdfExport.query({ client: trx })
       .where('employeeId', employeeId)
       .forUpdate()
-    const pdfFiles = pdfExports
-      .map((pdf) => (pdf.filePath ? pdfExportAsset(pdf.filePath) : null))
-      .filter((asset): asset is CloudinaryAsset => asset !== null)
+    const pdfFiles = pdfExportFiles(pdfExports)
 
     await notificationsAbout(employeeId).useTransaction(trx).delete()
     const documentFiles = await media.deleteAllForEntity(

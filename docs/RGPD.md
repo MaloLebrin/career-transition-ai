@@ -219,9 +219,13 @@ Suppression **définitive**, en une transaction :
   échoue, le fichier y reste, l'erreur est signalée, et
   `ProcessPendingFileDeletionsJob` (chaque heure) le retente jusqu'à sa
   suppression — la synthèse nominative ne reste plus orpheline une fois la
-  ligne `pdf_exports` partie en cascade. Avant de confirmer l'effacement à la
-  personne, vérifier `SELECT count(*) FROM pending_file_deletions` (0 attendu,
-  sinon attendre le passage du job ou examiner l'erreur dans Sentry).
+  ligne `pdf_exports` partie en cascade. La clé attendue d'un export encore en
+  cours est inscrite aussi, et gardée 24 h si le fichier est absent : un PDF
+  téléversé par un job en vol après la purge est supprimé au passage suivant. Avant de confirmer l'effacement à la
+  personne, vérifier `SELECT count(*) FROM pending_file_deletions WHERE attempts > 0`
+  (0 attendu, sinon attendre le passage du job ou examiner l'erreur dans
+  Sentry ; les lignes à `attempts = 0` sont des clés attendues absentes, retirées
+  sous 24 h).
 
 **Conservés, anonymisés** : les paiements du forfait (`candidate_payments`, #94)
 sont des pièces comptables gardées 10 ans (art. L123-22 Code de commerce). Leurs

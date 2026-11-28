@@ -6,6 +6,7 @@ import type { FileDeletionResult } from '#shared/types/storage/file_deletion'
 import { inject } from '@adonisjs/core'
 import logger from '@adonisjs/core/services/logger'
 import db from '@adonisjs/lucid/services/db'
+import { DateTime } from 'luxon'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 
 /** Fichiers retentés par exécution de `ProcessPendingFileDeletionsJob`. */
@@ -18,6 +19,15 @@ export const FILE_DELETION_BATCH_SIZE = 200
  * permanente) ; `attempts` reste visible en base.
  */
 export const FILE_DELETION_REPORTED_ATTEMPTS: readonly number[] = [1, 24]
+
+/**
+ * Délai pendant lequel un fichier **absent** du stockage reste dans l'outbox.
+ * La purge RGPD inscrit aussi la clé attendue d'un export PDF en cours : si le
+ * job de génération le téléverse après la purge (job en vol), le passage
+ * horaire suivant le supprime. Passé ce délai, la ligne d'un fichier absent
+ * est retirée.
+ */
+export const FILE_DELETION_ABSENT_GRACE_HOURS = 24
 
 function assetOf(row: PendingFileDeletion): CloudinaryAsset {
   return { publicId: row.publicId, resourceType: row.resourceType, deliveryType: row.deliveryType }
@@ -48,9 +58,10 @@ export class FileDeletionOutboxService {
   }
 
   /**
-   * Supprime chaque fichier, l'un après l'autre. Succès (ou fichier déjà
-   * absent) : retiré de l'outbox. Échec : inscrit ou mis à jour, signalé,
-   * puis on passe au suivant.
+   * Supprime chaque fichier, l'un après l'autre. Succès : retiré de l'outbox ;
+   * fichier absent : retiré une fois sa ligne plus vieille que
+   * {@link FILE_DELETION_ABSENT_GRACE_HOURS}. Échec : inscrit ou mis à jour,
+   * signalé, puis on passe au suivant.
    */
   async destroy(assets: CloudinaryAsset[]): Promise<FileDeletionResult> {
     const result: FileDeletionResult = { destroyed: 0, failed: 0 }
@@ -65,7 +76,7 @@ export class FileDeletionOutboxService {
         continue
       }
       if (existed) result.destroyed++
-      await this.forget(asset)
+      await this.forget(asset, existed)
     }
     return result
   }
@@ -85,10 +96,17 @@ export class FileDeletionOutboxService {
     return Number(row.$extras.total)
   }
 
-  /** Fichier supprimé : retiré de l'outbox (un échec ici sera rattrapé par le job). */
-  private async forget(asset: CloudinaryAsset): Promise<void> {
+  /**
+   * Retire le fichier de l'outbox (un échec ici sera rattrapé par le job). Un
+   * fichier absent n'est retiré qu'après le délai de grâce.
+   */
+  private async forget(asset: CloudinaryAsset, existed: boolean): Promise<void> {
+    const cutoff = DateTime.now().minus({ hours: FILE_DELETION_ABSENT_GRACE_HOURS })
     try {
-      await PendingFileDeletion.query().where('publicId', asset.publicId).delete()
+      await PendingFileDeletion.query()
+        .where('publicId', asset.publicId)
+        .if(!existed, (query) => query.where('createdAt', '<', cutoff.toSQL()!))
+        .delete()
     } catch (error) {
       // Fichier déjà détruit : au pire, le job le retentera (déjà absent → retiré).
       logger.warn('File deletion outbox: row cleanup failed')

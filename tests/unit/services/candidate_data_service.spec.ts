@@ -250,22 +250,24 @@ test.group('candidate_data_service | purge', (group) => {
     assert.lengthOf(await PendingFileDeletion.all(), 0)
   })
 
-  test('#175 : un PDF sans fichier ou à clé hors exports n’est ni supprimé ni inscrit', async ({
+  test('#175 : une clé hors exports n’est jamais supprimée ; un export en cours garde sa clé attendue', async ({
     assert,
   }) => {
     const { employee, advisor } = await seedCandidate()
-    await PdfExportFactory.merge({
+    const legacy = await PdfExportFactory.merge({
       userId: advisor.id,
       organizationId: employee.organizationId,
       employeeId: employee.id,
       filePath: 'exports/ancien.pdf',
     }).create()
-    await PdfExportFactory.merge({
+    const inFlight = await PdfExportFactory.merge({
       userId: advisor.id,
       organizationId: employee.organizationId,
       employeeId: employee.id,
       filePath: null,
     }).create()
+    const legacyKey = pdfExportKey(employee.organizationId, legacy.id)
+    const inFlightKey = pdfExportKey(employee.organizationId, inFlight.id)
 
     const summary = await purgeCandidate(employee.id)
 
@@ -275,7 +277,17 @@ test.group('candidate_data_service | purge', (group) => {
       cloud.destroyed.map((a) => a.publicId),
       'exports/ancien.pdf'
     )
-    assert.lengthOf(await PendingFileDeletion.all(), 0)
+    // Clés attendues (fichier absent pour l'instant) gardées pendant le délai de grâce.
+    const pending = await PendingFileDeletion.query().orderBy('publicId')
+    assert.sameMembers(
+      pending.map((row) => row.publicId),
+      [legacyKey, inFlightKey]
+    )
+
+    // Le job d'export en vol téléverse son PDF après la purge : le passage suivant le supprime.
+    await storePdf(inFlightKey, new TextEncoder().encode('%PDF-1.4 tardif'))
+    await ProcessPendingFileDeletionsJob.dispatch({}).run()
+    assert.isFalse(cloud.has(inFlightKey))
   })
 
   test('#175 : notes supprimées par le conseiller absentes de la base, les autres purgées avec la fiche', async ({
