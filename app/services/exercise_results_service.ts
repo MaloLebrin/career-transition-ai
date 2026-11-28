@@ -1,5 +1,7 @@
 import type { EmployeeDto } from '#dtos/employee_dto'
-import AnalyzeExerciseQualitativeJob from '#jobs/analyze_exercise_qualitative_job'
+import AnalyzeExerciseQualitativeJob, {
+  requestQualitativeAnalysis,
+} from '#jobs/analyze_exercise_qualitative_job'
 import { EmployeeNotFoundError } from '#exceptions/employee_errors'
 import {
   ExerciseResultNotFoundError,
@@ -21,6 +23,7 @@ import {
 import { NOTIFICATION_TYPES } from '#shared/constants/notifications'
 import { getExerciseProgress } from '#shared/helpers/exercise_progress'
 import type { CandidateExerciseState, ExerciseInitialDraft } from '#shared/types/exercise/access'
+import { QUEUE_NAMES } from '#utils/queues/queue_names'
 import { inject } from '@adonisjs/core'
 import env from '#start/env'
 import app from '@adonisjs/core/services/app'
@@ -74,10 +77,7 @@ export class ExerciseResultsService {
    * le refaire. Les étapes du plan ne sont pas modifiées.
    */
   public async resetForEmployee(user: User, employeeId: number, type: string): Promise<void> {
-    const employee = await Employee.query()
-      .where('id', employeeId)
-      .where(teamEmployeeScope(user))
-      .first()
+    const employee = await this.findTeamEmployee(user, employeeId)
     if (!employee) throw new EmployeeNotFoundError()
     const normalized = type.toLowerCase()
     if (!(exerciceResultTypesValues as readonly string[]).includes(normalized)) {
@@ -90,35 +90,56 @@ export class ExerciseResultsService {
     if (!deleted[0]) throw new ExerciseResultNotFoundError()
   }
 
+  /** Candidat du périmètre de l'utilisateur (`teamEmployeeScope`), ou `null`. */
+  public async findTeamEmployee(user: User, employeeId: number): Promise<Employee | null> {
+    return Employee.query().where('id', employeeId).where(teamEmployeeScope(user)).first()
+  }
+
   /**
-   * Relance manuelle d'une analyse IA en échec définitif (#171), depuis la
-   * fiche candidat du conseiller. Le droit B2C est revérifié (exercice
-   * verrouillé → refus) ; le job revérifie encore à l'exécution.
+   * Dernier résultat (brouillon ou terminé) d'un type pour un candidat, ou
+   * `null` (type inconnu compris). C'est la ligne affichée sur la page de
+   * résultat du conseiller et celle que la relance d'analyse vise (#171).
    */
-  public async retryFailedAnalysis(user: User, employeeId: number, type: string): Promise<void> {
-    const employee = await Employee.query()
-      .where('id', employeeId)
-      .where(teamEmployeeScope(user))
-      .first()
-    if (!employee) throw new EmployeeNotFoundError()
-    const normalized = type.toLowerCase() as ExerciseResult['type']
-    if (!(exerciceResultTypesValues as readonly string[]).includes(normalized)) {
-      throw new ExerciseResultNotFoundError()
-    }
-    const result = await ExerciseResult.query()
-      .where('employeeId', employee.id)
+  public async findLatestResult(employeeId: number, type: string): Promise<ExerciseResult | null> {
+    const normalized = type.toLowerCase()
+    if (!(exerciceResultTypesValues as readonly string[]).includes(normalized)) return null
+    return ExerciseResult.query()
+      .where('employeeId', employeeId)
       .where('type', normalized)
-      .where('status', exerciceResultStatusValues.COMPLETED)
       .orderBy('date', 'desc')
       .orderBy('updatedAt', 'desc')
       .first()
+  }
+
+  /**
+   * Statut d'analyse montré au conseiller (#171) : seulement pour un résultat
+   * terminé, le seul que l'on peut analyser ou relancer.
+   */
+  public analysisStatusForDisplay(
+    result: ExerciseResult
+  ): ExerciseResult['qualitativeAnalysisStatus'] {
+    return result.status === exerciceResultStatusValues.COMPLETED
+      ? result.qualitativeAnalysisStatus
+      : null
+  }
+
+  /**
+   * Relance manuelle d'une analyse IA en échec définitif (#171), depuis la
+   * page de résultat du conseiller : vise la même ligne que la page
+   * (`findLatestResult`). Le droit B2C est revérifié (exercice verrouillé →
+   * refus) ; le job revérifie encore à l'exécution.
+   */
+  public async retryFailedAnalysis(user: User, employeeId: number, type: string): Promise<void> {
+    const employee = await this.findTeamEmployee(user, employeeId)
+    if (!employee) throw new EmployeeNotFoundError()
+    const result = await this.findLatestResult(employee.id, type)
     if (!result) throw new ExerciseResultNotFoundError()
-    if (result.qualitativeAnalysisStatus !== QUALITATIVE_ANALYSIS_STATUSES.FAILED) {
+    if (this.analysisStatusForDisplay(result) !== QUALITATIVE_ANALYSIS_STATUSES.FAILED) {
       throw new QualitativeAnalysisNotRetryableError()
     }
     const allowed = await this.access.shouldRunAiAnalysis(
       employee,
-      normalized,
+      result.type,
       Boolean(result.qualitativeAnalysis)
     )
     if (!allowed) throw new QualitativeAnalysisNotRetryableError()
@@ -127,17 +148,13 @@ export class ExerciseResultsService {
   }
 
   /**
-   * Passe l'analyse en `pending` puis enfile le job (#171). Avec le driver
-   * `sync` hors test, le job tourne en arrière-plan (cf.
-   * `awaitsQualitativeAnalysisInline`).
+   * Ouvre une demande d'analyse (`pending`, nouvel identifiant de demande) puis
+   * enfile le job (#171). Avec le driver `sync` hors test, le job tourne en
+   * arrière-plan (cf. `awaitsQualitativeAnalysisInline`).
    */
   private async queueQualitativeAnalysis(result: ExerciseResult): Promise<void> {
-    result.qualitativeAnalysisStatus = QUALITATIVE_ANALYSIS_STATUSES.PENDING
-    await result.save()
-
-    const analysis = AnalyzeExerciseQualitativeJob.dispatch({
-      exerciseResultId: result.id,
-    }).toQueue('ai')
+    const payload = await requestQualitativeAnalysis(result.id)
+    const analysis = AnalyzeExerciseQualitativeJob.dispatch(payload).toQueue(QUEUE_NAMES.ai)
     if (awaitsQualitativeAnalysisInline()) {
       await analysis
     } else {

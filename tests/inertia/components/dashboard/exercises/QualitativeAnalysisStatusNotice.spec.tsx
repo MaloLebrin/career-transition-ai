@@ -24,7 +24,7 @@ describe('QualitativeAnalysisStatusNotice (#171)', () => {
     expect(routerSpies.post).toHaveBeenCalledWith(
       '/dashboard/conseiller/employees/5/exercises/results/values/analysis/retry',
       {},
-      expect.objectContaining({ preserveScroll: true })
+      expect.objectContaining({ preserveScroll: true, only: ['result'] })
     )
   })
 

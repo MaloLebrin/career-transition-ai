@@ -2,8 +2,10 @@ import { test } from '@japa/runner'
 import AnalyzeExerciseQualitativeJob, {
   ANALYSIS_MAX_RETRIES,
   analysisRetryBackoff,
+  requestQualitativeAnalysis,
 } from '#jobs/analyze_exercise_qualitative_job'
 import { setErrorReporter, type ErrorContext } from '#services/error_tracking_service'
+import Employee from '#models/employee'
 import ExerciseResult from '#models/exercise_result'
 import Notification from '#models/notification'
 import { NotificationService } from '#services/notification_service'
@@ -289,6 +291,122 @@ test.group('AnalyzeExerciseQualitativeJob', () => {
     await result.save()
 
     await run(result.id)
+
+    await result.refresh()
+    assert.isNull(result.qualitativeAnalysisStatus)
+  })
+
+  test('ré-analyse en échec : `failed`, l’analyse précédente reste affichée (#171)', async ({
+    assert,
+  }) => {
+    const { employee } = await createCandidate()
+    const result = await createResult(employee.id, exerciceResultStatusValues.COMPLETED)
+    result.merge({
+      qualitativeAnalysis: 'Analyse précédente',
+      qualitativeAnalysisStatus: QUALITATIVE_ANALYSIS_STATUSES.DONE,
+    })
+    await result.save()
+
+    const payload = await requestQualitativeAnalysis(result.id)
+    await withFailingProvider(async () => {
+      await AnalyzeExerciseQualitativeJob.dispatch(payload).toQueue('ai')
+    })
+
+    await result.refresh()
+    assert.equal(result.qualitativeAnalysis, 'Analyse précédente')
+    assert.equal(result.qualitativeAnalysisStatus, QUALITATIVE_ANALYSIS_STATUSES.FAILED)
+  })
+
+  test('job dépassé par une demande plus récente : il ne touche à rien (#171)', async ({
+    assert,
+  }) => {
+    const { employee } = await createCandidate()
+    const result = await createResult(employee.id, exerciceResultStatusValues.COMPLETED)
+    const stale = await requestQualitativeAnalysis(result.id)
+    const fresh = await requestQualitativeAnalysis(result.id)
+
+    const prompts: string[] = []
+    const original = NullAiTextProvider.prototype.completeText
+    NullAiTextProvider.prototype.completeText = async function (prompt: string) {
+      prompts.push(prompt)
+      return original.call(this, prompt)
+    }
+    try {
+      await AnalyzeExerciseQualitativeJob.dispatch(stale).toQueue('ai')
+    } finally {
+      NullAiTextProvider.prototype.completeText = original
+    }
+
+    assert.lengthOf(prompts, 0)
+    await result.refresh()
+    assert.isNull(result.qualitativeAnalysis)
+    assert.equal(result.qualitativeAnalysisStatus, QUALITATIVE_ANALYSIS_STATUSES.PENDING)
+    assert.equal(result.qualitativeAnalysisRequestId, fresh.requestId)
+  })
+
+  test('essais épuisés d’un job dépassé : le `pending` de la demande récente est conservé (#171)', async ({
+    assert,
+  }) => {
+    const { employee } = await createCandidate()
+    const result = await createResult(employee.id, exerciceResultStatusValues.COMPLETED)
+    const stale = await requestQualitativeAnalysis(result.id)
+
+    // Une nouvelle demande arrive pendant les essais du premier job.
+    let fresh: Awaited<ReturnType<typeof requestQualitativeAnalysis>> | null = null
+    const original = NullAiTextProvider.prototype.completeText
+    NullAiTextProvider.prototype.completeText = async function () {
+      fresh ??= await requestQualitativeAnalysis(result.id)
+      throw new Error('Mistral 503')
+    }
+    try {
+      await captureReports(() => AnalyzeExerciseQualitativeJob.dispatch(stale).toQueue('ai'))
+    } finally {
+      NullAiTextProvider.prototype.completeText = original
+    }
+
+    await result.refresh()
+    assert.equal(result.qualitativeAnalysisStatus, QUALITATIVE_ANALYSIS_STATUSES.PENDING)
+    assert.equal(result.qualitativeAnalysisRequestId, fresh!.requestId)
+  })
+
+  test('analyse obtenue après une demande plus récente : écartée (#171)', async ({ assert }) => {
+    const { employee } = await createCandidate()
+    const result = await createResult(employee.id, exerciceResultStatusValues.COMPLETED)
+    const stale = await requestQualitativeAnalysis(result.id)
+
+    const original = NullAiTextProvider.prototype.completeText
+    NullAiTextProvider.prototype.completeText = async function (prompt: string) {
+      await requestQualitativeAnalysis(result.id)
+      return original.call(this, prompt)
+    }
+    try {
+      await AnalyzeExerciseQualitativeJob.dispatch(stale).toQueue('ai')
+    } finally {
+      NullAiTextProvider.prototype.completeText = original
+    }
+
+    await result.refresh()
+    assert.isNull(result.qualitativeAnalysis)
+    assert.equal(result.qualitativeAnalysisStatus, QUALITATIVE_ANALYSIS_STATUSES.PENDING)
+  })
+
+  test('candidat introuvable à l’exécution : le `pending` est levé', async ({ assert }) => {
+    const { employee } = await createCandidate()
+    const result = await createResult(employee.id, exerciceResultStatusValues.COMPLETED)
+    result.qualitativeAnalysisStatus = QUALITATIVE_ANALYSIS_STATUSES.PENDING
+    await result.save()
+
+    const original = Employee.query
+    Employee.query = (() => ({
+      where: () => ({
+        preload: () => ({ preload: () => ({ preload: () => ({ first: async () => null }) }) }),
+      }),
+    })) as any
+    try {
+      await run(result.id)
+    } finally {
+      Employee.query = original
+    }
 
     await result.refresh()
     assert.isNull(result.qualitativeAnalysisStatus)

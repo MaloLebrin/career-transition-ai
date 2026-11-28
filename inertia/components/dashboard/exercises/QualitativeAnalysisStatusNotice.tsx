@@ -59,6 +59,7 @@ export function QualitativeAnalysisStatusNotice({
             {},
             {
               preserveScroll: true,
+              only: ['result'],
               onStart: () => setProcessing(true),
               onFinish: () => setProcessing(false),
             }

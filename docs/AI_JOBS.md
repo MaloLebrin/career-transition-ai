@@ -21,14 +21,16 @@ Le job charge l’`ExerciseResult`, vérifie que le statut est **terminé** (`co
 | `done`    | Texte enregistré dans `qualitative_analysis`                                                                |
 | `failed`  | Tous les essais ont échoué : relance manuelle possible par le conseiller                                    |
 
+Chaque mise en file passe par `requestQualitativeAnalysis(exerciseResultId)` (exporté par le job) : statut `pending` et nouvel identifiant `qualitative_analysis_request_id`, repris dans le payload (`requestId`). Un job **dépassé** par une demande plus récente (nouvelle soumission, déverrouillage B2C, relance) ne fait rien : il s’arrête au démarrage, écarte une analyse obtenue entre-temps, et son `failed()` ne touche pas au statut de la nouvelle demande.
+
 Si le job ignore le résultat à l’exécution (brouillon, droit B2C retiré), un `pending` est levé (`done` s’il existe déjà un texte, sinon `null`).
 
 ### Échec du fournisseur IA : retries, puis `failed` (#171)
 
 - Une erreur de `provider.completeText` (clé invalide, 5xx, réseau, réponse vide…) est **relancée** : le job échoue et la queue le **réessaie** (`ANALYSIS_MAX_RETRIES` = 2, soit 3 essais au total) avec un délai **exponentiel** (`analysisRetryBackoff` : ~30 s puis ~1 min avec gigue, plafond 5 min ; 1 ms en test).
-- Après le dernier essai, le hook `failed()` du job pose `qualitative_analysis_status = 'failed'` (seulement si aucun texte n’a été enregistré) et envoie l’erreur d’origine à `reportError` (tags `queue`/`job`, `extra.exerciseResultId` — ni nom, ni payload). `watchQueueFailures` voit aussi l’échec définitif ; c’est le même objet d’erreur, que Sentry ne capture qu’une fois.
+- Après le dernier essai, le hook `failed()` du job pose `qualitative_analysis_status = 'failed'` (seulement si la demande traitée est toujours `pending` ; une analyse précédente éventuelle reste affichée) et envoie l’erreur d’origine à `reportError` (tags `queue`/`job`, `extra.exerciseResultId` — ni nom, ni payload). `watchQueueFailures` voit aussi l’échec définitif ; c’est le même objet d’erreur, que Sentry ne capture qu’une fois.
 - **Aucun texte d’erreur** n’est écrit dans `qualitative_analysis` : il compterait comme « analyse existante » pour la politique B2C (un exercice gratuit en échec reste donc analysable).
-- **Relance manuelle** : sur la page de résultat conseiller (`/dashboard/conseiller/employees/:id/exercises/results/:type`), le bandeau `QualitativeAnalysisStatusNotice` affiche « en cours » (`pending`) ou l’échec avec un bouton **Relancer l’analyse** → `POST …/results/:type/analysis/retry` (`ExerciseResultsService.retryFailedAnalysis`). Seule une analyse `failed` d’un résultat terminé est relançable, et le droit B2C est revérifié (`QualitativeAnalysisNotRetryableError`, 409) ; candidat hors périmètre → 404.
+- **Relance manuelle** : sur la page de résultat conseiller (`/dashboard/conseiller/employees/:id/exercises/results/:type`), le bandeau `QualitativeAnalysisStatusNotice` affiche « en cours » (`pending`) ou l’échec avec un bouton **Relancer l’analyse** → `POST …/results/:type/analysis/retry` (`ExerciseResultsService.retryFailedAnalysis`). La relance vise la même ligne que la page (dernier résultat du type, `findLatestResult`) ; seule une analyse `failed` d’un résultat terminé est relançable, et le droit B2C est revérifié (`QualitativeAnalysisNotRetryableError`, 409) ; candidat hors périmètre → 404.
 
 ---
 

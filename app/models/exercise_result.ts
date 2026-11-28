@@ -47,6 +47,10 @@ export default class ExerciseResult extends BaseModel {
   @column()
   declare qualitativeAnalysisStatus: QualitativeAnalysisStatus | null
 
+  /** Dernière demande d'analyse (#171) : un job plus ancien ne modifie plus le statut. */
+  @column()
+  declare qualitativeAnalysisRequestId: string | null
+
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
 

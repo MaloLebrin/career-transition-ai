@@ -819,17 +819,8 @@ test.group('ExerciseResultsService.retryFailedAnalysis (#171)', (group) => {
     }
   })
 
-  test('aucun résultat terminé ou type inconnu → ExerciseResultNotFoundError', async ({
-    assert,
-  }) => {
+  test('aucun résultat ou type inconnu → ExerciseResultNotFoundError', async ({ assert }) => {
     const { advisor, employee } = await advisorWithCandidate()
-    await ExerciseResultFactory.apply('analysisFailed')
-      .merge({
-        employeeId: employee.id,
-        type: EXERCICE_RESULTS_TYPES.VALUES,
-        status: exerciceResultStatusValues.DRAFT,
-      })
-      .create()
     const service = await app.container.make(ExerciseResultsService)
 
     await assert.rejects(
@@ -840,6 +831,66 @@ test.group('ExerciseResultsService.retryFailedAnalysis (#171)', (group) => {
       () => service.retryFailedAnalysis(advisor, employee.id, 'xyz'),
       ExerciseResultNotFoundError
     )
+  })
+
+  test('dernière ligne en brouillon (même marquée `failed`) → refus, statut masqué', async ({
+    assert,
+  }) => {
+    const { advisor, employee } = await advisorWithCandidate()
+    const draft = await ExerciseResultFactory.apply('analysisFailed')
+      .merge({
+        employeeId: employee.id,
+        type: EXERCICE_RESULTS_TYPES.VALUES,
+        status: exerciceResultStatusValues.DRAFT,
+      })
+      .create()
+    const service = await app.container.make(ExerciseResultsService)
+
+    assert.isNull(service.analysisStatusForDisplay(draft))
+    await assert.rejects(
+      () => service.retryFailedAnalysis(advisor, employee.id, 'values'),
+      QualitativeAnalysisNotRetryableError
+    )
+  })
+
+  test('ré-analyse en échec avec une analyse précédente : relançable (B2B)', async ({ assert }) => {
+    const { advisor, employee } = await advisorWithCandidate()
+    const result = await ExerciseResultFactory.merge({
+      employeeId: employee.id,
+      type: EXERCICE_RESULTS_TYPES.VALUES,
+      qualitativeAnalysis: 'Analyse précédente',
+      qualitativeAnalysisStatus: QUALITATIVE_ANALYSIS_STATUSES.FAILED,
+    }).create()
+    const service = await app.container.make(ExerciseResultsService)
+
+    await service.retryFailedAnalysis(advisor, employee.id, 'values')
+
+    await result.refresh()
+    assert.equal(result.qualitativeAnalysisStatus, QUALITATIVE_ANALYSIS_STATUSES.DONE)
+    assert.equal(result.qualitativeAnalysis, await new NullAiTextProvider().completeText(''))
+    assert.isNotNull(result.qualitativeAnalysisRequestId)
+  })
+
+  test('findLatestResult : dernière ligne du type, `null` pour un type inconnu', async ({
+    assert,
+  }) => {
+    const { employee } = await advisorWithCandidate()
+    await ExerciseResultFactory.merge({
+      employeeId: employee.id,
+      type: EXERCICE_RESULTS_TYPES.VALUES,
+      date: DateTime.fromISO('2024-01-01'),
+    }).create()
+    const latest = await ExerciseResultFactory.merge({
+      employeeId: employee.id,
+      type: EXERCICE_RESULTS_TYPES.VALUES,
+      date: DateTime.fromISO('2024-06-01'),
+      status: exerciceResultStatusValues.DRAFT,
+    }).create()
+    const service = await app.container.make(ExerciseResultsService)
+
+    const found = await service.findLatestResult(employee.id, 'VALUES')
+    assert.equal(found?.id, latest.id)
+    assert.isNull(await service.findLatestResult(employee.id, 'xyz'))
   })
 
   test('candidat hors périmètre → EmployeeNotFoundError, statut inchangé', async ({ assert }) => {

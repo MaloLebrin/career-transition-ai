@@ -20,6 +20,7 @@ export const ExerciseResultFactory = factory
       quantitativeScore: null,
       qualitativeAnalysis: null,
       qualitativeAnalysisStatus: null,
+      qualitativeAnalysisRequestId: null,
     }
   })
   /** Analyse IA en échec définitif (#171) : relançable par le conseiller. */

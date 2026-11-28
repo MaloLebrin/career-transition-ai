@@ -14,6 +14,7 @@ import { NOTIFICATION_TYPES } from '#shared/constants/notifications'
 import { buildEmployeeAiProfile, pseudonymizeForAi } from '#shared/helpers/ai/exercise_profile'
 import { buildQualitativePromptForExerciseType } from '#shared/helpers/ai/prompts/exercises/index'
 import { QUEUE_NAMES } from '#utils/queues/queue_names'
+import { randomUUID } from 'node:crypto'
 import app from '@adonisjs/core/services/app'
 import logger from '@adonisjs/core/services/logger'
 import { exponentialBackoff, fixedBackoff, Job } from '@adonisjs/queue'
@@ -21,6 +22,11 @@ import type { JobOptions } from '@adonisjs/queue/types'
 
 export interface AnalyzeExerciseQualitativePayload {
   exerciseResultId: number
+  /**
+   * Demande d'analyse que ce job traite (#171), posée par `requestQualitativeAnalysis`.
+   * Absente pour les jobs enfilés avant son introduction.
+   */
+  requestId?: string
 }
 
 /** Nombre de nouveaux essais après le premier échec du fournisseur IA (#171). */
@@ -33,6 +39,28 @@ export const ANALYSIS_MAX_RETRIES = 2
  */
 export function analysisRetryBackoff(inTest: boolean = app.inTest) {
   return inTest ? fixedBackoff('1ms') : exponentialBackoff({ baseDelay: '30s', maxDelay: '5m' })
+}
+
+/**
+ * Ouvre une nouvelle demande d'analyse (#171) : statut `pending` et nouvel
+ * identifiant de demande sur la ligne, puis renvoie le payload à enfiler. Un
+ * job plus ancien encore en cours d'essais est alors dépassé : il ne touche plus
+ * ni au texte ni au statut.
+ */
+export async function requestQualitativeAnalysis(
+  exerciseResultId: number
+): Promise<AnalyzeExerciseQualitativePayload> {
+  const requestId = randomUUID()
+  await ExerciseResult.query().where('id', exerciseResultId).update({
+    qualitative_analysis_status: QUALITATIVE_ANALYSIS_STATUSES.PENDING,
+    qualitative_analysis_request_id: requestId,
+  })
+  return { exerciseResultId, requestId }
+}
+
+/** Vrai si une demande plus récente a remplacé celle de ce job. */
+function isSuperseded(result: ExerciseResult, requestId: string | undefined): boolean {
+  return requestId !== undefined && result.qualitativeAnalysisRequestId !== requestId
 }
 
 export default class AnalyzeExerciseQualitativeJob extends Job<AnalyzeExerciseQualitativePayload> {
@@ -49,6 +77,11 @@ export default class AnalyzeExerciseQualitativeJob extends Job<AnalyzeExerciseQu
       logger.warn('AnalyzeExerciseQualitativeJob: exercise_result introuvable', {
         exerciseResultId,
       })
+      return
+    }
+
+    if (isSuperseded(result, this.payload.requestId)) {
+      logger.info({ exerciseResultId }, 'AnalyzeExerciseQualitativeJob: ignoré (demande remplacée)')
       return
     }
 
@@ -73,6 +106,7 @@ export default class AnalyzeExerciseQualitativeJob extends Job<AnalyzeExerciseQu
         exerciseResultId,
         employeeId: result.employeeId,
       })
+      await settleSkipped(result)
       return
     }
 
@@ -125,6 +159,17 @@ export default class AnalyzeExerciseQualitativeJob extends Job<AnalyzeExerciseQu
       throw error
     }
 
+    // Une demande plus récente a pu arriver pendant l'appel IA : son job
+    // écrira sa propre analyse.
+    await result.refresh()
+    if (isSuperseded(result, this.payload.requestId)) {
+      logger.info(
+        { exerciseResultId },
+        'AnalyzeExerciseQualitativeJob: analyse écartée (demande remplacée)'
+      )
+      return
+    }
+
     result.qualitativeAnalysis = text
     result.qualitativeAnalysisStatus = QUALITATIVE_ANALYSIS_STATUSES.DONE
     await result.save()
@@ -162,12 +207,16 @@ export default class AnalyzeExerciseQualitativeJob extends Job<AnalyzeExerciseQu
    */
   async failed(error: Error) {
     const cause = error.cause ?? error
-    const { exerciseResultId } = this.payload
+    const { exerciseResultId, requestId } = this.payload
     try {
-      await ExerciseResult.query()
+      // Seulement la demande que ce job traitait, toujours en cours : une
+      // analyse précédente éventuelle reste affichée, et un job plus ancien
+      // n'écrase pas le `pending` d'une demande plus récente.
+      const query = ExerciseResult.query()
         .where('id', exerciseResultId)
-        .whereNull('qualitative_analysis')
-        .update({ qualitative_analysis_status: QUALITATIVE_ANALYSIS_STATUSES.FAILED })
+        .where('qualitative_analysis_status', QUALITATIVE_ANALYSIS_STATUSES.PENDING)
+      if (requestId) query.where('qualitative_analysis_request_id', requestId)
+      await query.update({ qualitative_analysis_status: QUALITATIVE_ANALYSIS_STATUSES.FAILED })
     } catch (updateError) {
       logger.error(
         { err: updateError, exerciseResultId },

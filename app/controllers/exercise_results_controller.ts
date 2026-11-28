@@ -1,6 +1,5 @@
 import { redactEmployeePayload } from '#mappers/results_access_mapper'
 import Employee from '#models/employee'
-import ExerciseResult from '#models/exercise_result'
 import Note from '#models/note'
 import { EmployeesService } from '#services/employees_service'
 import { ExerciseAccessService } from '#services/exercise_access_service'
@@ -277,24 +276,14 @@ export default class ExerciseResultsController {
     if (!auth.user) {
       return response.unauthorized()
     }
-    const employeeId = Number(params.id)
     const typeParam = String(params.type).toLowerCase()
-    let employee: Employee
-    try {
-      employee = await Employee.query()
-        .where('id', employeeId)
-        .where(teamEmployeeScope(auth.user))
-        .firstOrFail()
-    } catch {
+    const employee = await this.service.findTeamEmployee(auth.user, Number(params.id))
+    if (!employee) {
       session.flash('error', 'Candidat introuvable.')
       return response.redirect('/dashboard/conseiller/employees')
     }
-    const latest = await ExerciseResult.query()
-      .where('employeeId', employee.id)
-      .andWhere('type', typeParam)
-      .orderBy('date', 'desc')
-      .orderBy('updatedAt', 'desc')
-      .first()
+    // Même ligne que la relance d'analyse (#171) : `findLatestResult`.
+    const latest = await this.service.findLatestResult(employee.id, typeParam)
     const exerciseTitle = EXERCISE_LIST.find((e) => e.slug === typeParam)?.title ?? typeParam
     const resultPayload = latest
       ? {
@@ -305,7 +294,7 @@ export default class ExerciseResultsController {
           data: latest.data ?? {},
           quantitativeScore: latest.quantitativeScore ?? 0,
           qualitativeAnalysis: latest.qualitativeAnalysis ?? undefined,
-          qualitativeAnalysisStatus: latest.qualitativeAnalysisStatus,
+          qualitativeAnalysisStatus: this.service.analysisStatusForDisplay(latest),
         }
       : null
     const notes = latest
