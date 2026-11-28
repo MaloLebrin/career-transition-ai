@@ -7,7 +7,7 @@ import Employee from '#models/employee'
 import Note from '#models/note'
 import type User from '#models/user'
 import { teamEmployeeScope } from '#services/team_employee_scope_service'
-import { USERS_ROLES } from '#shared/types/advisor/roles'
+import { USERS_ROLES, type UserRole } from '#shared/types/advisor/roles'
 import type { CreateNoteInput, UpdateNoteInput } from '#shared/types/note/inputs'
 import { DateTime } from 'luxon'
 
@@ -19,16 +19,23 @@ import { DateTime } from 'luxon'
  * ressource hors de portée lève `NoteNotFoundError` (404), jamais un 403 qui en
  * confirmerait l'existence.
  */
+const NOTE_AUTHOR_ROLES: readonly UserRole[] = [
+  USERS_ROLES.ADVISOR,
+  USERS_ROLES.EXPERT,
+  USERS_ROLES.ADMIN,
+]
+
 export class NotesService {
   /**
    * Candidat sur lequel `user` peut écrire une note.
    *
-   * Seuls les conseillers et les admins d'organisation rédigent des notes : le
-   * middleware `advisorOrAdmin()` laisse aussi passer le super admin, d'où ce
-   * contrôle métier.
+   * Les conseillers, les experts de la plateforme (sur leurs particuliers
+   * assignés) et les admins d'organisation rédigent des notes : le middleware
+   * `advisorOrAdmin()` laisse aussi passer le super admin, d'où ce contrôle
+   * métier.
    */
   public async getEmployeeForNewNote(user: User, employeeId: number): Promise<Employee> {
-    if (user.role !== USERS_ROLES.ADVISOR && user.role !== USERS_ROLES.ADMIN) {
+    if (!NOTE_AUTHOR_ROLES.includes(user.role)) {
       throw new NoteForbiddenError('Only advisors can create notes')
     }
 

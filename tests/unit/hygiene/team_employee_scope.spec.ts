@@ -15,6 +15,10 @@ import { join, relative } from 'node:path'
  * - toute expression `Employee.query(…)` (transaction comprise) qui filtre sur
  *   l'id (`where('id' | 'employees.id', …)`, `whereIn(…)`, `where({ id })`)
  *   doit appliquer `teamEmployeeScope` ;
+ * - y compris quand la requête est rangée dans une variable et filtrée plus
+ *   loin dans le même bloc (`const query = Employee.query()…` puis
+ *   `query.where('id', …)`, le motif corrigé par #167), et pour
+ *   `db.from('employees')` ;
  * - `Employee.find*(…)`, qui ne peut pas être scopé, compte toujours.
  *
  * Une exception se justifie dans `ALLOWED` (chemin → nombre d'occurrences
@@ -63,7 +67,7 @@ async function sourceFiles(dir: string): Promise<string[]> {
 }
 
 /**
- * Expression complète qui suit `Employee.query(…)` : chaîne de méthodes jusqu'à
+ * Expression complète qui suit la source de la requête : chaîne de méthodes jusqu'à
  * la fin d'instruction (`;`, `,`, ligne suivante qui ne continue pas la chaîne,
  * ou parenthèse englobante refermée).
  */
@@ -84,21 +88,52 @@ function chainAt(source: string, start: number): string {
   return source.slice(start)
 }
 
-/** `Employee.query()` ou `Employee.query({ client: trx })`. */
-const QUERY = /Employee\.query\((?:\{[^}]*\})?\s*\)/g
+/** `Employee.query()`, `Employee.query({ client: trx })` ou `….from('employees')`. */
+const QUERY = /Employee\.query\((?:\{[^}]*\})?\s*\)|\.from\(\s*['"]employees['"]\s*\)/g
 /** `Employee.find(…)`, `findOrFail`, `findBy`, `findByOrFail`, `findMany`… */
 const FINDER = /Employee\.find\w*\(/g
-const ID_FILTER =
-  /\.(?:where|whereIn|andWhere|orWhere)\(\s*['"](?:employees\.)?id['"]|\.where\(\s*\{\s*id\b/
+const ID_FILTER = String.raw`\.\s*(?:where|whereIn|andWhere|orWhere)\(\s*['"](?:employees\.)?id['"]|\.\s*where\(\s*\{\s*id\b`
+const SCOPE = String.raw`teamEmployeeScope`
+/** `const query = ` (ou `let`, `await`) juste avant la source de la requête. */
+const ASSIGNED = /(?:const|let)\s+(\w+)\s*=\s*(?:await\s+)?(?:[\w.]*?)?$/
 
-function isUnscopedIdLookup(chain: string): boolean {
-  return ID_FILTER.test(chain) && !chain.includes('teamEmployeeScope')
+/** Reste du bloc qui contient `index` : jusqu'à l'accolade qui le referme. */
+function blockRest(source: string, index: number): string {
+  let depth = 0
+  for (let cursor = index; cursor < source.length; cursor++) {
+    const char = source[cursor]
+    if (char === '{') depth++
+    else if (char === '}') {
+      if (depth === 0) return source.slice(index, cursor)
+      depth--
+    }
+  }
+  return source.slice(index)
+}
+
+/**
+ * Lecture par id sans `teamEmployeeScope` : dans la chaîne elle-même, ou —
+ * requête rangée dans une variable — dans les appels `query.where('id', …)`
+ * qui suivent dans le même bloc.
+ */
+function isUnscopedLookup(source: string, match: RegExpMatchArray): boolean {
+  const end = match.index! + match[0].length
+  const chain = chainAt(source, end)
+  const lineStart = source.lastIndexOf('\n', match.index!) + 1
+  const variable = source.slice(lineStart, match.index!).match(ASSIGNED)?.[1]
+
+  const later = variable ? blockRest(source, end) : ''
+  const onVariable = (pattern: string) =>
+    variable !== undefined &&
+    new RegExp(String.raw`\b${variable}\s*` + `(?:${pattern})`).test(later)
+
+  const byId = new RegExp(ID_FILTER).test(chain) || onVariable(ID_FILTER)
+  const scoped = chain.includes(SCOPE) || onVariable(String.raw`\.\s*where\(\s*${SCOPE}`)
+  return byId && !scoped
 }
 
 function unscopedIn(source: string): number {
-  const queries = [...source.matchAll(QUERY)]
-    .map((match) => chainAt(source, match.index + match[0].length))
-    .filter(isUnscopedIdLookup)
+  const queries = [...source.matchAll(QUERY)].filter((match) => isUnscopedLookup(source, match))
   const finders = [...source.matchAll(FINDER)]
   return queries.length + finders.length
 }
@@ -137,6 +172,9 @@ test.group('Hygiène — périmètre d’équipe des fiches candidat', () => {
       `Employee.findOrFail(params.id)`,
       `Employee.find(id)`,
       `Employee.findBy('id', id)`,
+      // Motif retiré de candidate_documents_service.ts (#167) : filtre posé plus loin.
+      `const query = Employee.query().where('organizationId', user.organizationId)\nif (id) query.where('id', employeeId)\nreturn query.firstOrFail()`,
+      `const q = await db.from('employees').where('id', id).first()`,
     ]
     unscoped.forEach((source) => assert.equal(unscopedIn(source), 1, source))
 
@@ -145,6 +183,9 @@ test.group('Hygiène — périmètre d’équipe des fiches candidat', () => {
       `Employee.query({ client: trx }).where('id', id).where(teamEmployeeScope(user)).first()`,
       `Employee.query().where('userId', user.id).first()`,
       `Employee.query().select('id').where(teamEmployeeScope(user))`,
+      `const query = Employee.query().where(teamEmployeeScope(user))\nquery.where('id', employeeId)`,
+      `const query = Employee.query()\nquery.where(teamEmployeeScope(user))\nquery.where('id', employeeId)`,
+      `function a() {\n  const query = Employee.query().where('userId', 1)\n}\nfunction b() {\n  query.where('id', 2)\n}`,
     ]
     scoped.forEach((source) => assert.equal(unscopedIn(source), 0, source))
   })

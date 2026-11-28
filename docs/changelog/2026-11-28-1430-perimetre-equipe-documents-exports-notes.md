@@ -19,13 +19,18 @@ particuliers suivis par un autre expert.
   la note de l'auteur sur une fiche de son périmètre : la note d'un particulier
   réassigné n'est plus modifiable par l'ancien expert, et la note d'un collègue
   répond 404 (au lieu de 403, qui en confirmait l'existence).
+- **Notes des experts.** Les comptes de rôle `expert` de la plateforme, à qui
+  le formulaire de notes était déjà affiché, peuvent écrire sur leurs
+  particuliers assignés (403 jusqu'ici).
 - **Audit.** Les autres `Employee.query()` de `app/services` filtrés par
   `organizationId` résolvent la fiche du candidat connecté (`userId`), comptent
   des licences ou relèvent du super admin / des commandes ace : aucun autre trou.
 - **Garde d'hygiène.** `tests/unit/hygiene/team_employee_scope.spec.ts` : dans
   `app/services` et `app/controllers`, toute lecture `Employee.query(…)`
   (transaction comprise) filtrée sur l'id (`'id'`, `'employees.id'`,
-  `whereIn`, `where({ id })`) applique `teamEmployeeScope`, et tout
+  `whereIn`, `where({ id })`, y compris sur une requête rangée dans une
+  variable et filtrée plus loin — le motif corrigé ici — ou passée par
+  `db.from('employees')`) applique `teamEmployeeScope`, et tout
   `Employee.find*` compte ; exceptions justifiées dans une liste blanche à
   compteurs, qu'on ne relève jamais.
 - **Tests.** Non-régression functional

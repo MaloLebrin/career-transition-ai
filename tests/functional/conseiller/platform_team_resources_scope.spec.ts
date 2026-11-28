@@ -8,7 +8,13 @@ import { employeeMediaOwner } from '#services/candidate_documents_service'
 import { pdfExportKey, storePdf } from '#services/pdf_storage_service'
 import { NOTE_VISIBILITY } from '#shared/constants/note'
 import { PDF_EXPORT_STATUSES } from '#shared/constants/pdf_export'
-import { createB2cCandidate, createInHouseExpert } from '#tests/support/actors'
+import { USERS_ROLES } from '#shared/types/advisor/roles'
+import {
+  createB2cCandidate,
+  createInHouseExpert,
+  createPlatformOrganization,
+  createUser,
+} from '#tests/support/actors'
 import { PDF_BYTES, documentsOf } from '#tests/support/documents'
 import {
   type FakeCloudinary,
@@ -180,6 +186,35 @@ test.group('Équipe plateforme — ressources d’un particulier non assigné (#
       .post(notesUrl(employee.id))
       .header('referer', referer)
       .form({ content: 'Bon entretien', visibility: NOTE_VISIBILITY.SHARED })
+      .loginAs(expertB)
+      .withInertia()
+      .redirects(0)
+    own.assertStatus(302)
+    const note = await Note.query().where('employeeId', employee.id).firstOrFail()
+    assert.equal(note.authorId, expertB.id)
+  })
+
+  test('note : un compte de rôle expert écrit sur son particulier, 404 sur un autre', async ({
+    client,
+    assert,
+  }) => {
+    const platform = await createPlatformOrganization()
+    const expertA = await createUser(USERS_ROLES.EXPERT, platform)
+    const expertB = await createUser(USERS_ROLES.EXPERT, platform)
+    const { employee } = await createB2cCandidate({ paid: true, expert: expertB })
+    const referer = `/dashboard/conseiller/employees/${employee.id}`
+
+    const foreign = await client
+      .post(notesUrl(employee.id))
+      .json({ content: 'Intrusion', visibility: NOTE_VISIBILITY.SHARED })
+      .loginAs(expertA)
+      .redirects(0)
+    foreign.assertStatus(404)
+
+    const own = await client
+      .post(notesUrl(employee.id))
+      .header('referer', referer)
+      .form({ content: 'Premier échange', visibility: NOTE_VISIBILITY.PRIVATE })
       .loginAs(expertB)
       .withInertia()
       .redirects(0)

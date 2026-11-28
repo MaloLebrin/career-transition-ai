@@ -9,12 +9,15 @@ import {
 import Organization from '#models/organization'
 import { NotesService } from '#services/notes_service'
 import { NOTE_VISIBILITY } from '#shared/constants/note'
+import { USERS_ROLES } from '#shared/types/advisor/roles'
 import {
   createAdmin,
   createAdvisor,
   createB2cCandidate,
   createEmployeeFor,
   createInHouseExpert,
+  createPlatformOrganization,
+  createUser,
   createSuperAdmin,
 } from '#tests/support/actors'
 import { countQueries } from '#tests/utils/query_counter'
@@ -210,6 +213,24 @@ test.group('NotesService — équipe plateforme (#167)', (group) => {
     const error = await service.getEmployeeForNewNote(expertA, other.employee.id).catch((e) => e)
     assert.instanceOf(error, NoteNotFoundError)
     assert.equal(error.status, 404)
+  })
+})
+
+test.group('NotesService — rôle expert de la plateforme', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  test('un expert écrit sur ses particuliers assignés, pas sur les autres', async ({ assert }) => {
+    const service = new NotesService()
+    const platform = await createPlatformOrganization()
+    const expert = await createUser(USERS_ROLES.EXPERT, platform)
+    const other = await createUser(USERS_ROLES.EXPERT, platform)
+    const mine = await createB2cCandidate({ expert })
+    const theirs = await createB2cCandidate({ expert: other })
+
+    const target = await service.getEmployeeForNewNote(expert, mine.employee.id)
+    assert.equal(target.id, mine.employee.id)
+    const error = await service.getEmployeeForNewNote(expert, theirs.employee.id).catch((e) => e)
+    assert.instanceOf(error, NoteNotFoundError)
   })
 })
 
