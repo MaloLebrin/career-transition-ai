@@ -5,6 +5,7 @@ import { DateTime } from 'luxon'
 import {
   exerciceResultTypesValues,
   type ExerciceResultStatus,
+  type QualitativeAnalysisStatus,
   type ExerciceResultType,
 } from '../../shared/constants/exercises.js'
 
@@ -49,6 +50,14 @@ export default class ExerciseResult extends BaseModel {
    */
   @column.dateTime()
   declare analyzedAt: DateTime | null
+
+  /** Statut de l'analyse IA (#171) ; `null` : aucune analyse demandée. */
+  @column()
+  declare qualitativeAnalysisStatus: QualitativeAnalysisStatus | null
+
+  /** Dernière demande d'analyse (#171) : un job plus ancien ne modifie plus le statut. */
+  @column()
+  declare qualitativeAnalysisRequestId: string | null
 
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
