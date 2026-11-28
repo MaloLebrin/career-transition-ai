@@ -1,7 +1,6 @@
 import { ResultsLockedError } from '#exceptions/billing_errors'
 import Employee from '#models/employee'
 import { EMPLOYEE_SYNTHESIS_SHARE_STATUSES } from '#models/employee_synthesis'
-import PdfExport from '#models/pdf_export'
 import { CandidateNotificationsService } from '#services/candidate_notifications_service'
 import { EmployeeSynthesisService } from '#services/employee_synthesis_service'
 import { EntitlementsService } from '#services/entitlements_service'
@@ -10,8 +9,6 @@ import type { HttpContext } from '@adonisjs/core/http'
 import { teamEmployeeScope } from '#services/team_employee_scope_service'
 import { inject } from '@adonisjs/core'
 import { DateTime } from 'luxon'
-import GenerateEmployeeSynthesisPdf from '#jobs/generate_employee_synthesis_pdf'
-import { PDF_EXPORT_STATUSES } from '#shared/constants/pdf_export'
 
 const SHARE_REQUIRED_MESSAGE = 'La synthèse doit être partagée avant génération PDF.'
 
@@ -188,11 +185,13 @@ export default class EmployeeSynthesesController {
    */
   public async generateShareablePdfAdvisor(ctx: HttpContext) {
     const user = ctx.auth.user!
-    const employeeId = Number(ctx.params.id)
 
+    // Fiche d'abord (périmètre de l'équipe, 404 sinon) : la synthèse et l'export
+    // se rattachent à son organisation, pas à celle du demandeur (#174).
+    const employee = await this.synthesisService.findTeamEmployee(user, Number(ctx.params.id))
     const synthesis = await this.synthesisService.findRow({
-      organizationId: user.organizationId,
-      employeeId,
+      organizationId: employee.organizationId,
+      employeeId: employee.id,
     })
 
     if (!synthesis || synthesis.shareStatus !== EMPLOYEE_SYNTHESIS_SHARE_STATUSES.SHARED) {
@@ -200,21 +199,7 @@ export default class EmployeeSynthesesController {
       return ctx.response.redirect().back()
     }
 
-    // Ensure employee exists and is org-scoped
-    const employee = await Employee.query()
-      .where('id', employeeId)
-      .where(teamEmployeeScope(user))
-      .firstOrFail()
-
-    const pdfExport = await PdfExport.create({
-      userId: user.id,
-      organizationId: user.organizationId,
-      employeeId: employee.id,
-      advisorUserId: user.id,
-      status: PDF_EXPORT_STATUSES.PENDING,
-    })
-
-    await GenerateEmployeeSynthesisPdf.dispatch({ pdfExportId: pdfExport.id }).toQueue('pdfs')
+    await this.synthesisService.requestPdfExport({ user, employee, advisorUserId: user.id })
 
     ctx.session.flash('success', 'Génération PDF lancée.')
     return ctx.response.redirect().back()

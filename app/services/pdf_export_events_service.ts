@@ -28,6 +28,16 @@ function serializeForOrganization(exportRow: PdfExport) {
   return payload
 }
 
+/**
+ * Destinataires des diffusions et notifications d'un export : le demandeur,
+ * puis le conseiller rattaché s'il est différent.
+ */
+export function pdfExportRecipients(exportRow: Pick<PdfExport, 'userId' | 'advisorUserId'>) {
+  return exportRow.advisorUserId && exportRow.advisorUserId !== exportRow.userId
+    ? [exportRow.userId, exportRow.advisorUserId]
+    : [exportRow.userId]
+}
+
 export async function broadcastPdfExportUpdatedToUsers(exportRow: PdfExport, userIds: number[]) {
   const unique = Array.from(new Set(userIds.filter((id) => Number.isFinite(id))))
   const payload = serialize(exportRow)

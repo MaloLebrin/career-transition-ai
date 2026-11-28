@@ -1,5 +1,8 @@
 import PdfExport from '#models/pdf_export'
-import { broadcastPdfExportUpdatedToUsers } from '#services/pdf_export_events_service'
+import {
+  broadcastPdfExportUpdatedToUsers,
+  pdfExportRecipients,
+} from '#services/pdf_export_events_service'
 import { PDF_EXPORT_STATUSES } from '#shared/constants/pdf_export'
 import transmit from '@adonisjs/transmit/services/main'
 import { createPlatformOrganization } from '#tests/support/actors'
@@ -144,5 +147,13 @@ test.group('broadcastPdfExportUpdatedToUsers', (group) => {
       calls.map((c) => c.channel),
       ['users/7/pdf-exports']
     )
+  })
+})
+
+test.group('pdfExportRecipients (#174)', () => {
+  test('demandeur puis conseiller, sans doublon ni conseiller absent', ({ assert }) => {
+    assert.deepEqual(pdfExportRecipients({ userId: 1, advisorUserId: 2 }), [1, 2])
+    assert.deepEqual(pdfExportRecipients({ userId: 1, advisorUserId: 1 }), [1])
+    assert.deepEqual(pdfExportRecipients({ userId: 1, advisorUserId: null }), [1])
   })
 })

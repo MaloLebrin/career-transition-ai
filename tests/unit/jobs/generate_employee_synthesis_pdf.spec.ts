@@ -4,11 +4,16 @@ import Organization from '#models/organization'
 import PdfExport from '#models/pdf_export'
 import User from '#models/user'
 import GenerateEmployeeSynthesisPdf, {
+  claimPendingPdfExport,
   RESULTS_LOCKED_MESSAGE,
 } from '#jobs/generate_employee_synthesis_pdf'
+import Notification from '#models/notification'
+import { NotificationService } from '#services/notification_service'
+import { setErrorReporter, type ErrorContext } from '#services/error_tracking_service'
+import { DateTime } from 'luxon'
 import { createB2cCandidate } from '#tests/support/actors'
 import { EMPLOYEE_SYNTHESIS_SHARE_STATUSES } from '#models/employee_synthesis'
-import { PDF_EXPORT_STATUSES } from '#shared/constants/pdf_export'
+import { PDF_EXPORT_FAILED_MESSAGE, PDF_EXPORT_STATUSES } from '#shared/constants/pdf_export'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import { EmployeeSynthesisService } from '#services/employee_synthesis_service'
 import { pdfExportKey } from '#services/pdf_storage_service'
@@ -207,28 +212,91 @@ test.group('GenerateEmployeeSynthesisPdf job — echec', (group) => {
     return () => restoreCloudinary()
   })
 
-  test('passe en FAILED avec errorMessage quand le service PDF echoue', async ({ assert }) => {
+  test('essais épuisés : FAILED avec un motif générique, détail au suivi des erreurs (#174)', async ({
+    assert,
+  }) => {
     const { org, advisor, employee } = await seedFullScenario('job-fail')
     const pdfExport = await createPendingExport(advisor.id, org.id, employee.id, advisor.id)
 
     // Monkey-patch natif sans dependance externe
+    let calls = 0
     const original = EmployeeSynthesisService.prototype.buildForCandidate
     EmployeeSynthesisService.prototype.buildForCandidate = async () => {
-      throw new Error('Service PDF indisponible')
+      calls++
+      throw new Error('ECONNRESET pg://internal-host:5432 Service PDF indisponible')
     }
+    const reports: Array<{ error: unknown; context: ErrorContext }> = []
+    const previous = setErrorReporter({
+      capture: (error, context) => reports.push({ error, context }),
+    })
 
     try {
       await GenerateEmployeeSynthesisPdf.dispatch({ pdfExportId: pdfExport.id }).toQueue('pdfs')
     } catch {
-      // relance attendue
+      // le driver sync n'est pas censé relancer, mais on reste tolérant
     } finally {
       EmployeeSynthesisService.prototype.buildForCandidate = original
+      setErrorReporter(previous)
     }
 
     const updated = await PdfExport.findOrFail(pdfExport.id)
     assert.equal(updated.status, PDF_EXPORT_STATUSES.FAILED)
-    assert.include(updated.errorMessage!, 'Service PDF indisponible')
+    assert.equal(updated.errorMessage, PDF_EXPORT_FAILED_MESSAGE)
+    assert.notInclude(updated.errorMessage!, 'ECONNRESET')
     assert.isNotNull(updated.finishedAt)
+    // Chaque nouvel essai a pu reprendre l'export (remis en `pending` après l'échec).
+    assert.equal(calls, 3)
+    const report = reports.find((r) => r.context.tags?.job === 'GenerateEmployeeSynthesisPdf')
+    assert.exists(report)
+    assert.include((report!.error as Error).message, 'ECONNRESET')
+    assert.deepEqual(report!.context.extra, { pdfExportId: pdfExport.id })
+  })
+
+  test('un échec puis un succès au nouvel essai : COMPLETED, sans motif d’échec', async ({
+    assert,
+  }) => {
+    const { org, advisor, employee } = await seedFullScenario('job-retry-ok')
+    const pdfExport = await createPendingExport(advisor.id, org.id, employee.id, advisor.id)
+
+    let calls = 0
+    const original = EmployeeSynthesisService.prototype.buildForCandidate
+    EmployeeSynthesisService.prototype.buildForCandidate = async function (this: any, input) {
+      calls++
+      if (calls === 1) throw new Error('panne passagère')
+      return original.call(this, input)
+    }
+    try {
+      await GenerateEmployeeSynthesisPdf.dispatch({ pdfExportId: pdfExport.id }).toQueue('pdfs')
+    } finally {
+      EmployeeSynthesisService.prototype.buildForCandidate = original
+    }
+
+    await pdfExport.refresh()
+    assert.equal(pdfExport.status, PDF_EXPORT_STATUSES.COMPLETED)
+    assert.isNull(pdfExport.errorMessage)
+    assert.equal(calls, 2)
+  })
+
+  test('une notification en échec ne fait ni rejouer ni échouer un export terminé (#174)', async ({
+    assert,
+  }) => {
+    const { org, advisor, employee } = await seedFullScenario('job-notif-fail')
+    const pdfExport = await createPendingExport(advisor.id, org.id, employee.id, advisor.id)
+    const cloud = swapFakeCloudinary()
+
+    const original = NotificationService.prototype.notify
+    NotificationService.prototype.notify = async () => {
+      throw new Error('SMTP down')
+    }
+    try {
+      await GenerateEmployeeSynthesisPdf.dispatch({ pdfExportId: pdfExport.id }).toQueue('pdfs')
+    } finally {
+      NotificationService.prototype.notify = original
+    }
+
+    await pdfExport.refresh()
+    assert.equal(pdfExport.status, PDF_EXPORT_STATUSES.COMPLETED)
+    assert.lengthOf(cloud.uploaded, 1, 'un seul PDF généré')
   })
 })
 
@@ -312,5 +380,83 @@ test.group('GenerateEmployeeSynthesisPdf job — relais des diffusions vers le w
     )
     const notification = received.find((m) => m.channel === `users/${advisor.id}/notifications`)
     assert.exists(notification, 'notification « export PDF prêt » relayée')
+  })
+})
+
+// ─── idempotence (#174) ───────────────────────────────────────────────────────
+
+test.group('GenerateEmployeeSynthesisPdf job — idempotence (#174)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+  group.each.setup(() => {
+    swapFakeCloudinary()
+    return () => restoreCloudinary()
+  })
+
+  test('rejoué sur un export COMPLETED : ni nouveau PDF, ni nouvelle notification', async ({
+    assert,
+  }) => {
+    const { org, advisor, employee } = await seedFullScenario('job-replay')
+    const pdfExport = await createPendingExport(advisor.id, org.id, employee.id, advisor.id)
+    await GenerateEmployeeSynthesisPdf.dispatch({ pdfExportId: pdfExport.id }).toQueue('pdfs')
+    await pdfExport.refresh()
+    assert.equal(pdfExport.status, PDF_EXPORT_STATUSES.COMPLETED)
+    const finishedAt = pdfExport.finishedAt!.toISO()
+    const notificationsBefore = await Notification.query().where('user_id', advisor.id)
+
+    const cloud = swapFakeCloudinary()
+    await GenerateEmployeeSynthesisPdf.dispatch({ pdfExportId: pdfExport.id }).toQueue('pdfs')
+
+    await pdfExport.refresh()
+    assert.equal(pdfExport.status, PDF_EXPORT_STATUSES.COMPLETED)
+    assert.equal(pdfExport.finishedAt!.toISO(), finishedAt)
+    assert.lengthOf(cloud.uploaded, 0)
+    const notificationsAfter = await Notification.query().where('user_id', advisor.id)
+    assert.lengthOf(notificationsAfter, notificationsBefore.length)
+  })
+
+  test('export déjà pris par un autre job (PROCESSING) : le doublon sort sans rien faire', async ({
+    assert,
+  }) => {
+    const { org, advisor, employee } = await seedFullScenario('job-dup')
+    const pdfExport = await createPendingExport(advisor.id, org.id, employee.id, advisor.id)
+    pdfExport.status = PDF_EXPORT_STATUSES.PROCESSING
+    pdfExport.startedAt = DateTime.now()
+    await pdfExport.save()
+
+    const cloud = swapFakeCloudinary()
+    await GenerateEmployeeSynthesisPdf.dispatch({ pdfExportId: pdfExport.id }).toQueue('pdfs')
+
+    await pdfExport.refresh()
+    assert.equal(pdfExport.status, PDF_EXPORT_STATUSES.PROCESSING)
+    assert.lengthOf(cloud.uploaded, 0)
+  })
+
+  test('export en échec ou supprimé : rien à faire', async ({ assert }) => {
+    const { org, advisor, employee } = await seedFullScenario('job-gone')
+    const failed = await createPendingExport(advisor.id, org.id, employee.id, advisor.id)
+    failed.status = PDF_EXPORT_STATUSES.FAILED
+    failed.errorMessage = PDF_EXPORT_FAILED_MESSAGE
+    await failed.save()
+
+    await GenerateEmployeeSynthesisPdf.dispatch({ pdfExportId: failed.id }).toQueue('pdfs')
+    await GenerateEmployeeSynthesisPdf.dispatch({ pdfExportId: 987654321 }).toQueue('pdfs')
+
+    await failed.refresh()
+    assert.equal(failed.status, PDF_EXPORT_STATUSES.FAILED)
+  })
+
+  test('claimPendingPdfExport : une seule prise réussit', async ({ assert }) => {
+    const { org, advisor, employee } = await seedFullScenario('job-claim')
+    const pdfExport = await createPendingExport(advisor.id, org.id, employee.id, advisor.id)
+
+    const results = await Promise.all([
+      claimPendingPdfExport(pdfExport.id),
+      claimPendingPdfExport(pdfExport.id),
+    ])
+
+    assert.deepEqual(results.sort(), [false, true])
+    await pdfExport.refresh()
+    assert.equal(pdfExport.status, PDF_EXPORT_STATUSES.PROCESSING)
+    assert.isNotNull(pdfExport.startedAt)
   })
 })

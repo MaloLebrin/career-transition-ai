@@ -104,6 +104,16 @@ test.group('EmployeeSynthesisService — visibilité candidat et exports (#101)'
     )
   })
 
+  test('findTeamEmployee : fiche de l’équipe, 404 hors organisation (#174)', async ({ assert }) => {
+    const advisor = await createAdvisor()
+    const employee = await createEmployeeFor(advisor)
+    const found = await service.findTeamEmployee(advisor, employee.id)
+    assert.equal(found.id, employee.id)
+
+    const stranger = await createAdvisor()
+    await assert.rejects(() => service.findTeamEmployee(stranger, employee.id))
+  })
+
   test('getCandidateEmployee et findRow : fiche du connecté, ligne sans création', async ({
     assert,
   }) => {

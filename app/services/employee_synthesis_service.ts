@@ -33,6 +33,14 @@ export class EmployeeSynthesisService {
       .firstOrFail()
   }
 
+  /**
+   * Fiche d'un candidat dans le périmètre de l'équipe du lecteur (organisation,
+   * cloisonnement de l'organisation plateforme), sinon 404.
+   */
+  public async findTeamEmployee(user: User, employeeId: number): Promise<Employee> {
+    return Employee.query().where('id', employeeId).where(teamEmployeeScope(user)).firstOrFail()
+  }
+
   /** Ligne de synthèse d'un candidat, sans la créer. */
   public async findRow(input: {
     organizationId: number
@@ -90,7 +98,13 @@ export class EmployeeSynthesisService {
     }
   }
 
-  /** Crée l'export en attente et enfile la génération (queue `pdfs`). */
+  /**
+   * Crée l'export en attente et enfile la génération (queue `pdfs`). Seul point
+   * de création d'un export : l'organisation est celle de la fiche, jamais
+   * celle du demandeur (super admin, expert de la plateforme, #174). Si le
+   * dispatch échoue, l'export reste `pending` et le balayage
+   * `RecoverStalePdfExportsJob` le remet en file.
+   */
   public async requestPdfExport(input: {
     user: User
     employee: Employee

@@ -84,6 +84,7 @@ Job : `app/jobs/generate_employee_synthesis_pdf.ts`
   - Écrit le PDF privé sur Cloudinary (`#services/pdf_storage_service` → `#services/cloudinary_service`)
   - Met à jour `pdf_exports` (`file_path` = clé relative `exports/pdf_export_<id>.pdf`, `file_name`, `mime_type`, `size`)
   - Met à jour `pdf_exports.status` : `pending → processing → completed/failed`
+- **Idempotence** (#174) : le job prend l'export par un passage conditionnel `UPDATE … SET status = 'processing' WHERE id = ? AND status = 'pending'` (`claimPendingPdfExport`) et sort aussitôt si l'export n'est plus `pending` (rejoué après `completed`, doublon remis en file par le balayage). Un échec remet l'export en `pending` pour le nouvel essai (2 au plus) ; essais épuisés : `failed()` pose `failed` avec le motif générique `PDF_EXPORT_FAILED_MESSAGE` — le détail technique part dans le logger et `reportError` (id de l'export seulement). Diffusion et notifications « PDF prêt » sont hors du traitement : leur échec ne rejoue ni ne fait échouer un export enregistré.
 - **Suivi temps réel** :
   - Des événements sont diffusés via Transmit (SSE) sur les channels `users/{id}/pdf-exports` et `organizations/{orgId}/pdf-exports`
   - La page **Exports PDF** (menu conseiller « Tâches ») et le badge de menu se mettent à jour sans refresh
@@ -93,7 +94,7 @@ Job : `app/jobs/generate_employee_synthesis_pdf.ts`
 - **Conseiller** : `POST /dashboard/conseiller/employees/:id/synthesis/pdf`
 - **Candidat** : `POST /dashboard/candidat/synthesis/pdf`
 
-Ces endpoints créent un enregistrement `pdf_exports` puis dispatchent le job dans la queue `pdfs`.
+Ces endpoints passent par `EmployeeSynthesisService.requestPdfExport` (seul point de création, organisation de la fiche) : création de la ligne `pdf_exports` puis dispatch dans la queue `pdfs`. Les deux étapes ne sont pas atomiques : un export resté `pending` est rattrapé par le balayage `recover-stale-pdf-exports` ci-dessous.
 
 #### Téléchargement
 
@@ -151,6 +152,7 @@ Le fichier `start/scheduler.ts` est préchargé (env `web`) et sert à définir 
 Planifications en place :
 
 - `purge-expired-pdf-exports` : `PurgeExpiredPdfExportsJob` (queue `pdfs`), chaque nuit à 3 h (Europe/Paris), supprime les PDF générés il y a plus de `PDF_EXPORT_RETENTION_DAYS` (30) jours.
+- `recover-stale-pdf-exports` : `RecoverStalePdfExportsJob` (queue `pdfs`), toutes les 10 minutes (#174, `#services/stale_pdf_exports_service`) : un export `pending` depuis plus de `PDF_EXPORT_STALE_MINUTES` (15) minutes est remis en file (dispatch perdu) ; un export `processing` depuis plus de 15 minutes (worker arrêté pendant la génération) passe en `failed` avec le motif générique, relançable depuis la fiche.
 - `purge-expired-contact-blocks` : `PurgeExpiredContactBlocksJob` (queue `default`), chaque nuit à 3 h 30 (Europe/Paris), lève les blocages d'adresses du formulaire de contact posés il y a plus de `CONTACT_BLOCK_RETENTION_YEARS` (3) ans.
 
 Exemples d’API (selon la doc AdonisJS queue) :
