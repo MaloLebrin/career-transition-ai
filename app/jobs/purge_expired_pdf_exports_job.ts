@@ -12,12 +12,14 @@ type PurgeExpiredPdfExportsPayload = {
 
 /**
  * Supprime les PDF générés il y a plus de `PDF_EXPORT_RETENTION_DAYS` jours
- * (planifié chaque nuit dans `start/scheduler.ts`), issue #21.
+ * (planifié chaque nuit dans `start/scheduler.ts`), issue #21. Un échec de
+ * suppression n'arrête pas la purge : le fichier reste dans l'outbox
+ * `pending_file_deletions`, retenté par `ProcessPendingFileDeletionsJob` (#175).
  */
 export default class PurgeExpiredPdfExportsJob extends Job<PurgeExpiredPdfExportsPayload> {
   static options: JobOptions = {
     queue: QUEUE_NAMES.pdfs,
-    maxRetries: 1,
+    maxRetries: 3,
   }
 
   async execute() {

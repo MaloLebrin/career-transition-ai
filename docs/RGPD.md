@@ -72,9 +72,12 @@ Les durées publiées (3 ans, 1 an) sont des **durées maximales** de conservati
 | Journaux techniques et de sécurité                | 1 an                                                                                                                                                                      |
 
 **Écart entre durée annoncée et pratique réelle.** Seuls les exports PDF sont
-purgés automatiquement (`PurgeExpiredPdfExportsJob`, `start/scheduler.ts`). Il
+purgés automatiquement (`PurgeExpiredPdfExportsJob`, `start/scheduler.ts` ;
+un échec Cloudinary n'arrête plus la purge, le fichier est retenté par
+l'outbox `pending_file_deletions`, #175), ainsi que les blocages d'adresses du
+formulaire de contact. Il
 n'existe **pas encore de purge automatique** des comptes particuliers inactifs,
-des dossiers clôturés, des demandes de contact ni des journaux. Les pages
+des dossiers clôturés, des demandes de contact, des notifications ni des journaux. Les pages
 publiques le disent (`RETENTION_NOTICE` : durées maximales, effacement à la
 demande, purges à l'échéance faites par l'équipe, automatisation à venir).
 En pratique :
@@ -148,6 +151,12 @@ statu quo : elles sont incluses (`PRIVATE_NOTES_IN_EXPORT`,
 `advisorPrivateNotesWithheld` donne leur nombre ; `syntheses[].expertNotesInternal`
 est aussi mis à `null`).
 
+**Notes supprimées (#175).** La suppression d'une note par son auteur est
+**définitive** (ligne effacée, plus de colonne `deleted_at`) : aucune note
+masquée ne reste en base hors de l'export ni au-delà de la durée du dossier.
+Les notes « supprimées en douceur » avant #175 ont été effacées par la
+migration `1791000001751_hard_delete_notes`.
+
 **Hors export.** La table `ai_generations` (historique des générations IA) a été
 supprimée (migration `drop_ai_generations_table`) : il n'y a rien à restituer.
 Les identifiants Stripe des paiements sont restitués ; le motif de retrait, la
@@ -205,7 +214,14 @@ Suppression **définitive**, en une transaction :
 - les documents déposés (table `media`, polymorphe donc hors cascade) ;
 - après validation de la transaction, les fichiers sur Cloudinary : PDF
   générés (`pdf_exports.file_path`) et documents (`media.cloudinary_public_id`),
-  supprimés avec invalidation du cache CDN.
+  supprimés avec invalidation du cache CDN. Ils sont inscrits **dans la
+  transaction** dans l'outbox `pending_file_deletions` (#175) : si Cloudinary
+  échoue, le fichier y reste, l'erreur est signalée, et
+  `ProcessPendingFileDeletionsJob` (chaque heure) le retente jusqu'à sa
+  suppression — la synthèse nominative ne reste plus orpheline une fois la
+  ligne `pdf_exports` partie en cascade. Avant de confirmer l'effacement à la
+  personne, vérifier `SELECT count(*) FROM pending_file_deletions` (0 attendu,
+  sinon attendre le passage du job ou examiner l'erreur dans Sentry).
 
 **Conservés, anonymisés** : les paiements du forfait (`candidate_payments`, #94)
 sont des pièces comptables gardées 10 ans (art. L123-22 Code de commerce). Leurs

@@ -24,7 +24,7 @@ class FakeNotesService {
   public editableCalls: Array<{ user: unknown; noteId: number }> = []
   public createCalls: Array<{ user: unknown; employee: unknown; input: unknown }> = []
   public updateCalls: Array<{ note: unknown; input: unknown }> = []
-  public softDeleteCalls: unknown[] = []
+  public deleteCalls: unknown[] = []
 
   public employeeError: Error | null = null
   public editableError: Error | null = null
@@ -53,8 +53,8 @@ class FakeNotesService {
     return note
   }
 
-  async softDelete(note: unknown) {
-    this.softDeleteCalls.push(note)
+  async delete(note: unknown) {
+    this.deleteCalls.push(note)
   }
 }
 
@@ -227,7 +227,7 @@ test.group('NotesController.update', () => {
 })
 
 test.group('NotesController.destroy', () => {
-  test('supprime (soft delete) la note éditable puis redirige en arrière', async ({ assert }) => {
+  test('supprime la note éditable puis redirige en arrière', async ({ assert }) => {
     const service = new FakeNotesService()
     const controller = new NotesController(service as any)
     const { ctx, session, response } = makeContext({ id: '90' })
@@ -235,7 +235,7 @@ test.group('NotesController.destroy', () => {
     await controller.destroy(ctx)
 
     assert.deepEqual(service.editableCalls, [{ user: USER, noteId: 90 }])
-    assert.deepEqual(service.softDeleteCalls, [NOTE])
+    assert.deepEqual(service.deleteCalls, [NOTE])
     assert.deepEqual(session.flashes, [['success', 'Note supprimée']])
     assert.isTrue(response.state.redirectedBack)
   })
@@ -252,7 +252,7 @@ test.group('NotesController.destroy', () => {
     } catch (error) {
       assert.instanceOf(error, NoteNotFoundError)
     }
-    assert.lengthOf(service.softDeleteCalls, 0)
+    assert.lengthOf(service.deleteCalls, 0)
     assert.lengthOf(session.flashes, 0)
     assert.isFalse(response.state.redirectedBack)
   })

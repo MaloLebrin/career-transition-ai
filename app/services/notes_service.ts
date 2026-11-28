@@ -9,7 +9,6 @@ import type User from '#models/user'
 import { teamEmployeeScope } from '#services/team_employee_scope_service'
 import { USERS_ROLES, type UserRole } from '#shared/types/advisor/roles'
 import type { CreateNoteInput, UpdateNoteInput } from '#shared/types/note/inputs'
-import { DateTime } from 'luxon'
 
 /**
  * Notes de suivi posées par les conseillers sur un candidat.
@@ -90,7 +89,7 @@ export class NotesService {
   }
 
   /**
-   * Note non supprimée dont `user` est l'auteur, sur une fiche de son
+   * Note dont `user` est l'auteur, sur une fiche de son
    * périmètre d'équipe (`teamEmployeeScope`, #167). Toute autre note — d'un
    * collègue, d'une autre organisation, ou d'un particulier réassigné à un
    * autre expert — est introuvable (404), sans confirmer qu'elle existe.
@@ -101,7 +100,6 @@ export class NotesService {
       .where('organizationId', user.organizationId)
       .where('authorId', user.id)
       .whereIn('employeeId', Employee.query().select('id').where(teamEmployeeScope(user)))
-      .whereNull('deletedAt')
       .first()
 
     if (!note) {
@@ -122,9 +120,11 @@ export class NotesService {
     return note.save()
   }
 
-  /** Suppression douce : la ligne reste, `deletedAt` la masque. */
-  public async softDelete(note: Note): Promise<void> {
-    note.deletedAt = DateTime.now()
-    await note.save()
+  /**
+   * Suppression définitive (#175) : une note effacée ne reste pas en base,
+   * hors de l'export RGPD et sans durée de conservation.
+   */
+  public async delete(note: Note): Promise<void> {
+    await note.delete()
   }
 }

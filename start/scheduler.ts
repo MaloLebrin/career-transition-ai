@@ -1,4 +1,5 @@
 import PurgeExpiredContactBlocksJob from '#jobs/purge_expired_contact_blocks_job'
+import ProcessPendingFileDeletionsJob from '#jobs/process_pending_file_deletions_job'
 import PurgeExpiredPdfExportsJob from '#jobs/purge_expired_pdf_exports_job'
 import logger from '@adonisjs/core/services/logger'
 
@@ -12,6 +13,7 @@ import logger from '@adonisjs/core/services/logger'
 export const SCHEDULES = {
   purgeExpiredPdfExports: 'purge-expired-pdf-exports',
   purgeExpiredContactBlocks: 'purge-expired-contact-blocks',
+  processPendingFileDeletions: 'process-pending-file-deletions',
 } as const
 
 try {
@@ -25,6 +27,12 @@ try {
   await PurgeExpiredContactBlocksJob.schedule({})
     .id(SCHEDULES.purgeExpiredContactBlocks)
     .cron('30 3 * * *')
+    .timezone('Europe/Paris')
+    .run()
+  // Chaque heure à la 20e minute : fichiers Cloudinary restés dans l'outbox (#175).
+  await ProcessPendingFileDeletionsJob.schedule({})
+    .id(SCHEDULES.processPendingFileDeletions)
+    .cron('20 * * * *')
     .timezone('Europe/Paris')
     .run()
 } catch (error) {

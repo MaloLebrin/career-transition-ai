@@ -24,6 +24,8 @@ export class FakeCloudinary extends CloudinaryService {
   readonly uploaded: CloudinaryAsset[] = []
   readonly downloaded: CloudinaryAsset[] = []
   readonly destroyed: CloudinaryAsset[] = []
+  /** `publicId` dont la suppression lève une erreur (stockage indisponible, #175). */
+  readonly failingDestroys = new Set<string>()
 
   async uploadBuffer(bytes: Uint8Array, asset: CloudinaryAsset): Promise<CloudinaryUploadResult> {
     this.files.set(asset.publicId, { bytes: Buffer.from(bytes), asset })
@@ -46,6 +48,7 @@ export class FakeCloudinary extends CloudinaryService {
   }
 
   async destroy(asset: CloudinaryAsset): Promise<boolean> {
+    if (this.failingDestroys.has(asset.publicId)) throw new Error('cloudinary down')
     this.destroyed.push(asset)
     return this.files.delete(asset.publicId)
   }

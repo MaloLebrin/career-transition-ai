@@ -6,9 +6,11 @@ import User from '#models/user'
 import { buildDossierArchive } from '#services/dossier_export_service'
 import { employeeMediaOwner } from '#services/candidate_documents_service'
 import { MediaService } from '#services/media_service'
-import { deletePdf } from '#services/pdf_storage_service'
+import { FileDeletionOutboxService } from '#services/file_deletion_outbox_service'
+import { pdfExportAsset } from '#services/pdf_storage_service'
 import { MEDIA_ENTITY_TYPES } from '#shared/constants/media'
 import { NOTE_VISIBILITY } from '#shared/constants/note'
+import type { CloudinaryAsset } from '#shared/types/storage/cloudinary'
 import type { CandidateExportOptions } from '#shared/types/candidate_data/export_options'
 import type {
   CandidateExportChatMessage,
@@ -54,7 +56,7 @@ export async function loadCandidateForExport(employeeId: number): Promise<Employ
     .preload('educations')
     .preload('exerciseResults')
     .preload('supportPlanSteps')
-    .preload('notes', (q) => q.whereNull('deletedAt'))
+    .preload('notes')
     .preload('syntheses')
     .preload('payments')
     .preload('expertRequests')
@@ -336,8 +338,11 @@ function notificationsAbout(employeeId: number) {
  * - Les notifications des conseillers qui le citent sont supprimées.
  * - Les documents déposés (table `media`, polymorphe donc hors cascade) sont
  *   supprimés dans la même transaction.
- * - Les fichiers Cloudinary (PDF générés et documents) sont supprimés après la
- *   validation de la transaction : si la base échoue, rien n'est perdu.
+ * - Les fichiers Cloudinary (PDF générés et documents) sont inscrits dans
+ *   l'outbox `pending_file_deletions` (#175) dans la même transaction, puis
+ *   supprimés après sa validation : si la base échoue, rien n'est perdu ; si
+ *   le stockage échoue, `ProcessPendingFileDeletionsJob` les retente — la
+ *   cascade sur `pdf_exports` ne laisse plus de PDF orphelin.
  *
  * `null` si le candidat n'existe pas.
  */
@@ -346,35 +351,31 @@ export async function purgeCandidate(employeeId: number): Promise<CandidatePurge
   if (!summary) return null
 
   const pdfExports = await PdfExport.query().where('employeeId', employeeId)
-  const filePaths = pdfExports
-    .map((pdf) => pdf.filePath)
-    .filter((path): path is string => Boolean(path))
+  const pdfFiles = pdfExports
+    .map((pdf) => (pdf.filePath ? pdfExportAsset(pdf.filePath) : null))
+    .filter((asset): asset is CloudinaryAsset => asset !== null)
 
   const media = await mediaService()
-  const documentFiles = await db.transaction(async (trx) => {
+  const outbox = await app.container.make(FileDeletionOutboxService)
+  const files = await db.transaction(async (trx) => {
     const employee = await Employee.findOrFail(employeeId, { client: trx })
     const user = employee.userId ? await User.find(employee.userId, { client: trx }) : null
 
     await notificationsAbout(employeeId).useTransaction(trx).delete()
-    const files = await media.deleteAllForEntity(MEDIA_ENTITY_TYPES.EMPLOYEE, employeeId, trx)
+    const documentFiles = await media.deleteAllForEntity(
+      MEDIA_ENTITY_TYPES.EMPLOYEE,
+      employeeId,
+      trx
+    )
+    const allFiles = [...pdfFiles, ...documentFiles]
+    await outbox.enqueue(allFiles, trx)
     await employee.useTransaction(trx).delete()
     if (user?.role === USERS_ROLES.EMPLOYEE) {
       await user.useTransaction(trx).delete()
     }
-    return files
+    return allFiles
   })
 
-  let filesDeleted = 0
-  for (const key of filePaths) {
-    try {
-      if (await deletePdf(key)) filesDeleted++
-    } catch {
-      // Stockage indisponible : la base est déjà purgée, le fichier sera
-      // retiré par la purge des exports expirés.
-    }
-  }
-
-  filesDeleted += await media.destroyFiles(documentFiles)
-
-  return { ...summary, filesDeleted }
+  const { destroyed } = await outbox.destroy(files)
+  return { ...summary, filesDeleted: destroyed }
 }

@@ -189,7 +189,6 @@ export default class EmployeesController {
     const sharedNotes = await Note.query()
       .where('employeeId', employee.id)
       .where('visibility', 'shared')
-      .whereNull('deletedAt')
       .preload('author')
       .orderBy('createdAt', 'desc')
 
@@ -288,7 +287,6 @@ export default class EmployeesController {
     const employee = await employeeQuery.firstOrFail()
     const notes = await Note.query()
       .where('employeeId', employee.id)
-      .whereNull('deletedAt')
       .preload('author')
       .orderBy('createdAt', 'desc')
     const data = mapEmployee(employee)
@@ -352,7 +350,6 @@ export default class EmployeesController {
       ? await Note.query()
           .where('employeeId', employeeId)
           .where('exerciseResultId', exerciseResultId)
-          .whereNull('deletedAt')
           .preload('author')
           .orderBy('createdAt', 'desc')
       : []

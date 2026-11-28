@@ -152,6 +152,7 @@ Planifications en place :
 
 - `purge-expired-pdf-exports` : `PurgeExpiredPdfExportsJob` (queue `pdfs`), chaque nuit à 3 h (Europe/Paris), supprime les PDF générés il y a plus de `PDF_EXPORT_RETENTION_DAYS` (30) jours.
 - `purge-expired-contact-blocks` : `PurgeExpiredContactBlocksJob` (queue `default`), chaque nuit à 3 h 30 (Europe/Paris), lève les blocages d'adresses du formulaire de contact posés il y a plus de `CONTACT_BLOCK_RETENTION_YEARS` (3) ans.
+- `process-pending-file-deletions` : `ProcessPendingFileDeletionsJob` (queue `default`), chaque heure à la 20e minute, retente les suppressions de fichiers Cloudinary restées dans l'outbox `pending_file_deletions` (#175, [CLOUDINARY.md](CLOUDINARY.md#suppression)).
 
 Exemples d’API (selon la doc AdonisJS queue) :
 
