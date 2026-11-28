@@ -32,9 +32,10 @@ type CreateOrganizationWithOwnerInput = {
 
 @inject()
 export class SuperAdminOrganizationsService {
-  private userEmails = new UserEmailService()
-
-  constructor(private onboardingMailService: OnboardingMailService) {}
+  constructor(
+    private onboardingMailService: OnboardingMailService,
+    private userEmails: UserEmailService = new UserEmailService()
+  ) {}
 
   /**
    * Une page des organisations clientes (hors organisation plateforme). Recherche par nom,

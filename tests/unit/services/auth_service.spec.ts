@@ -13,6 +13,8 @@ import { createAdvisor, createPlatformOrganization } from '#tests/support/actors
 import hash from '@adonisjs/core/services/hash'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { test } from '@japa/runner'
+import type { UserEmailService } from '#services/user_email_service'
+import { RacingUserEmailService } from '#tests/support/racing_user_email_service'
 
 test.group('AuthService', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
@@ -207,14 +209,14 @@ test.group('AuthService.registerCandidate (#93)', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
 
   /** Double du service de vérification d'e-mail (#98) : enregistre les comptes à qui le lien part. */
-  function makeService() {
+  function makeService(userEmails?: UserEmailService) {
     const linksSentTo: number[] = []
     const emailVerification = {
       async sendLinkSafely(user: User) {
         linksSentTo.push(user.id)
       },
     } as unknown as EmailVerificationService
-    return { service: new AuthService(undefined, emailVerification), linksSentTo }
+    return { service: new AuthService(undefined, emailVerification, userEmails), linksSentTo }
   }
 
   const input = () => ({
@@ -277,9 +279,7 @@ test.group('AuthService.registerCandidate (#93)', (group) => {
   }) => {
     await createPlatformOrganization()
     const advisor = await createAdvisor()
-    const { service, linksSentTo } = makeService()
-    // Simule la requête concurrente : le contrôle préalable ne voit pas encore le compte.
-    ;(service as any).userEmails.assertAvailable = async () => {}
+    const { service, linksSentTo } = makeService(new RacingUserEmailService())
 
     await assert.rejects(
       () => service.registerCandidate({ ...input(), email: advisor.email.toUpperCase() }),

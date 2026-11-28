@@ -19,7 +19,7 @@ import { DateTime } from 'luxon'
  * choisir le mot de passe du compte.
  */
 export class OnboardingTokensService {
-  private userEmails = new UserEmailService()
+  constructor(private userEmails: UserEmailService = new UserEmailService()) {}
 
   /** Jeton correspondant au secret du lien, avec son utilisateur, ou `null`. */
   public async findByPlainToken(plainToken: string): Promise<OnboardingToken | null> {

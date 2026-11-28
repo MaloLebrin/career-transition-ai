@@ -14,10 +14,9 @@ import { randomBytes } from 'node:crypto'
 export class AdvisorService {
   constructor(
     private onboardingMailService: OnboardingMailService,
-    private team: TeamMembersService = new TeamMembersService()
+    private team: TeamMembersService = new TeamMembersService(),
+    private userEmails: UserEmailService = new UserEmailService()
   ) {}
-
-  private userEmails = new UserEmailService()
 
   public async inviteAdvisor(input: InviteAdvisorInput): Promise<AdvisorDto> {
     const emailTaken = 'Cet email est déjà utilisé par un compte existant.'

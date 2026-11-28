@@ -33,14 +33,13 @@ type RegisterInput = {
 
 @inject()
 export class AuthService {
-  private userEmails = new UserEmailService()
-
   constructor(
     private platformOrganizationService: PlatformOrganizationService = new PlatformOrganizationService(),
     private emailVerification: EmailVerificationService = new EmailVerificationService(
       new EmailVerificationMailService(new MailService()),
       new OnboardingTokensService()
-    )
+    ),
+    private userEmails: UserEmailService = new UserEmailService()
   ) {}
 
   /**

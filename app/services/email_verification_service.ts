@@ -30,11 +30,10 @@ import { DateTime } from 'luxon'
  */
 @inject()
 export class EmailVerificationService {
-  private userEmails = new UserEmailService()
-
   constructor(
     private mails: EmailVerificationMailService,
-    private tokens: OnboardingTokensService
+    private tokens: OnboardingTokensService,
+    private userEmails: UserEmailService = new UserEmailService()
   ) {}
 
   /** Crée un nouveau lien (les précédents non consommés sont invalidés) et l'envoie. */

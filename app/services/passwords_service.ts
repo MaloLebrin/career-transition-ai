@@ -26,9 +26,10 @@ import { DateTime } from 'luxon'
  */
 @inject()
 export class PasswordsService {
-  constructor(private mails: PasswordMailService) {}
-
-  private userEmails = new UserEmailService()
+  constructor(
+    private mails: PasswordMailService,
+    private userEmails: UserEmailService = new UserEmailService()
+  ) {}
 
   /**
    * Envoie un lien de réinitialisation si un compte porte cet e-mail. Ne dit

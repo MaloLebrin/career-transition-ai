@@ -53,11 +53,10 @@ type UpdateOptions = {
 
 @inject()
 export class CandidatProfileService {
-  private userEmails = new UserEmailService()
-
   constructor(
     private employeesService: EmployeesService,
-    private emailVerification: EmailVerificationService
+    private emailVerification: EmailVerificationService,
+    private userEmails: UserEmailService = new UserEmailService()
   ) {}
 
   private parseLenientDate(raw?: string | null): DateTime | null {

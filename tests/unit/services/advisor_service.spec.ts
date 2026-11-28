@@ -5,6 +5,8 @@ import OnboardingToken from '#models/onboarding_token'
 import type Organization from '#models/organization'
 import User from '#models/user'
 import { AdvisorService } from '#services/advisor_service'
+import type { UserEmailService } from '#services/user_email_service'
+import { RacingUserEmailService } from '#tests/support/racing_user_email_service'
 import type { OnboardingMailService } from '#services/onboarding_mail_service'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import { createAdvisor, createOrganization } from '#tests/support/actors'
@@ -14,14 +16,14 @@ import { test } from '@japa/runner'
 type InviteCall = Parameters<OnboardingMailService['sendInviteAdvisorLink']>[0]
 
 /** Faux service d'e-mail : enregistre les invitations au lieu de les envoyer. */
-function makeService() {
+function makeService(userEmails?: UserEmailService) {
   const invites: InviteCall[] = []
   const mail = {
     async sendInviteAdvisorLink(args: InviteCall) {
       invites.push(args)
     },
   } as unknown as OnboardingMailService
-  return { service: new AdvisorService(mail), invites }
+  return { service: new AdvisorService(mail, undefined, userEmails), invites }
 }
 
 test.group('AdvisorService.inviteAdvisor', (group) => {
@@ -166,11 +168,9 @@ test.group('AdvisorService.inviteAdvisor', (group) => {
   test('course : adresse prise après le contrôle → 409 (index unique), pas de 500', async ({
     assert,
   }) => {
-    const { service } = makeService()
+    const { service } = makeService(new RacingUserEmailService())
     const existing = await createAdvisor()
     const otherOrg = await createOrganization()
-    // Simule une création concurrente : le contrôle préalable ne voit pas encore le compte.
-    ;(service as any).userEmails.assertAvailable = async () => {}
 
     await assert.rejects(
       () =>

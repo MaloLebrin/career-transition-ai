@@ -41,11 +41,10 @@ type CreatePlatformUserInput = {
 
 @inject()
 export class SuperAdminUsersService {
-  private userEmails = new UserEmailService()
-
   constructor(
     private onboardingMailService: OnboardingMailService,
-    private platformOrganizationService: PlatformOrganizationService = new PlatformOrganizationService()
+    private platformOrganizationService: PlatformOrganizationService = new PlatformOrganizationService(),
+    private userEmails: UserEmailService = new UserEmailService()
   ) {}
 
   /**

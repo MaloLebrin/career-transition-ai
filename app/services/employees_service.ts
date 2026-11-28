@@ -33,9 +33,10 @@ function randomPassword(): string {
 
 @inject()
 export class EmployeesService {
-  private userEmails = new UserEmailService()
-
-  constructor(private onboardingMailService: OnboardingMailService) {}
+  constructor(
+    private onboardingMailService: OnboardingMailService,
+    private userEmails: UserEmailService = new UserEmailService()
+  ) {}
 
   /** Fiche d'un candidat dans le périmètre de l'équipe, sinon 404. */
   public async findForTeam(user: User, id: number): Promise<Employee> {
