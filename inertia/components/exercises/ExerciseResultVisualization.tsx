@@ -31,11 +31,7 @@ export default function ExerciseResultVisualization({ result }: Props) {
         matrix: Array.isArray(data.matrix) ? data.matrix : [],
       }
       return (
-        <MotivationResultView
-          data={motivationData}
-          date={result.date}
-          duration={result.duration}
-        />
+        <MotivationResultView data={motivationData} date={result.date} duration={result.duration} />
       )
     }
 

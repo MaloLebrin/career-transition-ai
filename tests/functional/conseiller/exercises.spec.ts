@@ -136,10 +136,13 @@ test.group('Conseiller — exercices : pages', (group) => {
 
     const props = assertPage(assert, response, 'dashboard/shared/exercises/Values', [
       'employeeId',
+      'employee',
       'initialDraftsByType',
     ])
     const drafts = props.initialDraftsByType as Record<string, { data: unknown } | null>
     assert.deepEqual(drafts[EXERCICE_RESULTS_TYPES.VALUES]?.data, { step: 2 })
+    // Sans la fiche, la page ne peut enregistrer ni brouillon ni résultat (#170).
+    assert.equal((props.employee as { id: number }).id, employee.id)
   })
 
   test('un type sans page dédiée retombe sur la page générique', async ({ client, assert }) => {

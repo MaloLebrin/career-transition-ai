@@ -6,20 +6,23 @@ import { ExerciseSaveOverlay } from '~/components/exercises/ExerciseSaveOverlay'
 import PersonalityTool from '~/components/exercises/PersonalityTool'
 import AppLink from '~/components/ui/AppLink'
 import Button from '~/components/ui/Button'
-import { useAdvisorExercises } from '~/hooks/use_advisor_exercises'
+import { useExercises } from '~/hooks/use_exercises'
 import { useAuth } from '~/hooks/use_auth'
 import { useEmployee } from '~/hooks/use_employee'
+import type { Employee } from '~/types/employee'
 import { ExerciseType } from '~/types'
 
 interface PersonalityExerciseProps {
   employeeId?: string
+  /** Fiche du candidat (côté conseiller) : nécessaire pour enregistrer (#170). */
+  employee?: Employee | null
   initialDraftsByType?: Record<string, unknown>
 }
 
-export default function PersonalityExercise({ employeeId }: PersonalityExerciseProps) {
+export default function PersonalityExercise({ employeeId, employee }: PersonalityExerciseProps) {
   const { user } = useAuth()
   const targetId = employeeId || user?.id || '1'
-  const { employee: selectedEmployee, refreshEmployee } = useEmployee(targetId)
+  const { employee: selectedEmployee, refreshEmployee } = useEmployee(targetId, employee ?? null)
   const isCandidat = !employeeId
   const exercisesBasePath = isCandidat
     ? '/dashboard/candidat/exercises'
@@ -28,24 +31,14 @@ export default function PersonalityExercise({ employeeId }: PersonalityExerciseP
     ? '/dashboard/candidat'
     : `/dashboard/conseiller/employees/${employeeId}`
 
-  const { isAnalyzing, saveResult } = useAdvisorExercises(
-    selectedEmployee,
-    async () => {
+  const { isAnalyzing, saveResult } = useExercises({
+    employee: selectedEmployee,
+    basePath: exercisesBasePath,
+    onComplete: async () => {
       await refreshEmployee()
       router.visit(backHref)
     },
-    {
-      exercisesBasePath,
-      motivation: { initialDraft: null },
-      values: { initialDraft: null },
-      personality: { initialDraft: null },
-      lifeCurve: { initialDraft: null },
-      targeting: { initialDraft: null },
-      disc: { initialDraft: null },
-      skillMapping: { initialDraft: null },
-      circleOfControl: { initialDraft: null },
-    }
-  )
+  })
 
   useEffect(() => {
     if (!user) router.visit('/auth/login')

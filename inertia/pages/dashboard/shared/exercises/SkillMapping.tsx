@@ -7,19 +7,26 @@ import AppLink from '~/components/ui/AppLink'
 import Button from '~/components/ui/Button'
 import { EXERCISE_SLUGS } from '~/config/exercises'
 import { useEmployee } from '~/hooks/use_employee'
-import { useAdvisorExercises } from '~/hooks/use_advisor_exercises'
+import type { Employee } from '~/types/employee'
+import { useExercises } from '~/hooks/use_exercises'
 import { ExerciseType, type ExerciseDraft } from '~/types'
 
 interface SkillMappingExerciseProps {
   employeeId?: string
+  /** Fiche du candidat (côté conseiller) : nécessaire pour enregistrer (#170). */
+  employee?: Employee | null
   initialDraftsByType?: Record<string, ExerciseDraft | null>
 }
 
 export default function SkillMappingExercise({
   employeeId,
+  employee,
   initialDraftsByType,
 }: SkillMappingExerciseProps) {
-  const { employee: selectedEmployee, refreshEmployee } = useEmployee(employeeId ?? null)
+  const { employee: selectedEmployee, refreshEmployee } = useEmployee(
+    employeeId ?? null,
+    employee ?? null
+  )
   const draftsByType = initialDraftsByType ?? {}
   const getInitialDraft = (): ExerciseDraft | null => {
     const slug = EXERCISE_SLUGS[ExerciseType.SKILL_MAPPING]
@@ -33,24 +40,14 @@ export default function SkillMappingExercise({
     ? '/dashboard/candidat'
     : `/dashboard/conseiller/employees/${employeeId}`
 
-  const { isAnalyzing, isSavingDraft, saveResult, saveDraft } = useAdvisorExercises(
-    selectedEmployee,
-    async () => {
+  const { isAnalyzing, isSavingDraft, saveResult, saveDraft } = useExercises({
+    employee: selectedEmployee,
+    basePath: exercisesBasePath,
+    onComplete: async () => {
       await refreshEmployee()
       router.visit(backHref)
     },
-    {
-      exercisesBasePath,
-      motivation: { initialDraft: null },
-      values: { initialDraft: null },
-      personality: { initialDraft: null },
-      lifeCurve: { initialDraft: null },
-      targeting: { initialDraft: null },
-      disc: { initialDraft: null },
-      skillMapping: { initialDraft: getInitialDraft() },
-      circleOfControl: { initialDraft: null },
-    }
-  )
+  })
 
   return (
     <>
