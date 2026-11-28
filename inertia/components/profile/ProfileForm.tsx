@@ -1,5 +1,5 @@
-import { useForm } from '@inertiajs/react'
-import { useEffect } from 'react'
+import { router, useForm } from '@inertiajs/react'
+import { useEffect, useState } from 'react'
 import Button from '~/components/ui/Button'
 import Input from '~/components/ui/Input'
 import { UserSession } from '~/types/auth'
@@ -11,8 +11,18 @@ interface ProfileFormProps {
   pendingEmail?: string | null
 }
 
+const EMAIL_CHANGE_CANCEL_URL = '/dashboard/conseiller/profile/email-change'
+
 export const ProfileForm = ({ user, setSuccess, pendingEmail = null }: ProfileFormProps) => {
   const profileForm = useForm({ name: '', email: '' })
+  const [canceling, setCanceling] = useState(false)
+
+  const cancelEmailChange = () =>
+    router.delete(EMAIL_CHANGE_CANCEL_URL, {
+      preserveScroll: true,
+      onStart: () => setCanceling(true),
+      onFinish: () => setCanceling(false),
+    })
 
   useEffect(() => {
     if (user) {
@@ -57,10 +67,23 @@ export const ProfileForm = ({ user, setSuccess, pendingEmail = null }: ProfileFo
       </div>
 
       {pendingEmail && (
-        <p role="status" className="rounded-lg bg-info-soft px-4 py-3 text-sm text-ink-soft">
-          Confirmation en attente pour <span className="font-medium text-ink">{pendingEmail}</span>{' '}
-          : cliquez sur le lien reçu à cette adresse pour l’utiliser.
-        </p>
+        <div className="flex flex-col gap-3 rounded-lg bg-info-soft px-4 py-3 text-sm text-ink-soft sm:flex-row sm:items-center sm:justify-between">
+          <p role="status">
+            Confirmation en attente pour{' '}
+            <span className="font-medium text-ink">{pendingEmail}</span> : cliquez sur le lien reçu
+            à cette adresse pour l’utiliser.
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={cancelEmailChange}
+            isLoading={canceling}
+            disabled={canceling}
+          >
+            Annuler la demande
+          </Button>
+        </div>
       )}
 
       <div className="pt-2">

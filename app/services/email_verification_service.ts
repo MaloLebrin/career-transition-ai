@@ -77,17 +77,14 @@ export class EmailVerificationService {
   /**
    * Demande de changement d'e-mail (#143) : envoie un lien à la nouvelle
    * adresse, l'adresse du compte reste inchangée jusqu'au clic. Renvoie
-   * l'adresse en attente, ou `null` si elle ne diffère pas de l'actuelle —
-   * auquel cas une demande précédente est annulée : remettre son adresse
-   * actuelle dans le formulaire revient sur un changement saisi par erreur.
+   * l'adresse en attente, ou `null` si elle ne diffère pas de l'actuelle : le
+   * formulaire de profil renvoie toujours l'adresse, une demande en cours n'est
+   * donc pas touchée (seul `cancelEmailChange` l'annule).
    */
   public async requestEmailChange(user: User, newEmail: string): Promise<string | null> {
     // En minuscules : la connexion compare l'adresse saisie à celle du compte.
     const email = newEmail.trim().toLowerCase()
-    if (email === user.email.toLowerCase()) {
-      await this.cancelPendingEmailChanges(user)
-      return null
-    }
+    if (email === user.email.toLowerCase()) return null
     if (await this.isTakenByAnother(user, email)) throw new EmailChangeConflictError()
 
     const token = await db.transaction(async (trx) => {
@@ -110,6 +107,14 @@ export class EmailVerificationService {
       throw new EmailChangeLinkNotSentError()
     }
     return email
+  }
+
+  /**
+   * Annule la demande de changement d'e-mail en cours (bouton « Annuler » du
+   * profil) : le lien envoyé à la nouvelle adresse devient invalide.
+   */
+  public async cancelEmailChange(user: User): Promise<void> {
+    await this.cancelPendingEmailChanges(user)
   }
 
   /** Nouvelle adresse en attente de confirmation (#143), ou `null`. */

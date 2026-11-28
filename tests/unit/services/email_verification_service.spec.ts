@@ -259,17 +259,34 @@ test.group('EmailVerificationService.requestEmailChange (#143)', (group) => {
     assert.isNull(await service.pendingEmailFor(advisor))
   })
 
-  test('revenir à son adresse actuelle annule la demande en cours', async ({ assert }) => {
+  test('adresse inchangée (nom seul modifié) : la demande en cours est conservée', async ({
+    assert,
+  }) => {
     const advisor = await createAdvisor()
-    const { service, changeLinks } = makeService()
+    const { service } = makeService()
 
-    await service.requestEmailChange(advisor, 'coquille@example.com')
+    await service.requestEmailChange(advisor, 'neuve@example.com')
     assert.isNull(await service.requestEmailChange(advisor, advisor.email))
+
+    assert.equal(await service.pendingEmailFor(advisor), 'neuve@example.com')
+  })
+
+  test('cancelEmailChange : le lien envoyé à la nouvelle adresse devient invalide', async ({
+    assert,
+  }) => {
+    const advisor = await createAdvisor()
+    const onboarding = await OnboardingToken.createForUser(advisor.id)
+    const { service, changeLinks } = makeService()
+    await service.requestEmailChange(advisor, 'coquille@example.com')
+
+    await service.cancelEmailChange(advisor)
 
     assert.isNull(await service.pendingEmailFor(advisor))
     assert.deepEqual(await service.verify(changeLinks[0].plainToken!), { outcome: 'invalid' })
     await advisor.refresh()
     assert.notEqual(advisor.email, 'coquille@example.com')
+    await onboarding.refresh()
+    assert.isNull(onboarding.usedAt, 'seuls les liens de changement sont annulés')
   })
 
   test('adresse d’un autre compte (casse comprise) : refus, aucun lien', async ({ assert }) => {
@@ -329,6 +346,25 @@ test.group('EmailVerificationService.verify — changement d’e-mail (#143)', (
       { userId: advisor.id, to: previous, newEmail: 'nouvelle@example.com' },
     ])
     assert.isNull(await service.pendingEmailFor(fresh))
+  })
+
+  test('après le changement, un lien de vérification de l’ancienne adresse ne vérifie plus rien', async ({
+    assert,
+  }) => {
+    const { user } = await createB2cCandidate()
+    const { service, links, changeLinks } = makeService()
+    await service.sendLink(user)
+    await service.requestEmailChange(user, 'nouvelle@example.com')
+
+    assert.deepEqual(await service.verify(changeLinks[0].plainToken!), {
+      outcome: 'email_changed',
+    })
+    await User.query().where('id', user.id).update({ emailVerifiedAt: null })
+
+    assert.deepEqual(await service.verify(links[0].plainToken!), { outcome: 'invalid' })
+    await user.refresh()
+    assert.isNull(user.emailVerifiedAt)
+    assert.lengthOf(await activeTokens(user.id), 0)
   })
 
   test('un échec de l’avis à l’ancienne adresse n’annule pas le changement', async ({ assert }) => {

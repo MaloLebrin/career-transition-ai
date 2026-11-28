@@ -67,6 +67,13 @@ export class OnboardingTokensService {
       if (record.newEmail) {
         await this.applyNewEmail(user, record.newEmail, trx)
         user.emailVerifiedAt = DateTime.now()
+        // Les liens encore actifs visaient l'ancienne adresse (vérification,
+        // onboarding, autre demande) : ils ne doivent plus rien confirmer.
+        await OnboardingToken.query({ client: trx })
+          .where('userId', user.id)
+          .whereNot('id', record.id)
+          .whereNull('usedAt')
+          .update({ usedAt: DateTime.now().toSQL() })
       } else {
         user.emailVerifiedAt ??= DateTime.now()
       }
