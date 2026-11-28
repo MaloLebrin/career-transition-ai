@@ -1,18 +1,8 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, test, vi } from 'vitest'
 import { AdvisorSidebar } from '../../../../inertia/components/dashboard/AdvisorSidebar'
 
-vi.mock('../../../../inertia/hooks/use_employees', () => ({
-  useEmployees: () => ({
-    employees: [],
-    filteredEmployees: [],
-    loading: false,
-    error: null,
-    refresh: vi.fn(),
-  }),
-}))
-
-const pageProps = vi.hoisted(() => ({ value: { employees: [] } as Record<string, unknown> }))
+const pageProps = vi.hoisted(() => ({ value: {} as Record<string, unknown> }))
 
 vi.mock('@inertiajs/react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@inertiajs/react')>()
@@ -59,7 +49,7 @@ describe('AdvisorSidebar', () => {
   })
 
   test('« Messages » n’apparaît que pour l’équipe plateforme', () => {
-    pageProps.value = { employees: [], user: { id: 1, role: 'advisor', isPlatformTeam: true } }
+    pageProps.value = { user: { id: 1, role: 'advisor', isPlatformTeam: true } }
     const { unmount } = render(<AdvisorSidebar />)
     expect(screen.getByRole('link', { name: /^Messages$/ })).toHaveAttribute(
       'href',
@@ -67,9 +57,51 @@ describe('AdvisorSidebar', () => {
     )
     unmount()
 
-    pageProps.value = { employees: [], user: { id: 2, role: 'advisor', isPlatformTeam: false } }
+    pageProps.value = { user: { id: 2, role: 'advisor', isPlatformTeam: false } }
     render(<AdvisorSidebar />)
     expect(screen.queryByRole('link', { name: /^Messages$/ })).not.toBeInTheDocument()
-    pageProps.value = { employees: [] }
+    pageProps.value = {}
+  })
+
+  test('liste bornée (#176) : candidats de la prop sidebarEmployees, lien vers la liste paginée', () => {
+    pageProps.value = {
+      sidebarEmployees: {
+        items: [
+          { id: 1, name: 'Alice Martin', onboarded: true },
+          { id: 2, name: 'Bruno Petit', onboarded: false },
+        ],
+        total: 80,
+      },
+    }
+    render(<AdvisorSidebar />)
+
+    expect(screen.getByRole('link', { name: 'Alice Martin' })).toHaveAttribute(
+      'href',
+      '/dashboard/conseiller/employees/1'
+    )
+    expect(screen.getByRole('link', { name: 'Voir les 80 candidats' })).toHaveAttribute(
+      'href',
+      '/dashboard/conseiller/employees'
+    )
+
+    fireEvent.change(screen.getByPlaceholderText('Filtrer...'), { target: { value: 'bru' } })
+    expect(screen.queryByRole('link', { name: 'Alice Martin' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Bruno Petit' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Chercher dans tous les candidats' })).toHaveAttribute(
+      'href',
+      '/dashboard/conseiller/employees?search=bru'
+    )
+    pageProps.value = {}
+  })
+
+  test('liste complète : pas de lien « Voir les N candidats »', () => {
+    pageProps.value = {
+      sidebarEmployees: { items: [{ id: 1, name: 'Alice Martin', onboarded: true }], total: 1 },
+    }
+    const { container } = render(<AdvisorSidebar />)
+
+    expect(within(container).getByRole('link', { name: 'Alice Martin' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Voir les/ })).not.toBeInTheDocument()
+    pageProps.value = {}
   })
 })

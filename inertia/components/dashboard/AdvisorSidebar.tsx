@@ -2,7 +2,8 @@ import { usePage } from '@inertiajs/react'
 import React, { useState } from 'react'
 import { CHAT_PATHS } from '#shared/constants/chat'
 import { useAuth } from '../../hooks/use_auth'
-import { useEmployees } from '../../hooks/use_employees'
+import { ADVISOR_EMPLOYEES_PATH } from '#shared/constants/advisor_home'
+import { useSidebarEmployees } from '../../hooks/use_sidebar_employees'
 import AppLink from '../ui/AppLink'
 import Input from '../ui/Input'
 import NavLink from '../ui/NavLink'
@@ -70,7 +71,11 @@ function AdvisorSidebarContent({
   const [searchTerm, setSearchTerm] = useState('')
   const { url } = usePage()
   const { user } = useAuth()
-  const { filteredEmployees, loading: employeesLoading } = useEmployees(searchTerm)
+  const { filteredEmployees, total, truncated } = useSidebarEmployees(searchTerm)
+  const term = searchTerm.trim()
+  const seeAllHref = term
+    ? `${ADVISOR_EMPLOYEES_PATH}?search=${encodeURIComponent(term)}`
+    : ADVISOR_EMPLOYEES_PATH
 
   return (
     <aside className={sidebarShellClass}>
@@ -109,14 +114,7 @@ function AdvisorSidebarContent({
               />
             </div>
             <div className="space-y-0.5 flex-1 min-h-0 overflow-y-auto px-1 scrollbar-thin scrollbar-thumb-brand-navy/5">
-              {employeesLoading ? (
-                <div className="py-6 text-center">
-                  <div className="w-4 h-4 border-2 border-brand-sage/10 border-t-brand-sage rounded-full animate-spin mx-auto mb-2" />
-                  <span className="text-[9px] font-bold text-brand-navy/40 uppercase tracking-widest">
-                    Chargement
-                  </span>
-                </div>
-              ) : filteredEmployees.length > 0 ? (
+              {filteredEmployees.length > 0 ? (
                 filteredEmployees.map((emp) => {
                   const isActive =
                     selectedEmployeeId !== null &&
@@ -149,6 +147,15 @@ function AdvisorSidebarContent({
                 </div>
               )}
             </div>
+            {truncated && (
+              // Liste bornée côté serveur (#176) : la recherche complète est sur la liste paginée.
+              <AppLink
+                href={seeAllHref}
+                className="shrink-0 mt-2 px-3 py-2 text-xs font-semibold text-accent hover:underline rounded-lg"
+              >
+                {term ? 'Chercher dans tous les candidats' : `Voir les ${total} candidats`}
+              </AppLink>
+            )}
           </div>
         </nav>
       </div>

@@ -50,9 +50,11 @@ test.group('Pages publiques — invité (functional)', (group) => {
     test(`GET ${url} rend ${component}`, async ({ assert, client }) => {
       const response = await client.get(url).withInertia()
 
-      const props = assertPage(assert, response, component, ['errors', 'flash', 'employees'])
+      const props = assertPage(assert, response, component, ['errors', 'flash', 'notifications'])
       assert.notProperty(props, 'user')
-      assert.deepEqual(props.employees, [])
+      // Barre latérale des conseillers seulement (#176).
+      assert.notProperty(props, 'sidebarEmployees')
+      assert.deepEqual(props.notifications, [])
     })
   }
 })
@@ -64,7 +66,7 @@ test.group('Conditions générales — invité et connecté (functional)', (grou
     test(`GET ${url} rend ${component} à un invité`, async ({ assert, client }) => {
       const response = await client.get(url).withInertia()
 
-      const props = assertPage(assert, response, component, ['errors', 'flash', 'employees'])
+      const props = assertPage(assert, response, component, ['errors', 'flash'])
       assert.notProperty(props, 'user')
     })
 

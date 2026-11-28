@@ -13,6 +13,7 @@ export default function ConseillerHome() {
         <AdvisorHome
           stats={props.stats}
           accompaniments={props.accompaniments}
+          accompanimentsTotal={props.accompanimentsTotal}
           upcomingAppointments={props.upcomingAppointments}
         />
       </DashboardLayout>
