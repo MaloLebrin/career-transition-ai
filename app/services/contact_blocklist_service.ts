@@ -115,9 +115,9 @@ export class ContactBlocklistService {
 
   /**
    * État de l'expéditeur pour chaque adresse d'une page de demandes, en deux requêtes
-   * groupées. La clé de la table est l'adresse normalisée (`normalizeContactEmail`). L'unicité
-   * des e-mails de `users` tient compte de la casse et de l'organisation : si plusieurs comptes
-   * portent l'adresse, aucun n'est proposé (`ambiguousAccount`).
+   * groupées. La clé de la table est l'adresse normalisée (`normalizeContactEmail`). Une adresse
+   * porte au plus un compte sur toute la plateforme, casse ignorée (index unique
+   * `users (lower(email))`, #169).
    */
   public async senderStates(
     emails: string[],
@@ -133,17 +133,17 @@ export class ContactBlocklistService {
         .select('id', 'name', 'email', 'role', 'organizationId', 'disabledAt'),
     ])
     const blockedEmails = new Set(blocked.map((row) => row.email))
-    const accountsByEmail = Map.groupBy(accounts, (user) => normalizeContactEmail(user.email))
+    const accountsByEmail = new Map(
+      accounts.map((user) => [normalizeContactEmail(user.email), user] as const)
+    )
     const platformOrganizationId =
       accounts.length > 0 ? await this.platformOrganizationService.getId() : null
 
     return new Map(
       normalized.map((email) => {
-        const matches = accountsByEmail.get(email) ?? []
-        const account = matches.length === 1 ? matches[0] : null
+        const account = accountsByEmail.get(email) ?? null
         const state: ContactRequestSenderState = {
           senderBlocked: blockedEmails.has(email),
-          ambiguousAccount: matches.length > 1,
           account:
             account && platformOrganizationId !== null
               ? {

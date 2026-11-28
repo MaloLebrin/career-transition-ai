@@ -1,5 +1,6 @@
 import type { EmployeeDto } from '#dtos/employee_dto'
 import { mapEmployee } from '#mappers/employee_mapper'
+import EmailAlreadyUsedException from '#exceptions/email_already_used_exception'
 import EmployeeAlreadyExistsException from '#exceptions/employee_already_exists_exception'
 import { EmployeeAlreadyOnboardedError, EmployeeNotFoundError } from '#exceptions/employee_errors'
 import { CandidateLicenseLimitReachedError } from '#exceptions/team_errors'
@@ -9,6 +10,7 @@ import OnboardingToken from '#models/onboarding_token'
 import User from '#models/user'
 import { OnboardingMailService } from '#services/onboarding_mail_service'
 import { teamEmployeeScope } from '#services/team_employee_scope_service'
+import { UserEmailService } from '#services/user_email_service'
 import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 import { MAX_LICENSES_CANDIDATES } from '#shared/constants/organisation'
 import { LIST_PAGE_SIZE } from '#shared/constants/pagination'
@@ -31,7 +33,10 @@ function randomPassword(): string {
 
 @inject()
 export class EmployeesService {
-  constructor(private onboardingMailService: OnboardingMailService) {}
+  constructor(
+    private onboardingMailService: OnboardingMailService,
+    private userEmails: UserEmailService = new UserEmailService()
+  ) {}
 
   /** Fiche d'un candidat dans le périmètre de l'équipe, sinon 404. */
   public async findForTeam(user: User, id: number): Promise<Employee> {
@@ -100,21 +105,21 @@ export class EmployeesService {
     }
 
     if (!user) {
-      user = await User.query()
-        .where('organizationId', employee.organizationId)
-        .where('email', employee.email)
-        .first()
+      user = await this.reusableCandidateAccount(employee.email, employee.organizationId)
+      if (user) await this.assertAccountNotLinkedElsewhere(user, employee)
     }
 
     if (!user) {
       const temporaryPassword = randomPassword()
-      user = await User.create({
-        organizationId: employee.organizationId,
-        email: employee.email,
-        name: employee.name,
-        password: temporaryPassword,
-        role: USERS_ROLES.EMPLOYEE,
-      })
+      user = await this.userEmails.guardWrite(() =>
+        User.create({
+          organizationId: employee.organizationId,
+          email: employee.email,
+          name: employee.name,
+          password: temporaryPassword,
+          role: USERS_ROLES.EMPLOYEE,
+        })
+      )
     }
 
     if (!employee.userId) {
@@ -124,6 +129,37 @@ export class EmployeesService {
 
     const token = await OnboardingToken.createForUser(user.id)
     await this.onboardingMailService.sendSetPasswordLink({ user, token })
+  }
+
+  /**
+   * Compte déjà porteur de l'adresse d'un candidat à inviter. L'adresse est
+   * unique sur toute la plateforme, casse ignorée (#169) : un compte candidat
+   * du même cabinet est réutilisé ; un compte d'une autre organisation, ou
+   * qui n'est pas un compte candidat, refuse l'invitation
+   * (`EmailAlreadyUsedException`, 409) au lieu de créer un doublon.
+   */
+  private async reusableCandidateAccount(
+    email: string,
+    organizationId: number
+  ): Promise<User | null> {
+    const account = await this.userEmails.findByEmail(email)
+    if (!account) return null
+    if (account.organizationId !== organizationId || account.role !== USERS_ROLES.EMPLOYEE) {
+      throw new EmailAlreadyUsedException()
+    }
+    return account
+  }
+
+  /**
+   * `employees.user_id` est unique : un compte déjà rattaché à une autre fiche
+   * ne peut pas l'être à celle-ci (409 au lieu d'une violation de contrainte).
+   */
+  private async assertAccountNotLinkedElsewhere(account: User, employee: Employee): Promise<void> {
+    const other = await Employee.query()
+      .where('userId', account.id)
+      .whereNot('id', employee.id)
+      .first()
+    if (other) throw new EmployeeAlreadyExistsException({ onboarded: other.onboarded })
   }
 
   /**
@@ -153,10 +189,7 @@ export class EmployeesService {
 
     let existingUser: User | null = null
     if (sendInvite) {
-      existingUser = await User.query()
-        .where('organizationId', input.organizationId)
-        .where('email', input.email)
-        .first()
+      existingUser = await this.reusableCandidateAccount(input.email, input.organizationId)
 
       if (existingUser) {
         // Une fiche existe déjà pour ce compte (ou cet email) dans l'organisation :
@@ -166,7 +199,11 @@ export class EmployeesService {
         const userId = existingUser.id
         const existingEmployee = await Employee.query()
           .where('organizationId', input.organizationId)
-          .where((q) => q.where('userId', userId).orWhere('email', input.email))
+          .where((q) =>
+            q
+              .where('userId', userId)
+              .orWhereRaw('lower(email) = ?', [UserEmailService.normalize(input.email)])
+          )
           .first()
 
         if (existingEmployee) {
@@ -177,40 +214,42 @@ export class EmployeesService {
 
     // Compte + fiche en une transaction ; le lien d'onboarding n'est envoyé
     // qu'une fois la fiche enregistrée, jamais pour une création avortée.
-    const { employee, user } = await db.transaction(async (trx) => {
-      let account: User | null = existingUser
-      if (sendInvite && !account) {
-        // Aucun utilisateur encore existant : on crée le compte.
-        account = await User.create(
+    const { employee, user } = await this.userEmails.guardWrite(() =>
+      db.transaction(async (trx) => {
+        let account: User | null = existingUser
+        if (sendInvite && !account) {
+          // Aucun utilisateur encore existant : on crée le compte.
+          account = await User.create(
+            {
+              organizationId: input.organizationId,
+              email: input.email,
+              name: input.name,
+              password: randomPassword(),
+              role: USERS_ROLES.EMPLOYEE,
+            },
+            { client: trx }
+          )
+        }
+
+        const created = await Employee.create(
           {
             organizationId: input.organizationId,
-            email: input.email,
+            advisorId: input.advisorId ?? null,
+            userId: account?.id ?? null,
             name: input.name,
-            password: randomPassword(),
-            role: USERS_ROLES.EMPLOYEE,
+            email: input.email,
+            currentRole: input.currentRole ?? '',
+            targetRole: input.targetRole ?? null,
+            summary: input.summary ?? null,
+            advisorNotes: null,
+            onboarded: false,
           },
           { client: trx }
         )
-      }
 
-      const created = await Employee.create(
-        {
-          organizationId: input.organizationId,
-          advisorId: input.advisorId ?? null,
-          userId: account?.id ?? null,
-          name: input.name,
-          email: input.email,
-          currentRole: input.currentRole ?? '',
-          targetRole: input.targetRole ?? null,
-          summary: input.summary ?? null,
-          advisorNotes: null,
-          onboarded: false,
-        },
-        { client: trx }
-      )
-
-      return { employee: created, user: account }
-    })
+        return { employee: created, user: account }
+      })
+    )
 
     if (sendInvite && user) {
       // Compte neuf, ou compte existant sans fiche candidat : nouveau token + lien.

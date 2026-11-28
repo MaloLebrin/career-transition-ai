@@ -5,6 +5,8 @@ import OnboardingToken from '#models/onboarding_token'
 import type Organization from '#models/organization'
 import User from '#models/user'
 import { AdvisorService } from '#services/advisor_service'
+import type { UserEmailService } from '#services/user_email_service'
+import { RacingUserEmailService } from '#tests/support/racing_user_email_service'
 import type { OnboardingMailService } from '#services/onboarding_mail_service'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import { createAdvisor, createOrganization } from '#tests/support/actors'
@@ -14,14 +16,14 @@ import { test } from '@japa/runner'
 type InviteCall = Parameters<OnboardingMailService['sendInviteAdvisorLink']>[0]
 
 /** Faux service d'e-mail : enregistre les invitations au lieu de les envoyer. */
-function makeService() {
+function makeService(userEmails?: UserEmailService) {
   const invites: InviteCall[] = []
   const mail = {
     async sendInviteAdvisorLink(args: InviteCall) {
       invites.push(args)
     },
   } as unknown as OnboardingMailService
-  return { service: new AdvisorService(mail), invites }
+  return { service: new AdvisorService(mail, undefined, userEmails), invites }
 }
 
 test.group('AdvisorService.inviteAdvisor', (group) => {
@@ -163,19 +165,42 @@ test.group('AdvisorService.inviteAdvisor', (group) => {
     assert.equal(Number(count.$extras.total), 1)
   })
 
-  test('le même e-mail reste disponible dans une autre organisation', async ({ assert }) => {
+  test('course : adresse prise après le contrôle → 409 (index unique), pas de 500', async ({
+    assert,
+  }) => {
+    const { service } = makeService(new RacingUserEmailService())
+    const existing = await createAdvisor()
+    const otherOrg = await createOrganization()
+
+    await assert.rejects(
+      () =>
+        service.inviteAdvisor({
+          organizationId: otherOrg.id,
+          name: 'Concurrent',
+          email: existing.email.toUpperCase(),
+          role: 'advisor',
+        }),
+      EmailAlreadyUsedException
+    )
+  })
+
+  test('refuse une adresse déjà utilisée dans une autre organisation, casse comprise (#169)', async ({
+    assert,
+  }) => {
     const { service } = makeService()
     const existing = await createAdvisor()
     const otherOrg = await createOrganization()
 
-    const dto = await service.inviteAdvisor({
-      organizationId: otherOrg.id,
-      name: 'Homonyme',
-      email: existing.email,
-      role: 'advisor',
-    })
-
-    assert.equal(dto.organizationId, otherOrg.id)
-    assert.notEqual(dto.id, existing.id)
+    await assert.rejects(
+      () =>
+        service.inviteAdvisor({
+          organizationId: otherOrg.id,
+          name: 'Homonyme',
+          email: existing.email.toUpperCase(),
+          role: 'advisor',
+        }),
+      EmailAlreadyUsedException
+    )
+    assert.lengthOf(await User.query().where('organizationId', otherOrg.id), 0)
   })
 })
