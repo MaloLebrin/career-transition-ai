@@ -188,17 +188,20 @@ test.group('InertiaMiddleware.share', () => {
     assert.lengthOf(props.sidebarEmployees.items, 2)
   })
 
-  test('admin de la plateforme : les particuliers B2C sont exclus de la barre latérale', async ({
+  test('admin de la plateforme : même périmètre que la liste paginée, particuliers compris', async ({
     assert,
   }) => {
+    // Liste bornée (#176) : les particuliers ne gonflent plus la réponse, et le
+    // total « Voir les N candidats » doit être celui de la liste où mène le lien.
     const admin = await createAdmin(await createPlatformOrganization())
     const { employee: b2c } = await createB2cCandidate()
     const staffed = await EmployeeFactory.merge({ organizationId: admin.organizationId }).create()
 
     const props = await share(makeShareCtx({ user: admin }))
     const ids = props.sidebarEmployees.items.map((e: { id: number }) => e.id)
-    assert.deepEqual(ids, [staffed.id])
-    assert.notInclude(ids, b2c.id)
+    // Transaction globale de la suite integration : l'organisation plateforme
+    // (unique) porte aussi les particuliers des autres tests.
+    assert.includeMembers(ids, [staffed.id, b2c.id])
   })
 
   test('super admin : ses notifications, pas de barre latérale de candidats', async ({
@@ -376,20 +379,38 @@ test.group('InertiaMiddleware.share', () => {
     await createEmployeeFor(advisor)
     await NotificationFactory.merge({ userId: advisor.id }).create()
 
-    const props = await shareRaw(makeShareCtx({ user: advisor }))
-
-    assert.isFunction(props.sidebarEmployees)
-    assert.isFunction(props.notifications)
-    assert.isFunction(props.unreadNotificationsCount)
-    const notificationQueries = await countQueries(
+    let props: Record<string, any> = {}
+    const eagerQueries = await countQueries(
       async () => {
-        await props.notifications()
-        await props.unreadNotificationsCount()
+        props = await shareRaw(makeShareCtx({ user: advisor }))
       },
       { table: 'notifications' }
     )
-    // Liste et compteur partagent une seule lecture.
+
+    assert.equal(eagerQueries, 0)
+    assert.isFunction(props.sidebarEmployees)
+    assert.isFunction(props.notifications)
+    assert.isFunction(props.unreadNotificationsCount)
+    const notificationQueries = await countQueries(() => props.notifications(), {
+      table: 'notifications',
+    })
     assert.equal(notificationQueries, 1)
+  })
+
+  test('unreadNotificationsCount : vrai compte, pas plafonné aux 20 notifications listées', async ({
+    assert,
+  }) => {
+    const advisor = await createAdvisor()
+    await NotificationFactory.merge({
+      userId: advisor.id,
+      status: NOTIFICATION_STATUSES.UNREAD,
+      readAt: null,
+    }).createMany(25)
+
+    const props = await share(makeShareCtx({ user: advisor }))
+
+    assert.lengthOf(props.notifications, 20)
+    assert.equal(props.unreadNotificationsCount, 25)
   })
 
   test('conseiller et invité : pas de prop entitlement', async ({ assert }) => {

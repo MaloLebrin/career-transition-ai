@@ -1,4 +1,5 @@
 import { test } from '@japa/runner'
+import { DateTime } from 'luxon'
 import { EmployeeFactory } from '#database/factories/employee_factory'
 import { LIST_PAGE_SIZE } from '#shared/constants/pagination'
 import {
@@ -336,6 +337,23 @@ test.group('EmployeesService.listForTeam (#75)', (group) => {
       ['Alice', 'Zoé']
     )
     assert.deepEqual(pagination, { page: 1, pageSize: LIST_PAGE_SIZE, total: 2, lastPage: 1 })
+  })
+
+  test('fiches supprimées exclues, noms triés à la française (#176)', async ({ assert }) => {
+    const advisor = await createAdvisor()
+    await EmployeeFactory.merge(
+      [{ name: 'Zoé' }, { name: 'Émilie' }, { name: 'Supprimée', deletedAt: DateTime.now() }].map(
+        (row) => ({ ...row, organizationId: advisor.organizationId, advisorId: advisor.id })
+      )
+    ).createMany(3)
+
+    const { items, pagination } = await service.listForTeam(advisor, params)
+
+    assert.deepEqual(
+      items.map((e) => e.name),
+      ['Émilie', 'Zoé']
+    )
+    assert.equal(pagination.total, 2)
   })
 
   test('pagine : la deuxième page contient le reste', async ({ assert }) => {

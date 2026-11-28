@@ -1,4 +1,5 @@
 import type { EmployeeStatus } from '#shared/constants/employee'
+import type { UserRole } from '#shared/types/advisor/roles'
 
 /** Indicateurs de l'accueil conseiller, calculés en SQL (#176). */
 export interface AdvisorHomeStats {
@@ -59,4 +60,11 @@ export interface SidebarEmployees {
   items: SidebarEmployee[]
   /** Nombre total de fiches du périmètre. */
   total: number
+}
+
+/** Membre d'équipe pour qui l'accueil et la barre latérale sont calculés (entrée du service). */
+export interface AdvisorHomeViewer {
+  id: number
+  role: UserRole
+  organizationId: number
 }

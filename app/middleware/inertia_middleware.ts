@@ -6,7 +6,6 @@ import billingConfig from '#config/billing'
 import Employee from '#models/employee'
 import { AdvisorHomeService } from '#services/advisor_home_service'
 import Organization from '#models/organization'
-import { NOTIFICATION_STATUSES } from '#shared/constants/notifications'
 import { PLATFORM_TEAM_ROLES } from '#shared/constants/roles'
 import { EntitlementsService } from '#services/entitlements_service'
 import { IMPERSONATOR_SESSION_KEY, ImpersonationService } from '#services/impersonation_service'
@@ -49,11 +48,13 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
     // Props paresseuses (#176) : fonctions évaluées lors d'une visite complète
     // seulement. Un rechargement partiel (`only: [...]`, brouillons, chat,
     // listes) ne les recalcule pas et le client garde leur dernière valeur.
-    const recentNotifications = memoize(() =>
-      user && receivesNotifications(user.role)
-        ? new NotificationService().getRecentForUser(user.id, 20)
-        : Promise.resolve([])
-    )
+    const notificationsFor = user && receivesNotifications(user.role) ? user : null
+    const notificationService = new NotificationService()
+    const recentNotifications = async () =>
+      notificationsFor ? notificationService.getRecentForUser(notificationsFor.id, 20) : []
+    // Vrai `count(*)` : le badge ne plafonne pas aux 20 notifications listées.
+    const unreadNotificationsCount = async () =>
+      notificationsFor ? notificationService.getUnreadCountForUser(notificationsFor.id) : 0
     const advisorHome = await app.container.make(AdvisorHomeService)
 
     return {
@@ -74,10 +75,7 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
         : {}),
       csrfToken: request.csrfToken,
       notifications: lazy(recentNotifications),
-      unreadNotificationsCount: async () => {
-        const recent = await recentNotifications()
-        return recent.filter((n) => n.status === NOTIFICATION_STATUSES.UNREAD).length
-      },
+      unreadNotificationsCount,
       // Masquent les liens d'inscription quand /auth/register ou /inscription est fermé.
       registrationEnabled: config.get<boolean>('registration.enabled'),
       b2cRegistrationEnabled: config.get<boolean>('registration.candidateEnabled'),
@@ -120,12 +118,6 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
     this.dispose(ctx)
     return output
   }
-}
-
-/** Évalue `compute` au plus une fois, au premier appel (props paresseuses partagées). */
-function memoize<T>(compute: () => Promise<T>): () => Promise<T> {
-  let pending: Promise<T> | undefined
-  return () => (pending ??= compute())
 }
 
 /**

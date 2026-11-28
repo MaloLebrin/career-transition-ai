@@ -30,7 +30,7 @@ describe('AdvisorSidebar', () => {
 
     expect(screen.queryByText('Navigation')).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /^Bureau$/ })).not.toBeInTheDocument()
-    expect(screen.queryByPlaceholderText('Filtrer...')).not.toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('Filtrer par nom...')).not.toBeInTheDocument()
   })
 
   test('advisor sees Navigation and candidate list, not super-admin-only links', () => {
@@ -42,7 +42,7 @@ describe('AdvisorSidebar', () => {
       'href',
       '/dashboard/conseiller/pdf-exports'
     )
-    expect(screen.getByPlaceholderText('Filtrer...')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Filtrer par nom...')).toBeInTheDocument()
 
     expect(screen.queryByRole('link', { name: /^Organisations$/ })).not.toBeInTheDocument()
     expect(screen.queryByText('Supervision')).not.toBeInTheDocument()
@@ -84,7 +84,9 @@ describe('AdvisorSidebar', () => {
       '/dashboard/conseiller/employees'
     )
 
-    fireEvent.change(screen.getByPlaceholderText('Filtrer...'), { target: { value: 'bru' } })
+    fireEvent.change(screen.getByPlaceholderText('Filtrer par nom...'), {
+      target: { value: 'bru' },
+    })
     expect(screen.queryByRole('link', { name: 'Alice Martin' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Bruno Petit' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Chercher dans tous les candidats' })).toHaveAttribute(
@@ -102,6 +104,47 @@ describe('AdvisorSidebar', () => {
 
     expect(within(container).getByRole('link', { name: 'Alice Martin' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Voir les/ })).not.toBeInTheDocument()
+    pageProps.value = {}
+  })
+
+  test('filtre sans correspondance, liste tronquée : pas de faux « Aucun résultat »', () => {
+    pageProps.value = {
+      sidebarEmployees: {
+        items: [
+          { id: 1, name: 'Alice Martin', onboarded: true },
+          { id: 2, name: 'Bruno Petit', onboarded: false },
+        ],
+        total: 80,
+      },
+    }
+    render(<AdvisorSidebar />)
+
+    fireEvent.change(screen.getByPlaceholderText('Filtrer par nom...'), {
+      target: { value: 'Zoé' },
+    })
+    expect(screen.queryByText('Aucun résultat')).not.toBeInTheDocument()
+    expect(screen.getByText('Pas parmi les 2 premiers noms')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Chercher dans tous les candidats' })).toHaveAttribute(
+      'href',
+      '/dashboard/conseiller/employees?search=Zo%C3%A9'
+    )
+    pageProps.value = {}
+  })
+
+  test('liste complète : un terme (ex. un e-mail) renvoie vers la recherche serveur', () => {
+    pageProps.value = {
+      sidebarEmployees: { items: [{ id: 1, name: 'Alice Martin', onboarded: true }], total: 1 },
+    }
+    render(<AdvisorSidebar />)
+
+    fireEvent.change(screen.getByPlaceholderText('Filtrer par nom...'), {
+      target: { value: 'alice@acme.fr' },
+    })
+    expect(screen.getByText('Aucun résultat')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Chercher dans tous les candidats' })).toHaveAttribute(
+      'href',
+      '/dashboard/conseiller/employees?search=alice%40acme.fr'
+    )
     pageProps.value = {}
   })
 })

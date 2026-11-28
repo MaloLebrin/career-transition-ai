@@ -24,16 +24,31 @@ Plusieurs clés étrangères très lues n'étaient pas indexées.
   50 au plus (total par fonction de fenêtre, une requête). La barre latérale
   propose « Voir les N candidats » ou « Chercher dans tous les candidats ». Elle
   ne s'appelle plus comme la prop paginée de `conseiller/employees/List`.
+- **Un seul périmètre.** `followedEmployeesScope` (`#services/team_employee_scope_service`)
+  sert l'accueil, la barre latérale et la liste paginée `EmployeesService.listForTeam` :
+  le total « Voir les N candidats » est celui de la liste où mène le lien. La liste
+  exclut désormais les fiches supprimées, et la barre latérale d'un admin de
+  l'organisation plateforme inclut ses particuliers, comme la liste. Tri des noms
+  à la française (`FRENCH_NAME_ORDER`, collation ICU `fr-x-icu`) : les bases en
+  `C.UTF-8` ou sous musl (`postgres:16-alpine`) classaient « Émilie » après « Zoé ».
+- **Recherche de la barre latérale.** Filtre par nom seulement (« Filtrer par
+  nom… », les e-mails ne sont plus envoyés) ; dès qu'un terme est saisi, le lien
+  « Chercher dans tous les candidats » mène à la recherche serveur (nom et
+  e-mail). Sur une liste tronquée, l'état vide dit « Pas parmi les 50 premiers
+  noms » au lieu d'un faux « Aucun résultat ».
+- **Badge des notifications.** `unreadNotificationsCount` est un vrai `count(*)`,
+  il ne plafonne plus aux 20 notifications listées.
 - **Props paresseuses.** `sidebarEmployees`, `notifications` et
   `unreadNotificationsCount` sont des fonctions : calculées lors d'une visite
   complète, jamais lors d'un rechargement partiel (`only: [...]`, brouillons,
-  chat, listes) ; liste et compteur de notifications partagent une seule lecture.
+  chat, listes).
   Choix plutôt que `inertia.optional` : la barre latérale est présente sur toutes
   les pages conseiller, une prop optionnelle imposerait une requête de plus à
   chaque navigation.
 - **Tests.** Service (bornes, périmètre, colonnes, nombre de requêtes constant),
   middleware (aucune requête tant qu'une prop paresseuse n'est pas lue), accueil
-  en functional avec `countQueries` (8 requêtes plafonnées, indépendantes du
-  nombre de candidats ; 12 pour l'accueil candidat ; aucune notification relue
+  en functional avec `countQueries` (9 requêtes plafonnées, indépendantes du
+  nombre de candidats ; 13 pour l'accueil candidat ; aucune notification relue
   sur un rechargement partiel), migration (index présents et utilisés), front
-  (lien « Voir les N candidats », filtre de la barre latérale).
+  (page `conseiller/home/Home`, `AccompanimentsSection`, filtre et états vides de
+  la barre latérale), tri français et périmètre commun.

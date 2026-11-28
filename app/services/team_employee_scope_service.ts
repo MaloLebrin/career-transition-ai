@@ -26,3 +26,25 @@ export function teamEmployeeScope(user: Pick<User, 'id' | 'role' | 'organization
     }
   }
 }
+
+/**
+ * Fiches suivies par un membre d'équipe (#176) : `teamEmployeeScope`, restreint
+ * à ses propres candidats pour un conseiller, fiches supprimées exclues. Un seul
+ * périmètre pour l'accueil, la barre latérale et la liste paginée : le total
+ * « Voir les N candidats » est celui de la liste vers laquelle le lien mène.
+ */
+export function followedEmployeesScope(user: Pick<User, 'id' | 'role' | 'organizationId'>) {
+  const team = teamEmployeeScope(user)
+  return (query: any) => {
+    team(query)
+    query.whereNull('deletedAt')
+    if (user.role === USERS_ROLES.ADVISOR) query.where('advisorId', user.id)
+  }
+}
+
+/**
+ * Tri des noms à la française (ICU `fr-x-icu`), comme `localeCompare(…, 'fr')` :
+ * la collation des bases (`C.UTF-8`, ou celle de musl sur `postgres:16-alpine`)
+ * classerait « Émilie » après « Zoé ».
+ */
+export const FRENCH_NAME_ORDER = 'employees.name COLLATE "fr-x-icu" ASC'

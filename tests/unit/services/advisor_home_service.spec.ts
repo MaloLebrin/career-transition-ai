@@ -2,6 +2,7 @@ import { EmployeeFactory } from '#database/factories/employee_factory'
 import { SupportPlanStepFactory } from '#database/factories/support_plan_step_factory'
 import Organization from '#models/organization'
 import { AdvisorHomeService } from '#services/advisor_home_service'
+import { EmployeesService } from '#services/employees_service'
 import { ADVISOR_HOME_LIMITS } from '#shared/constants/advisor_home'
 import { APPOINTMENTS_STATUSES } from '#shared/constants/appointment'
 import { EMPLOYEES_STATUS } from '#shared/constants/employee'
@@ -12,6 +13,7 @@ import {
   createCandidate,
   createInHouseExpert,
   createOrganization,
+  createPlatformOrganization,
   createSuperAdmin,
 } from '#tests/support/actors'
 import { countQueries } from '#tests/utils/query_counter'
@@ -238,27 +240,57 @@ test.group('AdvisorHomeService.sidebarFor (#176)', (group) => {
     assert.equal(sidebar!.total, count)
   })
 
-  test('admin : son cabinet sans les particuliers B2C ; expert : ses assignés', async ({
+  test('même périmètre que la liste paginée : admin de la plateforme avec ses particuliers, expert avec ses assignés', async ({
     assert,
   }) => {
-    const admin = await createAdmin()
+    const platformAdmin = await createAdmin(await createPlatformOrganization())
+    const b2c = await createB2cCandidate()
     const staffed = await EmployeeFactory.merge({
-      organizationId: admin.organizationId,
+      organizationId: platformAdmin.organizationId,
       advisorId: null,
     }).create()
-    const adminSidebar = await service.sidebarFor(admin)
-    assert.deepEqual(
+    const adminSidebar = await service.sidebarFor(platformAdmin)
+    const list = await new EmployeesService({} as never).listForTeam(platformAdmin, {
+      page: 1,
+      search: '',
+      status: null,
+    })
+    assert.sameMembers(
       adminSidebar!.items.map((e) => e.id),
-      [staffed.id]
+      [staffed.id, b2c.employee.id]
     )
+    assert.equal(adminSidebar!.total, list.pagination.total)
 
     const expert = await createInHouseExpert()
     const mine = await createB2cCandidate({ expert })
-    await createB2cCandidate()
     const expertSidebar = await service.sidebarFor(expert)
     assert.deepEqual(
       expertSidebar!.items.map((e) => e.id),
       [mine.employee.id]
+    )
+  })
+
+  test('noms triés à la française (« Émilie » avant « Zoé »)', async ({ assert }) => {
+    const advisor = await createAdvisor()
+    await EmployeeFactory.merge(
+      ['Zoé', 'Émilie', 'Bruno'].map((name) => ({
+        organizationId: advisor.organizationId,
+        advisorId: advisor.id,
+        name,
+        status: EMPLOYEES_STATUS.ACTIVE,
+      }))
+    ).createMany(3)
+
+    const sidebar = await service.sidebarFor(advisor)
+    const home = await service.home(advisor)
+
+    assert.deepEqual(
+      sidebar!.items.map((e) => e.name),
+      ['Bruno', 'Émilie', 'Zoé']
+    )
+    assert.deepEqual(
+      home.accompaniments.map((a) => a.name),
+      ['Bruno', 'Émilie', 'Zoé']
     )
   })
 

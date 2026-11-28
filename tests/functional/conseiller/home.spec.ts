@@ -208,9 +208,9 @@ test.group('Conseiller — accueil : coût borné (#176)', (group) => {
     })
 
     assert.equal(many, few)
-    // auth (1) ; partage : équipe plateforme (1), barre latérale (1), notifications (1) ;
-    // accueil : 4 agrégats SQL.
-    assert.isAtMost(many, 8)
+    // auth (1) ; partage : équipe plateforme (1), barre latérale (1), notifications
+    // (liste + compte des non lues : 2) ; accueil : 4 agrégats SQL.
+    assert.isAtMost(many, 9)
     const props = assertPage(assert, response!, 'dashboard/conseiller/home/Home', [
       'accompanimentsTotal',
       'sidebarEmployees',
@@ -278,7 +278,8 @@ test.group('Conseiller — accueil : coût borné (#176)', (group) => {
     response!.assertStatus(200)
     assert.notProperty(response!.inertiaProps, 'sidebarEmployees')
     assert.notProperty(response!.inertiaProps, 'employees')
-    // Mesuré à 12 : auth, fiche, droits, accueil candidat (fiche et relations), notifications.
-    assert.isAtMost(queries, 12)
+    // Mesuré à 13 : auth, fiche, droits, accueil candidat (fiche et relations),
+    // notifications (liste + compte des non lues).
+    assert.isAtMost(queries, 13)
   })
 })

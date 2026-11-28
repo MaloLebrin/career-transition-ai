@@ -1,15 +1,13 @@
 import Employee from '#models/employee'
 import SupportPlanStep from '#models/support_plan_step'
-import type User from '#models/user'
-import { teamEmployeeScope } from '#services/team_employee_scope_service'
+import { FRENCH_NAME_ORDER, followedEmployeesScope } from '#services/team_employee_scope_service'
 import { ADVISOR_HOME_LIMITS } from '#shared/constants/advisor_home'
 import { APPOINTMENTS_STATUSES } from '#shared/constants/appointment'
-import { ACCOUNT_TYPES } from '#shared/constants/b2c'
 import { EMPLOYEES_STATUS, type EmployeeStatus } from '#shared/constants/employee'
 import { isConseillerDashboardRole } from '#shared/helpers/roles'
-import { USERS_ROLES } from '#shared/types/advisor/roles'
 import type {
   AccompanimentProgress,
+  AdvisorHomeViewer,
   AdvisorHomeProps,
   AdvisorHomeStats,
   SidebarEmployees,
@@ -17,8 +15,6 @@ import type {
 } from '#shared/types/advisor_home/advisor_home'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
-
-type Scoped = Pick<User, 'id' | 'role' | 'organizationId'>
 
 interface EmployeeStatsRow {
   total: number
@@ -71,18 +67,12 @@ const iso = (date: Date) => DateTime.fromJSDate(date).toISO()!
  * mémoire — quatre requêtes, quel que soit le nombre de candidats.
  */
 export class AdvisorHomeService {
-  /**
-   * Fiches suivies : un conseiller voit les siennes, un admin ou un expert le
-   * périmètre de son équipe (`teamEmployeeScope`). Fiches supprimées exclues.
-   */
-  private scopedEmployees(user: Scoped) {
-    const query = Employee.query().whereNull('deletedAt')
-    return user.role === USERS_ROLES.ADVISOR
-      ? query.where('advisorId', user.id)
-      : query.where(teamEmployeeScope(user))
+  /** Fiches suivies : même périmètre que la liste paginée (`followedEmployeesScope`). */
+  private scopedEmployees(user: AdvisorHomeViewer) {
+    return Employee.query().where(followedEmployeesScope(user))
   }
 
-  public async home(user: Scoped): Promise<AdvisorHomeProps> {
+  public async home(user: AdvisorHomeViewer): Promise<AdvisorHomeProps> {
     const now = DateTime.now()
     const [employeeStats, stepStats, accompaniments, upcomingAppointments] = await Promise.all([
       this.employeeStats(user),
@@ -105,7 +95,7 @@ export class AdvisorHomeService {
     }
   }
 
-  private async employeeStats(user: Scoped): Promise<EmployeeStatsRow> {
+  private async employeeStats(user: AdvisorHomeViewer): Promise<EmployeeStatsRow> {
     const [row] = await this.scopedEmployees(user)
       .pojo<EmployeeStatsRow>()
       .select(
@@ -118,7 +108,7 @@ export class AdvisorHomeService {
     return row
   }
 
-  private async stepStats(user: Scoped, now: DateTime): Promise<StepStatsRow> {
+  private async stepStats(user: AdvisorHomeViewer, now: DateTime): Promise<StepStatsRow> {
     const [row] = await SupportPlanStep.query()
       .pojo<StepStatsRow>()
       .whereIn('employeeId', this.scopedEmployees(user).select('id'))
@@ -140,7 +130,10 @@ export class AdvisorHomeService {
    * Progression et prochain rendez-vous en sous-requêtes (index
    * `support_plan_steps (employee_id, scheduled_at)`).
    */
-  private async accompaniments(user: Scoped, now: DateTime): Promise<AccompanimentProgress[]> {
+  private async accompaniments(
+    user: AdvisorHomeViewer,
+    now: DateTime
+  ): Promise<AccompanimentProgress[]> {
     const rows = await this.scopedEmployees(user)
       .pojo<AccompanimentRow>()
       .select('employees.id', 'name', 'email', 'employees.status', 'onboarded', 'target_role')
@@ -164,7 +157,7 @@ export class AdvisorHomeService {
         [APPOINTMENTS_STATUSES.SCHEDULED, now.toJSDate()]
       )
       .orderByRaw('(employees.status = ?) DESC', [EMPLOYEES_STATUS.ACTIVE])
-      .orderBy('name', 'asc')
+      .orderByRaw(FRENCH_NAME_ORDER)
       .orderBy('employees.id', 'asc')
       .limit(ADVISOR_HOME_LIMITS.ACCOMPANIMENTS)
 
@@ -190,7 +183,10 @@ export class AdvisorHomeService {
     }))
   }
 
-  private async upcomingAppointments(user: Scoped, now: DateTime): Promise<UpcomingAppointment[]> {
+  private async upcomingAppointments(
+    user: AdvisorHomeViewer,
+    now: DateTime
+  ): Promise<UpcomingAppointment[]> {
     const rows = await SupportPlanStep.query()
       .pojo<UpcomingRow>()
       .join('employees', 'employees.id', 'support_plan_steps.employee_id')
@@ -221,26 +217,17 @@ export class AdvisorHomeService {
 
   /**
    * Barre latérale de l'espace conseiller (ex-prop partagée `employees`) : les
-   * candidats suivis (conseiller, expert) ou ceux du cabinet hors particuliers
-   * B2C (admin). Trois colonnes, bornée, total par fonction de fenêtre — une
-   * seule requête. `null` hors espace conseiller (candidat, super admin).
+   * fiches suivies, même périmètre que la liste paginée vers laquelle mène
+   * « Voir les N candidats ». Trois colonnes, bornée, total par fonction de
+   * fenêtre — une seule requête. `null` hors espace conseiller (candidat, super admin).
    */
-  public async sidebarFor(user: Scoped): Promise<SidebarEmployees | null> {
+  public async sidebarFor(user: AdvisorHomeViewer): Promise<SidebarEmployees | null> {
     if (!isConseillerDashboardRole(user.role)) return null
 
-    const query = Employee.query()
+    const rows = await this.scopedEmployees(user)
       .pojo<SidebarRow>()
-      .where('organizationId', user.organizationId)
-      .whereNull('deletedAt')
-    if (user.role === USERS_ROLES.ADMIN) {
-      query.whereNot('accountType', ACCOUNT_TYPES.B2C)
-    } else {
-      query.where('advisorId', user.id)
-    }
-
-    const rows = await query
       .select('id', 'name', 'onboarded', db.raw('count(*) OVER ()::int AS total'))
-      .orderBy('name', 'asc')
+      .orderByRaw(FRENCH_NAME_ORDER)
       .orderBy('id', 'asc')
       .limit(ADVISOR_HOME_LIMITS.SIDEBAR_EMPLOYEES)
 

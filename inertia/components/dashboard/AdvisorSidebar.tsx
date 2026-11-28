@@ -71,7 +71,7 @@ function AdvisorSidebarContent({
   const [searchTerm, setSearchTerm] = useState('')
   const { url } = usePage()
   const { user } = useAuth()
-  const { filteredEmployees, total, truncated } = useSidebarEmployees(searchTerm)
+  const { employees, filteredEmployees, total, truncated } = useSidebarEmployees(searchTerm)
   const term = searchTerm.trim()
   const seeAllHref = term
     ? `${ADVISOR_EMPLOYEES_PATH}?search=${encodeURIComponent(term)}`
@@ -107,7 +107,7 @@ function AdvisorSidebarContent({
             </div>
             <div className="px-2 mb-3 shrink-0">
               <Input
-                placeholder="Filtrer..."
+                placeholder="Filtrer par nom..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 sizeVariant="sm"
@@ -142,13 +142,17 @@ function AdvisorSidebarContent({
               ) : (
                 <div className="py-6 px-4 text-center">
                   <p className="text-[9px] font-bold text-brand-navy/20 uppercase tracking-widest">
-                    Aucun résultat
+                    {/* Liste bornée (#176) : « aucun résultat » mentirait au-delà des premiers noms. */}
+                    {truncated && term
+                      ? `Pas parmi les ${employees.length} premiers noms`
+                      : 'Aucun résultat'}
                   </p>
                 </div>
               )}
             </div>
-            {truncated && (
-              // Liste bornée côté serveur (#176) : la recherche complète est sur la liste paginée.
+            {(truncated || term) && (
+              // Liste bornée et filtrée par nom seulement (#176) : la liste paginée
+              // cherche dans tout le périmètre, par nom et par e-mail.
               <AppLink
                 href={seeAllHref}
                 className="shrink-0 mt-2 px-3 py-2 text-xs font-semibold text-accent hover:underline rounded-lg"
