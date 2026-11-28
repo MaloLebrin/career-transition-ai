@@ -2,7 +2,10 @@ import { PendingFileDeletionFactory } from '#database/factories/pending_file_del
 import ProcessPendingFileDeletionsJob from '#jobs/process_pending_file_deletions_job'
 import PendingFileDeletion from '#models/pending_file_deletion'
 import { setErrorReporter } from '#services/error_tracking_service'
-import { FileDeletionOutboxService } from '#services/file_deletion_outbox_service'
+import {
+  FILE_DELETION_REPORTED_ATTEMPTS,
+  FileDeletionOutboxService,
+} from '#services/file_deletion_outbox_service'
 import type { CloudinaryAsset } from '#shared/types/storage/cloudinary'
 import {
   type FakeCloudinary,
@@ -158,5 +161,67 @@ test.group('FileDeletionOutboxService', (group) => {
 
     assert.equal(await outbox.pendingCount(), 0)
     assert.isFalse(cloud.has(failing.publicId))
+  })
+
+  test('signale le premier échec puis une relance, pas à chaque tentative', async ({ assert }) => {
+    const [failing] = await stored(cloud, 'failing')
+    cloud.failingDestroys.add(failing.publicId)
+    const last = Math.max(...FILE_DELETION_REPORTED_ATTEMPTS)
+
+    // Tentatives enchaînées : chacune incrémente `attempts`.
+    for (let i = 0; i < last + 2; i++) await outbox.destroy([failing])
+
+    const row = await PendingFileDeletion.findByOrFail('publicId', failing.publicId)
+    assert.equal(row.attempts, last + 2)
+    assert.lengthOf(reported, FILE_DELETION_REPORTED_ATTEMPTS.length)
+  })
+
+  test('une inscription d’échec impossible n’arrête pas les suppressions suivantes', async ({
+    assert,
+  }) => {
+    const [failing, ok] = await stored(cloud, 'failing', 'ok')
+    cloud.failingDestroys.add(failing.publicId)
+    const originalFindBy = PendingFileDeletion.findBy
+    // Simule une base indisponible au moment d'inscrire l'échec.
+    PendingFileDeletion.findBy = (async () => {
+      throw new Error('db down')
+    }) as typeof PendingFileDeletion.findBy
+
+    let result
+    try {
+      result = await outbox.destroy([failing, ok])
+    } finally {
+      PendingFileDeletion.findBy = originalFindBy
+    }
+
+    assert.deepEqual(result, { destroyed: 1, failed: 1 })
+    assert.isFalse(cloud.has(ok.publicId))
+    // Erreur d'inscription + erreur Cloudinary (premier échec).
+    assert.lengthOf(reported, 2)
+  })
+
+  test('fichier détruit mais ligne non retirée : compté détruit, jamais en échec', async ({
+    assert,
+  }) => {
+    const [a] = await stored(cloud, 'a')
+    await outbox.enqueue([a])
+    const originalQuery = PendingFileDeletion.query
+    PendingFileDeletion.query = (() => {
+      throw new Error('db down')
+    }) as unknown as typeof PendingFileDeletion.query
+
+    let result
+    try {
+      result = await outbox.destroy([a])
+    } finally {
+      PendingFileDeletion.query = originalQuery
+    }
+
+    assert.deepEqual(result, { destroyed: 1, failed: 0 })
+    assert.isFalse(cloud.has(a.publicId))
+    // La ligne reste : le job la retirera (fichier déjà absent).
+    assert.equal(await outbox.pendingCount(), 1)
+    await outbox.drain()
+    assert.equal(await outbox.pendingCount(), 0)
   })
 })

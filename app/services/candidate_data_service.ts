@@ -350,16 +350,23 @@ export async function purgeCandidate(employeeId: number): Promise<CandidatePurge
   const summary = await previewCandidatePurge(employeeId)
   if (!summary) return null
 
-  const pdfExports = await PdfExport.query().where('employeeId', employeeId)
-  const pdfFiles = pdfExports
-    .map((pdf) => (pdf.filePath ? pdfExportAsset(pdf.filePath) : null))
-    .filter((asset): asset is CloudinaryAsset => asset !== null)
-
   const media = await mediaService()
   const outbox = await app.container.make(FileDeletionOutboxService)
   const files = await db.transaction(async (trx) => {
-    const employee = await Employee.findOrFail(employeeId, { client: trx })
+    // Verrou sur la fiche : un export PDF qui se termine pendant la purge
+    // attend la fin de la transaction ; ses fichiers sont lus dans `trx`,
+    // juste avant que la cascade ne supprime les lignes `pdf_exports`.
+    const employee = await Employee.query({ client: trx })
+      .where('id', employeeId)
+      .forUpdate()
+      .firstOrFail()
     const user = employee.userId ? await User.find(employee.userId, { client: trx }) : null
+    const pdfExports = await PdfExport.query({ client: trx })
+      .where('employeeId', employeeId)
+      .forUpdate()
+    const pdfFiles = pdfExports
+      .map((pdf) => (pdf.filePath ? pdfExportAsset(pdf.filePath) : null))
+      .filter((asset): asset is CloudinaryAsset => asset !== null)
 
     await notificationsAbout(employeeId).useTransaction(trx).delete()
     const documentFiles = await media.deleteAllForEntity(

@@ -11,9 +11,12 @@ sans limite, absente de l'export RGPD.
   `PendingFileDeletion`, `#services/file_deletion_outbox_service`). Les purges y
   inscrivent leurs fichiers dans la transaction qui supprime les lignes, puis les
   détruisent ; un échec reste inscrit, est signalé (`reportError`) et ne bloque
-  pas les fichiers suivants. `ProcessPendingFileDeletionsJob` (chaque heure)
-  retente l'outbox. Les documents (`MediaService.destroyFiles`) en profitent
-  aussi.
+  pas les fichiers suivants (même si l'inscription de l'échec échoue elle
+  aussi). Signalement borné : premier échec puis 24e tentative.
+  `ProcessPendingFileDeletionsJob` (chaque heure) retente l'outbox. La
+  suppression d'un document (`MediaService.delete`) inscrit aussi son fichier
+  dans la transaction, et la purge RGPD lit les exports PDF sous verrou dans
+  sa transaction.
 - **Purge nocturne.** `purgeExpiredPdfExports` passe par l'outbox : chaque
   fichier est traité à part, la clé est retirée même si Cloudinary échoue, et le
   job a 3 tentatives au lieu d'une.

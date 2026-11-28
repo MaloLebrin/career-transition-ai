@@ -11,6 +11,7 @@ import {
 import type { MediaOwner, MediaUploadInput } from '#shared/types/media/documents'
 import type { CloudinaryAsset } from '#shared/types/storage/cloudinary'
 import { inject } from '@adonisjs/core'
+import db from '@adonisjs/lucid/services/db'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { randomUUID } from 'node:crypto'
 import type { Readable } from 'node:stream'
@@ -102,10 +103,19 @@ export class MediaService {
     }
   }
 
-  /** Supprime la ligne puis le fichier (best effort : un échec est signalé, pas propagé). */
+  /**
+   * Supprime la ligne et inscrit le fichier dans l'outbox (#175) dans la même
+   * transaction, puis détruit le fichier (un échec est signalé, pas propagé :
+   * `ProcessPendingFileDeletionsJob` le retentera).
+   */
   async delete(media: Media): Promise<void> {
-    await media.delete()
-    await this.destroyFiles([mediaAsset(media)])
+    const outbox = this.outbox()
+    const asset = mediaAsset(media)
+    await db.transaction(async (trx) => {
+      await outbox.enqueue([asset], trx)
+      await media.useTransaction(trx).delete()
+    })
+    await outbox.destroy([asset])
   }
 
   /**
@@ -134,8 +144,12 @@ export class MediaService {
    * `ProcessPendingFileDeletionsJob`.
    */
   async destroyFiles(assets: CloudinaryAsset[]): Promise<number> {
-    const { destroyed } = await new FileDeletionOutboxService(this.cloudinary).destroy(assets)
+    const { destroyed } = await this.outbox().destroy(assets)
     return destroyed
+  }
+
+  private outbox(): FileDeletionOutboxService {
+    return new FileDeletionOutboxService(this.cloudinary)
   }
 
   private ownedBy(owner: MediaOwner) {

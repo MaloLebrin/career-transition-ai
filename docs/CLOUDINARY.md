@@ -60,7 +60,7 @@ Toute suppression de fichier candidat (PDF, document) passe par l'outbox
 - les purges inscrivent leurs fichiers **dans la transaction** qui supprime les
   lignes, puis les détruisent une fois la transaction validée ; un fichier
   détruit (ou déjà absent) quitte l'outbox ;
-- un échec Cloudinary est signalé (`reportError`, tag `feature: file_deletion`),
+- un échec Cloudinary est signalé (`reportError`, tag `feature: file_deletion`, au premier échec puis à la 24e tentative seulement — `FILE_DELETION_REPORTED_ATTEMPTS`),
   laisse le fichier inscrit (`attempts`, `last_attempt_at`) et n'arrête pas les
   fichiers suivants ;
 - `ProcessPendingFileDeletionsJob` (queue `default`, chaque heure à la 20e
