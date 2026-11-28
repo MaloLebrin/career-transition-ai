@@ -15,7 +15,12 @@
  * Robustesse :
  * - `subscribe` ne rejette jamais (Transmit l'appelle en `void` dans son
  *   constructeur) : un échec de connexion est journalisé et retenté avec un
- *   délai croissant, les canaux sont ré-écoutés à la reconnexion ;
+ *   délai croissant (une seule tentative par palier, même sous trafic), les
+ *   canaux sont ré-écoutés et les publications en échec rejouées à la
+ *   connexion suivante, y compris la toute première ;
+ * - connexion bornée par `connectionTimeoutMillis`, ouverte au tour de boucle
+ *   suivant le `subscribe` : une commande ace qui ne diffuse rien n'ouvre
+ *   rien, et `disconnect()` n'attend jamais une connexion en cours ;
  * - charge > `PG_NOTIFY_MAX_BYTES` : relais abandonné (journalisé), la
  *   diffusion locale a déjà eu lieu et la page se met à jour au rechargement ;
  * - `NOTIFY` est livré au commit : la connexion dédiée n'est jamais dans une
@@ -43,9 +48,13 @@ export type PostgresTransportOptions = {
   reconnectDelayMs?: number
   maxReconnectDelayMs?: number
   logger?: TransportLogger
+  /** Fabrique du client `pg` (tests : simuler une base en panne). */
+  createClient?: (config: pg.ClientConfig) => pg.Client
 }
 
 type Envelope = { busId: string; payload: Serializable }
+
+const CONNECT_TIMEOUT_MS = 5_000
 
 /**
  * Logger Adonis chargé à l'appel : ce module est importé par
@@ -73,6 +82,8 @@ export class PostgresTransmitTransport implements Transport {
   #reconnectTimer: NodeJS.Timeout | null = null
   #failures = 0
   #hasConnectedOnce = false
+  /** Une publication a échoué : le Bus attend `onReconnect` pour la rejouer. */
+  #replayPending = false
   #closed = false
   readonly #options: Required<Omit<PostgresTransportOptions, 'connection'>> & {
     connection: pg.ClientConfig
@@ -83,7 +94,10 @@ export class PostgresTransmitTransport implements Transport {
       reconnectDelayMs: 1_000,
       maxReconnectDelayMs: 30_000,
       logger: lazyLogger,
+      createClient: (config) => new pg.Client(config),
       ...options,
+      // Hôte qui ne répond pas : échec borné au lieu du délai TCP de l'OS.
+      connection: { connectionTimeoutMillis: CONNECT_TIMEOUT_MS, ...options.connection },
     }
   }
 
@@ -113,14 +127,36 @@ export class PostgresTransmitTransport implements Transport {
       )
       return
     }
-    const client = await this.#ensureConnected()
-    // Rejet → le Bus met le message en file et le rejoue à la reconnexion.
-    if (!client) throw new Error('PostgresTransmitTransport: connexion indisponible')
-    await client.query('SELECT pg_notify($1, $2)', [channel, encoded])
+    // Base en panne (reconnexion planifiée) : pas de nouvelle tentative par
+    // message, le délai croissant s'applique — rejet immédiat, le Bus met le
+    // message en file et le rejoue à la reconnexion (`onReconnect`).
+    const client = this.#reconnectTimer ? null : await this.#ensureConnected()
+    if (!client) {
+      this.#replayPending = true
+      throw new Error('PostgresTransmitTransport: connexion indisponible')
+    }
+    try {
+      await client.query('SELECT pg_notify($1, $2)', [channel, encoded])
+    } catch (error) {
+      this.#replayPending = true
+      throw error
+    }
   }
 
   async subscribe<T extends Serializable>(channel: string, handler: SubscribeHandler<T>) {
     this.#handlers.set(channel, handler)
+    if (this.#client) {
+      const client = this.#client
+      await this.#listen(client, channel).catch((error) => this.#onConnectionLost(client, error))
+      return
+    }
+    // Transmit s'abonne dès sa construction, y compris quand
+    // `TransmitProvider.shutdown()` le construit juste pour l'arrêter (fin de
+    // toute commande ace) : laisser `disconnect()` passer avant d'ouvrir une
+    // connexion inutile. Reconnexion planifiée : le timer ré-écoutera tout.
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    if (this.#closed || this.#reconnectTimer) return
+    // `LISTEN` est idempotent : couvre un canal ajouté pendant une connexion en cours.
     const client = await this.#ensureConnected()
     if (!client) return
     await this.#listen(client, channel).catch((error) => this.#onConnectionLost(client, error))
@@ -137,7 +173,8 @@ export class PostgresTransmitTransport implements Transport {
     this.#closed = true
     if (this.#reconnectTimer) clearTimeout(this.#reconnectTimer)
     this.#reconnectTimer = null
-    await this.#connecting?.catch(() => null)
+    // Pas d'attente d'une connexion en cours (hôte injoignable : jusqu'à
+    // `connectionTimeoutMillis`) : `#connect` la ferme dès qu'elle aboutit.
     const client = this.#client
     this.#client = null
     this.#handlers.clear()
@@ -158,7 +195,7 @@ export class PostgresTransmitTransport implements Transport {
   }
 
   async #connect(): Promise<pg.Client | null> {
-    const client = new pg.Client(this.#options.connection)
+    const client = this.#options.createClient(this.#options.connection)
     client.on('notification', (notification) => this.#dispatch(notification))
     client.on('error', (error) => this.#onConnectionLost(client, error))
     client.on('end', () => this.#onConnectionLost(client))
@@ -171,6 +208,7 @@ export class PostgresTransmitTransport implements Transport {
     } catch (error) {
       client.removeAllListeners('end')
       await client.end().catch(() => undefined)
+      if (this.#closed) return null
       this.#options.logger.error(
         { error: (error as Error).message, attempt: this.#failures + 1 },
         'Transmit (postgres) : connexion impossible, nouvel essai planifié'
@@ -180,13 +218,17 @@ export class PostgresTransmitTransport implements Transport {
     }
 
     if (this.#closed) {
+      client.removeAllListeners('end')
       await client.end().catch(() => undefined)
       return null
     }
     this.#client = client
     this.#failures = 0
-    if (this.#hasConnectedOnce) {
-      // Rejoue les publications en échec (file d'attente du Bus).
+    // Rejoue les publications en échec (file d'attente du Bus) : après une
+    // reconnexion, et aussi à la première connexion si des diffusions ont
+    // échoué avant (worker démarré pendant que Postgres boote).
+    if (this.#hasConnectedOnce || this.#replayPending) {
+      this.#replayPending = false
       this.#reconnectCallbacks.forEach((callback) => callback())
     }
     this.#hasConnectedOnce = true

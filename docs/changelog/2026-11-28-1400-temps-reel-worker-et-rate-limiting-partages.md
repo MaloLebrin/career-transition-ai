@@ -9,11 +9,15 @@ nombre d'instances web.
 - **Transmit.** Nouveau transport `postgres` (`app/utils/postgres_transmit_transport.ts`) :
   `LISTEN/NOTIFY` sur la base de l'application, une connexion d'écoute dédiée par process,
   hors pool Lucid et hors transaction, reconnexion à délai croissant avec ré-écoute des
-  canaux et rejeu des diffusions en échec, charge > ~7,9 Ko abandonnée et journalisée.
+  canaux et rejeu des diffusions en échec (y compris à la première connexion après un
+  démarrage sans base), une seule tentative par palier quand la base est en panne,
+  connexion bornée à 5 s et jamais attendue par `disconnect()` (fin des commandes ace), charge > ~7,9 Ko abandonnée et journalisée.
   `TRANSMIT_TRANSPORT` (`postgres` par défaut, `memory` en test, `none`). Aucun Redis.
 - **Rate limiting.** Store `database` par défaut (`LIMITER_STORE`, table `rate_limits`,
-  migration `1791000000007_create_rate_limits_table`, purge des lignes expirées toutes les
-  5 minutes) : compteurs partagés entre instances et conservés au redémarrage.
+  migration `1791000000007_create_rate_limits_table`, lignes expirées depuis plus d'une heure
+  supprimées toutes les 5 minutes) : compteurs partagés entre instances et conservés au
+  redémarrage. La clé de `throttleLogin` hache l'e-mail saisi (SHA-256) : une adresse très
+  longue ne dépasse plus la colonne (500), et l'adresse n'est pas stockée en clair.
 - **Config.** Variables dans `start/env_schema.ts`, `.env.example`,
   `.env.production.example`, `deploy/.env.example`, `.env.test` et le bloc `env:` de la CI ;
   constantes dans `shared/constants/runtime_stores.ts` ; dépendance directe

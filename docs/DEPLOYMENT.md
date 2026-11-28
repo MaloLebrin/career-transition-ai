@@ -130,7 +130,8 @@ Le navigateur tient sa connexion SSE (`/__transmit/events`) avec le process **we
 
 - **une connexion Postgres de plus par process** (web, worker), hors pool Lucid et hors transaction ; rien à installer ni à superviser en plus de la base ;
 - valable aussi entre **plusieurs instances web** (chat, notifications) ;
-- connexion d'écoute coupée (redémarrage de Postgres) : reconnexion à délai croissant (1 s → 30 s), canaux ré-écoutés, diffusions en échec rejouées ; avertissements `Transmit (postgres)` dans les logs ;
+- connexion d'écoute coupée (redémarrage de Postgres) ou base pas encore prête au démarrage : reconnexion à délai croissant (1 s → 30 s, une seule tentative par palier même sous trafic, chaque tentative bornée à 5 s), canaux ré-écoutés, diffusions en échec rejouées dès la connexion suivante ; avertissements `Transmit (postgres)` dans les logs ;
+- une commande ace qui ne diffuse rien (`migrate`, `candidate:purge`…) n'ouvre pas de connexion d'écoute, et son arrêt n'attend jamais une connexion en cours ;
 - charge > ~7,9 Ko (limite de `NOTIFY`) : relais abandonné et journalisé, la donnée reste visible au rechargement ;
 - **pas de pooler en mode transaction** (PgBouncer `transaction`, port « pooled » de Neon) devant cette connexion : `LISTEN` exige une session. Le compose de prod se connecte directement au Postgres.
 
@@ -151,7 +152,7 @@ Avec ce `trustProxy`, `request.ip()` renvoie l'entrée la plus à **gauche** de 
 | `POST /contact-requests`  | 3 / heure (2 e-mails Resend par demande) | IP                      |
 | `POST /onboarding/:token` | 10 / minute                              | IP                      |
 
-Au-delà : 429 avec `Retry-After` et `X-RateLimit-*`. Une requête Inertia reçoit à la place un redirect back (303) avec `flash.error` et `errors.rateLimit` (`app/exceptions/handler.ts`). Store `database` (`LIMITER_STORE=database`, défaut, `config/limiter.ts`, #172) : compteurs dans la table `rate_limits` (migration `1791000000007_create_rate_limits_table`), partagés par toutes les instances web et conservés au redémarrage ; lignes expirées purgées toutes les 5 minutes. `LIMITER_STORE=memory` : compteurs propres au process, remis à zéro au redémarrage (dépannage seulement). En test, `limiter.clear()` vide la table avant chaque test functional (`tests/bootstrap.ts`).
+Au-delà : 429 avec `Retry-After` et `X-RateLimit-*`. Une requête Inertia reçoit à la place un redirect back (303) avec `flash.error` et `errors.rateLimit` (`app/exceptions/handler.ts`). Store `database` (`LIMITER_STORE=database`, défaut, `config/limiter.ts`, #172) : compteurs dans la table `rate_limits` (migration `1791000000007_create_rate_limits_table`), partagés par toutes les instances web et conservés au redémarrage ; toutes les 5 minutes, suppression des lignes expirées depuis plus d'une heure (une ligne expirée peut donc rester ~65 minutes, sans effet sur le décompte). Clé de `throttleLogin` : IP + SHA-256 de l'e-mail saisi, jamais l'adresse en clair (colonne `varchar(255)`). `LIMITER_STORE=memory` : compteurs propres au process, remis à zéro au redémarrage (dépannage seulement). En test, `limiter.clear()` vide la table avant chaque test functional (`tests/bootstrap.ts`).
 
 ### 0.7 Dockerfile et entrypoint (scénario 2)
 

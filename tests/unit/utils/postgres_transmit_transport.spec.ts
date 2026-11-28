@@ -9,7 +9,8 @@ import {
 import db from '@adonisjs/lucid/services/db'
 import { Bus } from '@boringnode/bus'
 import { test } from '@japa/runner'
-import type pg from 'pg'
+import net from 'node:net'
+import pg from 'pg'
 
 /**
  * Transport Transmit sur Postgres LISTEN/NOTIFY (#172), contre la vraie base
@@ -223,4 +224,119 @@ test.group('PostgresTransmitTransport — avec le Bus de Transmit', (group) => {
     await waitFor(() => received.length === 1)
     assert.deepEqual(received, [{ type: 'broadcast', channel: 'c', payload: 1 }])
   })
+})
+
+test.group('PostgresTransmitTransport — base en panne et arrêt (#172)', (group) => {
+  const opened: Array<{ disconnect: () => Promise<void> }> = []
+  group.each.teardown(async () => {
+    await Promise.all(opened.splice(0).map((t) => t.disconnect()))
+  })
+
+  /** Clients `pg` : les `failures` premiers visent un port fermé. */
+  function flakyFactory(failures: number) {
+    const configs: pg.ClientConfig[] = []
+    const createClient = (config: pg.ClientConfig) => {
+      configs.push(config)
+      const broken = configs.length <= failures
+      return new pg.Client(broken ? { ...config, port: 1 } : config)
+    }
+    return { createClient, configs }
+  }
+
+  test('borne la connexion par connectionTimeoutMillis', async ({ assert }) => {
+    const { createClient, configs } = flakyFactory(0)
+    const instance = new PostgresTransmitTransport({ connection: connection(), createClient })
+    opened.push(instance)
+    instance.setId('timeout')
+
+    await instance.subscribe(CHANNEL, () => {})
+
+    assert.equal(configs[0].connectionTimeoutMillis, 5_000)
+  })
+
+  test('première connexion après des échecs : rejoue la file du Bus', async ({ assert }) => {
+    const { createClient } = flakyFactory(1)
+    const { logger } = recordingLogger()
+    const factory = () =>
+      new PostgresTransmitTransport({
+        connection: connection(),
+        createClient,
+        logger,
+        reconnectDelayMs: 50,
+      })
+    const worker = new Bus(factory(), { retryQueue: { enabled: true } })
+    const web = new Bus(postgresTransport({ connection: connection(), logger })(), {
+      retryQueue: { enabled: true },
+    })
+    opened.push(worker, web)
+    const received: unknown[] = []
+    await web.subscribe(CHANNEL, (message) => {
+      received.push(message)
+    })
+
+    // Postgres pas encore prêt : la diffusion échoue et part dans la file du Bus.
+    assert.isFalse(await worker.publish(CHANNEL, 'pdf prêt'))
+    assert.equal(worker.getRetryQueue().size(), 1)
+
+    await waitFor(() => received.length === 1)
+    assert.deepEqual(received, ['pdf prêt'])
+    assert.equal(worker.getRetryQueue().size(), 0)
+  })
+
+  test('base en panne : une seule tentative par palier, même sous trafic', async ({ assert }) => {
+    const { createClient, configs } = flakyFactory(Number.POSITIVE_INFINITY)
+    const instance = new PostgresTransmitTransport({
+      connection: connection(),
+      createClient,
+      logger: recordingLogger().logger,
+      reconnectDelayMs: 60_000,
+    })
+    opened.push(instance)
+    instance.setId('down')
+
+    await assert.rejects(() => instance.publish(CHANNEL, 'premier'))
+    for (const i of [1, 2, 3, 4, 5]) {
+      await assert.rejects(() => instance.publish(CHANNEL, `message ${i}`))
+    }
+    await instance.subscribe(CHANNEL, () => {})
+
+    assert.lengthOf(configs, 1)
+  })
+
+  test('arrêt juste après la construction (fin de commande ace) : aucune connexion', async ({
+    assert,
+  }) => {
+    const { createClient, configs } = flakyFactory(0)
+    const instance = new PostgresTransmitTransport({ connection: connection(), createClient })
+    instance.setId('ace')
+
+    const subscribing = instance.subscribe(CHANNEL, () => {})
+    await instance.disconnect()
+    await subscribing
+
+    assert.lengthOf(configs, 0)
+    assert.isFalse(instance.isConnected())
+  })
+
+  test('disconnect n’attend pas une connexion en cours', async ({ assert }) => {
+    // Le serveur accepte le TCP mais ne répond jamais : connexion pendante.
+    const silent = net.createServer(() => {})
+    await new Promise<void>((resolve) => silent.listen(0, '127.0.0.1', () => resolve()))
+    const { port } = silent.address() as net.AddressInfo
+    const instance = new PostgresTransmitTransport({
+      connection: { ...connection(), host: '127.0.0.1', port, connectionTimeoutMillis: 3_000 },
+      logger: recordingLogger().logger,
+    })
+    instance.setId('pending')
+
+    const publishing = instance.publish(CHANNEL, 'x').catch(() => 'rejeté')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    const start = Date.now()
+    await instance.disconnect()
+
+    assert.isBelow(Date.now() - start, 1_000)
+    assert.isFalse(instance.isConnected())
+    silent.close()
+    await publishing
+  }).timeout(15_000)
 })

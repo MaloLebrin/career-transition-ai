@@ -8,8 +8,9 @@ import { defineConfig, stores } from '@adonisjs/limiter'
  *
  * Store `database` par défaut (#172) : table `rate_limits` de Postgres,
  * compteurs partagés par toutes les instances web et conservés au
- * redémarrage. Les lignes expirées sont purgées toutes les 5 minutes
- * (`clearExpiredByTimeout`). `LIMITER_STORE=memory` : compteurs propres au
+ * redémarrage. Toutes les 5 minutes, les lignes expirées depuis plus d'une
+ * heure sont supprimées (`clearExpiredByTimeout`) : une ligne peut donc
+ * survivre ~65 minutes à son expiration, sans effet sur le décompte. `LIMITER_STORE=memory` : compteurs propres au
  * process, perdus au redémarrage (dépannage seulement).
  */
 const limiterConfig = defineConfig({
