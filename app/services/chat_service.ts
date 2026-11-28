@@ -34,6 +34,7 @@ import { canSubscribeToChatConversation } from '#utils/transmit_authorization'
 import { onUniqueViolation } from '#utils/unique_violation'
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import transmit from '@adonisjs/transmit/services/main'
 import { DateTime } from 'luxon'
 
@@ -194,11 +195,17 @@ export class ChatService {
     // Même prise conditionnelle que `claim` (#173) : deux experts qui répondent
     // ensemble à une conversation de la file, un seul la prend ; l'autre reçoit
     // une 404 au lieu d'écraser l'attribution.
-    if (row.effectiveExpertId === null) {
-      await this.takeFromQueue(expert, conversationId)
-      await row.conversation.refresh()
-    }
-    const message = await this.persist(row.conversation, expert.id, CHAT_AUTHOR_ROLES.EXPERT, input)
+    // Prise et message dans la même transaction : un message refusé ne laisse
+    // pas la conversation prise.
+    const claimFor = row.effectiveExpertId === null ? expert : null
+    const message = await this.persist(
+      row.conversation,
+      expert.id,
+      CHAT_AUTHOR_ROLES.EXPERT,
+      input,
+      claimFor
+    )
+    if (claimFor) await row.conversation.refresh()
 
     if (row.employee.userId) {
       await this.notifications.chatMessageReceived({
@@ -217,22 +224,34 @@ export class ChatService {
     if (row.effectiveExpertId === expert.id) return row.conversation
     if (row.effectiveExpertId !== null) throw new ChatConversationNotFoundError()
 
-    await this.takeFromQueue(expert, conversationId)
+    await db.transaction((trx) => this.takeFromQueue(expert, conversationId, trx))
     await row.conversation.refresh()
     return row.conversation
   }
 
   /**
    * Mise à jour conditionnelle : deux experts qui prennent ensemble, un seul
-   * l'emporte ; le perdant reçoit `ChatConversationNotFoundError` (404).
+   * l'emporte ; le perdant reçoit `ChatConversationNotFoundError` (404). Le
+   * même expert qui arrive second (double clic, deux réponses rapprochées)
+   * trouve la conversation déjà à lui : rien à faire, pas d'erreur.
    */
-  private async takeFromQueue(expert: User, conversationId: number): Promise<void> {
-    const claimed = await ChatConversation.query()
+  private async takeFromQueue(
+    expert: User,
+    conversationId: number,
+    trx: TransactionClientContract
+  ): Promise<void> {
+    const claimed = await ChatConversation.query({ client: trx })
       .where('id', conversationId)
       .whereNull('assignedExpertUserId')
       .update({ assignedExpertUserId: expert.id })
     const affected = Array.isArray(claimed) ? Number(claimed[0]) : Number(claimed)
-    if (affected === 0) throw new ChatConversationNotFoundError()
+    if (affected > 0) return
+
+    const current = await ChatConversation.query({ client: trx })
+      .where('id', conversationId)
+      .select('assignedExpertUserId')
+      .first()
+    if (current?.assignedExpertUserId !== expert.id) throw new ChatConversationNotFoundError()
   }
 
   public async markReadAsExpert(expert: User, conversationId: number): Promise<void> {
@@ -269,7 +288,8 @@ export class ChatService {
     conversation: ChatConversation,
     authorUserId: number,
     authorRole: ChatAuthorRole,
-    input: SendChatMessageInput
+    input: SendChatMessageInput,
+    claimFor: User | null = null
   ): Promise<ChatMessage> {
     const body = input.body.trim()
     if (!body) throw new ChatMessageEmptyError()
@@ -277,6 +297,7 @@ export class ChatService {
     // Message et horodatages de la conversation ensemble ou pas du tout (#173) ;
     // diffusion après le commit, jamais pour un message annulé.
     const message = await db.transaction(async (trx) => {
+      if (claimFor) await this.takeFromQueue(claimFor, conversation.id, trx)
       const created = await ChatMessage.create(
         { conversationId: conversation.id, authorUserId, authorRole, body },
         { client: trx }

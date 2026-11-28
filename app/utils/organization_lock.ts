@@ -1,9 +1,12 @@
 import Organization from '#models/organization'
+import { forNoKeyUpdate } from '#utils/row_lock'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 
 /**
- * Verrou des licences d'un cabinet (#173) : `SELECT … FOR UPDATE` sur la ligne
- * `organizations`, tenu jusqu'à la fin de `trx`.
+ * Verrou des licences d'un cabinet (#173) : `SELECT … FOR NO KEY UPDATE` sur la
+ * ligne `organizations`, tenu jusqu'à la fin de `trx` (`FOR NO KEY UPDATE` plutôt
+ * que `FOR UPDATE` : les insertions qui référencent le cabinet ne sont pas bloquées,
+ * cf. `#utils/row_lock`).
  *
  * Les plafonds (`MAX_LICENSES_ADVISORS`, `MAX_LICENSES_CANDIDATES`) et la règle
  * du dernier admin se vérifient en comptant des lignes : sans verrou, deux
@@ -18,5 +21,5 @@ export async function lockOrganization(
   trx: TransactionClientContract,
   organizationId: number
 ): Promise<Organization | null> {
-  return Organization.query({ client: trx }).where('id', organizationId).forUpdate().first()
+  return forNoKeyUpdate(Organization.query({ client: trx }).where('id', organizationId)).first()
 }

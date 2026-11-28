@@ -86,6 +86,48 @@ test.group('Concurrence — chat (#173)', (group) => {
     assert.lengthOf(messages, 1)
     assert.equal(messages[0].authorUserId, conversation.assignedExpertUserId)
   })
+
+  test('le même expert qui envoie deux réponses rapprochées : les deux sont enregistrées', async ({
+    assert,
+  }) => {
+    const { user } = await createB2cCandidate()
+    const service = makeChat()
+    const conversation = await service.conversationForCandidate(user)
+    const expert = await createInHouseExpert()
+
+    const results = await Promise.allSettled([
+      service.sendAsExpert(expert, conversation.id, { body: 'Bonjour' }),
+      service.sendAsExpert(expert, conversation.id, { body: 'Je regarde votre dossier' }),
+    ])
+
+    assert.deepEqual(
+      results.map((r) => r.status),
+      ['fulfilled', 'fulfilled']
+    )
+    await conversation.refresh()
+    assert.equal(conversation.assignedExpertUserId, expert.id)
+    const messages = await ChatMessage.query().where('conversationId', conversation.id)
+    assert.lengthOf(messages, 2)
+  })
+
+  test('double clic sur « Prendre » : idempotent pour le même expert', async ({ assert }) => {
+    const { user } = await createB2cCandidate()
+    const service = makeChat()
+    const conversation = await service.conversationForCandidate(user)
+    const expert = await createInHouseExpert()
+
+    const results = await Promise.allSettled([
+      service.claim(expert, conversation.id),
+      service.claim(expert, conversation.id),
+    ])
+
+    assert.deepEqual(
+      results.map((r) => r.status),
+      ['fulfilled', 'fulfilled']
+    )
+    await conversation.refresh()
+    assert.equal(conversation.assignedExpertUserId, expert.id)
+  })
 })
 
 test.group('Concurrence — demandes d’expert (#173)', (group) => {

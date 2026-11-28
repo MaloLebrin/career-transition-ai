@@ -24,7 +24,7 @@ test.group('lockOrganization (#173)', (group) => {
     assert.isNull(missing)
   })
 
-  test('pose un FOR UPDATE sur la ligne organizations', async ({ assert }) => {
+  test('pose un FOR NO KEY UPDATE sur la ligne organizations', async ({ assert }) => {
     const org = await createOrganization()
     const knex = db.connection().getWriteClient()
     const queries: string[] = []
@@ -36,7 +36,7 @@ test.group('lockOrganization (#173)', (group) => {
       knex.removeListener('query', listener)
     }
     assert.isTrue(
-      queries.some((sql) => sql.includes('"organizations"') && sql.includes('for update'))
+      queries.some((sql) => sql.includes('"organizations"') && sql.includes('for no key update'))
     )
   })
 })

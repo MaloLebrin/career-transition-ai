@@ -3,6 +3,7 @@ import {
   AdvisorLicenseLimitReachedError,
   CandidateLicenseLimitReachedError,
   TeamMemberLockedError,
+  TeamReassignTargetInvalidError,
 } from '#exceptions/team_errors'
 import Employee from '#models/employee'
 import User from '#models/user'
@@ -14,6 +15,9 @@ import { MAX_LICENSES_ADVISORS, MAX_LICENSES_CANDIDATES } from '#shared/constant
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import { createAdmin, createAdvisor, createOrganization } from '#tests/support/actors'
 import { truncateDb } from '#tests/utils/db'
+import { lockOrganization } from '#utils/organization_lock'
+import db from '@adonisjs/lucid/services/db'
+import { setTimeout as wait } from 'node:timers/promises'
 import { test } from '@japa/runner'
 
 /**
@@ -85,10 +89,66 @@ test.group('Concurrence — licences candidat (#173)', (group) => {
       .whereNot('status', EMPLOYEES_STATUS.ARCHIVED)
     assert.lengthOf(active, MAX_LICENSES_CANDIDATES)
   })
+
+  test('double clic sur « Restaurer » à la dernière licence : pas de faux refus', async ({
+    assert,
+  }) => {
+    const org = await createOrganization()
+    await EmployeeFactory.merge({ organizationId: org.id }).createMany(MAX_LICENSES_CANDIDATES - 1)
+    const archived = await EmployeeFactory.merge({
+      organizationId: org.id,
+      status: EMPLOYEES_STATUS.ARCHIVED,
+    }).create()
+    const service = new EmployeesService(noMail)
+    // Deux requêtes : chacune charge sa copie de la fiche (archivée).
+    const [first, second] = [
+      await Employee.findOrFail(archived.id),
+      await Employee.findOrFail(archived.id),
+    ]
+
+    const results = await Promise.allSettled([service.restore(first), service.restore(second)])
+
+    assert.deepEqual(
+      results.map((r) => r.status),
+      ['fulfilled', 'fulfilled']
+    )
+    await archived.refresh()
+    assert.notEqual(archived.status, EMPLOYEES_STATUS.ARCHIVED)
+  })
 })
 
 test.group('Concurrence — licences conseiller et dernier admin (#173)', (group) => {
   group.each.setup(() => truncateDb())
+
+  test('réassignation qui croise la désactivation de la cible : refusée', async ({ assert }) => {
+    const org = await createOrganization()
+    const admin = await createAdmin(org)
+    const from = await createAdvisor(org)
+    const target = await createAdvisor(org)
+    const employee = await EmployeeFactory.merge({
+      organizationId: org.id,
+      advisorId: from.id,
+    }).create()
+    const service = new TeamMembersService()
+
+    // Désactivation de la cible en cours, sous le verrou du cabinet, pas encore validée.
+    const trx = await db.transaction()
+    await lockOrganization(trx, org.id)
+    await User.query({ client: trx }).where('id', target.id).update({ disabledAt: new Date() })
+
+    const reassign = service.reassignCandidates(admin, from.id, target.id)
+    const settled = reassign.then(
+      () => 'fulfilled',
+      () => 'rejected'
+    )
+    await wait(150)
+    await trx.commit()
+
+    assert.equal(await settled, 'rejected')
+    await assert.rejects(() => reassign, TeamReassignTargetInvalidError)
+    await employee.refresh()
+    assert.equal(employee.advisorId, from.id)
+  })
 
   test('deux invitations simultanées sur la dernière licence : une seule passe', async ({
     assert,

@@ -5,6 +5,7 @@ import {
   TeamReassignTargetInvalidError,
 } from '#exceptions/team_errors'
 import Employee from '#models/employee'
+import Organization from '#models/organization'
 import User from '#models/user'
 import {
   LICENSED_ADVISOR_ROLES,
@@ -58,8 +59,10 @@ export class TeamMembersService {
     if (!trx) {
       return db.transaction((own) => this.assertAdvisorSeatAvailable(organizationId, own))
     }
-    const organization = await lockOrganization(trx, organizationId)
-    if (organization?.isPlatform) return
+    // Plateforme sans limite : pas de verrou à prendre.
+    const organization = await Organization.find(organizationId, { client: trx })
+    if (!organization || organization.isPlatform) return
+    await lockOrganization(trx, organizationId)
     if ((await this.countAdvisorSeats(organizationId, trx)) >= MAX_LICENSES_ADVISORS) {
       throw new AdvisorLicenseLimitReachedError(MAX_LICENSES_ADVISORS)
     }
@@ -114,21 +117,26 @@ export class TeamMembersService {
     fromMemberId: number,
     toMemberId: number
   ): Promise<number> {
-    const from = await this.findMember(actor, fromMemberId)
-    if (toMemberId === from.id) throw new TeamReassignTargetInvalidError()
-    const to = await User.query()
-      .where('id', toMemberId)
-      .where('organizationId', actor.organizationId)
-      .whereIn('role', [USERS_ROLES.ADMIN, USERS_ROLES.ADVISOR, USERS_ROLES.EXPERT])
-      .whereNull('disabledAt')
-      .first()
-    if (!to) throw new TeamReassignTargetInvalidError()
+    // Sous le verrou de l'organisation (#173) : la cible ne peut pas être
+    // désactivée (`setDisabled`, même verrou) entre le contrôle et le transfert.
+    return db.transaction(async (trx) => {
+      await lockOrganization(trx, actor.organizationId)
+      const from = await this.findMember(actor, fromMemberId, trx)
+      if (toMemberId === from.id) throw new TeamReassignTargetInvalidError()
+      const to = await User.query({ client: trx })
+        .where('id', toMemberId)
+        .where('organizationId', actor.organizationId)
+        .whereIn('role', [USERS_ROLES.ADMIN, USERS_ROLES.ADVISOR, USERS_ROLES.EXPERT])
+        .whereNull('disabledAt')
+        .first()
+      if (!to) throw new TeamReassignTargetInvalidError()
 
-    const updated = await Employee.query()
-      .where('organizationId', actor.organizationId)
-      .where('advisorId', from.id)
-      .update({ advisorId: to.id })
-    return Number(updated[0] ?? 0)
+      const updated = await Employee.query({ client: trx })
+        .where('organizationId', actor.organizationId)
+        .where('advisorId', from.id)
+        .update({ advisorId: to.id })
+      return Number(updated[0] ?? 0)
+    })
   }
 
   private async findMember(

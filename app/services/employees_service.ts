@@ -15,7 +15,9 @@ import { MAX_LICENSES_CANDIDATES } from '#shared/constants/organisation'
 import { LIST_PAGE_SIZE } from '#shared/constants/pagination'
 import type { EmployeeListParams } from '#shared/types/employee/list'
 import type { Paginated } from '#shared/types/pagination'
+import Organization from '#models/organization'
 import { lockOrganization } from '#utils/organization_lock'
+import { forNoKeyUpdate } from '#utils/row_lock'
 import { paginationMeta, whereAnyColumnContains } from '#utils/pagination'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import type { CreateEmployeeInput, UpdateEmployeeInput } from '#shared/types/employee/inputs'
@@ -59,12 +61,17 @@ export class EmployeesService {
    */
   public async restore(employee: Employee): Promise<void> {
     await db.transaction(async (trx) => {
-      if (employee.status === EMPLOYEES_STATUS.ARCHIVED) {
-        await this.assertCandidateSeatAvailable(employee.organizationId, trx)
-      }
-      employee.status = employee.onboarded ? EMPLOYEES_STATUS.ACTIVE : EMPLOYEES_STATUS.ONBOARDING
-      await employee.useTransaction(trx).save()
+      // Fiche relue sous verrou : un double clic sur « Restaurer » attend la
+      // première requête, puis voit la fiche déjà sortie des archives (#173).
+      const fresh = await forNoKeyUpdate(
+        Employee.query({ client: trx }).where('id', employee.id)
+      ).firstOrFail()
+      if (fresh.status !== EMPLOYEES_STATUS.ARCHIVED) return
+      await this.assertCandidateSeatAvailable(fresh.organizationId, trx)
+      fresh.status = fresh.onboarded ? EMPLOYEES_STATUS.ACTIVE : EMPLOYEES_STATUS.ONBOARDING
+      await fresh.useTransaction(trx).save()
     })
+    await employee.refresh()
   }
 
   /**
@@ -188,8 +195,10 @@ export class EmployeesService {
     if (!trx) {
       return db.transaction((own) => this.assertCandidateSeatAvailable(organizationId, own))
     }
-    const organization = await lockOrganization(trx, organizationId)
-    if (organization?.isPlatform) return
+    // Plateforme sans limite : pas de verrou à prendre.
+    const organization = await Organization.find(organizationId, { client: trx })
+    if (!organization || organization.isPlatform) return
+    await lockOrganization(trx, organizationId)
     const row = await Employee.query({ client: trx })
       .where('organizationId', organizationId)
       .whereNot('status', EMPLOYEES_STATUS.ARCHIVED)
