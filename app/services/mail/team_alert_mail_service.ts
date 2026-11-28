@@ -1,3 +1,4 @@
+import { resolveFromAddress } from '#services/mail/from_address'
 import { MailService } from '#services/mail/mail_service'
 import env from '#start/env'
 import { inject } from '@adonisjs/core'
@@ -7,9 +8,14 @@ export const DEFAULT_ALERT_FROM_NAME = 'jumpUjob'
 
 /** Lues à l'envoi (et non au chargement du module) pour suivre `env`. */
 function resolveAddresses() {
+  // Expéditeur partagé (#177) ; le nom par défaut sert aussi de nom au destinataire.
+  const from = resolveFromAddress({
+    email: DEFAULT_ALERT_FROM_EMAIL,
+    name: DEFAULT_ALERT_FROM_NAME,
+  })
   return {
-    fromEmail: env.get('MAIL_FROM_EMAIL')?.trim() || DEFAULT_ALERT_FROM_EMAIL,
-    fromName: env.get('MAIL_FROM_NAME')?.trim() || DEFAULT_ALERT_FROM_NAME,
+    fromEmail: from.email,
+    fromName: from.name ?? DEFAULT_ALERT_FROM_NAME,
     payment: env.get('PAYMENT_ALERT_EMAIL')?.trim() || null,
     expertRequest: env.get('EXPERT_REQUEST_ALERT_EMAIL')?.trim() || null,
   }

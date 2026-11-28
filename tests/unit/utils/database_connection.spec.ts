@@ -1,5 +1,11 @@
 import dbConfig from '#config/database'
-import { buildPostgresConnection, buildSslConfig } from '#utils/database_connection'
+import {
+  buildPostgresConnection,
+  buildSslConfig,
+  databaseProductionErrors,
+  stripUrlTlsParams,
+} from '#utils/database_connection'
+import pg from 'pg'
 import { test } from '@japa/runner'
 
 /**
@@ -8,6 +14,8 @@ import { test } from '@japa/runner'
  */
 
 const NEON_URL = 'postgres://user:secret@ep-example.eu-central-1.aws.neon.tech/app?sslmode=require'
+/** `NEON_URL` sans ses paramètres TLS (#177) : seules les variables `DB_SSL*` décident. */
+const NEON_URL_STRIPPED = 'postgres://user:secret@ep-example.eu-central-1.aws.neon.tech/app'
 
 const KEEPALIVE = { keepAlive: true, keepAliveInitialDelayMillis: 10_000 }
 
@@ -24,7 +32,7 @@ test.group('buildPostgresConnection', () => {
     assert,
   }) => {
     assert.deepEqual(buildPostgresConnection({ DB_URL: NEON_URL }), {
-      connectionString: NEON_URL,
+      connectionString: NEON_URL_STRIPPED,
       ssl: { rejectUnauthorized: true },
       ...KEEPALIVE,
     })
@@ -32,7 +40,7 @@ test.group('buildPostgresConnection', () => {
 
   test('DB_URL + DB_SSL=false → SSL désactivé', ({ assert }) => {
     assert.deepEqual(buildPostgresConnection({ DB_URL: NEON_URL, DB_SSL: false }), {
-      connectionString: NEON_URL,
+      connectionString: NEON_URL_STRIPPED,
       ssl: false,
       ...KEEPALIVE,
     })
@@ -40,7 +48,7 @@ test.group('buildPostgresConnection', () => {
 
   test('DB_URL prime sur le jeu DB_* et ne le mélange pas', ({ assert }) => {
     assert.deepEqual(buildPostgresConnection({ DB_URL: NEON_URL, ...DISCRETE }), {
-      connectionString: NEON_URL,
+      connectionString: NEON_URL_STRIPPED,
       ssl: { rejectUnauthorized: true },
       ...KEEPALIVE,
     })
@@ -136,5 +144,60 @@ test.group('buildSslConfig', () => {
   test('buildPostgresConnection relaie la CA au jeu DB_*', ({ assert }) => {
     const connection = buildPostgresConnection({ ...DISCRETE, DB_SSL_CA: PEM })
     assert.deepEqual(connection.ssl, { rejectUnauthorized: true, ca: PEM })
+  })
+})
+
+/**
+ * Paramètres TLS de `DB_URL` (#177) : `pg` relit la query string et elle
+ * primait sur l'objet `ssl` — `sslmode=no-verify` coupait la vérification.
+ */
+test.group('stripUrlTlsParams', () => {
+  test('retire sslmode, sslrootcert… et garde les autres paramètres tels quels', ({ assert }) => {
+    assert.equal(
+      stripUrlTlsParams(
+        'postgres://u:p%40ss@h:5432/db?sslmode=no-verify&application_name=cta&SSLRootCert=/x.pem&options=-c%20search_path%3Dapp'
+      ),
+      'postgres://u:p%40ss@h:5432/db?application_name=cta&options=-c%20search_path%3Dapp'
+    )
+  })
+
+  test('URL sans query string ou sans paramètre TLS : inchangée', ({ assert }) => {
+    assert.equal(stripUrlTlsParams('postgres://u@h/db'), 'postgres://u@h/db')
+    assert.equal(stripUrlTlsParams('postgres://u@h/db?x=1'), 'postgres://u@h/db?x=1')
+    assert.equal(stripUrlTlsParams('postgres://u@h/db?ssl=true'), 'postgres://u@h/db')
+  })
+
+  test('de bout en bout avec pg : sslmode=no-verify ne coupe plus la vérification', ({
+    assert,
+  }) => {
+    const connection = buildPostgresConnection({
+      DB_URL: 'postgres://u:p@h/db?sslmode=no-verify',
+      DB_SSL_CA: 'CA',
+    }) as { connectionString: string; ssl: unknown }
+    const client = new pg.Client(connection)
+    assert.deepEqual(
+      (client as unknown as { connectionParameters: { ssl: unknown } }).connectionParameters.ssl,
+      { rejectUnauthorized: true, ca: 'CA' }
+    )
+  })
+})
+
+test.group('databaseProductionErrors', () => {
+  test('défaut (vérification active) ou CA privée : aucune erreur', ({ assert }) => {
+    assert.deepEqual(databaseProductionErrors({}), [])
+    assert.deepEqual(databaseProductionErrors({ DB_SSL_CA: 'CA' }), [])
+    assert.deepEqual(databaseProductionErrors({ DB_SSL_REJECT_UNAUTHORIZED: true }), [])
+  })
+
+  test('DB_SSL_REJECT_UNAUTHORIZED=false avec TLS → démarrage refusé', ({ assert }) => {
+    const [error] = databaseProductionErrors({ DB_SSL_REJECT_UNAUTHORIZED: false })
+    assert.match(error, /DB_SSL_REJECT_UNAUTHORIZED=false refusé en production/)
+  })
+
+  test('DB_SSL=false (réseau interne du compose) reste admis', ({ assert }) => {
+    assert.deepEqual(
+      databaseProductionErrors({ DB_SSL: false, DB_SSL_REJECT_UNAUTHORIZED: false }),
+      []
+    )
   })
 })

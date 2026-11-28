@@ -28,7 +28,7 @@ Toutes ces variables sont déclarées dans `start/env_schema.ts` et lues via `en
 - Valeurs supportées actuellement : `console`, `resend`
 - Défaut : `console` (si la variable n’est pas définie)
 - Production : `resend` exigé au démarrage (#177). `console` n'y est accepté qu'avec `MAIL_ALLOW_CONSOLE_IN_PRODUCTION=true` (tests de fumée)
-- Sortie `console` : brute en développement ; ailleurs (test, production), adresse du destinataire réduite à `c***@domaine`, nom omis et liens remplacés par `[lien masqué]` — les liens portent des jetons de réinitialisation, d'onboarding et de vérification d'e-mail
+- Sortie `console` : brute en développement ; ailleurs (test, production), seuls l'adresse réduite à `c***@domaine`, le type d'e-mail (`metadata.kind`) et la longueur du texte sont journalisés (logger Adonis) — ni nom, ni sujet (une demande de contact y met le nom), ni corps (nom, coordonnées, liens porteurs de jetons)
 
 Exemple :
 

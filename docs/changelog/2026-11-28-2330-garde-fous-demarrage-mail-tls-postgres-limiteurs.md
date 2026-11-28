@@ -11,18 +11,23 @@ n'avaient aucune limite.
   la CI). `MAIL_FROM_EMAIL` est exigé au démarrage, plus seulement au premier
   envoi.
 - **Sortie console masquée hors développement.** `ConsoleMailProvider`
-  réduit l'adresse à `c***@domaine`, omet le nom et remplace chaque lien par
-  `[lien masqué]`. Le repli « lien d'onboarding lu dans les logs » disparaît :
-  la production passe par Resend.
+  passe par le logger Adonis et n'écrit plus que l'adresse réduite
+  (`c***@domaine`), le type d'e-mail (`metadata.kind`) et la longueur du texte :
+  ni nom, ni sujet (une demande de contact y met le nom), ni corps (« Bonjour
+  <nom> », coordonnées, liens à jeton). Le repli « lien d'onboarding lu dans les
+  logs » disparaît : la production passe par Resend.
 - **Expéditeur unique.** `resolveFromAddress` (`app/services/mail/from_address.ts`)
-  remplace les quatre copies des services mot de passe, onboarding,
-  vérification d'e-mail et notifications. Chaque service garde son adresse de
+  remplace les six copies (mot de passe, onboarding, vérification d'e-mail,
+  notifications, demandes de contact, alertes équipe). Chaque service garde son adresse de
   repli hors production.
 - **TLS Postgres vérifié.** `buildSslConfig` (`app/utils/database_connection.ts`)
   pose `rejectUnauthorized: true` par défaut. Nouvelles variables : `DB_SSL_CA`
   (CA privée en PEM, `\n` acceptés sur une ligne) et
   `DB_SSL_REJECT_UNAUTHORIZED` (`false` seulement pour un Postgres local
-  auto-signé). Le compose (`DB_SSL=false`) n'est pas concerné.
+  auto-signé ; refusé au démarrage en production avec TLS actif). Les
+  paramètres TLS de `DB_URL` (`sslmode`, `sslrootcert`…) sont retirés : `pg` les
+  relisait et `sslmode=no-verify` coupait la vérification. Le compose
+  (`DB_SSL=false`) n'est pas concerné.
 - **Limiteurs par compte.** `throttlePdfExport` (10/min : dossier, export et
   relance de la synthèse PDF, côté conseiller et candidat) et
   `throttleDocumentUpload` (10/min, compteur distinct : dépôt de documents
@@ -35,5 +40,6 @@ n'avaient aucune limite.
 - **Tests.** `tests/unit/config/mail.spec.ts` (démarrage refusé avec console ou
   sans `MAIL_FROM_EMAIL`), `tests/unit/services/mail/from_address.spec.ts`,
   `console_mail_provider.spec.ts` (masquage), `database_connection.spec.ts`
-  (vérification du certificat par défaut, CA) et les tests functional 429 des
+  (vérification du certificat par défaut, CA, paramètres TLS de l'URL
+  vérifiés de bout en bout avec `pg`, garde de production) et les tests functional 429 des
   deux limiteurs (`tests/functional/security/rate_limiting.spec.ts`).

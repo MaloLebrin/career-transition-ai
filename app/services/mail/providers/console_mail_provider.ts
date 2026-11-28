@@ -1,10 +1,6 @@
 import type { MailAddress, MailMessage, MailProvider } from '#services/mail/types'
 import app from '@adonisjs/core/services/app'
-
-/** Remplace chaque lien du texte journalisé : jetons d'onboarding, de réinitialisation… */
-export const REDACTED_LINK = '[lien masqué]'
-
-const URL_PATTERN = /https?:\/\/\S+/g
+import logger from '@adonisjs/core/services/logger'
 
 /** `claire@example.com` → `c***@example.com` ; le nom n'est jamais écrit. */
 export function redactAddress(address: MailAddress): string {
@@ -13,24 +9,29 @@ export function redactAddress(address: MailAddress): string {
   return `${local.slice(0, 1)}***@${domain}`
 }
 
-export function redactLinks(text: string): string {
-  return text.replace(URL_PATTERN, REDACTED_LINK)
-}
-
 function formatAddress(address: MailAddress): string {
   return address.name ? `${address.name} <${address.email}>` : address.email
 }
 
+/** Type d'e-mail (`metadata.kind`, ex. `password_reset`) : seule trace du contenu en mode masqué. */
+function messageKind(message: MailMessage): string {
+  const kind = message.metadata?.kind
+  return typeof kind === 'string' && kind.trim() ? kind : 'inconnu'
+}
+
 type ConsoleMailProviderOptions = {
   /**
-   * Masque l'adresse (et le nom) du destinataire et les liens du texte
-   * (#177). Par défaut, partout sauf en développement : en production (avec
-   * `MAIL_ALLOW_CONSOLE_IN_PRODUCTION`) les journaux de l'hébergeur et les
-   * breadcrumbs Sentry ne reçoivent ni PII ni jeton de prise de compte.
+   * Mode masqué (#177), par défaut partout sauf en développement : seuls
+   * l'adresse réduite (`c***@domaine`), le type d'e-mail et la longueur du
+   * texte sont journalisés. Ni nom, ni sujet (une demande de contact y met le
+   * nom de l'expéditeur), ni corps (« Bonjour <nom> », coordonnées, liens
+   * porteurs de jetons) : les journaux de l'hébergeur et les breadcrumbs
+   * Sentry ne reçoivent aucune donnée personnelle ni jeton de prise de compte.
    */
   redact?: boolean
 }
 
+/** Écrit les e-mails dans le journal Adonis au lieu de les envoyer. */
 export class ConsoleMailProvider implements MailProvider {
   private readonly redact: boolean
 
@@ -40,11 +41,20 @@ export class ConsoleMailProvider implements MailProvider {
 
   async send(message: MailMessage): Promise<void> {
     const toList = Array.isArray(message.to) ? message.to : [message.to]
-    const to = toList.map((t) => (this.redact ? redactAddress(t) : formatAddress(t))).join(', ')
-    // Intentionally minimal, provider-agnostic
-    console.info('[Mail] to=%s subject=%s', to, message.subject)
+
+    if (this.redact) {
+      logger.info(
+        '[Mail] to=%s kind=%s textLength=%d (contenu masqué)',
+        toList.map(redactAddress).join(', '),
+        messageKind(message),
+        message.text?.length ?? 0
+      )
+      return
+    }
+
+    logger.info('[Mail] to=%s subject=%s', toList.map(formatAddress).join(', '), message.subject)
     if (message.text) {
-      console.info('[Mail] text=%s', this.redact ? redactLinks(message.text) : message.text)
+      logger.info('[Mail] text=%s', message.text)
     }
   }
 }
