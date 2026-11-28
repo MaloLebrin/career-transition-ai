@@ -153,7 +153,7 @@ export class CandidatProfileService {
           user.merge({ name: nextName, email: nextEmail })
           // Nouvelle adresse = non vérifiée (#98) : le lien précédent ne vaut plus.
           if (emailChanged && isB2c) user.emailVerifiedAt = null
-          await user.useTransaction(trx).save()
+          await this.userEmails.guardWrite(() => user.useTransaction(trx).save())
         } else {
           // no transaction => keep existing AuthService behavior elsewhere; here we do minimal update
           if (nextEmail !== user.email) {
@@ -162,7 +162,7 @@ export class CandidatProfileService {
           user.merge({ name: nextName, email: nextEmail })
           // Nouvelle adresse = non vérifiée (#98) : le lien précédent ne vaut plus.
           if (emailChanged && isB2c) user.emailVerifiedAt = null
-          await user.save()
+          await this.userEmails.guardWrite(() => user.save())
         }
       }
 

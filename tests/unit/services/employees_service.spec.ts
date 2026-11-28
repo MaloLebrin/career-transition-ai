@@ -207,6 +207,64 @@ test.group('EmployeesService.create — adresse déjà utilisée (#169)', (group
     await employee.refresh()
     assert.isNull(employee.userId)
   })
+
+  test('resendOnboardingLink : compte déjà rattaché à une autre fiche → 409, pas de violation de contrainte', async ({
+    assert,
+  }) => {
+    const sent: unknown[] = []
+    const service = new EmployeesService({
+      sendSetPasswordLink: async (payload: unknown) => sent.push(payload),
+    } as any)
+    const advisor = await createAdvisor()
+    const linked = await createCandidate({
+      organization: await Organization.findOrFail(advisor.organizationId),
+      advisor,
+      onboarded: false,
+    })
+    const twin = await EmployeeFactory.merge({
+      organizationId: advisor.organizationId,
+      advisorId: advisor.id,
+      userId: null,
+      email: linked.user.email.toUpperCase(),
+      onboarded: false,
+    }).create()
+
+    await assert.rejects(() => service.resendOnboardingLink(twin), EmployeeAlreadyExistsException)
+    assert.deepEqual(sent, [])
+    await twin.refresh()
+    assert.isNull(twin.userId)
+  })
+
+  test('create : fiche non rattachée dont l’adresse ne diffère que par la casse → pas de doublon', async ({
+    assert,
+  }) => {
+    const service = new EmployeesService({ sendSetPasswordLink: async () => {} } as any)
+    const advisor = await createAdvisor()
+    const account = await User.create({
+      organizationId: advisor.organizationId,
+      email: 'claire@exemple.test',
+      name: 'Claire',
+      password: 'x',
+      role: USERS_ROLES.EMPLOYEE,
+    })
+    await EmployeeFactory.merge({
+      organizationId: advisor.organizationId,
+      advisorId: advisor.id,
+      userId: null,
+      email: 'Claire@Exemple.test',
+      onboarded: false,
+    }).create()
+
+    await assert.rejects(
+      () =>
+        service.create(
+          { organizationId: advisor.organizationId, name: 'Claire', email: account.email },
+          { sendInvite: true }
+        ),
+      EmployeeAlreadyExistsException
+    )
+    assert.lengthOf(await Employee.query().where('organizationId', advisor.organizationId), 1)
+  })
 })
 
 test.group('EmployeesService.findEmployeeForUser', (group) => {

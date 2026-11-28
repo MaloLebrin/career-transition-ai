@@ -23,6 +23,22 @@ réinitialisation partait vers le mauvais compte.
 - **Fiche candidat.** L'invitation ne réutilise un compte existant que s'il
   s'agit d'un compte candidat du même cabinet ; sinon elle est refusée (409)
   au lieu de créer un doublon (la recherche était sensible à la casse).
+- **Requêtes concurrentes.** `UserEmailService.guardWrite` traduit la
+  violation de l'index unique (adresse prise entre le contrôle et l'écriture)
+  en `EmailAlreadyUsedException` (409) au lieu d'une 500, sur toutes les
+  créations et modifications d'adresse ; la confirmation d'un changement
+  d'e-mail la traduit en `EmailChangeConflictError` (clé de verrou normalisée
+  comme le service partagé).
+- **Fiche candidat (suite).** Renvoyer le lien d'une fiche dont l'adresse est
+  celle d'un compte déjà rattaché à une autre fiche répond 409
+  (`EmployeeAlreadyExistsException`) au lieu d'une violation de
+  `employees.user_id` ; la recherche de fiche existante à la création ignore la casse.
+- **Boîte des demandes de contact.** `ambiguousAccount` (plusieurs comptes pour
+  une adresse) retiré du service, du type, du composant `ContactRequestSenderActions`
+  et de `CLAUDE.md` : l'état est désormais impossible.
+- **Divulgation assumée.** Refuser une adresse déjà utilisée ailleurs révèle
+  qu'un compte existe sur la plateforme (message neutre « Cet email est déjà
+  utilisé. », sans dire où) : conséquence inhérente à l'unicité globale.
 - **Connexion / mot de passe oublié.** `findForLogin` et
   `PasswordsService.requestReset` lisent l'unique compte de l'adresse, sans
   heuristique « un seul compte correspond ».

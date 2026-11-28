@@ -90,16 +90,18 @@ export class AuthService {
         { name: input.organizationName.trim() },
         { client: trx }
       )
-      const user = await User.create(
-        {
-          organizationId: org.id,
-          email: input.email,
-          name: input.name,
-          password: input.password,
-          role: USERS_ROLES.ADMIN,
-          onboardingCompletedAt: DateTime.now(),
-        },
-        { client: trx }
+      const user = await this.userEmails.guardWrite(() =>
+        User.create(
+          {
+            organizationId: org.id,
+            email: input.email,
+            name: input.name,
+            password: input.password,
+            role: USERS_ROLES.ADMIN,
+            onboardingCompletedAt: DateTime.now(),
+          },
+          { client: trx }
+        )
       )
       await trx.commit()
       return toSessionDto(user)
@@ -125,39 +127,41 @@ export class AuthService {
     const platformOrganizationId = await this.platformOrganizationService.getId()
     const name = input.name.trim()
 
-    const user = await db.transaction(async (trx) => {
-      const created = await User.create(
-        {
-          organizationId: platformOrganizationId,
-          email: input.email,
-          name,
-          password: input.password,
-          role: USERS_ROLES.EMPLOYEE,
-          onboardingCompletedAt: DateTime.now(),
-          termsAcceptedAt: DateTime.now(),
-          termsVersion: TERMS_VERSION,
-        },
-        { client: trx }
-      )
-      await Employee.create(
-        {
-          organizationId: platformOrganizationId,
-          advisorId: null,
-          userId: created.id,
-          name,
-          email: input.email,
-          currentRole: '',
-          targetRole: null,
-          summary: null,
-          advisorNotes: null,
-          status: EMPLOYEES_STATUS.ONBOARDING,
-          onboarded: false,
-          accountType: ACCOUNT_TYPES.B2C,
-        },
-        { client: trx }
-      )
-      return created
-    })
+    const user = await this.userEmails.guardWrite(() =>
+      db.transaction(async (trx) => {
+        const created = await User.create(
+          {
+            organizationId: platformOrganizationId,
+            email: input.email,
+            name,
+            password: input.password,
+            role: USERS_ROLES.EMPLOYEE,
+            onboardingCompletedAt: DateTime.now(),
+            termsAcceptedAt: DateTime.now(),
+            termsVersion: TERMS_VERSION,
+          },
+          { client: trx }
+        )
+        await Employee.create(
+          {
+            organizationId: platformOrganizationId,
+            advisorId: null,
+            userId: created.id,
+            name,
+            email: input.email,
+            currentRole: '',
+            targetRole: null,
+            summary: null,
+            advisorNotes: null,
+            status: EMPLOYEES_STATUS.ONBOARDING,
+            onboarded: false,
+            accountType: ACCOUNT_TYPES.B2C,
+          },
+          { client: trx }
+        )
+        return created
+      })
+    )
 
     await this.emailVerification.sendLinkSafely(user)
     return { ...toSessionDto(user), accountType: ACCOUNT_TYPES.B2C }

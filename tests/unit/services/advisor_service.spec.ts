@@ -163,6 +163,27 @@ test.group('AdvisorService.inviteAdvisor', (group) => {
     assert.equal(Number(count.$extras.total), 1)
   })
 
+  test('course : adresse prise après le contrôle → 409 (index unique), pas de 500', async ({
+    assert,
+  }) => {
+    const { service } = makeService()
+    const existing = await createAdvisor()
+    const otherOrg = await createOrganization()
+    // Simule une création concurrente : le contrôle préalable ne voit pas encore le compte.
+    ;(service as any).userEmails.assertAvailable = async () => {}
+
+    await assert.rejects(
+      () =>
+        service.inviteAdvisor({
+          organizationId: otherOrg.id,
+          name: 'Concurrent',
+          email: existing.email.toUpperCase(),
+          role: 'advisor',
+        }),
+      EmailAlreadyUsedException
+    )
+  })
+
   test('refuse une adresse déjà utilisée dans une autre organisation, casse comprise (#169)', async ({
     assert,
   }) => {

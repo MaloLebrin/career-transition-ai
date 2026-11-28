@@ -12,10 +12,7 @@ import { PlatformOrganizationService } from '#services/platform_organization_ser
 import { UserEmailService } from '#services/user_email_service'
 import type { SuperAdminCreatableRole } from '#shared/constants/roles'
 import { LIST_PAGE_SIZE } from '#shared/constants/pagination'
-import {
-  isSenderAccountInScope,
-  normalizeContactEmail,
-} from '#shared/helpers/contact_request/sender_account'
+import { isSenderAccountInScope } from '#shared/helpers/contact_request/sender_account'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import type { Paginated } from '#shared/types/pagination'
 import type { UserListItem, UserListParams, UserUpdateInput } from '#shared/types/super_admin/lists'
@@ -116,13 +113,15 @@ export class SuperAdminUsersService {
     await this.userEmails.assertAvailable(email)
 
     const temporaryPassword = randomBytes(32).toString('hex')
-    const user = await User.create({
-      organizationId: input.organizationId,
-      email,
-      name,
-      password: temporaryPassword,
-      role: input.role,
-    })
+    const user = await this.userEmails.guardWrite(() =>
+      User.create({
+        organizationId: input.organizationId,
+        email,
+        name,
+        password: temporaryPassword,
+        role: input.role,
+      })
+    )
 
     const token = await OnboardingToken.createForUser(user.id)
     await this.onboardingMailService.sendSetPasswordLink({
@@ -194,7 +193,7 @@ export class SuperAdminUsersService {
       // L'ancienne adresse ne vaut plus preuve : à reconfirmer.
       user.emailVerifiedAt = null
     }
-    await user.save()
+    await this.userEmails.guardWrite(() => user.save())
     return user
   }
 
@@ -213,7 +212,7 @@ export class SuperAdminUsersService {
   /**
    * Désactive ou réactive le compte qui porte l'adresse d'une demande de contact. Portée plus
    * large que `setDisabled` : les candidats de l'organisation plateforme (particuliers) en font
-   * partie, pas son équipe. Aucun compte à portée, ou plusieurs comptes pour l'adresse → 404.
+   * partie, pas son équipe. Aucun compte à portée → 404 (au plus un compte par adresse, #169).
    */
   public async setDisabledForContactSender(
     actor: User,
@@ -221,10 +220,7 @@ export class SuperAdminUsersService {
     disabled: boolean
   ): Promise<User> {
     const platformOrganizationId = await this.platformOrganizationService.getId()
-    const matches = await User.query()
-      .whereRaw('LOWER(email) = ?', [normalizeContactEmail(email)])
-      .limit(2)
-    const user = matches.length === 1 ? matches[0] : null
+    const user = await this.userEmails.findByEmail(email)
     if (!user || !isSenderAccountInScope(platformOrganizationId, user)) {
       throw new SuperAdminUserNotFoundError()
     }

@@ -272,6 +272,22 @@ test.group('AuthService.registerCandidate (#93)', (group) => {
     assert.deepEqual(linksSentTo, [])
   })
 
+  test('course (double envoi du formulaire) : 409 au lieu d’une 500, aucun lien envoyé', async ({
+    assert,
+  }) => {
+    await createPlatformOrganization()
+    const advisor = await createAdvisor()
+    const { service, linksSentTo } = makeService()
+    // Simule la requête concurrente : le contrôle préalable ne voit pas encore le compte.
+    ;(service as any).userEmails.assertAvailable = async () => {}
+
+    await assert.rejects(
+      () => service.registerCandidate({ ...input(), email: advisor.email.toUpperCase() }),
+      'Cet email est déjà utilisé.'
+    )
+    assert.deepEqual(linksSentTo, [])
+  })
+
   test('sans organisation plateforme : PlatformOrganizationMissingError, rien de créé', async ({
     assert,
   }) => {

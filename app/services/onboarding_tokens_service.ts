@@ -73,7 +73,15 @@ export class OnboardingTokensService {
       } else {
         user.emailVerifiedAt ??= DateTime.now()
       }
-      await user.save()
+      try {
+        await user.save()
+      } catch (error) {
+        // Adresse prise par une création de compte concurrente (hors verrou) : même issue qu'un conflit détecté.
+        if (record.newEmail && UserEmailService.isUniqueViolation(error)) {
+          throw new EmailChangeConflictError()
+        }
+        throw error
+      }
 
       await this.markUsed(record, trx)
       return user
@@ -94,7 +102,7 @@ export class OnboardingTokensService {
     trx: TransactionClientContract
   ): Promise<void> {
     await trx.rawQuery('SELECT pg_advisory_xact_lock(hashtext(?))', [
-      `email:${newEmail.toLowerCase()}`,
+      `email:${UserEmailService.normalize(newEmail)}`,
     ])
     const taken = await this.userEmails.isTaken(newEmail, { exceptUserId: user.id }, trx)
     if (taken) throw new EmailChangeConflictError()

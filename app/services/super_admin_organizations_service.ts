@@ -195,15 +195,17 @@ export class SuperAdminOrganizationsService {
       )
 
       const temporaryPassword = crypto.randomBytes(32).toString('hex')
-      owner = await User.create(
-        {
-          organizationId: organization.id,
-          email: ownerEmail,
-          name: ownerName,
-          password: temporaryPassword,
-          role: USERS_ROLES.ADMIN,
-        },
-        { client: trx }
+      owner = await this.userEmails.guardWrite(() =>
+        User.create(
+          {
+            organizationId: organization.id,
+            email: ownerEmail,
+            name: ownerName,
+            password: temporaryPassword,
+            role: USERS_ROLES.ADMIN,
+          },
+          { client: trx }
+        )
       )
 
       token = await OnboardingToken.createForUser(owner.id, { client: trx })

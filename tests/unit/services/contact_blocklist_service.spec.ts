@@ -102,7 +102,6 @@ test.group('ContactBlocklistService.senderStates', (group) => {
     assert.deepEqual(states.get('inconnu@exemple.test'), {
       senderBlocked: false,
       account: null,
-      ambiguousAccount: false,
     })
   })
 

@@ -1,6 +1,6 @@
 import EmailAlreadyUsedException from '#exceptions/email_already_used_exception'
 import User from '#models/user'
-import { UserEmailService } from '#services/user_email_service'
+import { USERS_EMAIL_UNIQUE_INDEX, UserEmailService } from '#services/user_email_service'
 import { createAdvisor, createOrganization } from '#tests/support/actors'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { test } from '@japa/runner'
@@ -103,5 +103,62 @@ test.group('users.email — index unique lower(email) (#169)', (group) => {
       /users_email_lower_unique/
     )
     assert.notEqual(first.organizationId, otherOrg.id)
+  })
+})
+
+test.group('UserEmailService.isUniqueViolation', () => {
+  test('reconnaît la violation de l’index unique des e-mails, et elle seule', ({ assert }) => {
+    assert.isTrue(
+      UserEmailService.isUniqueViolation({ code: '23505', constraint: USERS_EMAIL_UNIQUE_INDEX })
+    )
+    assert.isFalse(
+      UserEmailService.isUniqueViolation({ code: '23505', constraint: 'employees_user_id_unique' })
+    )
+    assert.isFalse(
+      UserEmailService.isUniqueViolation({ code: '23503', constraint: USERS_EMAIL_UNIQUE_INDEX })
+    )
+    assert.isFalse(UserEmailService.isUniqueViolation(new Error('boom')))
+    assert.isFalse(UserEmailService.isUniqueViolation(null))
+  })
+})
+
+test.group('UserEmailService.guardWrite', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  test('renvoie le résultat de l’écriture', async ({ assert }) => {
+    assert.equal(await service.guardWrite(async () => 42), 42)
+  })
+
+  test('adresse prise entre le contrôle et l’écriture (course) : 409, pas de 500', async ({
+    assert,
+  }) => {
+    await advisorWithEmail('course@example.test')
+    const otherOrg = await createOrganization()
+
+    await assert.rejects(
+      () =>
+        service.guardWrite(
+          () =>
+            User.create({
+              organizationId: otherOrg.id,
+              email: 'Course@example.test',
+              name: 'Concurrent',
+              password: 'x',
+              role: 'advisor',
+            }),
+          'Déjà pris.'
+        ),
+      'Déjà pris.'
+    )
+  })
+
+  test('laisse passer les autres erreurs', async ({ assert }) => {
+    await assert.rejects(
+      () =>
+        service.guardWrite(async () => {
+          throw new Error('boom')
+        }),
+      'boom'
+    )
   })
 })

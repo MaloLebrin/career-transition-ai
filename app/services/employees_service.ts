@@ -105,17 +105,20 @@ export class EmployeesService {
 
     if (!user) {
       user = await this.reusableCandidateAccount(employee.email, employee.organizationId)
+      if (user) await this.assertAccountNotLinkedElsewhere(user, employee)
     }
 
     if (!user) {
       const temporaryPassword = randomPassword()
-      user = await User.create({
-        organizationId: employee.organizationId,
-        email: employee.email,
-        name: employee.name,
-        password: temporaryPassword,
-        role: USERS_ROLES.EMPLOYEE,
-      })
+      user = await this.userEmails.guardWrite(() =>
+        User.create({
+          organizationId: employee.organizationId,
+          email: employee.email,
+          name: employee.name,
+          password: temporaryPassword,
+          role: USERS_ROLES.EMPLOYEE,
+        })
+      )
     }
 
     if (!employee.userId) {
@@ -144,6 +147,18 @@ export class EmployeesService {
       throw new EmailAlreadyUsedException()
     }
     return account
+  }
+
+  /**
+   * `employees.user_id` est unique : un compte déjà rattaché à une autre fiche
+   * ne peut pas l'être à celle-ci (409 au lieu d'une violation de contrainte).
+   */
+  private async assertAccountNotLinkedElsewhere(account: User, employee: Employee): Promise<void> {
+    const other = await Employee.query()
+      .where('userId', account.id)
+      .whereNot('id', employee.id)
+      .first()
+    if (other) throw new EmployeeAlreadyExistsException({ onboarded: other.onboarded })
   }
 
   /**
@@ -183,7 +198,11 @@ export class EmployeesService {
         const userId = existingUser.id
         const existingEmployee = await Employee.query()
           .where('organizationId', input.organizationId)
-          .where((q) => q.where('userId', userId).orWhere('email', input.email))
+          .where((q) =>
+            q
+              .where('userId', userId)
+              .orWhereRaw('lower(email) = ?', [UserEmailService.normalize(input.email)])
+          )
           .first()
 
         if (existingEmployee) {
@@ -194,40 +213,42 @@ export class EmployeesService {
 
     // Compte + fiche en une transaction ; le lien d'onboarding n'est envoyé
     // qu'une fois la fiche enregistrée, jamais pour une création avortée.
-    const { employee, user } = await db.transaction(async (trx) => {
-      let account: User | null = existingUser
-      if (sendInvite && !account) {
-        // Aucun utilisateur encore existant : on crée le compte.
-        account = await User.create(
+    const { employee, user } = await this.userEmails.guardWrite(() =>
+      db.transaction(async (trx) => {
+        let account: User | null = existingUser
+        if (sendInvite && !account) {
+          // Aucun utilisateur encore existant : on crée le compte.
+          account = await User.create(
+            {
+              organizationId: input.organizationId,
+              email: input.email,
+              name: input.name,
+              password: randomPassword(),
+              role: USERS_ROLES.EMPLOYEE,
+            },
+            { client: trx }
+          )
+        }
+
+        const created = await Employee.create(
           {
             organizationId: input.organizationId,
-            email: input.email,
+            advisorId: input.advisorId ?? null,
+            userId: account?.id ?? null,
             name: input.name,
-            password: randomPassword(),
-            role: USERS_ROLES.EMPLOYEE,
+            email: input.email,
+            currentRole: input.currentRole ?? '',
+            targetRole: input.targetRole ?? null,
+            summary: input.summary ?? null,
+            advisorNotes: null,
+            onboarded: false,
           },
           { client: trx }
         )
-      }
 
-      const created = await Employee.create(
-        {
-          organizationId: input.organizationId,
-          advisorId: input.advisorId ?? null,
-          userId: account?.id ?? null,
-          name: input.name,
-          email: input.email,
-          currentRole: input.currentRole ?? '',
-          targetRole: input.targetRole ?? null,
-          summary: input.summary ?? null,
-          advisorNotes: null,
-          onboarded: false,
-        },
-        { client: trx }
-      )
-
-      return { employee: created, user: account }
-    })
+        return { employee: created, user: account }
+      })
+    )
 
     if (sendInvite && user) {
       // Compte neuf, ou compte existant sans fiche candidat : nouveau token + lien.
