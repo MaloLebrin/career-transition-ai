@@ -11,6 +11,8 @@ import { PASSWORD, SESSION_KEY, withPassword } from '#tests/functional/auth/help
 import { createAdvisor, createCandidate } from '#tests/support/actors'
 import { truncateDb } from '#tests/utils/db'
 import hash from '@adonisjs/core/services/hash'
+import { RATE_LIMITS_TABLE } from '#shared/constants/runtime_stores'
+import db from '@adonisjs/lucid/services/db'
 import { test } from '@japa/runner'
 
 /**
@@ -65,6 +67,25 @@ test.group('Rate limiting — POST /auth/login (functional)', (group) => {
     assert.exists(response.header('retry-after'))
     response.assertHeader('x-ratelimit-limit', String(LOGIN_LIMIT))
     assert.isUndefined(response.session(SESSION_KEY))
+  })
+
+  test('e-mail très long : pas de 500, la clé stockée reste bornée et sans l’adresse (#172)', async ({
+    assert,
+    client,
+  }) => {
+    const longEmail = `${'a'.repeat(300)}@example.com`
+
+    const response = await client
+      .post('/auth/login')
+      .header('X-Forwarded-For', '203.0.113.40')
+      .form({ email: longEmail, password: 'mauvais-mot-de-passe' })
+      .redirects(0)
+
+    assert.notEqual(response.status(), 500)
+    const rows = await db.from(RATE_LIMITS_TABLE).select('key')
+    assert.lengthOf(rows, 1)
+    assert.isAtMost(rows[0].key.length, 255)
+    assert.notInclude(rows[0].key, 'example.com')
   })
 
   test('le quota est par IP et par e-mail : un autre compte ou une autre IP passe', async ({

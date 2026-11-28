@@ -17,6 +17,7 @@ import { rateLimitMessage } from '#shared/helpers/rate_limit'
 import limiter from '@adonisjs/limiter/services/main'
 import type { errors } from '@adonisjs/limiter'
 import type { HttpContext } from '@adonisjs/core/http'
+import { createHash } from 'node:crypto'
 
 /** Quota de `throttleExerciseDraft` (brouillons, requêtes par minute et par compte). */
 export const EXERCISE_DRAFT_LIMIT = 60
@@ -30,13 +31,23 @@ function frenchMessage(error: ThrottleException) {
   error.setMessage(rateLimitMessage(error.response.availableIn))
 }
 
+/**
+ * Saisie libre dans une clé de limiteur : hachée. La clé est stockée dans
+ * `rate_limits.key` (`varchar(255)`, store `database`, #172) — une adresse de
+ * 300 caractères ferait échouer l'écriture (500) — et l'e-mail n'y est pas
+ * conservé en clair.
+ */
+export function hashedKeyPart(value: string) {
+  return createHash('sha256').update(value).digest('hex')
+}
+
 /** Force brute sur le mot de passe d'un compte : 5/min par IP et par e-mail. */
 export const throttleLogin = limiter.define('login', ({ request }: HttpContext) => {
   const email = String(request.input('email', '')).trim().toLowerCase()
   return limiter
     .allowRequests(5)
     .every('1 minute')
-    .usingKey(`${clientIp(request)}_${email}`)
+    .usingKey(`${clientIp(request)}_${hashedKeyPart(email)}`)
     .limitExceeded(frenchMessage)
 })
 

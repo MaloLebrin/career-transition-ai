@@ -72,9 +72,11 @@ export const configureSuite: Config['configureSuite'] = (suite) => {
     // transaction globale leur serait invisible. Isolation par `truncateDb()`
     // (tests/utils/db.ts) dans chaque groupe.
     suite.setup(() => testUtils.httpServer().start())
-    // Rate limiting (`start/limiter.ts`) : store mémoire partagé par tout le
-    // process et toutes les requêtes viennent de 127.0.0.1 — sans remise à
-    // zéro, les connexions d'un test épuiseraient le quota du suivant.
+    // Rate limiting (`start/limiter.ts`) : store `database` (`LIMITER_STORE`
+    // de `.env.test`), table `rate_limits` commune à tout le process et
+    // persistante entre deux exécutions ; toutes les requêtes viennent de
+    // 127.0.0.1. `limiter.clear()` vide la table (et le store mémoire) : sans
+    // cette remise à zéro, les connexions d'un test épuiseraient le quota du suivant.
     suite.onGroup((group) => group.each.setup(() => clearRateLimits()))
     suite.onTest((t) => t.setup(() => clearRateLimits()))
   } else if (suite.name === 'integration') {
