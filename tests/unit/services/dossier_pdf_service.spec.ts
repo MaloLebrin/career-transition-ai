@@ -32,17 +32,19 @@ test.group('resultMetaLine', () => {
   test('date et durée, jamais de score (#168)', ({ assert }) => {
     const result = {
       date: DateTime.fromISO('2026-01-15'),
-      duration: 30,
+      duration: 680,
       quantitativeScore: 10,
     } as unknown as ExerciseResult
 
     const line = resultMetaLine(result)
 
-    assert.equal(line, '15/01/2026  ·  30 min')
+    // Durée en secondes : 680 s → « 11 min 20 s », pas « 680 min ».
+    assert.equal(line, '15/01/2026  ·  11 min 20 s')
     assert.notInclude(line ?? '', 'Score')
   })
 
-  test('rien à afficher → null', ({ assert }) => {
+  test('rien à afficher → null (durée absente ou nulle)', ({ assert }) => {
     assert.isNull(resultMetaLine({ date: null, duration: null }))
+    assert.isNull(resultMetaLine({ date: null, duration: 0 }))
   })
 })

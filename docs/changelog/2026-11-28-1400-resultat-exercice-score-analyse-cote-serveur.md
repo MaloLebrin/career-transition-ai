@@ -29,6 +29,10 @@ la politique B2C « une analyse » et la relance au déverrouillage du forfait
   Synthèse du conseiller, dossier PDF). Le `ScoreBlock` du PDF de synthèse,
   jamais rendu puisque chaque type a son graphique, est supprimé. La colonne
   reste en base, sans plus être lue pour l'affichage.
+- **Durée du dossier PDF.** `exercise_results.duration` est en secondes, mais le
+  dossier PDF écrivait `${duration} min` (un DISC de 2 min sortait en
+  « 120 min ») : il passe par `formatDurationSeconds`, comme le PDF de synthèse
+  depuis #165.
 - **Tests.** Functional candidat (B2C, exercice gratuit : texte forgé ignoré,
   l'analyse gratuite a bien lieu, une relance forgée ne l'écrase pas ; réponses
   modifiées : ancienne analyse effacée) et conseiller. Unitaires du service
