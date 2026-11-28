@@ -1,5 +1,6 @@
 import GenerateEmployeeSynthesisPdf from '#jobs/generate_employee_synthesis_pdf'
 import PdfExport from '#models/pdf_export'
+import { reportError } from '#services/error_tracking_service'
 import {
   broadcastPdfExportUpdatedToUsers,
   pdfExportRecipients,
@@ -58,9 +59,17 @@ export class StalePdfExportsService {
         })
       if (Number(updated[0] ?? 0) === 0) continue
       failed++
-      await pdfExport.refresh()
-      await broadcastPdfExportUpdatedToUsers(pdfExport, pdfExportRecipients(pdfExport))
       logger.warn({ pdfExportId: pdfExport.id }, 'Export PDF bloqué en cours de génération : échec')
+      // Diffusion non bloquante : une panne du bus ne doit pas arrêter le balayage.
+      try {
+        await pdfExport.refresh()
+        await broadcastPdfExportUpdatedToUsers(pdfExport, pdfExportRecipients(pdfExport))
+      } catch (error) {
+        logger.error(
+          { err: error, pdfExportId: pdfExport.id },
+          'Export PDF balayé : diffusion impossible'
+        )
+      }
     }
     return failed
   }
@@ -69,10 +78,10 @@ export class StalePdfExportsService {
     const stale = await PdfExport.query()
       .where('status', PDF_EXPORT_STATUSES.PENDING)
       .where('updatedAt', '<', cutoff)
-      .select('id')
+      .select('id', 'updatedAt')
 
     let requeued = 0
-    for (const { id } of stale) {
+    for (const { id, updatedAt } of stale) {
       // Horodatage avant la mise en file : le prochain balayage ne le reprend
       // qu'après un nouveau délai, même si le worker est encore arrêté.
       const touched = await PdfExport.query()
@@ -80,7 +89,26 @@ export class StalePdfExportsService {
         .where('status', PDF_EXPORT_STATUSES.PENDING)
         .update({ updated_at: now.toSQL() })
       if (Number(touched[0] ?? 0) === 0) continue
-      await GenerateEmployeeSynthesisPdf.dispatch({ pdfExportId: id }).toQueue(QUEUE_NAMES.pdfs)
+      try {
+        await GenerateEmployeeSynthesisPdf.dispatch({ pdfExportId: id }).toQueue(QUEUE_NAMES.pdfs)
+      } catch (error) {
+        // Mise en file impossible : horodatage rendu pour que le prochain
+        // balayage le reprenne aussitôt, puis on passe à l'export suivant.
+        await PdfExport.query()
+          .where('id', id)
+          .where('status', PDF_EXPORT_STATUSES.PENDING)
+          .update({ updated_at: updatedAt.toSQL() })
+          .catch(() => {})
+        reportError(error, {
+          tags: { queue: QUEUE_NAMES.pdfs, job: 'RecoverStalePdfExportsJob' },
+          extra: { pdfExportId: id },
+        })
+        logger.error(
+          { err: error, pdfExportId: id },
+          'Export PDF bloqué : remise en file impossible'
+        )
+        continue
+      }
       requeued++
       logger.warn({ pdfExportId: id }, 'Export PDF bloqué en attente : remis en file')
     }

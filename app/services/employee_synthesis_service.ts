@@ -9,6 +9,7 @@ import type User from '#models/user'
 import { teamEmployeeScope } from '#services/team_employee_scope_service'
 import { ACCOUNT_TYPES } from '#shared/constants/b2c'
 import { PDF_EXPORT_STATUSES } from '#shared/constants/pdf_export'
+import { QUEUE_NAMES } from '#utils/queues/queue_names'
 import type { ResultsEntitlement } from '#shared/types/billing/entitlement'
 import type { LatestPdfJob } from '#shared/types/pdf_export/latest_job'
 
@@ -117,7 +118,9 @@ export class EmployeeSynthesisService {
       advisorUserId: input.advisorUserId,
       status: PDF_EXPORT_STATUSES.PENDING,
     })
-    await GenerateEmployeeSynthesisPdf.dispatch({ pdfExportId: pdfExport.id }).toQueue('pdfs')
+    await GenerateEmployeeSynthesisPdf.dispatch({ pdfExportId: pdfExport.id }).toQueue(
+      QUEUE_NAMES.pdfs
+    )
     return pdfExport
   }
 
@@ -156,7 +159,9 @@ export class EmployeeSynthesisService {
       finishedAt: null,
     })
     await pdfExport.save()
-    await GenerateEmployeeSynthesisPdf.dispatch({ pdfExportId: pdfExport.id }).toQueue('pdfs')
+    await GenerateEmployeeSynthesisPdf.dispatch({ pdfExportId: pdfExport.id }).toQueue(
+      QUEUE_NAMES.pdfs
+    )
   }
 
   /** Supprime un export en échec (aucun fichier n'a été stocké). */
