@@ -7,48 +7,47 @@ import AppLink from '~/components/ui/AppLink'
 import Button from '~/components/ui/Button'
 import { EXERCISE_SLUGS } from '~/config/exercises'
 import { useEmployee } from '~/hooks/use_employee'
-import { useAdvisorExercises } from '~/hooks/use_advisor_exercises'
+import type { Employee } from '~/types/employee'
+import { useExercises } from '~/hooks/use_exercises'
 import { ExerciseType, type ExerciseDraft } from '~/types'
 
 interface ValuesExerciseProps {
   employeeId?: string
+  /** Fiche du candidat (côté conseiller) : nécessaire pour enregistrer (#170). */
+  employee?: Employee | null
   initialDraftsByType?: Record<string, ExerciseDraft | null>
 }
 
 export default function ValuesExercise({
   employeeId,
+  employee,
   initialDraftsByType,
 }: ValuesExerciseProps) {
-  const { employee: selectedEmployee, refreshEmployee } = useEmployee(employeeId ?? null)
+  const { employee: selectedEmployee, refreshEmployee } = useEmployee(
+    employeeId ?? null,
+    employee ?? null
+  )
   const draftsByType = initialDraftsByType ?? {}
   const getInitialDraft = (): ExerciseDraft | null => {
     const slug = EXERCISE_SLUGS[ExerciseType.VALUES]
-    return slug ? draftsByType[slug] ?? null : null
+    return slug ? (draftsByType[slug] ?? null) : null
   }
   const isCandidat = !employeeId
   const exercisesBasePath = isCandidat
     ? '/dashboard/candidat/exercises'
     : `/dashboard/conseiller/employees/${employeeId}/exercises`
-  const backHref = isCandidat ? '/dashboard/candidat' : `/dashboard/conseiller/employees/${employeeId}`
+  const backHref = isCandidat
+    ? '/dashboard/candidat'
+    : `/dashboard/conseiller/employees/${employeeId}`
 
-  const { isAnalyzing, isSavingDraft, saveResult, saveDraft } = useAdvisorExercises(
-    selectedEmployee,
-    async () => {
+  const { isAnalyzing, isSavingDraft, saveResult, saveDraft } = useExercises({
+    employee: selectedEmployee,
+    basePath: exercisesBasePath,
+    onComplete: async () => {
       await refreshEmployee()
       router.visit(backHref)
     },
-    {
-      exercisesBasePath,
-      motivation: { initialDraft: null },
-      values: { initialDraft: getInitialDraft() },
-      personality: { initialDraft: null },
-      lifeCurve: { initialDraft: null },
-      targeting: { initialDraft: null },
-      disc: { initialDraft: null },
-      skillMapping: { initialDraft: null },
-      circleOfControl: { initialDraft: null },
-    }
-  )
+  })
 
   return (
     <>
@@ -73,7 +72,7 @@ export default function ValuesExercise({
           <ExerciseSaveOverlay open={isAnalyzing} />
           <div className="w-full">
             <ValuesTool
-              onSave={(data, duration) => saveResult(ExerciseType.VALUES, data, 10, duration)}
+              onSave={(data, duration) => saveResult(ExerciseType.VALUES, data, duration)}
               onSaveDraft={(data) => saveDraft(ExerciseType.VALUES, data)}
               initialDraftPromise={Promise.resolve(getInitialDraft())}
             />

@@ -5,6 +5,7 @@ import { DateTime } from 'luxon'
 import {
   exerciceResultTypesValues,
   type ExerciceResultStatus,
+  type QualitativeAnalysisStatus,
   type ExerciceResultType,
 } from '../../shared/constants/exercises.js'
 
@@ -41,6 +42,22 @@ export default class ExerciseResult extends BaseModel {
 
   @column()
   declare qualitativeAnalysis: string | null
+
+  /**
+   * Date de la dernière analyse IA produite pour ce résultat (#168). Survit à
+   * l'effacement du texte quand les réponses changent : c'est elle, pas le
+   * texte, qui compte pour la politique B2C « une analyse ».
+   */
+  @column.dateTime()
+  declare analyzedAt: DateTime | null
+
+  /** Statut de l'analyse IA (#171) ; `null` : aucune analyse demandée. */
+  @column()
+  declare qualitativeAnalysisStatus: QualitativeAnalysisStatus | null
+
+  /** Dernière demande d'analyse (#171) : un job plus ancien ne modifie plus le statut. */
+  @column()
+  declare qualitativeAnalysisRequestId: string | null
 
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime

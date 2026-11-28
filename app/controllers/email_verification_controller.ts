@@ -10,6 +10,8 @@ export const EMAIL_VERIFICATION_INVALID_MESSAGE =
 export const EMAIL_VERIFICATION_SENT_MESSAGE =
   'Un nouveau lien de confirmation vient de vous être envoyé par e-mail.'
 export const EMAIL_CHANGED_MESSAGE = 'Votre nouvelle adresse e-mail est confirmée.'
+export const EMAIL_CHANGE_CANCELED_MESSAGE =
+  'Demande de changement d’adresse annulée : votre adresse actuelle est conservée.'
 export const EMAIL_CHANGE_TAKEN_MESSAGE =
   'Cette adresse e-mail est déjà utilisée par un autre compte : votre adresse n’a pas changé.'
 
@@ -46,6 +48,14 @@ export default class EmailVerificationController {
     await this.emailVerification.resend(auth.getUserOrFail())
 
     session.flash('success', EMAIL_VERIFICATION_SENT_MESSAGE)
+    return response.redirect().back()
+  }
+
+  /** DELETE /dashboard/conseiller/profile/email-change — annule la demande en cours (#143). */
+  public async cancelChange({ auth, response, session }: HttpContext) {
+    await this.emailVerification.cancelEmailChange(auth.getUserOrFail())
+
+    session.flash('success', EMAIL_CHANGE_CANCELED_MESSAGE)
     return response.redirect().back()
   }
 }

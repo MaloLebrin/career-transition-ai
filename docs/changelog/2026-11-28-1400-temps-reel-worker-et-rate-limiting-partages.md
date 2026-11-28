@@ -14,7 +14,7 @@ nombre d'instances web.
   connexion bornée à 5 s et jamais attendue par `disconnect()` (fin des commandes ace), charge > ~7,9 Ko abandonnée et journalisée.
   `TRANSMIT_TRANSPORT` (`postgres` par défaut, `memory` en test, `none`). Aucun Redis.
 - **Rate limiting.** Store `database` par défaut (`LIMITER_STORE`, table `rate_limits`,
-  migration `1791000000007_create_rate_limits_table`, lignes expirées depuis plus d'une heure
+  migration `1791000000009_create_rate_limits_table`, lignes expirées depuis plus d'une heure
   supprimées toutes les 5 minutes) : compteurs partagés entre instances et conservés au
   redémarrage. La clé de `throttleLogin` hache l'e-mail saisi (SHA-256) : une adresse très
   longue ne dépasse plus la colonne (500), et l'adresse n'est pas stockée en clair.

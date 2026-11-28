@@ -1,11 +1,11 @@
 import { OrganizationNotFoundError } from '#exceptions/organization_errors'
-import EmailAlreadyUsedException from '#exceptions/email_already_used_exception'
 import OrganizationNameAlreadyUsedException from '#exceptions/organization_name_already_used_exception'
 import Employee from '#models/employee'
 import OnboardingToken from '#models/onboarding_token'
 import Organization from '#models/organization'
 import User from '#models/user'
 import { OnboardingMailService } from '#services/onboarding_mail_service'
+import { UserEmailService } from '#services/user_email_service'
 import { LIST_PAGE_SIZE } from '#shared/constants/pagination'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import type { Paginated } from '#shared/types/pagination'
@@ -32,7 +32,10 @@ type CreateOrganizationWithOwnerInput = {
 
 @inject()
 export class SuperAdminOrganizationsService {
-  constructor(private onboardingMailService: OnboardingMailService) {}
+  constructor(
+    private onboardingMailService: OnboardingMailService,
+    private userEmails: UserEmailService = new UserEmailService()
+  ) {}
 
   /**
    * Une page des organisations clientes (hors organisation plateforme). Recherche par nom,
@@ -171,12 +174,7 @@ export class SuperAdminOrganizationsService {
     const ownerName = input.ownerName.trim()
     const ownerEmail = input.ownerEmail.trim()
 
-    const existingUser = await User.query()
-      .whereRaw('LOWER(email) = ?', [ownerEmail.toLowerCase()])
-      .first()
-    if (existingUser) {
-      throw new EmailAlreadyUsedException()
-    }
+    await this.userEmails.assertAvailable(ownerEmail)
 
     const existingOrg = await Organization.findBy('name', organizationName)
     if (existingOrg) {
@@ -198,15 +196,17 @@ export class SuperAdminOrganizationsService {
       )
 
       const temporaryPassword = crypto.randomBytes(32).toString('hex')
-      owner = await User.create(
-        {
-          organizationId: organization.id,
-          email: ownerEmail,
-          name: ownerName,
-          password: temporaryPassword,
-          role: USERS_ROLES.ADMIN,
-        },
-        { client: trx }
+      owner = await this.userEmails.guardWrite(() =>
+        User.create(
+          {
+            organizationId: organization.id,
+            email: ownerEmail,
+            name: ownerName,
+            password: temporaryPassword,
+            role: USERS_ROLES.ADMIN,
+          },
+          { client: trx }
+        )
       )
 
       token = await OnboardingToken.createForUser(owner.id, { client: trx })

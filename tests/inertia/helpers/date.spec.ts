@@ -5,6 +5,7 @@ import {
   formatDurationSeconds,
   formatRelativeTime,
   formatSessionDate,
+  todayInAppTimeZone,
 } from '#shared/helpers/date'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
@@ -118,5 +119,20 @@ describe('shared/helpers/date', () => {
       const date = new Date('2026-04-24T10:00:00.000Z').toISOString()
       expect(formatRelativeTime(date)).toBe('Il y a 2j')
     })
+  })
+})
+
+describe('todayInAppTimeZone (#170)', () => {
+  test('00 h 30 à Paris : le jour de Paris, pas la veille en UTC', () => {
+    // 2026-06-02T22:30Z = 3 juin 00 h 30 à Paris (UTC+2).
+    expect(todayInAppTimeZone(new Date('2026-06-02T22:30:00Z'))).toBe('2026-06-03')
+  })
+
+  test('en hiver (UTC+1) aussi', () => {
+    expect(todayInAppTimeZone(new Date('2026-01-14T23:15:00Z'))).toBe('2026-01-15')
+  })
+
+  test('en journée, même date qu’en UTC', () => {
+    expect(todayInAppTimeZone(new Date('2026-11-28T12:00:00Z'))).toBe('2026-11-28')
   })
 })

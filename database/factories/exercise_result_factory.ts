@@ -1,5 +1,9 @@
 import ExerciseResult from '#models/exercise_result'
-import { exerciceResultStatusValues, exerciceResultTypesValues } from '#shared/constants/exercises'
+import {
+  exerciceResultStatusValues,
+  exerciceResultTypesValues,
+  QUALITATIVE_ANALYSIS_STATUSES,
+} from '#shared/constants/exercises'
 import factory from '@adonisjs/lucid/factories'
 import { DateTime } from 'luxon'
 
@@ -15,6 +19,20 @@ export const ExerciseResultFactory = factory
       data: {},
       quantitativeScore: null,
       qualitativeAnalysis: null,
+      analyzedAt: null,
+      qualitativeAnalysisStatus: null,
+      qualitativeAnalysisRequestId: null,
     }
+  })
+  // Résultat déjà analysé par le job IA (#168) : texte + marqueur.
+  .state('analyzed', (row) => {
+    row.qualitativeAnalysis = row.qualitativeAnalysis ?? 'Analyse IA'
+    row.analyzedAt = DateTime.now()
+    row.qualitativeAnalysisStatus = QUALITATIVE_ANALYSIS_STATUSES.DONE
+  })
+  /** Analyse IA en échec définitif (#171) : relançable par le conseiller. */
+  .state('analysisFailed', (row) => {
+    row.qualitativeAnalysis = null
+    row.qualitativeAnalysisStatus = QUALITATIVE_ANALYSIS_STATUSES.FAILED
   })
   .build()

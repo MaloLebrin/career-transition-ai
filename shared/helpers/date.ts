@@ -7,6 +7,20 @@
 export const APP_TIME_ZONE = 'Europe/Paris'
 
 /**
+ * Date du jour (`YYYY-MM-DD`) dans le fuseau de l'application, et non en UTC :
+ * à 00 h 30 à Paris, `toISOString()` donnerait encore la veille.
+ */
+export function todayInAppTimeZone(now: Date = new Date()): string {
+  // `en-CA` formate en `YYYY-MM-DD`.
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: APP_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now)
+}
+
+/**
  * Format a date string to a short month and year format (e.g. "janv. 2022")
  */
 export function formatDate(

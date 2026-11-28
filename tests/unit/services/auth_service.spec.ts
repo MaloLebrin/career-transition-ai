@@ -2,6 +2,7 @@ import Employee from '#models/employee'
 import Organization from '#models/organization'
 import User from '#models/user'
 import { AccountDisabledError } from '#exceptions/auth_errors'
+import { EmailChangeLinkNotSentError } from '#exceptions/email_verification_errors'
 import { PlatformOrganizationMissingError } from '#exceptions/platform_errors'
 import { AuthService } from '#services/auth_service'
 import type { EmailVerificationService } from '#services/email_verification_service'
@@ -13,6 +14,8 @@ import { createAdvisor, createPlatformOrganization } from '#tests/support/actors
 import hash from '@adonisjs/core/services/hash'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { test } from '@japa/runner'
+import type { UserEmailService } from '#services/user_email_service'
+import { RacingUserEmailService } from '#tests/support/racing_user_email_service'
 
 test.group('AuthService', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
@@ -41,9 +44,7 @@ test.group('AuthService', (group) => {
   })
 
   /** Revue de #143 : une adresse enregistrée avec des majuscules reste utilisable. */
-  test('verifyCredentials retrouve un compte sans tenir compte de la casse, si un seul correspond', async ({
-    assert,
-  }) => {
+  test('verifyCredentials retrouve un compte sans tenir compte de la casse', async ({ assert }) => {
     const service = new AuthService()
     const user = await createAdvisor()
     user.email = 'Claire.Conseil@Example.com'
@@ -52,12 +53,6 @@ test.group('AuthService', (group) => {
 
     const found = await service.verifyCredentials('claire.conseil@example.com', 'secret123')
     assert.equal(found.id, user.id)
-
-    // Deux comptes ne différant que par la casse (organisations distinctes) : aucun n'est choisi.
-    const twin = await createAdvisor()
-    twin.email = 'CLAIRE.CONSEIL@EXAMPLE.COM'
-    await twin.save()
-    await assert.rejects(() => service.verifyCredentials('claire.conseil@example.com', 'secret123'))
   })
 
   test('verifyCredentials returns user when credentials are valid', async ({ assert }) => {
@@ -209,20 +204,41 @@ test.group('AuthService', (group) => {
     await user.refresh()
     assert.notEqual(user.name, 'Autre')
   })
+
+  test('updateProfile : lien de changement d’adresse non envoyé, le nom est tout de même enregistré', async ({
+    assert,
+  }) => {
+    const user = await createAdvisor()
+    const oldEmail = user.email
+    const emailVerification = {
+      requestEmailChange: async () => {
+        throw new EmailChangeLinkNotSentError()
+      },
+    } as unknown as EmailVerificationService
+    const service = new AuthService(undefined, emailVerification)
+
+    await assert.rejects(
+      () => service.updateProfile(user, { name: 'Claire Dupont', email: 'nouvelle@example.com' }),
+      EmailChangeLinkNotSentError
+    )
+    await user.refresh()
+    assert.equal(user.name, 'Claire Dupont')
+    assert.equal(user.email, oldEmail)
+  })
 })
 
 test.group('AuthService.registerCandidate (#93)', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
 
   /** Double du service de vérification d'e-mail (#98) : enregistre les comptes à qui le lien part. */
-  function makeService() {
+  function makeService(userEmails?: UserEmailService) {
     const linksSentTo: number[] = []
     const emailVerification = {
       async sendLinkSafely(user: User) {
         linksSentTo.push(user.id)
       },
     } as unknown as EmailVerificationService
-    return { service: new AuthService(undefined, emailVerification), linksSentTo }
+    return { service: new AuthService(undefined, emailVerification, userEmails), linksSentTo }
   }
 
   const input = () => ({
@@ -277,6 +293,20 @@ test.group('AuthService.registerCandidate (#93)', (group) => {
       'Cet email est déjà utilisé.'
     )
     assert.lengthOf(await Employee.query().where('email', advisor.email), 0)
+    assert.deepEqual(linksSentTo, [])
+  })
+
+  test('course (double envoi du formulaire) : 409 au lieu d’une 500, aucun lien envoyé', async ({
+    assert,
+  }) => {
+    await createPlatformOrganization()
+    const advisor = await createAdvisor()
+    const { service, linksSentTo } = makeService(new RacingUserEmailService())
+
+    await assert.rejects(
+      () => service.registerCandidate({ ...input(), email: advisor.email.toUpperCase() }),
+      'Cet email est déjà utilisé.'
+    )
     assert.deepEqual(linksSentTo, [])
   })
 

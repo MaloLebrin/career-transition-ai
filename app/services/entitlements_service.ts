@@ -1,7 +1,9 @@
 import billingConfig from '#config/billing'
 import { EntitlementAlreadyGrantedError, PaymentNotFoundError } from '#exceptions/billing_errors'
 import { CandidateProfileNotFoundError } from '#exceptions/candidate_data_errors'
-import AnalyzeExerciseQualitativeJob from '#jobs/analyze_exercise_qualitative_job'
+import AnalyzeExerciseQualitativeJob, {
+  requestQualitativeAnalysis,
+} from '#jobs/analyze_exercise_qualitative_job'
 import CandidatePayment from '#models/candidate_payment'
 import Employee from '#models/employee'
 import ExerciseResult from '#models/exercise_result'
@@ -258,6 +260,8 @@ export class EntitlementsService {
 
   /** Isolé pour être observé en test (le driver `sync` exécuterait le job inline). */
   protected async dispatchAnalysis(exerciseResultId: number): Promise<void> {
-    await AnalyzeExerciseQualitativeJob.dispatch({ exerciseResultId }).toQueue(QUEUE_NAMES.ai)
+    // Statut `pending` et nouvelle demande dès la mise en file (#171).
+    const payload = await requestQualitativeAnalysis(exerciseResultId)
+    await AnalyzeExerciseQualitativeJob.dispatch(payload).toQueue(QUEUE_NAMES.ai)
   }
 }

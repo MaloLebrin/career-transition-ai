@@ -1,6 +1,5 @@
 import { redactEmployeePayload } from '#mappers/results_access_mapper'
 import Employee from '#models/employee'
-import ExerciseResult from '#models/exercise_result'
 import Note from '#models/note'
 import { EmployeesService } from '#services/employees_service'
 import { ExerciseAccessService } from '#services/exercise_access_service'
@@ -124,8 +123,6 @@ export default class ExerciseResultsController {
       date: payload.date,
       duration: payload.duration,
       data: payload.data,
-      quantitativeScore: payload.quantitativeScore,
-      qualitativeAnalysis: payload.qualitativeAnalysis,
       plan: payload.plan,
     })
 
@@ -251,6 +248,20 @@ export default class ExerciseResultsController {
   }
 
   /**
+   * Inertia form: relance une analyse IA en échec définitif (#171).
+   * POST /dashboard/conseiller/employees/:id/exercises/results/:type/analysis/retry
+   */
+  public async retryAnalysisConseiller({ auth, params, response, session }: HttpContext) {
+    const user = auth.user
+    if (!user) return response.unauthorized()
+
+    await this.service.retryFailedAnalysis(user, Number(params.id), String(params.type))
+
+    session.flash('success', 'Analyse IA relancée.')
+    return response.redirect().back()
+  }
+
+  /**
    * Conseiller: Inertia page showing one exercise result (read-only) for an employee.
    */
   public async showExerciseResultConseiller({
@@ -263,24 +274,14 @@ export default class ExerciseResultsController {
     if (!auth.user) {
       return response.unauthorized()
     }
-    const employeeId = Number(params.id)
     const typeParam = String(params.type).toLowerCase()
-    let employee: Employee
-    try {
-      employee = await Employee.query()
-        .where('id', employeeId)
-        .where(teamEmployeeScope(auth.user))
-        .firstOrFail()
-    } catch {
+    const employee = await this.service.findTeamEmployee(auth.user, Number(params.id))
+    if (!employee) {
       session.flash('error', 'Candidat introuvable.')
       return response.redirect('/dashboard/conseiller/employees')
     }
-    const latest = await ExerciseResult.query()
-      .where('employeeId', employee.id)
-      .andWhere('type', typeParam)
-      .orderBy('date', 'desc')
-      .orderBy('updatedAt', 'desc')
-      .first()
+    // Même ligne que la relance d'analyse (#171) : `findLatestResult`.
+    const latest = await this.service.findLatestResult(employee.id, typeParam)
     const exerciseTitle = EXERCISE_LIST.find((e) => e.slug === typeParam)?.title ?? typeParam
     const resultPayload = latest
       ? {
@@ -291,6 +292,7 @@ export default class ExerciseResultsController {
           data: latest.data ?? {},
           quantitativeScore: latest.quantitativeScore ?? 0,
           qualitativeAnalysis: latest.qualitativeAnalysis ?? undefined,
+          qualitativeAnalysisStatus: this.service.analysisStatusForDisplay(latest),
         }
       : null
     const notes = latest
@@ -361,6 +363,8 @@ export default class ExerciseResultsController {
 
     const pageName = EXERCISE_TYPE_TO_PAGE[typeParam] ?? 'dashboard/conseiller/exercises/Home'
     const employeePayload = EmployeeTransformer.transform(employeeRecord)
+    // Fiche transmise à toutes les pages : sans elle, `useExercises` n'a ni
+    // candidat ni plan, et ni brouillon ni résultat n'est enregistré (#170).
     const props =
       pageName === 'dashboard/conseiller/exercises/Home'
         ? {
@@ -369,7 +373,7 @@ export default class ExerciseResultsController {
             employee: employeePayload,
             initialDraftsByType,
           }
-        : { employeeId: String(employeeRecord.id), initialDraftsByType }
+        : { employeeId: String(employeeRecord.id), employee: employeePayload, initialDraftsByType }
     return (inertia as any).render(pageName, props)
   }
 
@@ -504,8 +508,6 @@ export default class ExerciseResultsController {
       date: payload.date,
       duration: payload.duration,
       data: payload.data,
-      quantitativeScore: payload.quantitativeScore,
-      qualitativeAnalysis: payload.qualitativeAnalysis,
       plan: payload.plan,
     })
 

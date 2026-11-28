@@ -5,6 +5,7 @@ import SupportPlanStep from '#models/support_plan_step'
 import SupportPlanStepExercise from '#models/support_plan_step_exercise'
 import User from '#models/user'
 import { APPOINTMENTS_STATUSES } from '#shared/constants/appointment'
+import { QUALITATIVE_ANALYSIS_STATUSES } from '#shared/constants/exercises'
 import { BaseSeeder } from '@adonisjs/lucid/seeders'
 import { DateTime } from 'luxon'
 
@@ -258,7 +259,15 @@ export default class MaloExercisesSeeder extends BaseSeeder {
           type: row.type,
           status: 'completed' as const,
         },
-        row
+        {
+          ...row,
+          // Analyse IA de démo : marquée produite, comme le ferait le job (#168),
+          // statut terminé (#171).
+          analyzedAt: row.qualitativeAnalysis ? DateTime.now() : null,
+          qualitativeAnalysisStatus: row.qualitativeAnalysis
+            ? QUALITATIVE_ANALYSIS_STATUSES.DONE
+            : null,
+        }
       )
     }
 

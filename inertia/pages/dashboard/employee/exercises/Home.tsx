@@ -19,7 +19,7 @@ import AppLink from '~/components/ui/AppLink'
 import Button, { buttonClassName } from '~/components/ui/Button'
 import Card from '~/components/ui/Card'
 import { EXERCISE_SLUGS } from '~/config/exercises'
-import { useCandidateExercises } from '~/hooks/use_candidate_exercises'
+import { useExercises } from '~/hooks/use_exercises'
 import { useEmployee } from '~/hooks/use_employee'
 import { ExerciseType, type ExerciseDraft, type ExerciseResult } from '~/types'
 import type { Employee } from '~/types/employee'
@@ -70,24 +70,14 @@ export default function CandidatExercise({
     return slug ? (draftsByType[slug] ?? null) : null
   }
 
-  const { isAnalyzing, isSavingDraft, saveResult, saveDraft } = useCandidateExercises(
-    selectedEmployee,
-    async () => {
+  const { isAnalyzing, isSavingDraft, saveResult, saveDraft } = useExercises({
+    employee: selectedEmployee,
+    basePath: '/dashboard/candidat/exercises',
+    onComplete: async () => {
       await refreshEmployee()
       router.visit('/dashboard/candidat')
     },
-    {
-      exercisesBasePath: '/dashboard/candidat/exercises',
-      motivation: { initialDraft: getInitialDraft(ExerciseType.MOTIVATION) },
-      values: { initialDraft: getInitialDraft(ExerciseType.VALUES) },
-      personality: { initialDraft: getInitialDraft(ExerciseType.PERSONALITY) },
-      lifeCurve: { initialDraft: getInitialDraft(ExerciseType.LIFE_CURVE) },
-      targeting: { initialDraft: getInitialDraft(ExerciseType.TARGETING) },
-      disc: { initialDraft: getInitialDraft(ExerciseType.DISC) },
-      skillMapping: { initialDraft: getInitialDraft(ExerciseType.SKILL_MAPPING) },
-      circleOfControl: { initialDraft: getInitialDraft(ExerciseType.CIRCLE_OF_CONTROL) },
-    }
-  )
+  })
 
   const exerciseType = EXERCISE_TYPES[type.toUpperCase()] ?? null
 
@@ -186,35 +176,33 @@ export default function CandidatExercise({
           <div className="w-full">
             {exerciseType === ExerciseType.MOTIVATION && (
               <MotivationTool
-                onSave={(data, duration) => saveResult(ExerciseType.MOTIVATION, data, 10, duration)}
+                onSave={(data, duration) => saveResult(ExerciseType.MOTIVATION, data, duration)}
                 onSaveDraft={(data) => saveDraft(ExerciseType.MOTIVATION, data)}
                 initialDraftPromise={Promise.resolve(getInitialDraft(ExerciseType.MOTIVATION))}
               />
             )}
             {exerciseType === ExerciseType.VALUES && (
               <ValuesTool
-                onSave={(data, duration) => saveResult(ExerciseType.VALUES, data, 10, duration)}
+                onSave={(data, duration) => saveResult(ExerciseType.VALUES, data, duration)}
                 onSaveDraft={(data) => saveDraft(ExerciseType.VALUES, data)}
                 initialDraftPromise={Promise.resolve(getInitialDraft(ExerciseType.VALUES))}
               />
             )}
             {exerciseType === ExerciseType.LIFE_CURVE && (
               <LifeCurveTool
-                onSave={(data, duration) => saveResult(ExerciseType.LIFE_CURVE, data, 10, duration)}
+                onSave={(data, duration) => saveResult(ExerciseType.LIFE_CURVE, data, duration)}
                 onSaveDraft={(data) => saveDraft(ExerciseType.LIFE_CURVE, data)}
                 initialDraftPromise={Promise.resolve(getInitialDraft(ExerciseType.LIFE_CURVE))}
               />
             )}
             {exerciseType === ExerciseType.PERSONALITY && (
               <PersonalityTool
-                onSave={(data, duration) =>
-                  saveResult(ExerciseType.PERSONALITY, data, 10, duration)
-                }
+                onSave={(data, duration) => saveResult(ExerciseType.PERSONALITY, data, duration)}
               />
             )}
             {exerciseType === ExerciseType.TARGETING && (
               <TargetingTool
-                onSave={(data, duration) => saveResult(ExerciseType.TARGETING, data, 10, duration)}
+                onSave={(data, duration) => saveResult(ExerciseType.TARGETING, data, duration)}
                 employeeProfile={
                   selectedEmployee
                     ? {
@@ -227,7 +215,7 @@ export default function CandidatExercise({
             )}
             {exerciseType === ExerciseType.DISC && (
               <DISCTool
-                onSave={(data, duration) => saveResult(ExerciseType.DISC, data, 10, duration)}
+                onSave={(data, duration) => saveResult(ExerciseType.DISC, data, duration)}
                 onSaveDraft={(data) => saveDraft(ExerciseType.DISC, data)}
                 initialDraftPromise={Promise.resolve(getInitialDraft(ExerciseType.DISC))}
                 initialResultData={latestCompletedResultData}
@@ -235,9 +223,7 @@ export default function CandidatExercise({
             )}
             {exerciseType === ExerciseType.SKILL_MAPPING && (
               <SkillMappingTool
-                onSave={(data, duration) =>
-                  saveResult(ExerciseType.SKILL_MAPPING, data, 10, duration)
-                }
+                onSave={(data, duration) => saveResult(ExerciseType.SKILL_MAPPING, data, duration)}
                 onSaveDraft={(data) => saveDraft(ExerciseType.SKILL_MAPPING, data)}
                 initialDraftPromise={Promise.resolve(getInitialDraft(ExerciseType.SKILL_MAPPING))}
                 experiences={selectedEmployee?.experiences || []}
@@ -246,7 +232,7 @@ export default function CandidatExercise({
             {exerciseType === ExerciseType.CIRCLE_OF_CONTROL && (
               <CircleOfControlTool
                 onSave={(data, duration) =>
-                  saveResult(ExerciseType.CIRCLE_OF_CONTROL, data, 10, duration)
+                  saveResult(ExerciseType.CIRCLE_OF_CONTROL, data, duration)
                 }
                 onSaveDraft={(data) => saveDraft(ExerciseType.CIRCLE_OF_CONTROL, data)}
                 initialDraftPromise={Promise.resolve(

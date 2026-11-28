@@ -6,7 +6,7 @@ import SkillMappingTool from '../../../components/exercises/SkillMappingTool'
 import AppLink from '../../../components/ui/AppLink'
 import Button from '../../../components/ui/Button'
 import { EXERCISE_SLUGS } from '../../../config/exercises'
-import { useAdvisorExercises } from '../../../hooks/use_advisor_exercises'
+import { useExercises } from '../../../hooks/use_exercises'
 import { useAuth } from '../../../hooks/use_auth'
 import { useEmployee } from '../../../hooks/use_employee'
 import { ExerciseType, type ExerciseDraft } from '../../../types'
@@ -26,32 +26,24 @@ export default function SkillMappingExercise({
   const draftsByType = initialDraftsByType ?? {}
   const getInitialDraft = (): ExerciseDraft | null => {
     const slug = EXERCISE_SLUGS[ExerciseType.SKILL_MAPPING]
-    return slug ? draftsByType[slug] ?? null : null
+    return slug ? (draftsByType[slug] ?? null) : null
   }
   const isCandidat = !employeeId
   const exercisesBasePath = isCandidat
     ? '/dashboard/candidat/exercises'
     : `/dashboard/conseiller/employees/${employeeId}/exercises`
-  const backHref = isCandidat ? '/dashboard/candidat' : `/dashboard/conseiller/employees/${employeeId}`
+  const backHref = isCandidat
+    ? '/dashboard/candidat'
+    : `/dashboard/conseiller/employees/${employeeId}`
 
-  const { isAnalyzing, isSavingDraft, saveResult, saveDraft } = useAdvisorExercises(
-    selectedEmployee,
-    async () => {
+  const { isAnalyzing, isSavingDraft, saveResult, saveDraft } = useExercises({
+    employee: selectedEmployee,
+    basePath: exercisesBasePath,
+    onComplete: async () => {
       await refreshEmployee()
       router.visit(backHref)
     },
-    {
-      exercisesBasePath,
-      motivation: { initialDraft: null },
-      values: { initialDraft: null },
-      personality: { initialDraft: null },
-      lifeCurve: { initialDraft: null },
-      targeting: { initialDraft: null },
-      disc: { initialDraft: null },
-      skillMapping: { initialDraft: getInitialDraft() },
-      circleOfControl: { initialDraft: null },
-    }
-  )
+  })
 
   return (
     <>
@@ -76,9 +68,7 @@ export default function SkillMappingExercise({
           <ExerciseSaveOverlay open={isAnalyzing} />
           <div className="w-full">
             <SkillMappingTool
-              onSave={(data, duration) =>
-                saveResult(ExerciseType.SKILL_MAPPING, data, 10, duration)
-              }
+              onSave={(data, duration) => saveResult(ExerciseType.SKILL_MAPPING, data, duration)}
               onSaveDraft={(data) => saveDraft(ExerciseType.SKILL_MAPPING, data)}
               initialDraftPromise={Promise.resolve(getInitialDraft())}
               experiences={selectedEmployee?.experiences || []}
