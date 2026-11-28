@@ -8,16 +8,23 @@ import Button from '~/components/ui/Button'
 import { EXERCISE_SLUGS } from '~/config/exercises'
 import { useExercises } from '~/hooks/use_exercises'
 import { useEmployee } from '~/hooks/use_employee'
+import type { Employee } from '~/types/employee'
 import { ExerciseType, type ExerciseDraft } from '~/types'
 
 interface DISCExerciseProps {
   employeeId?: string
+  /** Fiche du candidat (côté conseiller) : nécessaire pour enregistrer (#170). */
+  employee?: Employee | null
   initialDraftsByType?: Record<string, ExerciseDraft | null>
 }
 
-export default function DISCExercise({ employeeId, initialDraftsByType }: DISCExerciseProps) {
+export default function DISCExercise({
+  employeeId,
+  employee,
+  initialDraftsByType,
+}: DISCExerciseProps) {
   const targetId = employeeId || null
-  const { employee: selectedEmployee, refreshEmployee } = useEmployee(targetId)
+  const { employee: selectedEmployee, refreshEmployee } = useEmployee(targetId, employee ?? null)
   const draftsByType = initialDraftsByType ?? {}
   const getInitialDraft = (): ExerciseDraft | null => {
     const slug = EXERCISE_SLUGS[ExerciseType.DISC]
@@ -63,7 +70,7 @@ export default function DISCExercise({ employeeId, initialDraftsByType }: DISCEx
           <ExerciseSaveOverlay open={isAnalyzing} />
           <div className="w-full">
             <DISCTool
-              onSave={(data, duration) => saveResult(ExerciseType.DISC, data, 10, duration)}
+              onSave={(data, duration) => saveResult(ExerciseType.DISC, data, duration)}
               onSaveDraft={(data) => saveDraft(ExerciseType.DISC, data)}
               initialDraftPromise={Promise.resolve(getInitialDraft())}
             />

@@ -9,20 +9,24 @@ import { EXERCISE_SLUGS } from '~/config/exercises'
 import { useExercises } from '~/hooks/use_exercises'
 import { useAuth } from '~/hooks/use_auth'
 import { useEmployee } from '~/hooks/use_employee'
+import type { Employee } from '~/types/employee'
 import { ExerciseType, type ExerciseDraft } from '~/types'
 
 interface CircleOfControlExerciseProps {
   employeeId?: string
+  /** Fiche du candidat (côté conseiller) : nécessaire pour enregistrer (#170). */
+  employee?: Employee | null
   initialDraftsByType?: Record<string, ExerciseDraft | null>
 }
 
 export default function CircleOfControlExercise({
   employeeId,
+  employee,
   initialDraftsByType,
 }: CircleOfControlExerciseProps) {
   const { user } = useAuth()
   const targetId = employeeId || user?.id || '1'
-  const { employee: selectedEmployee, refreshEmployee } = useEmployee(targetId)
+  const { employee: selectedEmployee, refreshEmployee } = useEmployee(targetId, employee ?? null)
   const draftsByType = initialDraftsByType ?? {}
   const getInitialDraft = (): ExerciseDraft | null => {
     const slug = EXERCISE_SLUGS[ExerciseType.CIRCLE_OF_CONTROL]
@@ -69,7 +73,7 @@ export default function CircleOfControlExercise({
           <div className="w-full">
             <CircleOfControlTool
               onSave={(data, duration) =>
-                saveResult(ExerciseType.CIRCLE_OF_CONTROL, data, 10, duration)
+                saveResult(ExerciseType.CIRCLE_OF_CONTROL, data, duration)
               }
               onSaveDraft={(data) => saveDraft(ExerciseType.CIRCLE_OF_CONTROL, data)}
               initialDraftPromise={Promise.resolve(getInitialDraft())}

@@ -65,7 +65,7 @@ export default function ValuesExercise({ employeeId, initialDraftsByType }: Valu
           <ExerciseSaveOverlay open={isAnalyzing} />
           <div className="w-full">
             <ValuesTool
-              onSave={(data, duration) => saveResult(ExerciseType.VALUES, data, 10, duration)}
+              onSave={(data, duration) => saveResult(ExerciseType.VALUES, data, duration)}
               onSaveDraft={(data) => saveDraft(ExerciseType.VALUES, data)}
               initialDraftPromise={Promise.resolve(getInitialDraft())}
             />

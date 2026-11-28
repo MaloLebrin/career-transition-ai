@@ -83,26 +83,26 @@ const DISCTool: React.FC<Props> = ({
 
   const saveResults = useCallback(() => {
     if (!resultPreview) return
-    draft.cancel()
-
-    onSave(
-      {
-        // Backward-compatible keys (existing radar expects D/I/S/C)
-        D: resultPreview.percent.D,
-        I: resultPreview.percent.I,
-        S: resultPreview.percent.S,
-        C: resultPreview.percent.C,
-        dominant: resultPreview.dominant,
-        secondary: resultPreview.secondary,
-        blocksCount: resultPreview.blocksCount,
-        raw: resultPreview.raw,
-        mostCount: resultPreview.mostCount,
-        leastCount: resultPreview.leastCount,
-        selections,
-        currentIdx,
-        version: resultPreview.version,
-      },
-      timer.elapsedSeconds()
+    void draft.submit(() =>
+      onSave(
+        {
+          // Backward-compatible keys (existing radar expects D/I/S/C)
+          D: resultPreview.percent.D,
+          I: resultPreview.percent.I,
+          S: resultPreview.percent.S,
+          C: resultPreview.percent.C,
+          dominant: resultPreview.dominant,
+          secondary: resultPreview.secondary,
+          blocksCount: resultPreview.blocksCount,
+          raw: resultPreview.raw,
+          mostCount: resultPreview.mostCount,
+          leastCount: resultPreview.leastCount,
+          selections,
+          currentIdx,
+          version: resultPreview.version,
+        },
+        timer.elapsedSeconds()
+      )
     )
   }, [onSave, resultPreview, selections, currentIdx, draft, timer])
 

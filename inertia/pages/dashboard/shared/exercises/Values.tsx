@@ -7,16 +7,26 @@ import AppLink from '~/components/ui/AppLink'
 import Button from '~/components/ui/Button'
 import { EXERCISE_SLUGS } from '~/config/exercises'
 import { useEmployee } from '~/hooks/use_employee'
+import type { Employee } from '~/types/employee'
 import { useExercises } from '~/hooks/use_exercises'
 import { ExerciseType, type ExerciseDraft } from '~/types'
 
 interface ValuesExerciseProps {
   employeeId?: string
+  /** Fiche du candidat (côté conseiller) : nécessaire pour enregistrer (#170). */
+  employee?: Employee | null
   initialDraftsByType?: Record<string, ExerciseDraft | null>
 }
 
-export default function ValuesExercise({ employeeId, initialDraftsByType }: ValuesExerciseProps) {
-  const { employee: selectedEmployee, refreshEmployee } = useEmployee(employeeId ?? null)
+export default function ValuesExercise({
+  employeeId,
+  employee,
+  initialDraftsByType,
+}: ValuesExerciseProps) {
+  const { employee: selectedEmployee, refreshEmployee } = useEmployee(
+    employeeId ?? null,
+    employee ?? null
+  )
   const draftsByType = initialDraftsByType ?? {}
   const getInitialDraft = (): ExerciseDraft | null => {
     const slug = EXERCISE_SLUGS[ExerciseType.VALUES]
@@ -62,7 +72,7 @@ export default function ValuesExercise({ employeeId, initialDraftsByType }: Valu
           <ExerciseSaveOverlay open={isAnalyzing} />
           <div className="w-full">
             <ValuesTool
-              onSave={(data, duration) => saveResult(ExerciseType.VALUES, data, 10, duration)}
+              onSave={(data, duration) => saveResult(ExerciseType.VALUES, data, duration)}
               onSaveDraft={(data) => saveDraft(ExerciseType.VALUES, data)}
               initialDraftPromise={Promise.resolve(getInitialDraft())}
             />

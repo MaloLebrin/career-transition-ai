@@ -11,9 +11,12 @@ export type ExerciseDraftSnapshot<TDraft> = { data?: Partial<TDraft> | null }
 
 export type InitialDraftPromise<TDraft> = Promise<ExerciseDraftSnapshot<TDraft> | null>
 
+/** `false` (ou une promesse rejetée) : rien n'a été enregistré côté serveur. */
+export type ExerciseSaveOutcome = void | boolean | Promise<void | boolean>
+
 export interface ExerciseToolProps<TResult, TDraft = TResult> {
-  onSave: (data: TResult, duration: number) => void | Promise<void>
-  onSaveDraft: (data: TDraft) => void | Promise<void>
+  onSave: (data: TResult, duration: number) => ExerciseSaveOutcome
+  onSaveDraft: (data: TDraft) => ExerciseSaveOutcome
   initialDraftPromise?: InitialDraftPromise<TDraft>
 }
 

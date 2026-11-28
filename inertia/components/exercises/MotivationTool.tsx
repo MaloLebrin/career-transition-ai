@@ -44,8 +44,8 @@ const MotivationTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraftProm
 
   const draft = useExerciseDraft<MotivationDraft>({ matrix, currentI, currentJ }, onSaveDraft, {
     initialDraftPromise,
-    // Rien n'est enregistré avant le premier duel, ni après le dernier (résultat final).
-    enabled: isStarted && matrix[20]?.[21] == null,
+    // Rien n'est enregistré avant le premier duel.
+    enabled: isStarted,
     onHydrate: (data) => {
       // Brouillon en cours : reprise au prochain duel. Résultat terminé ou données
       // invalides : écran d'accueil, l'exercice repart d'une matrice vide.
@@ -80,7 +80,6 @@ const MotivationTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraftProm
   }
 
   const calculateAndSave = (finalMatrix: (number | null)[][]) => {
-    draft.cancel()
     const duration = timer.elapsedSeconds()
     const totals: Record<number, number> = {}
     MOTIVATIONS.forEach((_, idx) => (totals[idx] = 0))
@@ -96,7 +95,7 @@ const MotivationTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraftProm
     MOTIVATIONS.forEach(({ label }, idx) => (namedScores[label] = totals[idx]))
     const ranked = MOTIVATIONS.map((m) => m.label).sort((a, b) => namedScores[b] - namedScores[a])
 
-    onSave({ ranked, scores: namedScores, matrix: finalMatrix }, duration)
+    void draft.submit(() => onSave({ ranked, scores: namedScores, matrix: finalMatrix }, duration))
   }
 
   useEffect(() => {

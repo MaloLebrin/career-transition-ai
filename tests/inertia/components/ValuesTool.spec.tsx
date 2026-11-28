@@ -102,6 +102,35 @@ describe('ValuesTool — parcours complet', () => {
     expect(onSaveDraft).not.toHaveBeenCalled()
   })
 
+  test('« Enregistrer » refusé (429, erreur) : le travail non enregistré part en brouillon (#170)', async () => {
+    const onSave = vi.fn().mockResolvedValue(false)
+    const onSaveDraft = vi.fn()
+    render(<ValuesTool onSave={onSave} onSaveDraft={onSaveDraft} />)
+
+    for (const value of SCHWARTZ_VALUES) {
+      fireEvent.click(screen.getByText(value.label).closest('button')!)
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Suivant : Figures marquantes' }))
+    fireEvent.change(screen.getAllByPlaceholderText('Nom de la personne')[0], {
+      target: { value: 'Simone Veil' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer mon profil de valeurs' }))
+
+    await waitFor(() =>
+      expect(onSaveDraft).toHaveBeenCalledWith(
+        expect.objectContaining({
+          step: 2,
+          peopleExercise: expect.arrayContaining([
+            expect.objectContaining({ name: 'Simone Veil' }),
+          ]),
+        })
+      )
+    )
+    expect(onSave).toHaveBeenCalledTimes(1)
+    // Toujours à l'écran : l'utilisateur peut réessayer.
+    expect(screen.getAllByPlaceholderText('Nom de la personne')[0]).toHaveValue('Simone Veil')
+  })
+
   test('retirer une valeur classée la remet dans la liste à classer', async () => {
     const user = userEvent.setup()
     render(<ValuesTool onSave={vi.fn()} onSaveDraft={vi.fn()} />)

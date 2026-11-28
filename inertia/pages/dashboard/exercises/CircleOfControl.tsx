@@ -84,7 +84,7 @@ export default function CircleOfControlExercise({
           <div className="w-full">
             <CircleOfControlTool
               onSave={(data, duration) =>
-                saveResult(ExerciseType.CIRCLE_OF_CONTROL, data, 10, duration)
+                saveResult(ExerciseType.CIRCLE_OF_CONTROL, data, duration)
               }
               onSaveDraft={(data) => saveDraft(ExerciseType.CIRCLE_OF_CONTROL, data)}
               initialDraftPromise={Promise.resolve(getInitialDraft())}

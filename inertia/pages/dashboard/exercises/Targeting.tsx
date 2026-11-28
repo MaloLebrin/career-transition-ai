@@ -51,7 +51,7 @@ export default function TargetingExercise({ employeeId }: TargetingExerciseProps
           <ExerciseSaveOverlay open={isAnalyzing} />
           <div className="w-full">
             <TargetingTool
-              onSave={(data, duration) => saveResult(ExerciseType.TARGETING, data, 10, duration)}
+              onSave={(data, duration) => saveResult(ExerciseType.TARGETING, data, duration)}
               employeeProfile={
                 selectedEmployee
                   ? {

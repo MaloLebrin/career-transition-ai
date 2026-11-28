@@ -124,8 +124,6 @@ export default class ExerciseResultsController {
       date: payload.date,
       duration: payload.duration,
       data: payload.data,
-      quantitativeScore: payload.quantitativeScore,
-      qualitativeAnalysis: payload.qualitativeAnalysis,
       plan: payload.plan,
     })
 
@@ -361,6 +359,8 @@ export default class ExerciseResultsController {
 
     const pageName = EXERCISE_TYPE_TO_PAGE[typeParam] ?? 'dashboard/conseiller/exercises/Home'
     const employeePayload = EmployeeTransformer.transform(employeeRecord)
+    // Fiche transmise à toutes les pages : sans elle, `useExercises` n'a ni
+    // candidat ni plan, et ni brouillon ni résultat n'est enregistré (#170).
     const props =
       pageName === 'dashboard/conseiller/exercises/Home'
         ? {
@@ -369,7 +369,7 @@ export default class ExerciseResultsController {
             employee: employeePayload,
             initialDraftsByType,
           }
-        : { employeeId: String(employeeRecord.id), initialDraftsByType }
+        : { employeeId: String(employeeRecord.id), employee: employeePayload, initialDraftsByType }
     return (inertia as any).render(pageName, props)
   }
 
@@ -504,8 +504,6 @@ export default class ExerciseResultsController {
       date: payload.date,
       duration: payload.duration,
       data: payload.data,
-      quantitativeScore: payload.quantitativeScore,
-      qualitativeAnalysis: payload.qualitativeAnalysis,
       plan: payload.plan,
     })
 

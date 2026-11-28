@@ -72,8 +72,7 @@ const LifeCurveTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraftPromi
   const sortedData = [...points].sort((a, b) => a.year - b.year)
 
   const handleSave = () => {
-    draft.cancel()
-    onSave({ points: sortedData, reflection }, timer.elapsedSeconds())
+    void draft.submit(() => onSave({ points: sortedData, reflection }, timer.elapsedSeconds()))
   }
 
   return (

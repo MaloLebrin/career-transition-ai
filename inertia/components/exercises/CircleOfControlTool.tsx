@@ -98,12 +98,11 @@ const CircleOfControlTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraf
   }, [gameState, animationDir, currentIndex])
 
   const handleSave = () => {
-    draft.cancel()
     const inControl = CONTROL_ITEMS.filter((i) => decisions[i.id] === 'inside').map((i) => i.label)
     const outControl = CONTROL_ITEMS.filter((i) => decisions[i.id] === 'outside').map(
       (i) => i.label
     )
-    onSave({ inControl, outControl }, timer.elapsedSeconds())
+    void draft.submit(() => onSave({ inControl, outControl }, timer.elapsedSeconds()))
   }
 
   if (gameState === 'intro') {

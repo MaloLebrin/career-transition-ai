@@ -69,8 +69,9 @@ const ValuesTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraftPromise 
   }
 
   const handleSave = () => {
-    draft.cancel()
-    onSave({ selectedValues: rankedValues, peopleExercise: people }, timer.elapsedSeconds())
+    void draft.submit(() =>
+      onSave({ selectedValues: rankedValues, peopleExercise: people }, timer.elapsedSeconds())
+    )
   }
 
   return (

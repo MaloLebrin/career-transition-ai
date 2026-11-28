@@ -136,10 +136,13 @@ test.group('Conseiller — exercices : pages', (group) => {
 
     const props = assertPage(assert, response, 'dashboard/shared/exercises/Values', [
       'employeeId',
+      'employee',
       'initialDraftsByType',
     ])
     const drafts = props.initialDraftsByType as Record<string, { data: unknown } | null>
     assert.deepEqual(drafts[EXERCICE_RESULTS_TYPES.VALUES]?.data, { step: 2 })
+    // Sans la fiche, la page ne peut enregistrer ni brouillon ni résultat (#170).
+    assert.equal((props.employee as { id: number }).id, employee.id)
   })
 
   test('un type sans page dédiée retombe sur la page générique', async ({ client, assert }) => {
@@ -263,6 +266,33 @@ test.group('Conseiller — exercices : enregistrement', (group) => {
       notifications.map((n) => n.type),
       NOTIFICATION_TYPES.EXERCISE_COMPLETED
     )
+  })
+
+  test('ignore une analyse ou un score envoyés par le client (#168)', async ({
+    client,
+    assert,
+  }) => {
+    const advisor = await createAdvisor()
+    const employee = await createEmployeeFor(advisor)
+
+    const response = await client
+      .post(`${exercisesUrl(employee.id)}/${EXERCICE_RESULTS_TYPES.DISC}/result`)
+      .json({
+        type: EXERCICE_RESULTS_TYPES.DISC,
+        status: exerciceResultStatusValues.COMPLETED,
+        data: { profile: 'D' },
+        quantitativeScore: 99,
+        qualitativeAnalysis: 'Analyse écrite à la main',
+        plan: [],
+      })
+      .loginAs(advisor)
+      .withInertia()
+      .redirects(0)
+    response.assertStatus(302)
+
+    const result = await ExerciseResult.query().where('employeeId', employee.id).firstOrFail()
+    assert.isNull(result.quantitativeScore)
+    assert.notEqual(result.qualitativeAnalysis, 'Analyse écrite à la main')
   })
 
   test('rejette un résultat sans statut ni plan', async ({ client, assert, db }) => {

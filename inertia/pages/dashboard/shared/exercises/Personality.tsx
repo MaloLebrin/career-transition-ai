@@ -9,17 +9,20 @@ import Button from '~/components/ui/Button'
 import { useExercises } from '~/hooks/use_exercises'
 import { useAuth } from '~/hooks/use_auth'
 import { useEmployee } from '~/hooks/use_employee'
+import type { Employee } from '~/types/employee'
 import { ExerciseType } from '~/types'
 
 interface PersonalityExerciseProps {
   employeeId?: string
+  /** Fiche du candidat (côté conseiller) : nécessaire pour enregistrer (#170). */
+  employee?: Employee | null
   initialDraftsByType?: Record<string, unknown>
 }
 
-export default function PersonalityExercise({ employeeId }: PersonalityExerciseProps) {
+export default function PersonalityExercise({ employeeId, employee }: PersonalityExerciseProps) {
   const { user } = useAuth()
   const targetId = employeeId || user?.id || '1'
-  const { employee: selectedEmployee, refreshEmployee } = useEmployee(targetId)
+  const { employee: selectedEmployee, refreshEmployee } = useEmployee(targetId, employee ?? null)
   const isCandidat = !employeeId
   const exercisesBasePath = isCandidat
     ? '/dashboard/candidat/exercises'
@@ -66,7 +69,7 @@ export default function PersonalityExercise({ employeeId }: PersonalityExerciseP
           <ExerciseSaveOverlay open={isAnalyzing} />
           <div className="w-full">
             <PersonalityTool
-              onSave={(data, duration) => saveResult(ExerciseType.PERSONALITY, data, 10, duration)}
+              onSave={(data, duration) => saveResult(ExerciseType.PERSONALITY, data, duration)}
             />
           </div>
         </div>

@@ -65,7 +65,7 @@ export default function DISCExercise({ employeeId, initialDraftsByType }: DISCEx
           <ExerciseSaveOverlay open={isAnalyzing} />
           <div className="w-full">
             <DISCTool
-              onSave={(data, duration) => saveResult(ExerciseType.DISC, data, 10, duration)}
+              onSave={(data, duration) => saveResult(ExerciseType.DISC, data, duration)}
               onSaveDraft={(data) => saveDraft(ExerciseType.DISC, data)}
               initialDraftPromise={Promise.resolve(getInitialDraft())}
             />

@@ -68,7 +68,7 @@ export default function MotivationExercise({
           <ExerciseSaveOverlay open={isAnalyzing} />
           <div className="w-full">
             <MotivationTool
-              onSave={(data, duration) => saveResult(ExerciseType.MOTIVATION, data, 10, duration)}
+              onSave={(data, duration) => saveResult(ExerciseType.MOTIVATION, data, duration)}
               onSaveDraft={(data) => saveDraft(ExerciseType.MOTIVATION, data)}
               initialDraftPromise={Promise.resolve(getInitialDraft())}
             />

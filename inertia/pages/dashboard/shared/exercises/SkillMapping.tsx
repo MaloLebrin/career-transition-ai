@@ -7,19 +7,26 @@ import AppLink from '~/components/ui/AppLink'
 import Button from '~/components/ui/Button'
 import { EXERCISE_SLUGS } from '~/config/exercises'
 import { useEmployee } from '~/hooks/use_employee'
+import type { Employee } from '~/types/employee'
 import { useExercises } from '~/hooks/use_exercises'
 import { ExerciseType, type ExerciseDraft } from '~/types'
 
 interface SkillMappingExerciseProps {
   employeeId?: string
+  /** Fiche du candidat (côté conseiller) : nécessaire pour enregistrer (#170). */
+  employee?: Employee | null
   initialDraftsByType?: Record<string, ExerciseDraft | null>
 }
 
 export default function SkillMappingExercise({
   employeeId,
+  employee,
   initialDraftsByType,
 }: SkillMappingExerciseProps) {
-  const { employee: selectedEmployee, refreshEmployee } = useEmployee(employeeId ?? null)
+  const { employee: selectedEmployee, refreshEmployee } = useEmployee(
+    employeeId ?? null,
+    employee ?? null
+  )
   const draftsByType = initialDraftsByType ?? {}
   const getInitialDraft = (): ExerciseDraft | null => {
     const slug = EXERCISE_SLUGS[ExerciseType.SKILL_MAPPING]
@@ -65,9 +72,7 @@ export default function SkillMappingExercise({
           <ExerciseSaveOverlay open={isAnalyzing} />
           <div className="w-full">
             <SkillMappingTool
-              onSave={(data, duration) =>
-                saveResult(ExerciseType.SKILL_MAPPING, data, 10, duration)
-              }
+              onSave={(data, duration) => saveResult(ExerciseType.SKILL_MAPPING, data, duration)}
               onSaveDraft={(data) => saveDraft(ExerciseType.SKILL_MAPPING, data)}
               initialDraftPromise={Promise.resolve(getInitialDraft())}
               experiences={selectedEmployee?.experiences || []}

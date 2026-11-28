@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { act, screen } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import type { ComponentType } from 'react'
 import type { ExerciseDraft } from '~/types'
 
@@ -218,6 +218,13 @@ describe.each(pages)('page d’exercice $name', ({ Page, tool, type, hasDraft, r
     })
   })
 
+  test('côté conseiller : la fiche reçue du contrôleur est transmise à l’enregistrement (#170)', async () => {
+    const employee = { id: 5, name: 'Jean', plan: [], experiences: [], skills: [] } as any
+    await renderPage(<Page employeeId="5" employee={employee} initialDraftsByType={{}} />)
+    // Sans elle, `useExercises` n'a pas de candidat : ni brouillon ni résultat enregistré.
+    await waitFor(() => expect(hook.calls.at(-1)![0]).toMatchObject({ employee }))
+  })
+
   test('côté candidat : chemins /dashboard/candidat', async () => {
     await renderPage(<Page />)
     expect(screen.getByRole('link', { name: /Retour/ })).toHaveAttribute(
@@ -232,7 +239,7 @@ describe.each(pages)('page d’exercice $name', ({ Page, tool, type, hasDraft, r
   test('enregistrer le résultat transmet le type, les données, le score 10 et la durée', async () => {
     const { user } = await renderPage(<Page employeeId="5" />)
     await user.click(screen.getByRole('button', { name: 'stub-save' }))
-    expect(hook.saveResult).toHaveBeenCalledWith(type, { from: tool }, 10, 42)
+    expect(hook.saveResult).toHaveBeenCalledWith(type, { from: tool }, 42)
   })
 
   test('après enregistrement, redirige vers le lien retour', async () => {

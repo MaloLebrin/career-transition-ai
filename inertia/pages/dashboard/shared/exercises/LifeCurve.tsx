@@ -10,20 +10,24 @@ import { EXERCISE_SLUGS } from '~/config/exercises'
 import { useExercises } from '~/hooks/use_exercises'
 import { useAuth } from '~/hooks/use_auth'
 import { useEmployee } from '~/hooks/use_employee'
+import type { Employee } from '~/types/employee'
 import { ExerciseType, type ExerciseDraft } from '~/types'
 
 interface LifeCurveExerciseProps {
   employeeId?: string
+  /** Fiche du candidat (côté conseiller) : nécessaire pour enregistrer (#170). */
+  employee?: Employee | null
   initialDraftsByType?: Record<string, ExerciseDraft | null>
 }
 
 export default function LifeCurveExercise({
   employeeId,
+  employee,
   initialDraftsByType,
 }: LifeCurveExerciseProps) {
   const { user } = useAuth()
   const targetId = employeeId || user?.id || '1'
-  const { employee: selectedEmployee, refreshEmployee } = useEmployee(targetId)
+  const { employee: selectedEmployee, refreshEmployee } = useEmployee(targetId, employee ?? null)
   const draftsByType = initialDraftsByType ?? {}
   const getInitialDraft = (): ExerciseDraft | null => {
     const slug = EXERCISE_SLUGS[ExerciseType.LIFE_CURVE]
@@ -83,7 +87,7 @@ export default function LifeCurveExercise({
           <ExerciseSaveOverlay open={isAnalyzing} />
           <div className="w-full">
             <LifeCurveTool
-              onSave={(data, duration) => saveResult(ExerciseType.LIFE_CURVE, data, 10, duration)}
+              onSave={(data, duration) => saveResult(ExerciseType.LIFE_CURVE, data, duration)}
               onSaveDraft={(data) => saveDraft(ExerciseType.LIFE_CURVE, data)}
               initialDraftPromise={Promise.resolve(getInitialDraft())}
             />

@@ -83,14 +83,15 @@ const SkillMappingTool: React.FC<Props> = ({
   }
 
   const handleSave = () => {
-    draft.cancel()
-    onSave(
-      {
-        mapping: rows,
-        experienceId: selectedExpId,
-        jobTitle: selectedExp?.title || 'Analyse de récit',
-      },
-      timer.elapsedSeconds()
+    void draft.submit(() =>
+      onSave(
+        {
+          mapping: rows,
+          experienceId: selectedExpId,
+          jobTitle: selectedExp?.title || 'Analyse de récit',
+        },
+        timer.elapsedSeconds()
+      )
     )
   }
 

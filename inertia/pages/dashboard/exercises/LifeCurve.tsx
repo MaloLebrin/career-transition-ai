@@ -83,7 +83,7 @@ export default function LifeCurveExercise({
           <ExerciseSaveOverlay open={isAnalyzing} />
           <div className="w-full">
             <LifeCurveTool
-              onSave={(data, duration) => saveResult(ExerciseType.LIFE_CURVE, data, 10, duration)}
+              onSave={(data, duration) => saveResult(ExerciseType.LIFE_CURVE, data, duration)}
               onSaveDraft={(data) => saveDraft(ExerciseType.LIFE_CURVE, data)}
               initialDraftPromise={Promise.resolve(getInitialDraft())}
             />

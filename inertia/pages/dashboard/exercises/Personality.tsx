@@ -51,7 +51,7 @@ export default function PersonalityExercise({ employeeId }: PersonalityExerciseP
           <ExerciseSaveOverlay open={isAnalyzing} />
           <div className="w-full">
             <PersonalityTool
-              onSave={(data, duration) => saveResult(ExerciseType.PERSONALITY, data, 10, duration)}
+              onSave={(data, duration) => saveResult(ExerciseType.PERSONALITY, data, duration)}
             />
           </div>
         </div>

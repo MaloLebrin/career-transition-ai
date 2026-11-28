@@ -491,7 +491,6 @@ test.group('Rate limiting — sauvegarde d’exercice, M5 (functional)', (group)
         status: exerciceResultStatusValues.COMPLETED,
         duration: 120,
         data: { selectedValues: ['Autonomie'], peopleExercise: [] },
-        quantitativeScore: 10,
         plan: [],
       })
       .redirects(0)

@@ -68,9 +68,7 @@ export default function SkillMappingExercise({
           <ExerciseSaveOverlay open={isAnalyzing} />
           <div className="w-full">
             <SkillMappingTool
-              onSave={(data, duration) =>
-                saveResult(ExerciseType.SKILL_MAPPING, data, 10, duration)
-              }
+              onSave={(data, duration) => saveResult(ExerciseType.SKILL_MAPPING, data, duration)}
               onSaveDraft={(data) => saveDraft(ExerciseType.SKILL_MAPPING, data)}
               initialDraftPromise={Promise.resolve(getInitialDraft())}
               experiences={selectedEmployee?.experiences || []}
