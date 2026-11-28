@@ -2,6 +2,7 @@ import type Employee from '#models/employee'
 import type ExerciseResult from '#models/exercise_result'
 import { DateTime } from 'luxon'
 import { skillPivotLevel } from '#mappers/employee_mapper'
+import { formatDurationSeconds } from '#shared/helpers/date'
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib'
 
 const MARGIN = 48
@@ -210,6 +211,23 @@ export async function generateProfilPdf(employee: Employee): Promise<Buffer> {
   return Buffer.from(bytes)
 }
 
+/**
+ * Ligne « date · durée » sous le titre d'un résultat (durée en secondes). Jamais de score (#168) :
+ * `quantitative_score` ne contient que la constante envoyée autrefois par le
+ * front, sans lien avec les réponses.
+ */
+export function resultMetaLine(result: Pick<ExerciseResult, 'date' | 'duration'>): string | null {
+  const meta: string[] = []
+  if (result.date) {
+    meta.push(
+      DateTime.isDateTime(result.date) ? result.date.toFormat('dd/MM/yyyy') : String(result.date)
+    )
+  }
+  // `duration` est en secondes (comme le PDF de synthèse, #165).
+  if (result.duration) meta.push(formatDurationSeconds(result.duration))
+  return meta.length ? meta.join('  ·  ') : null
+}
+
 export async function generateResultPdf(result: ExerciseResult): Promise<Buffer> {
   const doc = await PDFDocument.create()
   const font = await doc.embedFont(StandardFonts.Helvetica)
@@ -256,16 +274,9 @@ export async function generateResultPdf(result: ExerciseResult): Promise<Buffer>
   })
   y = PAGE_HEIGHT - 72
 
-  const meta: string[] = []
-  if (result.date) {
-    meta.push(
-      DateTime.isDateTime(result.date) ? result.date.toFormat('dd/MM/yyyy') : String(result.date)
-    )
-  }
-  if (result.duration !== null) meta.push(`${result.duration} min`)
-  if (result.quantitativeScore !== null) meta.push(`Score : ${result.quantitativeScore}`)
-  if (meta.length) {
-    drawLine(meta.join('  ·  '), { color: COLORS.gray, size: SMALL_SIZE })
+  const meta = resultMetaLine(result)
+  if (meta) {
+    drawLine(meta, { color: COLORS.gray, size: SMALL_SIZE })
     y -= 12
   }
 

@@ -22,6 +22,10 @@ pour réussi, `maxRetries` ne jouait jamais, Sentry ne voyait rien et l'analyse
   repris dans le payload). Un job dépassé par une demande plus récente ne
   touche ni au texte ni au statut. Une ré-analyse en échec passe en `failed`
   en gardant l'analyse précédente affichée.
+- **Avec `analyzed_at` (#168).** Une réponse IA vide n'est plus ignorée en
+  silence : c'est un échec relancé comme les autres (toujours ni texte ni
+  marqueur). La relance manuelle s'appuie sur `analyzed_at` pour la politique
+  B2C. Migration renumérotée `1791000000008` (après `analyzed_at`).
 - **Relance manuelle.** Page de résultat conseiller : bandeau « analyse en
   cours » ou « échec » avec bouton **Relancer l'analyse**
   (`QualitativeAnalysisStatusNotice`, `router.post`) →

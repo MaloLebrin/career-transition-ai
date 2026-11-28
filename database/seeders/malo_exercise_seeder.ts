@@ -261,7 +261,9 @@ export default class MaloExercisesSeeder extends BaseSeeder {
         },
         {
           ...row,
-          // Analyses de démo déjà rédigées (#171) : statut terminé.
+          // Analyse IA de démo : marquée produite, comme le ferait le job (#168),
+          // statut terminé (#171).
+          analyzedAt: row.qualitativeAnalysis ? DateTime.now() : null,
           qualitativeAnalysisStatus: row.qualitativeAnalysis
             ? QUALITATIVE_ANALYSIS_STATUSES.DONE
             : null,

@@ -1,4 +1,5 @@
 import { test } from '@japa/runner'
+import { DateTime } from 'luxon'
 import AnalyzeExerciseQualitativeJob, {
   ANALYSIS_MAX_RETRIES,
   analysisRetryBackoff,
@@ -86,6 +87,7 @@ test.group('AnalyzeExerciseQualitativeJob', () => {
 
     await result.refresh()
     assert.equal(result.qualitativeAnalysis, NULL_ANALYSIS)
+    assert.isNotNull(result.analyzedAt)
 
     const notifications = await Notification.query().where('user_id', advisor.id)
     assert.lengthOf(notifications, 1)
@@ -208,6 +210,7 @@ test.group('AnalyzeExerciseQualitativeJob', () => {
 
     await result.refresh()
     assert.isNull(result.qualitativeAnalysis)
+    assert.isNull(result.analyzedAt)
     assert.equal(result.duration, 40)
     assert.lengthOf(await Notification.query().where('user_id', advisor.id), 0)
   })
@@ -461,16 +464,56 @@ test.group('AnalyzeExerciseQualitativeJob', () => {
     assert.isNull(result.qualitativeAnalysis)
   })
 
-  test('B2C gratuit : analyse déjà présente → non régénérée', async ({ assert }) => {
+  test('B2C gratuit : déjà analysé → non régénéré', async ({ assert }) => {
     const { employee } = await createB2cCandidate()
     const result = await createResult(employee.id, exerciceResultStatusValues.COMPLETED)
     result.qualitativeAnalysis = 'Première analyse'
+    result.analyzedAt = DateTime.now()
     await result.save()
 
     await run(result.id)
 
     await result.refresh()
     assert.equal(result.qualitativeAnalysis, 'Première analyse')
+  })
+
+  test('B2C gratuit : texte effacé (réponses modifiées) mais déjà analysé → pas de seconde analyse (#168)', async ({
+    assert,
+  }) => {
+    const { employee } = await createB2cCandidate()
+    const result = await createResult(employee.id, exerciceResultStatusValues.COMPLETED)
+    result.analyzedAt = DateTime.now()
+    await result.save()
+
+    await run(result.id)
+
+    await result.refresh()
+    assert.isNull(result.qualitativeAnalysis)
+  })
+
+  test('réponse IA vide : ni texte ni marqueur, réessais puis `failed` (#168, #171)', async ({
+    assert,
+  }) => {
+    const { employee } = await createCandidate()
+    const result = await createResult(employee.id, exerciceResultStatusValues.COMPLETED)
+
+    let calls = 0
+    const original = NullAiTextProvider.prototype.completeText
+    NullAiTextProvider.prototype.completeText = async () => {
+      calls++
+      return '   '
+    }
+    try {
+      await captureReports(() => run(result.id))
+    } finally {
+      NullAiTextProvider.prototype.completeText = original
+    }
+
+    assert.equal(calls, 1 + ANALYSIS_MAX_RETRIES)
+    await result.refresh()
+    assert.isNull(result.qualitativeAnalysis)
+    assert.isNull(result.analyzedAt)
+    assert.equal(result.qualitativeAnalysisStatus, QUALITATIVE_ANALYSIS_STATUSES.FAILED)
   })
 
   test("n'envoie ni le nom ni l'e-mail du candidat au fournisseur IA (RGPD)", async ({

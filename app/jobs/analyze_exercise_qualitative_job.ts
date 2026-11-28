@@ -19,6 +19,7 @@ import app from '@adonisjs/core/services/app'
 import logger from '@adonisjs/core/services/logger'
 import { exponentialBackoff, fixedBackoff, Job } from '@adonisjs/queue'
 import type { JobOptions } from '@adonisjs/queue/types'
+import { DateTime } from 'luxon'
 
 export interface AnalyzeExerciseQualitativePayload {
   exerciseResultId: number
@@ -118,7 +119,9 @@ export default class AnalyzeExerciseQualitativeJob extends Job<AnalyzeExerciseQu
     const allowed = await access.shouldRunAiAnalysis(
       employee,
       result.type,
-      Boolean(result.qualitativeAnalysis)
+      // Marqueur, pas le texte (#168) : le texte est effacé quand les réponses
+      // changent, sans rouvrir l'analyse gratuite.
+      Boolean(result.analyzedAt)
     )
     if (!allowed) {
       logger.warn(
@@ -146,8 +149,8 @@ export default class AnalyzeExerciseQualitativeJob extends Job<AnalyzeExerciseQu
     // Un échec du fournisseur est relancé (#171) : le job échoue, la queue
     // réessaie avec un délai progressif, puis `failed()` pose le statut
     // `failed` au dernier essai. Aucun texte d'erreur dans `qualitativeAnalysis` :
-    // il compterait comme « analyse existante » (politique B2C, relance au
-    // déverrouillage).
+    // il serait affiché comme une analyse et bloquerait la relance au
+    // déverrouillage (`whereNull`).
     let text: string
     try {
       text = await provider.completeText(prompt)
@@ -157,6 +160,12 @@ export default class AnalyzeExerciseQualitativeJob extends Job<AnalyzeExerciseQu
         'AnalyzeExerciseQualitativeJob: échec IA, nouvel essai si possible'
       )
       throw error
+    }
+
+    // Réponse vide (#168) : un échec comme un autre, relancé par la queue (#171) ;
+    // ni texte vide ni marqueur `analyzedAt`.
+    if (!text.trim()) {
+      throw new Error('Réponse IA vide')
     }
 
     // Une demande plus récente a pu arriver pendant l'appel IA : son job
@@ -171,6 +180,7 @@ export default class AnalyzeExerciseQualitativeJob extends Job<AnalyzeExerciseQu
     }
 
     result.qualitativeAnalysis = text
+    result.analyzedAt = DateTime.now()
     result.qualitativeAnalysisStatus = QUALITATIVE_ANALYSIS_STATUSES.DONE
     await result.save()
 
