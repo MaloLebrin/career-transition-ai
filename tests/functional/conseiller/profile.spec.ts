@@ -1,6 +1,8 @@
 import {
+  EMAIL_CHANGE_CANCELED_MESSAGE,
   EMAIL_CHANGE_TAKEN_MESSAGE,
   EMAIL_CHANGED_MESSAGE,
+  EMAIL_VERIFICATION_INVALID_MESSAGE,
 } from '#controllers/email_verification_controller'
 import OnboardingToken from '#models/onboarding_token'
 import User from '#models/user'
@@ -102,6 +104,60 @@ test.group('Conseiller — profil', (group) => {
     // L'ancienne adresse est prévenue du changement.
     assert.deepEqual(mails.recipients(), ['claire@example.com', previous])
     assert.include(mails.sent[1].text ?? '', 'claire@example.com')
+  })
+
+  test('demande en cours : modifier son nom seul ne l’annule pas', async ({ client, assert }) => {
+    const advisor = await createAdvisor()
+    await client
+      .put(PROFILE)
+      .json({ name: 'Claire Conseil', email: 'claire@example.com' })
+      .loginAs(advisor)
+      .withInertia()
+
+    // Le formulaire renvoie toujours l'adresse actuelle du compte.
+    const rename = await client
+      .put(PROFILE)
+      .json({ name: 'Claire Conseil-Martin', email: advisor.email })
+      .loginAs(advisor)
+      .withInertia()
+      .redirects(0)
+
+    rename.assertStatus(303)
+    const settings = await client.get(SETTINGS).loginAs(advisor).withInertia()
+    settings.assertInertiaPropsContains({ pendingEmail: 'claire@example.com' })
+    const verify = await client.get(VERIFY(mails.emailVerificationSecret(0))).redirects(0)
+    assert.equal(verify.flashMessage('success'), EMAIL_CHANGED_MESSAGE)
+  })
+
+  test('annuler la demande : le lien envoyé devient invalide, l’adresse est conservée', async ({
+    client,
+    assert,
+  }) => {
+    const advisor = await createAdvisor()
+    const previous = advisor.email
+    await client
+      .put(PROFILE)
+      .json({ name: advisor.name, email: 'coquille@example.com' })
+      .loginAs(advisor)
+      .withInertia()
+
+    const cancel = await client
+      .delete(`${PROFILE}/email-change`)
+      .header('referer', SETTINGS)
+      .loginAs(advisor)
+      .withInertia()
+      .redirects(0)
+
+    cancel.assertStatus(303)
+    cancel.assertHeader('location', SETTINGS)
+    assert.equal(cancel.flashMessage('success'), EMAIL_CHANGE_CANCELED_MESSAGE)
+    const settings = await client.get(SETTINGS).loginAs(advisor).withInertia()
+    settings.assertInertiaPropsContains({ pendingEmail: null })
+
+    const verify = await client.get(VERIFY(mails.emailVerificationSecret(0))).redirects(0)
+    assert.equal(verify.flashMessage('error'), EMAIL_VERIFICATION_INVALID_MESSAGE)
+    const fresh = await User.findOrFail(advisor.id)
+    assert.equal(fresh.email, previous)
   })
 
   test('le lien de changement d’e-mail ne sert pas à choisir le mot de passe (#143)', async ({

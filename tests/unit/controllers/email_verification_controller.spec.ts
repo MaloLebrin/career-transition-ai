@@ -1,4 +1,5 @@
 import EmailVerificationController, {
+  EMAIL_CHANGE_CANCELED_MESSAGE,
   EMAIL_CHANGE_TAKEN_MESSAGE,
   EMAIL_CHANGED_MESSAGE,
   EMAIL_VERIFICATION_INVALID_MESSAGE,
@@ -120,6 +121,26 @@ test.group('EmailVerificationController.resend', () => {
 
     assert.deepEqual(resent, [3])
     assert.deepEqual(flashes, [['success', EMAIL_VERIFICATION_SENT_MESSAGE]])
+    assert.equal(calls.back, 1)
+  })
+})
+
+test.group('EmailVerificationController.cancelChange', () => {
+  test('annule la demande de l’utilisateur connecté, flash succès et retour arrière', async ({
+    assert,
+  }) => {
+    const canceled: number[] = []
+    const controller = makeController({
+      cancelEmailChange: async (user: { id: number }) => {
+        canceled.push(user.id)
+      },
+    })
+    const { ctx, flashes, calls } = makeCtx({ id: 7, role: 'advisor' })
+
+    await controller.cancelChange(ctx)
+
+    assert.deepEqual(canceled, [7])
+    assert.deepEqual(flashes, [['success', EMAIL_CHANGE_CANCELED_MESSAGE]])
     assert.equal(calls.back, 1)
   })
 })

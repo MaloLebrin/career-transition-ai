@@ -4,6 +4,7 @@ import router from '@adonisjs/core/services/router'
 
 const DashboardController = () => import('#controllers/dashboard_controller')
 const AuthController = () => import('#controllers/auth_controller')
+const EmailVerificationController = () => import('#controllers/email_verification_controller')
 const ExerciseResultsController = () => import('#controllers/exercise_results_controller')
 const NotesController = () => import('#controllers/notes_controller')
 const PdfExportsController = () => import('#controllers/pdf_exports_controller')
@@ -19,6 +20,7 @@ router
     router.get('/profile', ({ response }) => response.redirect('/dashboard/conseiller/settings'))
     // Une nouvelle adresse reçoit un lien (#143) : même quota que le renvoi du lien de vérification.
     router.put('/profile', [AuthController, 'updateFromDashboard']).use(throttleEmailVerification)
+    router.delete('/profile/email-change', [EmailVerificationController, 'cancelChange'])
     router.get('/pdf-exports', [PdfExportsController, 'index']).as('pdf_exports.index')
 
     /**
