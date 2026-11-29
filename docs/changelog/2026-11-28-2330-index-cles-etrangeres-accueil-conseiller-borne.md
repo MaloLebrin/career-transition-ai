@@ -6,7 +6,7 @@ les fiches `Employee` complètes (e-mail, résumé, notes privées du conseiller
 la prop partagée `employees`, sans borne ni exclusion des fiches supprimées.
 Plusieurs clés étrangères très lues n'étaient pas indexées.
 
-- **Index.** Migration `1791000000010_add_foreign_key_indexes` (avec `down()`) :
+- **Index.** Migration `1791000001760_add_foreign_key_indexes` (avec `down()`) :
   `employees (organization_id, account_type, created_at)` et `(advisor_id)`,
   `employee_id` sur `experiences`, `educations`, `notes`, `pdf_exports`,
   `support_plan_steps (employee_id, scheduled_at)`, `exercise_results (employee_id, type)`

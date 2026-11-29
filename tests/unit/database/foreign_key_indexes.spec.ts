@@ -1,4 +1,4 @@
-import { FOREIGN_KEY_INDEXES } from '#database/migrations/1791000000010_add_foreign_key_indexes'
+import { FOREIGN_KEY_INDEXES } from '#database/migrations/1791000001760_add_foreign_key_indexes'
 import db from '@adonisjs/lucid/services/db'
 import { test } from '@japa/runner'
 
