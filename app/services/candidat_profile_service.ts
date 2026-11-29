@@ -1,3 +1,4 @@
+import { CandidateProfileNotFoundError } from '#exceptions/candidate_data_errors'
 import Education from '#models/education'
 import Employee from '#models/employee'
 import EmployeeSkill from '#models/employee_skill'
@@ -119,54 +120,41 @@ export class CandidatProfileService {
         }
       : payload
 
-    const hasArrays =
-      effectivePayload.experiences !== undefined ||
-      effectivePayload.educations !== undefined ||
-      effectivePayload.skills !== undefined
-
-    const trx = hasArrays ? await db.transaction() : null
-    let emailChanged = false
-
-    try {
-      // Load employee
-      const employee = trx
-        ? await Employee.query({ client: trx })
-            .where('userId', user.id)
-            .where('organizationId', user.organizationId)
-            .firstOrFail()
-        : await this.employeesService.getEmployeeForUser(user)
+    // Compte, fiche et listes en une transaction, que des listes soient envoyées
+    // ou non (#173) : jamais un nom enregistré sur le compte et pas sur la fiche.
+    // Le lien de vérification part après le commit.
+    const {
+      employee: saved,
+      emailChanged,
+      isB2c,
+    } = await db.transaction(async (trx) => {
+      let changed = false
+      const employee = await Employee.query({ client: trx })
+        .where('userId', user.id)
+        .where('organizationId', user.organizationId)
+        .first()
+      if (!employee) throw new CandidateProfileNotFoundError()
 
       // Réinitialisation de la vérification et lien : particuliers (B2C) seulement (#98).
-      const isB2c = employee.accountType === ACCOUNT_TYPES.B2C
+      const b2c = employee.accountType === ACCOUNT_TYPES.B2C
 
       // Update user
       if (effectivePayload.name !== undefined || effectivePayload.email !== undefined) {
         const nextName = effectivePayload.name ?? user.name
         const nextEmail = effectivePayload.email ?? user.email
-        emailChanged = nextEmail !== user.email
+        changed = nextEmail !== user.email
 
-        if (trx) {
-          if (nextEmail !== user.email) {
-            await this.userEmails.assertAvailable(nextEmail, { exceptUserId: user.id }, trx)
-          }
-          user.merge({ name: nextName, email: nextEmail })
-          // Nouvelle adresse = non vérifiée (#98) : le lien précédent ne vaut plus.
-          if (emailChanged && isB2c) user.emailVerifiedAt = null
-          await this.userEmails.guardWrite(() => user.useTransaction(trx).save())
-        } else {
-          // no transaction => keep existing AuthService behavior elsewhere; here we do minimal update
-          if (nextEmail !== user.email) {
-            await this.userEmails.assertAvailable(nextEmail, { exceptUserId: user.id })
-          }
-          user.merge({ name: nextName, email: nextEmail })
-          // Nouvelle adresse = non vérifiée (#98) : le lien précédent ne vaut plus.
-          if (emailChanged && isB2c) user.emailVerifiedAt = null
-          await this.userEmails.guardWrite(() => user.save())
+        if (changed) {
+          await this.userEmails.assertAvailable(nextEmail, { exceptUserId: user.id }, trx)
         }
+        user.merge({ name: nextName, email: nextEmail })
+        // Nouvelle adresse = non vérifiée (#98) : le lien précédent ne vaut plus.
+        if (changed && b2c) user.emailVerifiedAt = null
+        await this.userEmails.guardWrite(() => user.useTransaction(trx).save())
       }
 
       // Même donnée que `users.email` : les deux fiches restent alignées.
-      if (emailChanged && isB2c) employee.email = user.email
+      if (changed && b2c) employee.email = user.email
 
       this.employeesService.applyUpdate(employee, {
         name: effectivePayload.name ?? employee.name,
@@ -180,105 +168,99 @@ export class CandidatProfileService {
             : undefined,
       })
 
-      if (trx) employee.useTransaction(trx)
-      await employee.save()
+      await employee.useTransaction(trx).save()
 
-      if (trx) {
-        if (effectivePayload.experiences !== undefined) {
-          await Experience.query({ client: trx }).where('employeeId', employee.id).delete()
-          for (const exp of effectivePayload.experiences ?? []) {
-            const title = (exp.title ?? '').trim()
-            const company = (exp.company ?? '').trim()
-            const start = this.parseLenientDate(exp.startDate)
-            if (!title || !company || !start) continue
-            const end = this.parseLenientDate(exp.endDate ?? null)
+      if (effectivePayload.experiences !== undefined) {
+        await Experience.query({ client: trx }).where('employeeId', employee.id).delete()
+        for (const exp of effectivePayload.experiences ?? []) {
+          const title = (exp.title ?? '').trim()
+          const company = (exp.company ?? '').trim()
+          const start = this.parseLenientDate(exp.startDate)
+          if (!title || !company || !start) continue
+          const end = this.parseLenientDate(exp.endDate ?? null)
 
-            await Experience.create(
-              {
-                employeeId: employee.id,
-                title,
-                company,
-                type: this.mapFrontExperienceTypeToDb(exp.type) as any,
-                startDate: start,
-                endDate: end,
-                isCurrent: exp.isCurrent === true,
-                description: (exp.description ?? '').trim() || null,
-                sortOrder: null,
-              },
-              { client: trx }
-            )
-          }
+          await Experience.create(
+            {
+              employeeId: employee.id,
+              title,
+              company,
+              type: this.mapFrontExperienceTypeToDb(exp.type) as any,
+              startDate: start,
+              endDate: end,
+              isCurrent: exp.isCurrent === true,
+              description: (exp.description ?? '').trim() || null,
+              sortOrder: null,
+            },
+            { client: trx }
+          )
         }
+      }
 
-        if (effectivePayload.educations !== undefined) {
-          await Education.query({ client: trx }).where('employeeId', employee.id).delete()
-          for (const edu of effectivePayload.educations ?? []) {
-            const degree = (edu.degree ?? '').trim()
-            const school = (edu.school ?? '').trim()
-            const start = this.parseLenientDate(edu.startDate)
-            if (!degree || !school || !start) continue
-            const end = this.parseLenientDate(edu.endDate ?? null)
+      if (effectivePayload.educations !== undefined) {
+        await Education.query({ client: trx }).where('employeeId', employee.id).delete()
+        for (const edu of effectivePayload.educations ?? []) {
+          const degree = (edu.degree ?? '').trim()
+          const school = (edu.school ?? '').trim()
+          const start = this.parseLenientDate(edu.startDate)
+          if (!degree || !school || !start) continue
+          const end = this.parseLenientDate(edu.endDate ?? null)
 
-            await Education.create(
-              {
-                employeeId: employee.id,
-                degree,
-                school,
-                startDate: start,
-                endDate: end,
-                isCurrent: edu.isCurrent === true,
-                description: (edu.description ?? '').trim() || null,
-                sortOrder: null,
-              },
-              { client: trx }
-            )
-          }
+          await Education.create(
+            {
+              employeeId: employee.id,
+              degree,
+              school,
+              startDate: start,
+              endDate: end,
+              isCurrent: edu.isCurrent === true,
+              description: (edu.description ?? '').trim() || null,
+              sortOrder: null,
+            },
+            { client: trx }
+          )
         }
+      }
 
-        if (effectivePayload.skills !== undefined) {
-          await EmployeeSkill.query({ client: trx }).where('employeeId', employee.id).delete()
-          for (const s of effectivePayload.skills ?? []) {
-            const name = String(s.name ?? '').trim()
-            if (!name) continue
-            const level = this.normalizeLevel(s.level)
+      if (effectivePayload.skills !== undefined) {
+        await EmployeeSkill.query({ client: trx }).where('employeeId', employee.id).delete()
+        for (const s of effectivePayload.skills ?? []) {
+          const name = String(s.name ?? '').trim()
+          if (!name) continue
+          const level = this.normalizeLevel(s.level)
 
-            const existing = await Skill.query({ client: trx })
-              .where((q) =>
-                q.where('organizationId', employee.organizationId).orWhereNull('organizationId')
+          const existing = await Skill.query({ client: trx })
+            .where((q) =>
+              q.where('organizationId', employee.organizationId).orWhereNull('organizationId')
+            )
+            .where('name', name)
+            .whereNull('deletedAt')
+            .first()
+
+          const skill = existing
+            ? existing
+            : await Skill.create(
+                { organizationId: employee.organizationId, name, category: null },
+                { client: trx }
               )
-              .where('name', name)
-              .whereNull('deletedAt')
-              .first()
 
-            const skill = existing
-              ? existing
-              : await Skill.create(
-                  { organizationId: employee.organizationId, name, category: null },
-                  { client: trx }
-                )
-
-            await EmployeeSkill.create(
-              {
-                employeeId: employee.id,
-                skillId: skill.id,
-                level,
-              },
-              { client: trx }
-            )
-          }
+          await EmployeeSkill.create(
+            {
+              employeeId: employee.id,
+              skillId: skill.id,
+              level,
+            },
+            { client: trx }
+          )
         }
-
-        await trx.commit()
       }
 
-      if (emailChanged && isB2c) {
-        await this.emailVerification.sendLinkSafely(user)
-      }
+      return { employee, emailChanged: changed, isB2c: b2c }
+    })
 
-      return { user, employee }
-    } catch (err) {
-      if (trx) await trx.rollback()
-      throw err
+    if (emailChanged && isB2c) {
+      await this.emailVerification.sendLinkSafely(user)
     }
+
+    return { user, employee: saved }
   }
 }

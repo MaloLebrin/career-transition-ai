@@ -182,7 +182,7 @@ test.group('CandidatProfileService.updateForUser — profil', (group) => {
       .updateForUser(user, { summary: 'intrusion', skills: [] })
       .catch((e) => e)
 
-    assert.equal(error?.code, 'E_ROW_NOT_FOUND')
+    assert.equal(error?.code, 'E_CANDIDATE_PROFILE_NOT_FOUND')
     const reloaded = await Employee.findOrFail(employee.id)
     assert.notEqual(reloaded.summary, 'intrusion')
   })
@@ -430,5 +430,31 @@ test.group('CandidatProfileService.updateForUser — changement d’e-mail (M6)'
     const freshEmployee = await Employee.findOrFail(employee.id)
     assert.equal(freshEmployee.email, employee.email)
     assert.lengthOf(sentLinks, 0)
+  })
+})
+
+test.group('CandidatProfileService.updateForUser — transaction (#173)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  test('sans tableaux : le compte n’est pas modifié si la fiche échoue', async ({ assert }) => {
+    const { user, employee } = await createCandidate()
+    const before = user.name
+    const employees = new EmployeesService({} as unknown as OnboardingMailService)
+    employees.applyUpdate = () => {
+      throw new Error('fiche en échec')
+    }
+    const service = new CandidatProfileService(employees, {
+      sendLinkSafely: async () => {},
+    } as unknown as EmailVerificationService)
+
+    await assert.rejects(
+      () => service.updateForUser(user, { name: 'Nouveau nom' }),
+      'fiche en échec'
+    )
+
+    const reloaded = await User.findOrFail(user.id)
+    assert.equal(reloaded.name, before)
+    const sheet = await Employee.findOrFail(employee.id)
+    assert.notEqual(sheet.name, 'Nouveau nom')
   })
 })

@@ -13,7 +13,7 @@ import { readdir, readFile } from 'node:fs/promises'
  */
 const BASELINE: Record<string, number> = {
   'dashboard_controller.ts': 2,
-  'employee_syntheses_controller.ts': 4,
+  'employee_syntheses_controller.ts': 3,
   'employees_controller.ts': 14,
   'exercise_results_controller.ts': 4,
   'super_admin_controller.ts': 4,

@@ -3,7 +3,7 @@ import User from '#models/user'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import { RATE_LIMIT_ERROR_KEY, rateLimitMessage } from '#shared/helpers/rate_limit'
 import ExerciseResult from '#models/exercise_result'
-import { EXERCISE_DRAFT_LIMIT, EXERCISE_RESULT_LIMIT } from '#start/limiter'
+import { DOSSIER_DOWNLOAD_LIMIT, EXERCISE_DRAFT_LIMIT, EXERCISE_RESULT_LIMIT } from '#start/limiter'
 import { EXERCICE_RESULTS_TYPES, exerciceResultStatusValues } from '#shared/constants/exercises'
 import { SupportPlanStepExerciseFactory } from '#database/factories/support_plan_step_exercise_factory'
 import { SupportPlanStepFactory } from '#database/factories/support_plan_step_factory'
@@ -541,5 +541,45 @@ test.group('Rate limiting — sauvegarde d’exercice, M5 (functional)', (group)
     }
     const blocked = await client.post(url).loginAs(user).json(body).redirects(0)
     blocked.assertStatus(429)
+  })
+})
+
+test.group('Rate limiting — dossier ZIP du candidat, #174 (functional)', (group) => {
+  group.each.setup(() => truncateDb())
+
+  test(`le ${DOSSIER_DOWNLOAD_LIMIT + 1}ᵉ dossier en une heure renvoie 429, par compte`, async ({
+    assert,
+    client,
+  }) => {
+    const advisor = await createAdvisor()
+    const other = await createAdvisor()
+    // Fiche inexistante : le limiteur compte avant le contrôleur, sans générer de PDF.
+    const url = '/dashboard/conseiller/employees/987654321/dossier'
+
+    for (let i = 0; i < DOSSIER_DOWNLOAD_LIMIT; i++) {
+      const attempt = await client
+        .get(url)
+        .loginAs(advisor)
+        .header('Accept', 'application/json')
+        .header('X-Forwarded-For', `203.0.113.${i + 1}`)
+        .redirects(0)
+      assert.notEqual(attempt.status(), 429)
+    }
+
+    const blocked = await client
+      .get(url)
+      .loginAs(advisor)
+      .header('Accept', 'application/json')
+      .header('X-Forwarded-For', '198.51.100.42')
+      .redirects(0)
+    blocked.assertStatus(429)
+
+    const free = await client
+      .get(url)
+      .loginAs(other)
+      .header('Accept', 'application/json')
+      .header('X-Forwarded-For', '198.51.100.42')
+      .redirects(0)
+    assert.notEqual(free.status(), 429)
   })
 })

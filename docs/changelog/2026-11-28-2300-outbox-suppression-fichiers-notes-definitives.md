@@ -21,6 +21,8 @@ sans limite, absente de l'export RGPD.
   PDF ; un fichier absent reste 24 h dans l'outbox
   (`FILE_DELETION_ABSENT_GRACE_HOURS`), le temps qu'un job de génération en
   cours le téléverse et qu'il soit supprimé au passage suivant.
+- **Export perdu (#174).** Le fichier d'un export balayé ou supprimé pendant
+  sa génération (`discardLostFile`) passe aussi par l'outbox.
 - **Seeder.** `PendingFileDeletionSeeder` (deux fichiers fictifs, rejouable).
 - **Purge nocturne.** `purgeExpiredPdfExports` passe par l'outbox : chaque
   fichier est traité à part, la clé est retirée même si Cloudinary échoue, et le
