@@ -1,14 +1,22 @@
 import { useState } from 'react'
 import { AccompanimentsSection } from '~/components/dashboard/advisor/home/accompaniment/AccompanimentsSection'
 import { UpcomingAppointmentsPanel } from '~/components/dashboard/advisor/home/accompaniment/UpcomingAppointmentsPanel'
-import type {
-  AdvisorHomeProps,
-} from '~/types/employee'
+import type { AdvisorHomeProps } from '~/types/employee'
 import AddEmployeeModal from '../../../modals/AddEmployeeModal'
 import Button from '../../../ui/Button'
 import { StatsRow } from './stats/StatsRow'
 
-export function AdvisorHome({ stats, accompaniments, upcomingAppointments }: AdvisorHomeProps) {
+type Props = Omit<AdvisorHomeProps, 'accompanimentsTotal'> & {
+  /** Fiches suivies au total ; par défaut, celles reçues (liste non bornée). */
+  accompanimentsTotal?: number
+}
+
+export function AdvisorHome({
+  stats,
+  accompaniments,
+  accompanimentsTotal = accompaniments.length,
+  upcomingAppointments,
+}: Props) {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
 
   return (
@@ -36,12 +44,11 @@ export function AdvisorHome({ stats, accompaniments, upcomingAppointments }: Adv
 
       <StatsRow stats={stats} />
 
-      <div className='grid grid-cols-1 md:grid-cols-2 gap-3.5'>
-        <AccompanimentsSection accompaniments={accompaniments} />
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <AccompanimentsSection accompaniments={accompaniments} total={accompanimentsTotal} />
 
         <UpcomingAppointmentsPanel appointments={upcomingAppointments} />
       </div>
-
 
       {isAddModalOpen && <AddEmployeeModal onClose={() => setIsAddModalOpen(false)} />}
     </div>

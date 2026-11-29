@@ -1,5 +1,6 @@
 import { makeEntitlements } from '#tests/support/entitlements'
 import DashboardController from '#controllers/dashboard_controller'
+import { AdvisorHomeService } from '#services/advisor_home_service'
 import { EmployeesService } from '#services/employees_service'
 import { EntitlementsService } from '#services/entitlements_service'
 import { ExerciseAccessService } from '#services/exercise_access_service'
@@ -21,7 +22,8 @@ import { DateTime } from 'luxon'
 function makeController() {
   return new DashboardController(
     new EmployeesService({ sendSetPasswordLink: async () => {} } as any),
-    new ExerciseAccessService(makeEntitlements())
+    new ExerciseAccessService(makeEntitlements()),
+    new AdvisorHomeService()
   )
 }
 

@@ -8,7 +8,11 @@ import Employee from '#models/employee'
 import OnboardingToken from '#models/onboarding_token'
 import User from '#models/user'
 import { OnboardingMailService } from '#services/onboarding_mail_service'
-import { teamEmployeeScope } from '#services/team_employee_scope_service'
+import {
+  FRENCH_NAME_ORDER,
+  followedEmployeesScope,
+  teamEmployeeScope,
+} from '#services/team_employee_scope_service'
 import { UserEmailService } from '#services/user_email_service'
 import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 import { MAX_LICENSES_CANDIDATES } from '#shared/constants/organisation'
@@ -75,8 +79,8 @@ export class EmployeesService {
   }
 
   /**
-   * Une page des candidats visibles par un membre d'équipe (`teamEmployeeScope`) ; un
-   * conseiller ne voit que les siens. Recherche (nom, e-mail) et statut côté base ; seul le
+   * Une page des candidats suivis (`followedEmployeesScope` : périmètre d'équipe, un
+   * conseiller ne voit que les siens, fiches supprimées exclues — #176). Recherche (nom, e-mail) et statut côté base ; seul le
    * plan d'accompagnement est préchargé : la liste n'affiche que la progression.
    */
   public async listForTeam(
@@ -84,14 +88,11 @@ export class EmployeesService {
     params: EmployeeListParams
   ): Promise<Paginated<EmployeeDto>> {
     const query = Employee.query()
-      .where(teamEmployeeScope(user))
-      .if(user.role === USERS_ROLES.ADVISOR, (q) => q.where('advisorId', user.id))
+      .where(followedEmployeesScope(user))
       .if(params.status !== null, (q) => q.where('status', params.status!))
       .preload('supportPlanSteps')
-      .orderBy([
-        { column: 'name', order: 'asc' },
-        { column: 'id', order: 'asc' },
-      ])
+      .orderByRaw(FRENCH_NAME_ORDER)
+      .orderBy('id', 'asc')
     whereAnyColumnContains(query, ['name', 'email'], params.search)
 
     const paginator = await query.paginate(params.page, LIST_PAGE_SIZE)

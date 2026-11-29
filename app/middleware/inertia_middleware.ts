@@ -4,16 +4,17 @@ import type { NextFn } from '@adonisjs/core/types/http'
 import BaseInertiaMiddleware from '@adonisjs/inertia/inertia_middleware'
 import billingConfig from '#config/billing'
 import Employee from '#models/employee'
+import { AdvisorHomeService } from '#services/advisor_home_service'
 import Organization from '#models/organization'
-import { ACCOUNT_TYPES } from '#shared/constants/b2c'
 import { PLATFORM_TEAM_ROLES } from '#shared/constants/roles'
 import { EntitlementsService } from '#services/entitlements_service'
 import { IMPERSONATOR_SESSION_KEY, ImpersonationService } from '#services/impersonation_service'
 import { NotificationService } from '#services/notification_service'
-import { receivesNotifications } from '#shared/helpers/roles'
+import { isConseillerDashboardRole, receivesNotifications } from '#shared/helpers/roles'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import type { BillingInfo } from '#shared/types/billing/billing'
 import config from '@adonisjs/core/services/config'
+import type { JSONDataTypes } from '@adonisjs/core/types/transformers'
 
 export default class InertiaMiddleware extends BaseInertiaMiddleware {
   async share(ctx: HttpContext) {
@@ -39,32 +40,22 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
     const entitlements = await app.container.make(EntitlementsService)
     const entitlement = candidate ? await entitlements.forEmployee(candidate) : null
 
-    let employees: any[] = []
-    if (user) {
-      if (user.role === 'advisor') {
-        employees = await Employee.query().where('advisorId', user.id).orderBy('name', 'asc')
-      } else if (user.role === 'admin' || user.role === 'super_admin') {
-        // Les particuliers B2C (organisation plateforme) ne sont pas listés ici : ils
-        // ont leurs écrans dédiés et ne doivent pas gonfler chaque réponse Inertia.
-        employees = await Employee.query()
-          .where('organizationId', user.organizationId)
-          .whereNot('accountType', ACCOUNT_TYPES.B2C)
-          .orderBy('name', 'asc')
-      }
-    }
-
     // Prise d'identité en cours (#143) : bandeau « Revenir à mon compte ».
     const impersonation = user
       ? await new ImpersonationService().bannerFor(session?.get(IMPERSONATOR_SESSION_KEY), user)
       : null
 
-    let notifications: any[] = []
-    let unreadNotificationsCount = 0
-    if (user && receivesNotifications(user.role)) {
-      const notifService = new NotificationService()
-      notifications = await notifService.getRecentForUser(user.id, 20)
-      unreadNotificationsCount = notifications.filter((n: any) => n.status === 'unread').length
-    }
+    // Props paresseuses (#176) : fonctions évaluées lors d'une visite complète
+    // seulement. Un rechargement partiel (`only: [...]`, brouillons, chat,
+    // listes) ne les recalcule pas et le client garde leur dernière valeur.
+    const notificationsFor = user && receivesNotifications(user.role) ? user : null
+    const notificationService = new NotificationService()
+    const recentNotifications = async () =>
+      notificationsFor ? notificationService.getRecentForUser(notificationsFor.id, 20) : []
+    // Vrai `count(*)` : le badge ne plafonne pas aux 20 notifications listées.
+    const unreadNotificationsCount = async () =>
+      notificationsFor ? notificationService.getUnreadCountForUser(notificationsFor.id) : 0
+    const advisorHome = await app.container.make(AdvisorHomeService)
 
     return {
       errors: ctx.inertia.always(this.getValidationErrors(ctx)),
@@ -77,10 +68,14 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       // `inertia.always()` refuse `null`, et la prop doit survivre aux rechargements partiels.
       ...(entitlement ? { entitlement: ctx.inertia.always(entitlement) } : {}),
       ...(impersonation ? { impersonation: ctx.inertia.always(impersonation) } : {}),
-      employees: ctx.inertia.always(employees),
+      // Barre latérale de l'espace conseiller (ex-prop `employees`, #176) : bornée,
+      // trois colonnes, jamais d'e-mail ni de note privée ; absente ailleurs.
+      ...(user && isConseillerDashboardRole(user.role)
+        ? { sidebarEmployees: lazy(() => advisorHome.sidebarFor(user)) }
+        : {}),
       csrfToken: request.csrfToken,
-      notifications: ctx.inertia.always(notifications),
-      unreadNotificationsCount: ctx.inertia.always(unreadNotificationsCount),
+      notifications: lazy(recentNotifications),
+      unreadNotificationsCount,
       // Masquent les liens d'inscription quand /auth/register ou /inscription est fermé.
       registrationEnabled: config.get<boolean>('registration.enabled'),
       b2cRegistrationEnabled: config.get<boolean>('registration.candidateEnabled'),
@@ -123,4 +118,13 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
     this.dispose(ctx)
     return output
   }
+}
+
+/**
+ * Prop paresseuse typée : une interface TypeScript (`SidebarEmployees`,
+ * `SerializedNotification`) n'a pas la signature d'index de `JSONDataTypes`,
+ * bien que sérialisable telle quelle.
+ */
+function lazy<T>(compute: () => Promise<T>): () => Promise<JSONDataTypes> {
+  return compute as unknown as () => Promise<JSONDataTypes>
 }

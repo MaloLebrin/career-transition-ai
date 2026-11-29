@@ -1,4 +1,5 @@
 import { test } from '@japa/runner'
+import { countQueries } from '#tests/utils/query_counter'
 import config from '@adonisjs/core/services/config'
 import InertiaMiddleware from '#middleware/inertia_middleware'
 import { IMPERSONATOR_SESSION_KEY } from '#services/impersonation_service'
@@ -51,7 +52,22 @@ function makeShareCtx(
   } as never as HttpContext
 }
 
+/**
+ * Props résolues comme lors d'une visite complète : les props paresseuses
+ * (fonctions, #176) sont évaluées. `shareRaw` garde les fonctions telles quelles.
+ */
 async function share(ctx: HttpContext) {
+  const props = await shareRaw(ctx)
+  const entries = await Promise.all(
+    Object.entries(props).map(async ([key, value]) => [
+      key,
+      typeof value === 'function' ? await value() : value,
+    ])
+  )
+  return Object.fromEntries(entries) as Record<string, any>
+}
+
+async function shareRaw(ctx: HttpContext) {
   return (await new InertiaMiddleware().share(ctx)) as Record<string, any>
 }
 
@@ -69,7 +85,7 @@ test.group('InertiaMiddleware.share', () => {
     )
 
     assert.isUndefined(props.user)
-    assert.deepEqual(props.employees, [])
+    assert.notProperty(props, 'sidebarEmployees')
     assert.deepEqual(props.notifications, [])
     assert.equal(props.unreadNotificationsCount, 0)
     assert.equal(props.csrfToken, 'tok')
@@ -149,9 +165,10 @@ test.group('InertiaMiddleware.share', () => {
       isPlatformTeam: false,
     })
     assert.deepEqual(
-      props.employees.map((e: { name: string }) => e.name),
+      props.sidebarEmployees.items.map((e: { name: string }) => e.name),
       ['Alice', 'Zoé']
     )
+    assert.equal(props.sidebarEmployees.total, 2)
     assert.lengthOf(props.notifications, 3)
     assert.equal(props.unreadNotificationsCount, 2)
   })
@@ -167,31 +184,27 @@ test.group('InertiaMiddleware.share', () => {
 
     const props = await share(makeShareCtx({ user: admin }))
 
-    assert.lengthOf(props.employees, 2)
-    assert.isTrue(
-      props.employees.every((e: { organizationId: number }) => e.organizationId === org.id)
-    )
+    assert.equal(props.sidebarEmployees.total, 2)
+    assert.lengthOf(props.sidebarEmployees.items, 2)
   })
 
-  test('admin et super admin : les particuliers B2C de la plateforme sont exclus', async ({
+  test('admin de la plateforme : même périmètre que la liste paginée, particuliers compris', async ({
     assert,
   }) => {
-    const superAdmin = await createSuperAdmin()
+    // Liste bornée (#176) : les particuliers ne gonflent plus la réponse, et le
+    // total « Voir les N candidats » doit être celui de la liste où mène le lien.
     const admin = await createAdmin(await createPlatformOrganization())
     const { employee: b2c } = await createB2cCandidate()
-    const staffed = await EmployeeFactory.merge({
-      organizationId: superAdmin.organizationId,
-    }).create()
+    const staffed = await EmployeeFactory.merge({ organizationId: admin.organizationId }).create()
 
-    for (const user of [superAdmin, admin]) {
-      const props = await share(makeShareCtx({ user }))
-      const ids = props.employees.map((e: { id: number }) => e.id)
-      assert.deepEqual(ids, [staffed.id])
-      assert.notInclude(ids, b2c.id)
-    }
+    const props = await share(makeShareCtx({ user: admin }))
+    const ids = props.sidebarEmployees.items.map((e: { id: number }) => e.id)
+    // Transaction globale de la suite integration : l'organisation plateforme
+    // (unique) porte aussi les particuliers des autres tests.
+    assert.includeMembers(ids, [staffed.id, b2c.id])
   })
 
-  test('super admin : expose les candidats de son organisation et ses notifications', async ({
+  test('super admin : ses notifications, pas de barre latérale de candidats', async ({
     assert,
   }) => {
     const org = await createOrganization()
@@ -205,7 +218,8 @@ test.group('InertiaMiddleware.share', () => {
 
     const props = await share(makeShareCtx({ user: superAdmin }))
 
-    assert.lengthOf(props.employees, 1)
+    // Navigation de supervision dédiée : pas de liste de candidats (#176).
+    assert.notProperty(props, 'sidebarEmployees')
     assert.lengthOf(props.notifications, 1)
     assert.equal(props.unreadNotificationsCount, 1)
   })
@@ -224,7 +238,7 @@ test.group('InertiaMiddleware.share', () => {
 
     assert.equal(props.user.role, 'employee')
     assert.equal(props.user.accountType, 'b2b')
-    assert.deepEqual(props.employees, [])
+    assert.notProperty(props, 'sidebarEmployees')
     assert.lengthOf(props.notifications, 1)
     assert.equal(props.unreadNotificationsCount, 1)
   })
@@ -238,7 +252,7 @@ test.group('InertiaMiddleware.share', () => {
 
     assert.equal(props.user.role, 'employee')
     assert.equal(props.user.accountType, 'b2c')
-    assert.deepEqual(props.employees, [])
+    assert.notProperty(props, 'sidebarEmployees')
     assert.deepEqual(props.entitlement, {
       accountType: 'b2c',
       hasPaidAccess: false,
@@ -341,6 +355,62 @@ test.group('InertiaMiddleware.share', () => {
     assert.notProperty(guest, 'impersonation')
     const other = await share(makeShareCtx({ user: superAdmin, sessionValues: stale }))
     assert.notProperty(other, 'impersonation')
+  })
+
+  test('barre latérale (#176) : trois colonnes, sans e-mail ni note privée', async ({ assert }) => {
+    const advisor = await createAdvisor()
+    const employee = await createEmployeeFor(advisor)
+    employee.advisorNotes = 'Note privée'
+    await employee.save()
+
+    const props = await share(makeShareCtx({ user: advisor }))
+
+    assert.deepEqual(props.sidebarEmployees.items, [
+      { id: employee.id, name: employee.name, onboarded: employee.onboarded },
+    ])
+    assert.notInclude(JSON.stringify(props.sidebarEmployees), 'Note privée')
+    assert.notInclude(JSON.stringify(props.sidebarEmployees), employee.email)
+  })
+
+  test('props paresseuses (#176) : aucune requête tant que la prop n’est pas lue', async ({
+    assert,
+  }) => {
+    const advisor = await createAdvisor()
+    await createEmployeeFor(advisor)
+    await NotificationFactory.merge({ userId: advisor.id }).create()
+
+    let props: Record<string, any> = {}
+    const eagerQueries = await countQueries(
+      async () => {
+        props = await shareRaw(makeShareCtx({ user: advisor }))
+      },
+      { table: 'notifications' }
+    )
+
+    assert.equal(eagerQueries, 0)
+    assert.isFunction(props.sidebarEmployees)
+    assert.isFunction(props.notifications)
+    assert.isFunction(props.unreadNotificationsCount)
+    const notificationQueries = await countQueries(() => props.notifications(), {
+      table: 'notifications',
+    })
+    assert.equal(notificationQueries, 1)
+  })
+
+  test('unreadNotificationsCount : vrai compte, pas plafonné aux 20 notifications listées', async ({
+    assert,
+  }) => {
+    const advisor = await createAdvisor()
+    await NotificationFactory.merge({
+      userId: advisor.id,
+      status: NOTIFICATION_STATUSES.UNREAD,
+      readAt: null,
+    }).createMany(25)
+
+    const props = await share(makeShareCtx({ user: advisor }))
+
+    assert.lengthOf(props.notifications, 20)
+    assert.equal(props.unreadNotificationsCount, 25)
   })
 
   test('conseiller et invité : pas de prop entitlement', async ({ assert }) => {

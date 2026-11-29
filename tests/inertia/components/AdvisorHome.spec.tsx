@@ -201,4 +201,31 @@ describe('AdvisorHome', () => {
     )
     expect(screen.getByText('https://meet.example.com')).toBeInTheDocument()
   })
+
+  test('accueil borné (#176) : lien « Voir les N candidats » vers la liste paginée', () => {
+    render(
+      <AdvisorHome
+        stats={baseStats}
+        accompaniments={baseAccompaniments}
+        accompanimentsTotal={40}
+        upcomingAppointments={baseUpcoming}
+      />
+    )
+    expect(screen.getByRole('link', { name: 'Voir les 40 candidats' })).toHaveAttribute(
+      'href',
+      '/dashboard/conseiller/employees'
+    )
+  })
+
+  test('toutes les fiches affichées : pas de lien « Voir les N candidats »', () => {
+    render(
+      <AdvisorHome
+        stats={baseStats}
+        accompaniments={baseAccompaniments}
+        accompanimentsTotal={2}
+        upcomingAppointments={baseUpcoming}
+      />
+    )
+    expect(screen.queryByRole('link', { name: /Voir les/ })).not.toBeInTheDocument()
+  })
 })

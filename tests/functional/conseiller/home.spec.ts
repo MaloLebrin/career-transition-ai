@@ -12,6 +12,8 @@ import {
 } from '#tests/support/actors'
 import { assertPage } from '#tests/support/inertia_page'
 import { truncateDb } from '#tests/utils/db'
+import { countQueries } from '#tests/utils/query_counter'
+import { ADVISOR_HOME_LIMITS } from '#shared/constants/advisor_home'
 import { test } from '@japa/runner'
 import { DateTime } from 'luxon'
 
@@ -160,5 +162,124 @@ test.group('Conseiller — accueil : expert interne (#105)', (group) => {
       accompaniments.map((a) => a.employeeId),
       [mine.employee.id]
     )
+  })
+})
+
+/**
+ * Coût de l'accueil et des props partagées (#176) : plafonds de requêtes SQL
+ * indépendants du nombre de candidats, barre latérale bornée et sans données
+ * personnelles superflues.
+ */
+test.group('Conseiller — accueil : coût borné (#176)', (group) => {
+  group.each.setup(() => truncateDb())
+
+  async function seedFollowed(advisor: { id: number; organizationId: number }, count: number) {
+    const employees = await EmployeeFactory.merge({
+      organizationId: advisor.organizationId,
+      advisorId: advisor.id,
+      advisorNotes: 'Note privée du conseiller',
+    }).createMany(count)
+    await Promise.all(
+      employees.map((employee) =>
+        SupportPlanStepFactory.merge({
+          employeeId: employee.id,
+          status: APPOINTMENTS_STATUSES.SCHEDULED,
+          scheduledAt: DateTime.now().plus({ days: 2 }),
+          completed: false,
+        }).createMany(2)
+      )
+    )
+  }
+
+  test('accueil : nombre de requêtes plafonné, indépendant du nombre de candidats', async ({
+    client,
+    assert,
+  }) => {
+    const advisor = await createAdvisor()
+    await seedFollowed(advisor, 2)
+    const few = await countQueries(() =>
+      client.get('/dashboard/conseiller').loginAs(advisor).withInertia()
+    )
+
+    await seedFollowed(advisor, ADVISOR_HOME_LIMITS.SIDEBAR_EMPLOYEES + 10)
+    let response: Awaited<ReturnType<typeof client.get>> | undefined
+    const many = await countQueries(async () => {
+      response = await client.get('/dashboard/conseiller').loginAs(advisor).withInertia()
+    })
+
+    assert.equal(many, few)
+    // auth (1) ; partage : équipe plateforme (1), barre latérale (1), notifications
+    // (liste + compte des non lues : 2) ; accueil : 4 agrégats SQL.
+    assert.isAtMost(many, 9)
+    const props = assertPage(assert, response!, 'dashboard/conseiller/home/Home', [
+      'accompanimentsTotal',
+      'sidebarEmployees',
+    ])
+    assert.lengthOf(props.accompaniments as unknown[], ADVISOR_HOME_LIMITS.ACCOMPANIMENTS)
+    assert.equal(props.accompanimentsTotal, ADVISOR_HOME_LIMITS.SIDEBAR_EMPLOYEES + 12)
+  })
+
+  test('prop sidebarEmployees : bornée, sans e-mail ni note privée ; plus de prop employees', async ({
+    client,
+    assert,
+  }) => {
+    const advisor = await createAdvisor()
+    await seedFollowed(advisor, ADVISOR_HOME_LIMITS.SIDEBAR_EMPLOYEES + 1)
+
+    const response = await client.get('/dashboard/conseiller').loginAs(advisor).withInertia()
+
+    const props = assertPage(assert, response, 'dashboard/conseiller/home/Home')
+    assert.notProperty(props, 'employees')
+    const sidebar = props.sidebarEmployees as { items: Record<string, unknown>[]; total: number }
+    assert.lengthOf(sidebar.items, ADVISOR_HOME_LIMITS.SIDEBAR_EMPLOYEES)
+    assert.equal(sidebar.total, ADVISOR_HOME_LIMITS.SIDEBAR_EMPLOYEES + 1)
+    sidebar.items.forEach((item) => {
+      assert.sameMembers(Object.keys(item), ['id', 'name', 'onboarded'])
+    })
+    assert.notInclude(JSON.stringify(sidebar), 'Note privée du conseiller')
+  })
+
+  test('rechargement partiel : ni barre latérale ni notifications recalculées', async ({
+    client,
+    assert,
+  }) => {
+    const advisor = await createAdvisor()
+    await seedFollowed(advisor, 3)
+
+    let response: Awaited<ReturnType<typeof client.get>> | undefined
+    const queries = await countQueries(
+      async () => {
+        response = await client
+          .get('/dashboard/conseiller')
+          .loginAs(advisor)
+          .withInertiaPartialReload('dashboard/conseiller/home/Home', ['stats'])
+      },
+      { table: 'notifications' }
+    )
+
+    assert.equal(queries, 0)
+    const props = response!.inertiaProps as Record<string, unknown>
+    assert.property(props, 'stats')
+    assert.notProperty(props, 'sidebarEmployees')
+    assert.notProperty(props, 'notifications')
+  })
+
+  test('candidat : réponse Inertia standard plafonnée, sans barre latérale', async ({
+    client,
+    assert,
+  }) => {
+    const { user } = await createCandidate()
+
+    let response: Awaited<ReturnType<typeof client.get>> | undefined
+    const queries = await countQueries(async () => {
+      response = await client.get('/dashboard/candidat').loginAs(user).withInertia()
+    })
+
+    response!.assertStatus(200)
+    assert.notProperty(response!.inertiaProps, 'sidebarEmployees')
+    assert.notProperty(response!.inertiaProps, 'employees')
+    // Mesuré à 13 : auth, fiche, droits, accueil candidat (fiche et relations),
+    // notifications (liste + compte des non lues).
+    assert.isAtMost(queries, 13)
   })
 })
