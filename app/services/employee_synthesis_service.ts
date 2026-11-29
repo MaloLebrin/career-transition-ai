@@ -9,6 +9,7 @@ import type User from '#models/user'
 import { teamEmployeeScope } from '#services/team_employee_scope_service'
 import { ACCOUNT_TYPES } from '#shared/constants/b2c'
 import { PDF_EXPORT_STATUSES } from '#shared/constants/pdf_export'
+import { QUEUE_NAMES } from '#utils/queues/queue_names'
 import type { ResultsEntitlement } from '#shared/types/billing/entitlement'
 import type { LatestPdfJob } from '#shared/types/pdf_export/latest_job'
 
@@ -31,6 +32,14 @@ export class EmployeeSynthesisService {
       .where('userId', user.id)
       .where('organizationId', user.organizationId)
       .firstOrFail()
+  }
+
+  /**
+   * Fiche d'un candidat dans le périmètre de l'équipe du lecteur (organisation,
+   * cloisonnement de l'organisation plateforme), sinon 404.
+   */
+  public async findTeamEmployee(user: User, employeeId: number): Promise<Employee> {
+    return Employee.query().where('id', employeeId).where(teamEmployeeScope(user)).firstOrFail()
   }
 
   /** Ligne de synthèse d'un candidat, sans la créer. */
@@ -90,7 +99,13 @@ export class EmployeeSynthesisService {
     }
   }
 
-  /** Crée l'export en attente et enfile la génération (queue `pdfs`). */
+  /**
+   * Crée l'export en attente et enfile la génération (queue `pdfs`). Seul point
+   * de création d'un export : l'organisation est celle de la fiche, jamais
+   * celle du demandeur (super admin, expert de la plateforme, #174). Si le
+   * dispatch échoue, l'export reste `pending` et le balayage
+   * `RecoverStalePdfExportsJob` le remet en file.
+   */
   public async requestPdfExport(input: {
     user: User
     employee: Employee
@@ -103,7 +118,9 @@ export class EmployeeSynthesisService {
       advisorUserId: input.advisorUserId,
       status: PDF_EXPORT_STATUSES.PENDING,
     })
-    await GenerateEmployeeSynthesisPdf.dispatch({ pdfExportId: pdfExport.id }).toQueue('pdfs')
+    await GenerateEmployeeSynthesisPdf.dispatch({ pdfExportId: pdfExport.id }).toQueue(
+      QUEUE_NAMES.pdfs
+    )
     return pdfExport
   }
 
@@ -142,7 +159,9 @@ export class EmployeeSynthesisService {
       finishedAt: null,
     })
     await pdfExport.save()
-    await GenerateEmployeeSynthesisPdf.dispatch({ pdfExportId: pdfExport.id }).toQueue('pdfs')
+    await GenerateEmployeeSynthesisPdf.dispatch({ pdfExportId: pdfExport.id }).toQueue(
+      QUEUE_NAMES.pdfs
+    )
   }
 
   /** Supprime un export en échec (aucun fichier n'a été stocké). */

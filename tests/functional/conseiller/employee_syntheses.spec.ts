@@ -246,12 +246,9 @@ test.group('Conseiller — synthèse : génération PDF', (group) => {
       .withInertia()
       .redirects(0)
 
-    // La synthèse est cherchée dans l'organisation de l'intrus : introuvable
-    response.assertStatus(302)
-    assert.equal(
-      response.flashMessage('error'),
-      'La synthèse doit être partagée avant génération PDF.'
-    )
+    // Fiche cherchée d'abord dans le périmètre de l'intrus : 404, jamais 403 (#174)
+    response.assertStatus(404)
+    assert.notExists(response.flashMessage('error'))
     await db.assertEmpty('pdf_exports')
   })
 
@@ -282,9 +279,9 @@ test.group('Conseiller — synthèse : génération PDF', (group) => {
     assert.isAbove(pdf.size ?? 0, 0)
     assert.isTrue(cloud.has(pdf.filePath!))
 
-    // userId et advisorUserId désignent ici le même conseiller : deux notifications
+    // userId et advisorUserId désignent ici le même conseiller : une seule notification (#174)
     const notifications = await Notification.query().where('userId', advisor.id)
-    assert.lengthOf(notifications, 2)
+    assert.lengthOf(notifications, 1)
     assert.isTrue(notifications.every((n) => n.type === NOTIFICATION_TYPES.PDF_EXPORT_COMPLETED))
   }).timeout(30_000)
 })

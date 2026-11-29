@@ -160,6 +160,84 @@ test.group('EmployeeSynthesesController.generateShareablePdfAdvisor', (group) =>
     assert.isTrue(ctx.redirected.back)
   })
 
+  test('fiche d’une autre organisation : 404, aucun export créé (#174)', async ({ assert }) => {
+    const { org, advisorUser, employee } = await seedAdvisorWithEmployee('gen-adv-own')
+    const other = await seedAdvisorWithEmployee('gen-adv-other')
+    await EmployeeSynthesis.create({
+      organizationId: org.id,
+      employeeId: employee.id,
+      shareStatus: EMPLOYEE_SYNTHESIS_SHARE_STATUSES.SHARED,
+      sharedAt: null,
+      sharedByUserId: advisorUser.id,
+      expertCommentsShared: null,
+      expertNotesInternal: null,
+      executiveSummaryOverride: null,
+    })
+
+    const ctx = makeCtx({
+      auth: {
+        user: {
+          id: other.advisorUser.id,
+          organizationId: other.org.id,
+          role: USERS_ROLES.ADVISOR,
+        },
+      },
+      params: { id: String(employee.id) },
+    })
+
+    // @ts-expect-error minimal context
+    await assert.rejects(() => makeController().generateShareablePdfAdvisor(ctx))
+    const exports = await PdfExport.query().where('employeeId', employee.id)
+    assert.lengthOf(exports, 0)
+  })
+
+  test('passe par requestPdfExport : export rattaché à l’organisation de la fiche (#174)', async ({
+    assert,
+  }) => {
+    const { org, advisorUser, employee } = await seedAdvisorWithEmployee('gen-adv-svc')
+    await EmployeeSynthesis.create({
+      organizationId: org.id,
+      employeeId: employee.id,
+      shareStatus: EMPLOYEE_SYNTHESIS_SHARE_STATUSES.SHARED,
+      sharedAt: null,
+      sharedByUserId: advisorUser.id,
+      expertCommentsShared: null,
+      expertNotesInternal: null,
+      executiveSummaryOverride: null,
+    })
+    const service = new EmployeeSynthesisService()
+    const calls: Array<{
+      employeeId: number
+      organizationId: number
+      advisorUserId: number | null
+    }> = []
+    const original = service.requestPdfExport.bind(service)
+    service.requestPdfExport = async (input) => {
+      calls.push({
+        employeeId: input.employee.id,
+        organizationId: input.employee.organizationId,
+        advisorUserId: input.advisorUserId,
+      })
+      return original(input)
+    }
+    const controller = new EmployeeSynthesesController(
+      service,
+      {} as CandidateNotificationsService,
+      makeEntitlements()
+    )
+    const ctx = makeCtx({
+      auth: { user: { id: advisorUser.id, organizationId: org.id, role: USERS_ROLES.ADVISOR } },
+      params: { id: String(employee.id) },
+    })
+
+    // @ts-expect-error minimal context
+    await controller.generateShareablePdfAdvisor(ctx)
+
+    assert.deepEqual(calls, [
+      { employeeId: employee.id, organizationId: org.id, advisorUserId: advisorUser.id },
+    ])
+  })
+
   test('crée un PdfExport PENDING et redirige avec succès', async ({ assert }) => {
     const { org, advisorUser, employee } = await seedAdvisorWithEmployee('gen-adv-ok')
 

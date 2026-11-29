@@ -167,6 +167,23 @@ export const throttleDataExport = limiter.define(
 )
 
 /**
+ * Dossier ZIP d'un candidat (#174) : chaque téléchargement génère tous les PDF
+ * dans la requête HTTP. 10 / heure par compte (clé userId, appliqué après `auth()`).
+ */
+export const DOSSIER_DOWNLOAD_LIMIT = 10
+
+export const throttleDossierDownload = limiter.define(
+  'dossier_download',
+  ({ auth, request }: HttpContext) => {
+    return limiter
+      .allowRequests(DOSSIER_DOWNLOAD_LIMIT)
+      .every('1 hour')
+      .usingKey(auth.user ? `user_${auth.user.id}` : clientIp(request))
+      .limitExceeded(frenchMessage)
+  }
+)
+
+/**
  * Départ vers Stripe Checkout (#102) : chaque appel peut créer une session
  * chez le prestataire. 10 / heure par compte (clé userId, appliqué après `auth()`).
  */
