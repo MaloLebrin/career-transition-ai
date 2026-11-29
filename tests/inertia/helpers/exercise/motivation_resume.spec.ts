@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vitest'
 import {
   MOTIVATION_COUNT,
+  MOTIVATION_DUEL_COUNT,
   emptyMotivationMatrix,
+  motivationDuelNumber,
   motivationResumeState,
   motivationScores,
 } from '../../../../shared/helpers/exercise/motivation_resume'
@@ -94,5 +96,22 @@ describe('motivationScores', () => {
   test('à égalité, garde l’ordre d’origine des libellés', () => {
     const { ranked } = motivationScores(emptyMotivationMatrix(), labels)
     expect(ranked).toEqual(labels)
+  })
+})
+
+describe('motivationDuelNumber', () => {
+  test('231 duels, numérotés de 1 à 231 dans l’ordre de jeu', () => {
+    expect(MOTIVATION_DUEL_COUNT).toBe(231)
+    expect(motivationDuelNumber(0, 1)).toBe(1)
+    expect(motivationDuelNumber(0, MOTIVATION_COUNT - 1)).toBe(21)
+    expect(motivationDuelNumber(1, 2)).toBe(22) // passage à la ligne suivante
+    expect(motivationDuelNumber(MOTIVATION_COUNT - 2, MOTIVATION_COUNT - 1)).toBe(231)
+  })
+
+  test('chaque duel a un numéro distinct et consécutif', () => {
+    const numbers = emptyMotivationMatrix().flatMap((row, i) =>
+      row.slice(i + 1).map((_, k) => motivationDuelNumber(i, i + 1 + k))
+    )
+    expect(numbers).toEqual(Array.from({ length: MOTIVATION_DUEL_COUNT }, (_, n) => n + 1))
   })
 })

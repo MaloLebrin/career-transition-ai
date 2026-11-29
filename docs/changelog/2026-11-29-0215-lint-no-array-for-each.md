@@ -10,7 +10,9 @@ n'était vérifiée par aucun outil : un `forEach` passait `pnpm lint`.
   un `for…of`) :
   - `MotivationTool` : calcul des scores extrait dans `motivationScores`
     (`#shared/helpers/exercise/motivation_resume`, type `MotivationScores`),
-    sans boucle ni variable mutée ;
+    sans boucle ni variable mutée ; numéro du duel en cours calculé par
+    `motivationDuelNumber` (formule fermée, plus de boucle `for (let i…)`), et
+    plus de 20 / 21 / 22 en dur (`MOTIVATION_COUNT`, `MOTIVATION_DUEL_COUNT`) ;
   - `computeDiscFromSelections` : comptes par `filter` + `Object.fromEntries` ;
   - `withYearLabels` (parcours à état) et les rappels de reconnexion du bus
     Transmit : `for…of`, effet de bord ou `reduce` moins lisible ;
@@ -20,5 +22,6 @@ n'était vérifiée par aucun outil : un `forEach` passait `pnpm lint`.
 - **Docs.** Règle `prefer-array-methods` (copies Claude et Cursor) et `CLAUDE.md`
   citent la garde ESLint.
 - **Tests.** `motivationScores` (matrice complète, cellules ignorées, égalités),
+  `motivationDuelNumber` (1 à 231, consécutifs, passage de ligne),
   comptes DISC avec sélections vides ou invalides, fin de l'exercice Motivations
   (scores et classement enregistrés). Aucun changement de comportement.

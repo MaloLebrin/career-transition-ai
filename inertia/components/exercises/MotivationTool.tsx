@@ -6,6 +6,9 @@ import type {
 import React, { useEffect, useMemo, useState } from 'react'
 import {
   emptyMotivationMatrix,
+  MOTIVATION_COUNT,
+  MOTIVATION_DUEL_COUNT,
+  motivationDuelNumber,
   motivationScores,
   motivationResumeState,
 } from '#shared/helpers/exercise/motivation_resume'
@@ -24,15 +27,8 @@ const MotivationTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraftProm
   const timer = useExerciseTimer({ autoStart: false })
   const [matrix, setMatrix] = useState<(number | null)[][]>(emptyMotivationMatrix)
 
-  const totalDuels = (22 * 21) / 2
-  const currentDuelNumber = useMemo(() => {
-    let count = 0
-    for (let i = 0; i < currentI; i++) count += 21 - i
-    count += currentJ - currentI
-    return count
-  }, [currentI, currentJ])
-
-  const progressPercent = Math.round((currentDuelNumber / totalDuels) * 100)
+  const currentDuelNumber = motivationDuelNumber(currentI, currentJ)
+  const progressPercent = Math.round((currentDuelNumber / MOTIVATION_DUEL_COUNT) * 100)
 
   const encouragementMessage = useMemo(() => {
     if (progressPercent === 0) return "C'est parti !"
@@ -70,9 +66,9 @@ const MotivationTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraftProm
     newMatrix[currentI][currentJ] = winnerIdx
     setMatrix(newMatrix)
 
-    if (currentJ < 21) {
+    if (currentJ < MOTIVATION_COUNT - 1) {
       setCurrentJ(currentJ + 1)
-    } else if (currentI < 20) {
+    } else if (currentI < MOTIVATION_COUNT - 2) {
       setCurrentI(currentI + 1)
       setCurrentJ(currentI + 2)
     } else {
@@ -120,8 +116,8 @@ const MotivationTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraftProm
           Matrice des Motivations
         </h3>
         <p className="text-brand-navy/60 mb-10 leading-relaxed font-medium">
-          Comparez les 22 leviers d'engagement un par un. Cette méthode élimine les biais et révèle
-          vos priorités réelles.
+          Comparez les {MOTIVATION_COUNT} leviers d'engagement un par un. Cette méthode élimine les
+          biais et révèle vos priorités réelles.
         </p>
         <Button onClick={handleStart} className="w-full" size="lg" variant="emphasis">
           Commencer l'analyse
@@ -208,7 +204,7 @@ const MotivationTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraftProm
 
           <div className="mt-16 text-brand-navy/80 text-[10px] font-bold uppercase tracking-[0.5em]">
             <p>
-              Duel {currentDuelNumber} / {totalDuels}
+              Duel {currentDuelNumber} / {MOTIVATION_DUEL_COUNT}
             </p>
           </div>
           <div className="mt-4">

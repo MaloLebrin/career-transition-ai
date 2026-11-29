@@ -96,6 +96,7 @@ describe('MotivationTool', () => {
     expect(screen.queryByText(/NaN/)).not.toBeInTheDocument()
     expect(screen.getByText(MOTIVATIONS[0].label)).toBeInTheDocument()
     expect(screen.getByText(MOTIVATIONS[2].label)).toBeInTheDocument()
+    expect(screen.getByText('Duel 2 / 231')).toBeInTheDocument()
   })
 
   test('dernier duel joué : enregistre les scores et le classement (#196)', async () => {
