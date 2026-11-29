@@ -10,10 +10,10 @@ describe('ExerciseCatalogue', () => {
     const items = screen.getAllByRole('listitem')
     expect(items).toHaveLength(8)
     expect(items).toHaveLength(EXERCISE_LIST.length)
-    EXERCISE_LIST.forEach((exercise, index) => {
+    for (const [index, exercise] of EXERCISE_LIST.entries()) {
       expect(screen.getByRole('heading', { level: 3, name: exercise.title })).toBeInTheDocument()
       expect(items[index]).toHaveTextContent(`Exercice ${index + 1}`)
-    })
+    }
   })
 
   test('chaque exercice a son icône décorative', () => {

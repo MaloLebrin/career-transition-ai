@@ -41,8 +41,10 @@ test.group('PDF de synthèse — synthesisRoleText', () => {
         .split('\n')
         .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
         .join('\n')
-      UNSUPPORTED_GLYPHS.filter((glyph) => code.includes(glyph)).forEach((glyph) =>
-        offenders.push(`${entry} : ${glyph}`)
+      offenders.push(
+        ...UNSUPPORTED_GLYPHS.filter((glyph) => code.includes(glyph)).map(
+          (glyph) => `${entry} : ${glyph}`
+        )
       )
     }
     assert.deepEqual(offenders, [])

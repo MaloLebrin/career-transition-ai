@@ -22,9 +22,7 @@ describe('shared/constants/life_curve', () => {
       'coherence',
     ])
     expect(Object.keys(LIFE_CURVE_REFLECTION_LABELS)).toEqual([...LIFE_CURVE_REFLECTION_KEYS])
-    Object.values(LIFE_CURVE_REFLECTION_LABELS).forEach((label) =>
-      expect(label.trim()).not.toBe('')
-    )
+    expect(Object.values(LIFE_CURVE_REFLECTION_LABELS).filter((label) => !label.trim())).toEqual([])
   })
 
   test('amplitude plancher : un écart réel inférieur ne remplit pas la frise', () => {

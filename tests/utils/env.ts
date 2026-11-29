@@ -12,8 +12,10 @@ type EnvOverrides = Partial<Record<EnvKey, string | undefined>>
 export function overrideEnv(overrides: EnvOverrides): () => void {
   const keys = Object.keys(overrides) as EnvKey[]
   const previous = new Map(keys.map((key) => [key, env.get(key)]))
-  keys.forEach((key) => setOrUnset(key, overrides[key]))
-  return () => previous.forEach((value, key) => setOrUnset(key, value))
+  for (const key of keys) setOrUnset(key, overrides[key])
+  return () => {
+    for (const [key, value] of previous) setOrUnset(key, value)
+  }
 }
 
 /** `overrideEnv` le temps de `callback`. */

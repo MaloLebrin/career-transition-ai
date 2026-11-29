@@ -7,3 +7,9 @@ export type MotivationResumeState = {
   currentI: number
   currentJ: number
 }
+
+/** Scores de l'exercice Motivations : duels gagnés par libellé, et libellés classés. */
+export type MotivationScores = {
+  ranked: string[]
+  scores: Record<string, number>
+}

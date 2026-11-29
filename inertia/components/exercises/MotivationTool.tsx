@@ -6,6 +6,7 @@ import type {
 import React, { useEffect, useMemo, useState } from 'react'
 import {
   emptyMotivationMatrix,
+  motivationScores,
   motivationResumeState,
 } from '#shared/helpers/exercise/motivation_resume'
 import { MOTIVATIONS } from '../../constants/motivations'
@@ -81,21 +82,11 @@ const MotivationTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraftProm
 
   const calculateAndSave = (finalMatrix: (number | null)[][]) => {
     const duration = timer.elapsedSeconds()
-    const totals: Record<number, number> = {}
-    MOTIVATIONS.forEach((_, idx) => (totals[idx] = 0))
-
-    for (let i = 0; i < 22; i++) {
-      for (let j = i + 1; j < 22; j++) {
-        const winner = finalMatrix[i][j]
-        if (winner !== null) totals[winner]++
-      }
-    }
-
-    const namedScores: Record<string, number> = {}
-    MOTIVATIONS.forEach(({ label }, idx) => (namedScores[label] = totals[idx]))
-    const ranked = MOTIVATIONS.map((m) => m.label).sort((a, b) => namedScores[b] - namedScores[a])
-
-    void draft.submit(() => onSave({ ranked, scores: namedScores, matrix: finalMatrix }, duration))
+    const { ranked, scores } = motivationScores(
+      finalMatrix,
+      MOTIVATIONS.map((m) => m.label)
+    )
+    void draft.submit(() => onSave({ ranked, scores, matrix: finalMatrix }, duration))
   }
 
   useEffect(() => {

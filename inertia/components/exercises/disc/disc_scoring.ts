@@ -64,8 +64,12 @@ export type DiscComputation = {
   secondary: DiscTrait
 }
 
-function emptyScores(initial = 0): DiscScores {
-  return { D: initial, I: initial, S: initial, C: initial }
+/** Nombre d'occurrences de chaque trait (valeurs vides ou invalides ignorées). */
+function countTraits(values: unknown[]): DiscScores {
+  const traits = values.filter(isTrait)
+  return Object.fromEntries(
+    DISC_TRAITS.map((trait) => [trait, traits.filter((value) => value === trait).length])
+  ) as DiscScores
 }
 
 function isTrait(value: any): value is DiscTrait {
@@ -81,20 +85,12 @@ export function computeDiscFromSelections(
   selections: Record<number, DiscSelection>,
   blocksCount: number
 ): DiscComputation {
-  const raw = emptyScores(0)
-  const mostCount = emptyScores(0)
-  const leastCount = emptyScores(0)
-
-  Object.values(selections).forEach((sel) => {
-    if (sel?.most && isTrait(sel.most)) {
-      raw[sel.most] += 1
-      mostCount[sel.most] += 1
-    }
-    if (sel?.least && isTrait(sel.least)) {
-      raw[sel.least] -= 1
-      leastCount[sel.least] += 1
-    }
-  })
+  const picks = Object.values(selections)
+  const mostCount = countTraits(picks.map((sel) => sel?.most))
+  const leastCount = countTraits(picks.map((sel) => sel?.least))
+  const raw = Object.fromEntries(
+    DISC_TRAITS.map((trait) => [trait, mostCount[trait] - leastCount[trait]])
+  ) as DiscScores
 
   // Normalisation simple sur l’intervalle théorique [-N, +N]
   // percent = (score + N) / (2N) * 100

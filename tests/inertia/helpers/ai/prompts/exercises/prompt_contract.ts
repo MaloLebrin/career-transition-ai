@@ -117,11 +117,12 @@ export function describeQualitativePrompt(name: string, spec: QualitativePromptS
       expect(prompt).toContain(`- ${spec.headings.length} sections obligatoires`)
 
       let cursor = -1
-      spec.headings.forEach((heading, index) => {
+      // Ordre des sections : chaque position dépend de la précédente.
+      for (const [index, heading] of spec.headings.entries()) {
         const position = prompt.indexOf(`${index + 1}) ${heading}`)
         expect(position, `section « ${heading} »`).toBeGreaterThan(cursor)
         cursor = position
-      })
+      }
       expect(prompt).not.toContain(`${spec.headings.length + 1}) `)
     })
 

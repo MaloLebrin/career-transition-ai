@@ -181,7 +181,10 @@ test.group('Hygiène — périmètre d’équipe des fiches candidat', () => {
       `const query = Employee.query().where('organizationId', user.organizationId)\nif (id) query.where('id', employeeId)\nreturn query.firstOrFail()`,
       `const q = await db.from('employees').where('id', id).first()`,
     ]
-    unscoped.forEach((source) => assert.equal(unscopedIn(source), 1, source))
+    assert.deepEqual(
+      unscoped.map((source) => [source, unscopedIn(source)]),
+      unscoped.map((source) => [source, 1])
+    )
 
     const scoped = [
       `Employee.query().where('id', id).where(teamEmployeeScope(user)).first()`,
@@ -192,7 +195,10 @@ test.group('Hygiène — périmètre d’équipe des fiches candidat', () => {
       `const query = Employee.query()\nquery.where(teamEmployeeScope(user))\nquery.where('id', employeeId)`,
       `function a() {\n  const query = Employee.query().where('userId', 1)\n}\nfunction b() {\n  query.where('id', 2)\n}`,
     ]
-    scoped.forEach((source) => assert.equal(unscopedIn(source), 0, source))
+    assert.deepEqual(
+      scoped.map((source) => [source, unscopedIn(source)]),
+      scoped.map((source) => [source, 0])
+    )
   })
 
   test('une fiche lue par id passe par teamEmployeeScope', async ({ assert }) => {

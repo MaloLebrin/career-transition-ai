@@ -1,4 +1,8 @@
-import type { MotivationMatrix, MotivationResumeState } from '#shared/types/exercise/motivation'
+import type {
+  MotivationMatrix,
+  MotivationResumeState,
+  MotivationScores,
+} from '#shared/types/exercise/motivation'
 
 /** Nombre de motivations comparées deux à deux (231 duels). */
 export const MOTIVATION_COUNT = 22
@@ -7,6 +11,23 @@ export function emptyMotivationMatrix(): MotivationMatrix {
   return Array.from({ length: MOTIVATION_COUNT }, () =>
     Array.from({ length: MOTIVATION_COUNT }, () => null)
   )
+}
+
+/**
+ * Scores de l'exercice Motivations : nombre de duels gagnés par chaque
+ * motivation (triangle supérieur de la matrice, cellule = index du gagnant), et
+ * libellés classés du plus au moins choisi (ordre d'origine à égalité).
+ */
+export function motivationScores(matrix: MotivationMatrix, labels: string[]): MotivationScores {
+  const winners = matrix
+    .slice(0, MOTIVATION_COUNT)
+    .flatMap((row, i) => row.slice(i + 1, MOTIVATION_COUNT))
+    .filter((winner): winner is number => winner !== null)
+  const scores = Object.fromEntries(
+    labels.map((label, idx) => [label, winners.filter((winner) => winner === idx).length])
+  )
+  const ranked = [...labels].sort((a, b) => scores[b] - scores[a])
+  return { ranked, scores }
 }
 
 function normalizeMatrix(raw: unknown): MotivationMatrix {

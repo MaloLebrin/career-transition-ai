@@ -36,35 +36,35 @@ describe('shared/constants/disc_wheel', () => {
   })
 
   test('chaque trait a sa zone pure à son angle', () => {
-    DISC_WHEEL_TRAITS.forEach((trait) => {
+    for (const trait of DISC_WHEEL_TRAITS) {
       const zone = DISC_WHEEL_ZONES.find((z) => z.angle === DISC_WHEEL_TRAIT_ANGLES[trait])
       expect(zone?.traits).toEqual([trait])
       expect(DISC_WHEEL_TRAIT_LABELS[trait]).toBeTruthy()
-    })
+    }
   })
 
   test('les zones mixtes associent les deux traits voisins', () => {
-    DISC_WHEEL_ZONES.filter((zone) => zone.traits.length === 2).forEach((zone) => {
+    for (const zone of DISC_WHEEL_ZONES.filter((z) => z.traits.length === 2)) {
       const [first, second] = zone.traits as readonly [string, string]
       expect(DISC_WHEEL_TRAIT_ANGLES[first as 'D']).toBe((zone.angle - 45 + 360) % 360)
       expect(DISC_WHEEL_TRAIT_ANGLES[second as 'D']).toBe((zone.angle + 45) % 360)
-    })
+    }
   })
 
   test('chaque zone a une description et trois mots-clés', () => {
-    DISC_WHEEL_ZONES.forEach((zone) => {
+    for (const zone of DISC_WHEEL_ZONES) {
       expect(zone.description.length).toBeGreaterThan(20)
       expect(zone.keywords).toHaveLength(3)
-    })
+    }
   })
 
   test('les anneaux couvrent [0, 1] sans trou', () => {
     expect(DISC_WHEEL_RINGS.map((ring) => ring.key)).toEqual(Object.values(DISC_WHEEL_RING_KEYS))
     expect(DISC_WHEEL_RINGS[0].from).toBe(0)
     expect(DISC_WHEEL_RINGS[DISC_WHEEL_RINGS.length - 1].to).toBe(1)
-    DISC_WHEEL_RINGS.slice(1).forEach((ring, index) => {
-      expect(ring.from).toBe(DISC_WHEEL_RINGS[index].to)
-    })
+    expect(DISC_WHEEL_RINGS.slice(1).map((ring) => ring.from)).toEqual(
+      DISC_WHEEL_RINGS.slice(0, -1).map((ring) => ring.to)
+    )
   })
 
   test.each(DISC_WHEEL_TRAITS)('palette %s : hex identiques aux tokens de app.css', (trait) => {

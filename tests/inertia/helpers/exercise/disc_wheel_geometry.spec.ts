@@ -81,12 +81,12 @@ describe('shared/helpers/exercise/disc_wheel_geometry', () => {
   })
 
   test('discWheelZoneAt / discWheelZoneBounds : chaque zone couvre 45° autour de son angle', () => {
-    DISC_WHEEL_ZONES.forEach((zone) => {
+    for (const zone of DISC_WHEEL_ZONES) {
       const { start, end } = discWheelZoneBounds(zone)
       expect(end - start).toBe(45)
       expect(discWheelZoneAt(zone.angle + 20).key).toBe(zone.key)
       expect(discWheelZoneAt(zone.angle - 20).key).toBe(zone.key)
-    })
+    }
     expect(discWheelZoneAt(-10).key).toBe('organisant')
   })
 
@@ -139,10 +139,9 @@ describe('shared/helpers/exercise/disc_wheel_geometry', () => {
     test('tous les scores tiennent dans le domaine', () => {
       const percent = { D: 20, I: 85, S: 75, C: 25 }
       const [low, high] = discRadarDomain(percent)
-      Object.values(percent).forEach((value) => {
-        expect(value).toBeGreaterThanOrEqual(low)
-        expect(value).toBeLessThanOrEqual(high)
-      })
+      const values = Object.values(percent)
+      expect(Math.min(...values)).toBeGreaterThanOrEqual(low)
+      expect(Math.max(...values)).toBeLessThanOrEqual(high)
     })
   })
 

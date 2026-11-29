@@ -18,12 +18,12 @@ describe('DiscWheel', () => {
       'Coordonnant',
       'Consciencieux',
     ]
-    labels.forEach((label) => {
+    for (const label of labels) {
       const zone = within(wheel).getByRole('button', {
         name: new RegExp(`^Zone ${label} \\(trait`),
       })
       expect(zone).toHaveAttribute('tabindex', '0')
-    })
+    }
   })
 
   test('le survol d’une zone ouvre sa carte, la sortie la ferme', () => {

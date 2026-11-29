@@ -44,14 +44,12 @@ describe('shared/helpers/exercise/monotone_path', () => {
 
   test('ne dépasse jamais un sommet ni un creux', () => {
     const path = parse(monotonePath(VALLEY))
-    path.curves.forEach((curve, i) => {
+    for (const [i, curve] of path.curves.entries()) {
       const low = Math.min(VALLEY[i].y, VALLEY[i + 1].y)
       const high = Math.max(VALLEY[i].y, VALLEY[i + 1].y)
-      ;[curve.c1.y, curve.c2.y].forEach((y) => {
-        expect(y).toBeGreaterThanOrEqual(low)
-        expect(y).toBeLessThanOrEqual(high)
-      })
-    })
+      expect(Math.min(curve.c1.y, curve.c2.y)).toBeGreaterThanOrEqual(low)
+      expect(Math.max(curve.c1.y, curve.c2.y)).toBeLessThanOrEqual(high)
+    }
   })
 
   test('tangente horizontale sur un sommet, un creux ou un palier', () => {
