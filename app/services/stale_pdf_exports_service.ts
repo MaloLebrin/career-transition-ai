@@ -43,35 +43,37 @@ export class StalePdfExportsService {
     const stale = await PdfExport.query()
       .where('status', PDF_EXPORT_STATUSES.PROCESSING)
       .where('startedAt', '<', cutoff)
+    const outcomes = await Promise.all(stale.map((pdfExport) => this.failOne(pdfExport, now)))
+    return outcomes.filter(Boolean).length
+  }
 
-    // Dans l'ordre : chaque passage est conditionnel (un job a pu terminer
-    // l'export entre la lecture et l'écriture).
-    let failed = 0
-    for (const pdfExport of stale) {
-      const updated = await PdfExport.query()
-        .where('id', pdfExport.id)
-        .where('status', PDF_EXPORT_STATUSES.PROCESSING)
-        .update({
-          status: PDF_EXPORT_STATUSES.FAILED,
-          error_message: PDF_EXPORT_FAILED_MESSAGE,
-          finished_at: now.toSQL(),
-          updated_at: now.toSQL(),
-        })
-      if (Number(updated[0] ?? 0) === 0) continue
-      failed++
-      logger.warn({ pdfExportId: pdfExport.id }, 'Export PDF bloqué en cours de génération : échec')
-      // Diffusion non bloquante : une panne du bus ne doit pas arrêter le balayage.
-      try {
-        await pdfExport.refresh()
-        await broadcastPdfExportUpdatedToUsers(pdfExport, pdfExportRecipients(pdfExport))
-      } catch (error) {
-        logger.error(
-          { err: error, pdfExportId: pdfExport.id },
-          'Export PDF balayé : diffusion impossible'
-        )
-      }
+  /**
+   * Passe un export bloqué en `failed`. Passage conditionnel : un job a pu le
+   * terminer entre la lecture et l'écriture. Renvoie `true` si l'export a été balayé.
+   */
+  private async failOne(pdfExport: PdfExport, now: DateTime): Promise<boolean> {
+    const updated = await PdfExport.query()
+      .where('id', pdfExport.id)
+      .where('status', PDF_EXPORT_STATUSES.PROCESSING)
+      .update({
+        status: PDF_EXPORT_STATUSES.FAILED,
+        error_message: PDF_EXPORT_FAILED_MESSAGE,
+        finished_at: now.toSQL(),
+        updated_at: now.toSQL(),
+      })
+    if (Number(updated[0] ?? 0) === 0) return false
+    logger.warn({ pdfExportId: pdfExport.id }, 'Export PDF bloqué en cours de génération : échec')
+    // Diffusion non bloquante : une panne du bus ne doit pas arrêter le balayage.
+    try {
+      await pdfExport.refresh()
+      await broadcastPdfExportUpdatedToUsers(pdfExport, pdfExportRecipients(pdfExport))
+    } catch (error) {
+      logger.error(
+        { err: error, pdfExportId: pdfExport.id },
+        'Export PDF balayé : diffusion impossible'
+      )
     }
-    return failed
+    return true
   }
 
   private async requeueStalePending(now: DateTime, cutoff: string): Promise<number> {
@@ -79,39 +81,40 @@ export class StalePdfExportsService {
       .where('status', PDF_EXPORT_STATUSES.PENDING)
       .where('updatedAt', '<', cutoff)
       .select('id', 'updatedAt')
+    const outcomes = await Promise.all(stale.map((pdfExport) => this.requeueOne(pdfExport, now)))
+    return outcomes.filter(Boolean).length
+  }
 
-    let requeued = 0
-    for (const { id, updatedAt } of stale) {
-      // Horodatage avant la mise en file : le prochain balayage ne le reprend
-      // qu'après un nouveau délai, même si le worker est encore arrêté.
-      const touched = await PdfExport.query()
+  /** Remet un export en attente dans la file. Renvoie `true` si la mise en file a eu lieu. */
+  private async requeueOne(
+    { id, updatedAt }: Pick<PdfExport, 'id' | 'updatedAt'>,
+    now: DateTime
+  ): Promise<boolean> {
+    // Horodatage avant la mise en file : le prochain balayage ne le reprend
+    // qu'après un nouveau délai, même si le worker est encore arrêté.
+    const touched = await PdfExport.query()
+      .where('id', id)
+      .where('status', PDF_EXPORT_STATUSES.PENDING)
+      .update({ updated_at: now.toSQL() })
+    if (Number(touched[0] ?? 0) === 0) return false
+    try {
+      await GenerateEmployeeSynthesisPdf.dispatch({ pdfExportId: id }).toQueue(QUEUE_NAMES.pdfs)
+    } catch (error) {
+      // Mise en file impossible : horodatage rendu pour que le prochain
+      // balayage le reprenne aussitôt ; les autres exports sont traités.
+      await PdfExport.query()
         .where('id', id)
         .where('status', PDF_EXPORT_STATUSES.PENDING)
-        .update({ updated_at: now.toSQL() })
-      if (Number(touched[0] ?? 0) === 0) continue
-      try {
-        await GenerateEmployeeSynthesisPdf.dispatch({ pdfExportId: id }).toQueue(QUEUE_NAMES.pdfs)
-      } catch (error) {
-        // Mise en file impossible : horodatage rendu pour que le prochain
-        // balayage le reprenne aussitôt, puis on passe à l'export suivant.
-        await PdfExport.query()
-          .where('id', id)
-          .where('status', PDF_EXPORT_STATUSES.PENDING)
-          .update({ updated_at: updatedAt.toSQL() })
-          .catch(() => {})
-        reportError(error, {
-          tags: { queue: QUEUE_NAMES.pdfs, job: 'RecoverStalePdfExportsJob' },
-          extra: { pdfExportId: id },
-        })
-        logger.error(
-          { err: error, pdfExportId: id },
-          'Export PDF bloqué : remise en file impossible'
-        )
-        continue
-      }
-      requeued++
-      logger.warn({ pdfExportId: id }, 'Export PDF bloqué en attente : remis en file')
+        .update({ updated_at: updatedAt.toSQL() })
+        .catch(() => {})
+      reportError(error, {
+        tags: { queue: QUEUE_NAMES.pdfs, job: 'RecoverStalePdfExportsJob' },
+        extra: { pdfExportId: id },
+      })
+      logger.error({ err: error, pdfExportId: id }, 'Export PDF bloqué : remise en file impossible')
+      return false
     }
-    return requeued
+    logger.warn({ pdfExportId: id }, 'Export PDF bloqué en attente : remis en file')
+    return true
   }
 }

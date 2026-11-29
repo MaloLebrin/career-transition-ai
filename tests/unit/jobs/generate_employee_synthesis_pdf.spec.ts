@@ -565,6 +565,28 @@ test.group('GenerateEmployeeSynthesisPdf job — courses et pannes (#174)', (gro
     assert.lengthOf(await Notification.query().where('user_id', advisor.id), 0)
   })
 
+  test('une notification en échec n’empêche pas de notifier l’autre destinataire', async ({
+    assert,
+  }) => {
+    const { org, advisor, empUser, employee } = await seedFullScenario('job-notif-partial')
+    const pdfExport = await createPendingExport(empUser.id, org.id, employee.id, advisor.id)
+
+    const original = NotificationService.prototype.notify
+    NotificationService.prototype.notify = async function (this: any, input) {
+      if (input.userId === empUser.id) throw new Error('SMTP down')
+      return original.call(this, input)
+    }
+    try {
+      await GenerateEmployeeSynthesisPdf.dispatch({ pdfExportId: pdfExport.id }).toQueue('pdfs')
+    } finally {
+      NotificationService.prototype.notify = original
+    }
+
+    await pdfExport.refresh()
+    assert.equal(pdfExport.status, PDF_EXPORT_STATUSES.COMPLETED)
+    assert.lengthOf(await Notification.query().where('user_id', advisor.id), 1)
+  })
+
   test('failed() ne touche pas un export qu’un autre job est en train de générer', async ({
     assert,
   }) => {

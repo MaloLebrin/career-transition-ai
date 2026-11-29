@@ -138,20 +138,25 @@ export default class GenerateEmployeeSynthesisPdf extends Job<GenerateEmployeeSy
     // ne doit ni le rejouer ni le faire passer en échec.
     const { pdfExport, recipients, fileName } = completed
     await broadcastSafely(pdfExport, recipients)
-    try {
-      const notifService = new NotificationService()
-      for (const uid of recipients) {
-        await notifService.notify({
-          userId: uid,
+    // Un destinataire en échec n'empêche pas de notifier les autres.
+    const notifService = new NotificationService()
+    const outcomes = await Promise.allSettled(
+      recipients.map((userId) =>
+        notifService.notify({
+          userId,
           type: NOTIFICATION_TYPES.PDF_EXPORT_COMPLETED,
           title: `Export PDF prêt : ${fileName}`,
           body: 'Votre export PDF est disponible au téléchargement.',
           meta: { pdfExportId: pdfExport.id, employeeId: pdfExport.employeeId, fileName },
         })
-      }
-    } catch (error) {
+      )
+    )
+    const failures = outcomes
+      .filter((outcome): outcome is PromiseRejectedResult => outcome.status === 'rejected')
+      .map((outcome) => outcome.reason)
+    if (failures.length > 0) {
       logger.error(
-        { err: error, pdfExportId },
+        { err: failures[0], failures: failures.length, pdfExportId },
         'GenerateEmployeeSynthesisPdf: notification impossible'
       )
     }
