@@ -36,4 +36,19 @@ describe('disc scoring', () => {
     expect(computed.dominant).toBe('D')
     expect(computed.secondary).toBe('I')
   })
+
+  test('compte les « most » et « least », ignore les sélections vides ou invalides (#196)', () => {
+    const selections = {
+      0: { most: 'D', least: 'C' },
+      1: { most: 'D', least: '' },
+      2: { most: 'X', least: 'S' },
+      3: undefined,
+    }
+
+    const computed = computeDiscFromSelections(selections as any, 4)
+
+    expect(computed.mostCount).toEqual({ D: 2, I: 0, S: 0, C: 0 })
+    expect(computed.leastCount).toEqual({ D: 0, I: 0, S: 1, C: 1 })
+    expect(computed.raw).toEqual({ D: 2, I: 0, S: -1, C: -1 })
+  })
 })

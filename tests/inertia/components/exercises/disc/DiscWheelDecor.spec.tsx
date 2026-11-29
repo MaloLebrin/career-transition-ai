@@ -42,6 +42,6 @@ describe('DiscWheelDecor', () => {
     const { container } = renderInSvg(<DiscWheelTraitPills />)
     const pills = [...container.querySelectorAll('[data-trait-pill]')]
     expect(pills.map((pill) => pill.textContent)).toEqual(['D', 'I', 'S', 'C'])
-    pills.forEach((pill) => expect(pill).toHaveAttribute('aria-hidden', 'true'))
+    expect(pills.map((pill) => pill.getAttribute('aria-hidden'))).toEqual(pills.map(() => 'true'))
   })
 })

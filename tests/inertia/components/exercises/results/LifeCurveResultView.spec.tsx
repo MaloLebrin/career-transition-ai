@@ -41,9 +41,9 @@ describe('LifeCurveResultView (frise)', () => {
       '2021 · 5/10',
       '2024 · Projet de formateur · 9/10',
     ])
-    ;['2017', '2019', '2021', '2024'].forEach((year) =>
+    for (const year of ['2017', '2019', '2021', '2024']) {
       expect(within(svg).getByText(year)).toBeInTheDocument()
-    )
+    }
   })
 
   test('aucun élément focusable dans la frise (role="img" : enfants décoratifs)', () => {

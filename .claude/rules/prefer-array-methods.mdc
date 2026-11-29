@@ -53,4 +53,7 @@ Référence : `ContactBlocklistService.senderStates` (`app/services/contact_bloc
 - Un `reduce` qui deviendrait moins lisible que la boucle qu'il remplace : préférer alors
   `Map.groupBy`, `Object.fromEntries` ou une fonction nommée, et sinon garder la boucle.
 
-Pas de `forEach` pour produire une valeur : c'est une boucle déguisée.
+Pas de `forEach` : c'est une boucle déguisée. Garde ESLint `@unicorn/no-array-for-each`
+(`eslint.config.js`, #196). Son correctif automatique (`--fix`) le remplace par un `for…of` :
+ne pas s'en contenter quand la boucle produit une valeur, écrire la méthode de tableau.
+Les boucles `for…of` ne sont pas vérifiées par le lint : elles restent à la relecture.

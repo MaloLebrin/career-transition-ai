@@ -229,7 +229,7 @@ export class PostgresTransmitTransport implements Transport {
     // échoué avant (worker démarré pendant que Postgres boote).
     if (this.#hasConnectedOnce || this.#replayPending) {
       this.#replayPending = false
-      this.#reconnectCallbacks.forEach((callback) => callback())
+      for (const callback of this.#reconnectCallbacks) callback()
     }
     this.#hasConnectedOnce = true
     return client

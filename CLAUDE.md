@@ -272,7 +272,7 @@ Ne jamais utiliser de fonctions dépréciées du framework.
 
 ### Boucles (règle `prefer-array-methods`)
 
-Éviter `for` / `for…of` / `forEach` quand une méthode de tableau exprime l'intention : `map`, `filter`, `find`, `some`, `every`, `flatMap`, `reduce`, `Map.groupBy`, `Object.fromEntries`. La boucle reste admise pour des `await` à enchaîner dans l'ordre, un itérateur asynchrone, ou une sortie anticipée qu'aucune méthode n'exprime.
+Éviter `for` / `for…of` / `forEach` quand une méthode de tableau exprime l'intention : `map`, `filter`, `find`, `some`, `every`, `flatMap`, `reduce`, `Map.groupBy`, `Object.fromEntries`. La boucle reste admise pour des `await` à enchaîner dans l'ordre, un itérateur asynchrone, ou une sortie anticipée qu'aucune méthode n'exprime. Pas de `forEach` (garde ESLint `@unicorn/no-array-for-each`, #196 — ne pas se fier à son `--fix`, qui produit un `for…of`).
 
 ---
 

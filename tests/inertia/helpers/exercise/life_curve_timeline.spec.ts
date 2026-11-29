@@ -172,7 +172,8 @@ describe('shared/helpers/exercise/life_curve_timeline', () => {
       ]
       const shown = withYearLabels(markers, 40).filter((m) => m.showYear)
       expect(shown.map((m) => m.year)).toEqual([2000, 2018, 2020, 2022, 2024])
-      shown.slice(1).forEach((m, i) => expect(m.x - shown[i].x).toBeGreaterThanOrEqual(40))
+      const gaps = shown.slice(1).map((m, i) => m.x - shown[i].x)
+      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(40)
     })
 
     test('la dernière année s’affiche toujours, et masque sa voisine trop proche', () => {

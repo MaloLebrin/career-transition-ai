@@ -71,6 +71,16 @@ export default configApp(
     },
   },
   {
+    // Règle `prefer-array-methods` (.claude/rules/prefer-array-methods.mdc, #196) :
+    // pas de `forEach`, boucle déguisée. Ne pas se fier à `--fix`, qui le
+    // remplace par un `for…of` : écrire `map` / `filter` / `reduce` /
+    // `Object.fromEntries` quand la boucle produit une valeur, `for…of` pour un
+    // pur effet de bord.
+    rules: {
+      '@unicorn/no-array-for-each': 'error',
+    },
+  },
+  {
     // Au-delà, extraire des sous-composants (un fichier par composant métier).
     files: ['inertia/components/**/*.tsx'],
     rules: {

@@ -93,13 +93,15 @@ export function withYearLabels(markers: LifeCurveMarker[], minGap: number): Life
     above: null,
     below: null,
   }
-  markers.forEach((m, i) => {
+  // Parcours à état (chaque choix dépend du dernier affiché du même côté) : un
+  // `reduce` serait moins lisible que la boucle.
+  for (const [i, m] of markers.entries()) {
     const previous = lastShown[m.labelSide]
     if (previous === null || m.x - markers[previous].x >= minGap) {
       shown[i] = true
       lastShown[m.labelSide] = i
     }
-  })
+  }
 
   const lastIndex = markers.length - 1
   if (lastIndex >= 0 && !shown[lastIndex]) {

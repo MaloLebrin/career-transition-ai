@@ -96,5 +96,30 @@ describe('MotivationTool', () => {
     expect(screen.queryByText(/NaN/)).not.toBeInTheDocument()
     expect(screen.getByText(MOTIVATIONS[0].label)).toBeInTheDocument()
     expect(screen.getByText(MOTIVATIONS[2].label)).toBeInTheDocument()
+    expect(screen.getByText('Duel 2 / 231')).toBeInTheDocument()
+  })
+
+  test('dernier duel joué : enregistre les scores et le classement (#196)', async () => {
+    // Tous les duels joués sauf le dernier ; le plus petit index gagne toujours.
+    const matrix = emptyMotivationMatrix().map((row, i) => row.map((_, j) => (j > i ? i : null)))
+    matrix[20][21] = null
+    const draft = Promise.resolve({ data: { matrix, currentI: 20, currentJ: 21 } } as any)
+    const onSave = vi.fn()
+
+    render(<MotivationTool onSave={onSave} onSaveDraft={vi.fn()} initialDraftPromise={draft} />)
+    await act(async () => {
+      await draft
+    })
+    await act(async () => {
+      screen.getByText(MOTIVATIONS[20].label).click()
+    })
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    const [result] = onSave.mock.calls[0]
+    const labels = MOTIVATIONS.map((m) => m.label)
+    expect(result.ranked).toEqual(labels)
+    expect(result.scores[labels[0]]).toBe(21)
+    expect(result.scores[labels[20]]).toBe(1)
+    expect(result.scores[labels[21]]).toBe(0)
   })
 })
