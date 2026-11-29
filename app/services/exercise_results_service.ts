@@ -25,11 +25,13 @@ import { NOTIFICATION_TYPES } from '#shared/constants/notifications'
 import { getExerciseProgress } from '#shared/helpers/exercise_progress'
 import type { CandidateExerciseState, ExerciseInitialDraft } from '#shared/types/exercise/access'
 import { QUEUE_NAMES } from '#utils/queues/queue_names'
+import { forNoKeyUpdate } from '#utils/row_lock'
 import { inject } from '@adonisjs/core'
 import env from '#start/env'
 import app from '@adonisjs/core/services/app'
 import logger from '@adonisjs/core/services/logger'
 import db from '@adonisjs/lucid/services/db'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { DateTime } from 'luxon'
 
 /**
@@ -228,48 +230,60 @@ export class ExerciseResultsService {
   }
 
   public async saveResult(input: SaveResultInput): Promise<EmployeeDto> {
-    const employee = await Employee.findOrFail(input.employeeId)
-
     const progressPercent = getExerciseProgress(String(input.type), input.data ?? {}, input.status)
 
-    const existing = await ExerciseResult.query()
-      .where('employeeId', employee.id)
-      .andWhere('type', input.type)
-      .first()
+    // Résultat et étapes du plan recalculées en une transaction (#173) : jamais un
+    // résultat enregistré sans ses étapes à jour. Analyse IA et notification après le commit.
+    const { employee, resultRow, hadAnalysis } = await db.transaction(async (trx) => {
+      // Verrou de la fiche, même s'il n'existe encore aucun résultat : deux
+      // « Terminer » simultanés, ou un enregistrement automatique (`saveDraft`)
+      // qui croise « Terminer », s'exécutent l'un après l'autre.
+      const locked = await this.lockEmployee(input.employeeId, trx)
+      const existing = await ExerciseResult.query({ client: trx })
+        .where('employeeId', locked.id)
+        .andWhere('type', input.type)
+        .first()
 
-    // Politique B2C (#100) : un exercice gratuit n'est analysé qu'une fois.
-    // Le marqueur `analyzedAt` (#168) survit à l'effacement du texte ci-dessous.
-    const hadAnalysis = Boolean(existing?.analyzedAt)
+      // Politique B2C (#100) : un exercice gratuit n'est analysé qu'une fois.
+      // Le marqueur `analyzedAt` (#168) survit à l'effacement du texte ci-dessous.
+      const analyzed = Boolean(existing?.analyzedAt)
 
-    // `quantitativeScore` et `qualitativeAnalysis` ne viennent jamais du client
-    // (#168) : seul `AnalyzeExerciseQualitativeJob` écrit l'analyse.
-    let resultRow: ExerciseResult
-    if (existing) {
-      existing.merge({
-        status: input.status,
-        date: input.date ? DateTime.fromISO(input.date) : existing.date,
-        duration: input.duration ?? existing.duration,
-        progressPercent,
-        data: input.data,
-      })
-      // Réponses modifiées : l'analyse décrivait les anciennes, elle est
-      // effacée (relancée ci-dessous si la politique IA le permet).
-      if (!isDeepStrictEqual(existing.$original.data ?? {}, input.data ?? {})) {
-        existing.qualitativeAnalysis = null
+      // `quantitativeScore` et `qualitativeAnalysis` ne viennent jamais du client
+      // (#168) : seul `AnalyzeExerciseQualitativeJob` écrit l'analyse.
+      let row: ExerciseResult
+      if (existing) {
+        existing.merge({
+          status: input.status,
+          date: input.date ? DateTime.fromISO(input.date) : existing.date,
+          duration: input.duration ?? existing.duration,
+          progressPercent,
+          data: input.data,
+        })
+        // Réponses modifiées : l'analyse décrivait les anciennes, elle est
+        // effacée (relancée ci-dessous si la politique IA le permet).
+        if (!isDeepStrictEqual(existing.$original.data ?? {}, input.data ?? {})) {
+          existing.qualitativeAnalysis = null
+        }
+        await existing.useTransaction(trx).save()
+        row = existing
+      } else {
+        row = await ExerciseResult.create(
+          {
+            employeeId: locked.id,
+            type: input.type,
+            status: input.status,
+            date: input.date ? DateTime.fromISO(input.date) : null,
+            duration: input.duration ?? null,
+            progressPercent,
+            data: input.data,
+          },
+          { client: trx }
+        )
       }
-      await existing.save()
-      resultRow = existing
-    } else {
-      resultRow = await ExerciseResult.create({
-        employeeId: employee.id,
-        type: input.type,
-        status: input.status,
-        date: input.date ? DateTime.fromISO(input.date) : null,
-        duration: input.duration ?? null,
-        progressPercent,
-        data: input.data,
-      })
-    }
+
+      await this.recomputePlanSteps(input.employeeId, input.type, trx)
+      return { employee: locked, resultRow: row, hadAnalysis: analyzed }
+    })
 
     if (resultRow.status === exerciceResultStatusValues.COMPLETED) {
       if (await this.access.shouldRunAiAnalysis(employee, input.type, hadAnalysis)) {
@@ -288,54 +302,6 @@ export class ExerciseResultsService {
       }
     }
 
-    // Secure completion flags:
-    // - never trust `input.plan` coming from the client (it can be forged)
-    // - recompute completion for unlocked support plan steps that are associated
-    //   with the exercise type we just saved:
-    //   A step is completed iff all its associated exercises have a latest result
-    //   with status = "completed". Steps without exercises are auto-completed.
-    const stepsToRecompute = await SupportPlanStep.query()
-      .where('employeeId', input.employeeId)
-      .where('isLocked', false)
-      .whereHas('exercises', (q) => q.where('exerciseType', input.type))
-      .preload('exercises')
-
-    if (stepsToRecompute.length > 0) {
-      const allExerciseTypes = new Set<ExerciseResult['type']>()
-      for (const step of stepsToRecompute) {
-        for (const ex of step.exercises || []) {
-          allExerciseTypes.add(ex.exerciseType)
-        }
-      }
-
-      const exerciseTypesList = Array.from(allExerciseTypes)
-      const latestResultByType = new Map<ExerciseResult['type'], ExerciseResult>()
-
-      if (exerciseTypesList.length > 0) {
-        const results = await ExerciseResult.query()
-          .where('employeeId', input.employeeId)
-          .whereIn('type', exerciseTypesList)
-
-        for (const r of results) {
-          latestResultByType.set(r.type, r)
-        }
-      }
-
-      for (const step of stepsToRecompute) {
-        const stepExerciseTypes = (step.exercises || []).map((e) => e.exerciseType)
-
-        const newCompleted =
-          stepExerciseTypes.length === 0
-            ? true
-            : stepExerciseTypes.every((t) => latestResultByType.get(t)?.status === 'completed')
-
-        if (step.completed !== newCompleted) {
-          step.completed = newCompleted
-          await step.save()
-        }
-      }
-    }
-
     const loaded = await Employee.query()
       .where('id', employee.id)
       .preload('experiences')
@@ -349,6 +315,48 @@ export class ExerciseResultsService {
   }
 
   /**
+   * Secure completion flags: never trust `input.plan` coming from the client (it
+   * can be forged); recompute completion for unlocked support plan steps that are
+   * associated with the exercise type just saved. A step is completed iff all its
+   * associated exercises have a latest result with status `completed`. Steps
+   * without exercises are auto-completed.
+   */
+  private async recomputePlanSteps(
+    employeeId: number,
+    type: ExerciseResult['type'],
+    trx: TransactionClientContract
+  ): Promise<void> {
+    const steps = await SupportPlanStep.query({ client: trx })
+      .where('employeeId', employeeId)
+      .where('isLocked', false)
+      .whereHas('exercises', (q) => q.where('exerciseType', type))
+      .preload('exercises')
+    if (steps.length === 0) return
+
+    const exerciseTypes = [
+      ...new Set(steps.flatMap((step) => (step.exercises ?? []).map((ex) => ex.exerciseType))),
+    ]
+    const results =
+      exerciseTypes.length > 0
+        ? await ExerciseResult.query({ client: trx })
+            .where('employeeId', employeeId)
+            .whereIn('type', exerciseTypes)
+        : []
+    const latestResultByType = new Map(results.map((r) => [r.type, r]))
+
+    for (const step of steps) {
+      const completed = (step.exercises ?? []).every(
+        (ex) =>
+          latestResultByType.get(ex.exerciseType)?.status === exerciceResultStatusValues.COMPLETED
+      )
+      if (step.completed !== completed) {
+        step.completed = completed
+        await step.useTransaction(trx).save()
+      }
+    }
+  }
+
+  /**
    * Saves or updates a draft for a given employee + exercise type.
    * Uses the same ExerciseResult table with status = "draft".
    * When the exercise is completed, saveResult will overwrite this record.
@@ -356,97 +364,56 @@ export class ExerciseResultsService {
    * completed → draft rouvrirait le droit à une analyse gratuite (B2C, #100).
    */
   public async saveDraft(input: SaveDraftInput): Promise<void> {
-    const employee = await Employee.findOrFail(input.employeeId)
+    const progressPercent = getExerciseProgress(
+      String(input.type),
+      input.data ?? {},
+      exerciceResultStatusValues.DRAFT
+    )
 
-    const progressPercent = getExerciseProgress(String(input.type), input.data ?? {}, 'draft')
+    // Sous le verrou de la fiche, comme `saveResult` (#173) : deux brouillons
+    // simultanés ne créent qu'une ligne, et un brouillon lu avant un « Terminer »
+    // concurrent ne repasse jamais le résultat terminé en brouillon.
+    await db.transaction(async (trx) => {
+      const employee = await this.lockEmployee(input.employeeId, trx)
 
-    // First, try to update an existing draft (most common path).
-    const existingDraft = await ExerciseResult.query()
-      .where('employeeId', employee.id)
-      .andWhere('type', input.type)
-      .andWhere('status', 'draft')
-      .first()
-
-    if (existingDraft) {
-      existingDraft.merge({
-        status: 'draft',
-        date: null,
-        duration: null,
-        progressPercent,
-        data: input.data,
-        quantitativeScore: null,
-      })
-      await existingDraft.save()
-      return
-    }
-
-    // If the latest row is completed, never create a draft (avoid downgrading).
-    const existingCompleted = await ExerciseResult.query()
-      .where('employeeId', employee.id)
-      .andWhere('type', input.type)
-      .andWhere('status', 'completed')
-      .first()
-
-    if (existingCompleted) {
-      return
-    }
-
-    // Otherwise create a draft. Under concurrency, two requests can race here.
-    // If the unique draft index triggers, fallback to updating the winning draft.
-    //
-    // L'insert tourne dans sa propre transaction : sur Postgres, une requête en
-    // erreur invalide toute la transaction englobante (« current transaction is
-    // aborted »). Sans ce point de sauvegarde, le repli ci-dessous échouerait
-    // dès que `saveDraft` est appelé depuis une transaction ouverte (tests sous
-    // `withGlobalTransaction()`, ou un futur appelant transactionnel).
-    try {
-      await db.transaction(async (trx) => {
-        await ExerciseResult.create(
-          {
-            employeeId: employee.id,
-            type: input.type,
-            status: 'draft',
-            date: null,
-            duration: null,
-            progressPercent,
-            data: input.data,
-            quantitativeScore: null,
-            qualitativeAnalysis: null,
-          },
-          { client: trx }
-        )
-      })
-    } catch (err: any) {
-      const msg = String(err?.message ?? '')
-      const looksLikeDraftUniqueViolation =
-        msg.includes('exercise_results_one_draft_per_employee_type') ||
-        msg.toLowerCase().includes('unique') ||
-        msg.toLowerCase().includes('duplicate')
-
-      if (!looksLikeDraftUniqueViolation) {
-        throw err
-      }
-
-      const winnerDraft = await ExerciseResult.query()
+      const latest = await ExerciseResult.query({ client: trx })
         .where('employeeId', employee.id)
         .andWhere('type', input.type)
-        .andWhere('status', 'draft')
-        .first()
+        .orderBy('updatedAt', 'desc')
+        .orderBy('id', 'desc')
 
-      if (!winnerDraft) {
-        throw err
-      }
-
-      winnerDraft.merge({
-        status: 'draft',
+      const fields = {
+        status: exerciceResultStatusValues.DRAFT,
         date: null,
         duration: null,
         progressPercent,
         data: input.data,
         quantitativeScore: null,
-      })
-      await winnerDraft.save()
-    }
+      }
+      // Brouillon en cours : mis à jour (cas le plus fréquent).
+      const draft = latest.find((r) => r.status === exerciceResultStatusValues.DRAFT)
+      if (draft) {
+        draft.merge(fields)
+        await draft.useTransaction(trx).save()
+        return
+      }
+
+      // Un résultat terminé n'est jamais rétrogradé en brouillon.
+      if (latest.some((r) => r.status === exerciceResultStatusValues.COMPLETED)) return
+
+      await ExerciseResult.create(
+        { employeeId: employee.id, type: input.type, ...fields, qualitativeAnalysis: null },
+        { client: trx }
+      )
+    })
+  }
+
+  /** Fiche verrouillée (`FOR NO KEY UPDATE`) jusqu'à la fin de `trx` : sérialise les écritures d'exercice d'un candidat. */
+  private async lockEmployee(
+    employeeId: number,
+    trx: TransactionClientContract
+  ): Promise<Employee> {
+    return forNoKeyUpdate(Employee.query({ client: trx }).where('id', employeeId)).firstOrFail()
   }
 
   /** @deprecated utiliser `findLatestDraft(employeeId, type)`. */

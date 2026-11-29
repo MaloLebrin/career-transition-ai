@@ -30,9 +30,14 @@ const ALLOWED: Record<string, { count: number; reason: string }> = {
     reason: 'commandes ace candidate:export / candidate:purge : aucun utilisateur connecté',
   },
   'app/services/exercise_results_service.ts': {
-    count: 3,
+    count: 2,
     reason:
-      'fiche déjà résolue par l’appelant (rechargement, saveResult / saveDraft : id venu de employeeIdInOrganization ou de la fiche du candidat)',
+      'fiche déjà résolue par l’appelant (rechargement, saveResult / saveDraft : id venu de employeeIdInOrganization ou de la fiche du candidat, relue sous verrou par lockEmployee, #173)',
+  },
+  'app/services/employees_service.ts': {
+    count: 1,
+    reason:
+      'restore : fiche déjà résolue par findForTeam, relue sous verrou dans la transaction (#173)',
   },
   'app/services/super_admin_payments_service.ts': {
     count: 1,
