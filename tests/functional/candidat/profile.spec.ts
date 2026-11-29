@@ -72,10 +72,7 @@ test.group('Candidat — profil : page (GET)', (group) => {
     assert.notInclude(JSON.stringify(props), 'Note confidentielle du conseiller')
   })
 
-  test("n'expose que les notes partagées et non supprimées, sans droit d'édition", async ({
-    client,
-    assert,
-  }) => {
+  test("n'expose que les notes partagées, sans droit d'édition", async ({ client, assert }) => {
     const organization = await createOrganization()
     const advisor = await createAdvisor(organization)
     const { user, employee } = await createCandidate({ organization, advisor })
@@ -91,13 +88,6 @@ test.group('Candidat — profil : page (GET)', (group) => {
       authorId: advisor.id,
       visibility: NOTE_VISIBILITY.PRIVATE,
       content: 'Note privée',
-    }).create()
-    await NoteFactory.merge({
-      ...base,
-      authorId: advisor.id,
-      visibility: NOTE_VISIBILITY.SHARED,
-      content: 'Note supprimée',
-      deletedAt: DateTime.now(),
     }).create()
 
     const response = await client.get(URL).loginAs(user).withInertia()

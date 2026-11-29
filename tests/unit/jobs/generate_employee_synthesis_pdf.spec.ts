@@ -2,6 +2,7 @@ import Employee from '#models/employee'
 import EmployeeSynthesis from '#models/employee_synthesis'
 import Organization from '#models/organization'
 import PdfExport from '#models/pdf_export'
+import PendingFileDeletion from '#models/pending_file_deletion'
 import User from '#models/user'
 import GenerateEmployeeSynthesisPdf, {
   claimPendingPdfExport,
@@ -538,6 +539,36 @@ test.group('GenerateEmployeeSynthesisPdf job — courses et pannes (#174)', (gro
     assert.isNull(pdfExport.filePath)
     assert.lengthOf(await Notification.query().where('user_id', advisor.id), 0)
     assert.isFalse(cloud.files.has(pdfExportKey(org.id, pdfExport.id)), 'fichier orphelin retiré')
+  })
+
+  test('#175 : export perdu dont le fichier ne peut être retiré → inscrit dans l’outbox', async ({
+    assert,
+  }) => {
+    const { org, advisor, employee } = await seedFullScenario('job-swept-outbox')
+    const pdfExport = await createPendingExport(advisor.id, org.id, employee.id, advisor.id)
+    const cloud = swapFakeCloudinary()
+    const key = pdfExportKey(org.id, pdfExport.id)
+    cloud.failingDestroys.add(key)
+
+    const original = EmployeeSynthesisService.prototype.buildForCandidate
+    EmployeeSynthesisService.prototype.buildForCandidate = async function (this: any, input) {
+      await PdfExport.query()
+        .where('id', pdfExport.id)
+        .update({ status: PDF_EXPORT_STATUSES.FAILED, error_message: PDF_EXPORT_FAILED_MESSAGE })
+      return original.call(this, input)
+    }
+    try {
+      await GenerateEmployeeSynthesisPdf.dispatch({ pdfExportId: pdfExport.id }).toQueue('pdfs')
+    } finally {
+      EmployeeSynthesisService.prototype.buildForCandidate = original
+    }
+
+    assert.isTrue(cloud.files.has(key))
+    const pending = await PendingFileDeletion.all()
+    assert.deepEqual(
+      pending.map((row) => row.publicId),
+      [key]
+    )
   })
 
   test('export relancé puis terminé par un autre job pendant la génération : fichier conservé', async ({

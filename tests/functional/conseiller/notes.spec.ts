@@ -327,7 +327,6 @@ test.group('Conseiller — notes : modification et suppression', (group) => {
 
     await note.refresh()
     assert.equal(note.content, 'Original')
-    assert.isNull(note.deletedAt)
   })
 
   test("en requête Inertia, le refus d'un non-auteur est flashé avec redirection", async ({
@@ -384,11 +383,10 @@ test.group('Conseiller — notes : modification et suppression', (group) => {
       .redirects(0)
     destroy.assertStatus(404)
 
-    await note.refresh()
-    assert.isNull(note.deletedAt)
+    assert.isNotNull(await Note.find(note.id))
   })
 
-  test("la suppression est douce et une note supprimée n'est plus modifiable", async ({
+  test("la suppression est définitive (#175) et une note supprimée n'est plus modifiable", async ({
     client,
     assert,
     db,
@@ -412,9 +410,8 @@ test.group('Conseiller — notes : modification et suppression', (group) => {
     response.assertHeader('location', referer(employee.id))
     assert.equal(response.flashMessage('success'), 'Note supprimée')
 
-    await note.refresh()
-    assert.isNotNull(note.deletedAt)
-    await db.assertCount('notes', 1)
+    assert.isNull(await Note.find(note.id))
+    await db.assertCount('notes', 0)
 
     const again = await client
       .put(`/dashboard/conseiller/notes/${note.id}`)

@@ -17,11 +17,11 @@ B2B sont strictement inchangés.
   `showStepDetailCandidat` (étape assignée par un expert).
 - **Synthèse.** `EmployeeSynthesisService.candidateCanView(employee, synthesis, entitlement)` :
   B2B une fois partagée, B2C dès le forfait réglé. `showCandidate` → `shared: false`
-  + `lockedReason: 'payment'` (page : `ResultsLockedCard`) ; `generateShareablePdfCandidate`
-  → `ResultsLockedError` (403) pour un B2C non payé, autorisé sans partage une fois
-  payé. Requêtes `Employee` / `EmployeeSynthesis` / `PdfExport` du contrôleur
-  migrées dans le service (`getCandidateEmployee`, `findRow`, `findLatestPdfExport`,
-  `requestPdfExport`) — ligne de base `controllers_thin` **11 → 4**.
+  - `lockedReason: 'payment'` (page : `ResultsLockedCard`) ; `generateShareablePdfCandidate`
+    → `ResultsLockedError` (403) pour un B2C non payé, autorisé sans partage une fois
+    payé. Requêtes `Employee` / `EmployeeSynthesis` / `PdfExport` du contrôleur
+    migrées dans le service (`getCandidateEmployee`, `findRow`, `findLatestPdfExport`,
+    `requestPdfExport`) — ligne de base `controllers_thin` **11 → 4**.
 - **PDF.** `PdfExportDownloadsService.findFor` : particulier sans droit → 404 (comme
   un export inexistant). `GenerateEmployeeSynthesisPdf` : échec propre
   (`FAILED`, motif explicite, sans PDF ni relance) si le droit a disparu entre la

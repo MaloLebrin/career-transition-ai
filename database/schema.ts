@@ -375,7 +375,7 @@ export class MediaSchema extends BaseModel {
 }
 
 export class NoteSchema extends BaseModel {
-  static $columns = ['authorId', 'content', 'createdAt', 'deletedAt', 'employeeId', 'exerciseResultId', 'id', 'organizationId', 'supportPlanStepId', 'updatedAt', 'visibility'] as const
+  static $columns = ['authorId', 'content', 'createdAt', 'employeeId', 'exerciseResultId', 'id', 'organizationId', 'supportPlanStepId', 'updatedAt', 'visibility'] as const
   $columns = NoteSchema.$columns
   @column()
   declare authorId: number
@@ -383,8 +383,6 @@ export class NoteSchema extends BaseModel {
   declare content: string
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
-  @column.dateTime()
-  declare deletedAt: DateTime | null
   @column()
   declare employeeId: number
   @column()
@@ -518,6 +516,27 @@ export class PdfExportSchema extends BaseModel {
   declare updatedAt: DateTime
   @column()
   declare userId: number
+}
+
+export class PendingFileDeletionSchema extends BaseModel {
+  static $columns = ['attempts', 'createdAt', 'deliveryType', 'id', 'lastAttemptAt', 'publicId', 'resourceType', 'updatedAt'] as const
+  $columns = PendingFileDeletionSchema.$columns
+  @column()
+  declare attempts: number
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare deliveryType: string
+  @column({ isPrimary: true })
+  declare id: number
+  @column.dateTime()
+  declare lastAttemptAt: DateTime | null
+  @column()
+  declare publicId: string
+  @column()
+  declare resourceType: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
 }
 
 export class QueueJobSchema extends BaseModel {

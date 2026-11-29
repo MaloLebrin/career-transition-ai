@@ -1,4 +1,5 @@
 import PurgeExpiredContactBlocksJob from '#jobs/purge_expired_contact_blocks_job'
+import ProcessPendingFileDeletionsJob from '#jobs/process_pending_file_deletions_job'
 import PurgeExpiredPdfExportsJob from '#jobs/purge_expired_pdf_exports_job'
 import RecoverStalePdfExportsJob from '#jobs/recover_stale_pdf_exports_job'
 import logger from '@adonisjs/core/services/logger'
@@ -14,6 +15,7 @@ export const SCHEDULES = {
   purgeExpiredPdfExports: 'purge-expired-pdf-exports',
   purgeExpiredContactBlocks: 'purge-expired-contact-blocks',
   recoverStalePdfExports: 'recover-stale-pdf-exports',
+  processPendingFileDeletions: 'process-pending-file-deletions',
 } as const
 
 try {
@@ -33,6 +35,12 @@ try {
   await RecoverStalePdfExportsJob.schedule({})
     .id(SCHEDULES.recoverStalePdfExports)
     .cron('*/10 * * * *')
+    .run()
+  // Chaque heure à la 20e minute : fichiers Cloudinary restés dans l'outbox (#175).
+  await ProcessPendingFileDeletionsJob.schedule({})
+    .id(SCHEDULES.processPendingFileDeletions)
+    .cron('20 * * * *')
+    .timezone('Europe/Paris')
     .run()
 } catch (error) {
   logger.error({ err: error }, 'Scheduling failed')

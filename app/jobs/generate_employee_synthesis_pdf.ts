@@ -10,7 +10,13 @@ import {
 } from '#services/pdf_export_events_service'
 import { NotificationService } from '#services/notification_service'
 import { reportError } from '#services/error_tracking_service'
-import { deletePdf, PDF_MIME_TYPE, pdfExportKey, storePdf } from '#services/pdf_storage_service'
+import { FileDeletionOutboxService } from '#services/file_deletion_outbox_service'
+import {
+  PDF_MIME_TYPE,
+  pdfExportAsset,
+  pdfExportKey,
+  storePdf,
+} from '#services/pdf_storage_service'
 import { ACCOUNT_TYPES } from '#shared/constants/b2c'
 import {
   PDF_EXPORT_FAILED_MESSAGE,
@@ -249,7 +255,13 @@ export default class GenerateEmployeeSynthesisPdf extends Job<GenerateEmployeeSy
       { pdfExportId, reusedByAnotherJob },
       'GenerateEmployeeSynthesisPdf: export perdu en cours de génération, résultat écarté'
     )
-    if (!reusedByAnotherJob) await deletePdf(key)
+    if (reusedByAnotherJob) return
+    // Outbox (#175) : un échec Cloudinary laisse le fichier inscrit, retenté
+    // par `ProcessPendingFileDeletionsJob` au lieu de rester orphelin.
+    const asset = pdfExportAsset(key)
+    if (!asset) return
+    const outbox = await app.container.make(FileDeletionOutboxService)
+    await outbox.destroy([asset])
   }
 
   /**

@@ -1,6 +1,8 @@
 import { PdfExportFactory } from '#database/factories/pdf_export_factory'
 import PurgeExpiredPdfExportsJob from '#jobs/purge_expired_pdf_exports_job'
 import PdfExport from '#models/pdf_export'
+import PendingFileDeletion from '#models/pending_file_deletion'
+import { setErrorReporter } from '#services/error_tracking_service'
 import {
   attachmentDisposition,
   deletePdf,
@@ -149,6 +151,64 @@ test.group('pdf_storage_service | purge des exports expirés', (group) => {
     assert.equal(old.status, PDF_EXPORT_STATUSES.COMPLETED)
     await recent.refresh()
     assert.equal(recent.filePath, pdfExportKey(recent.organizationId!, recent.id))
+  })
+
+  test('purge nocturne (#175) : un échec Cloudinary est signalé et n’arrête pas les autres', async ({
+    assert,
+  }) => {
+    const failing = await completedExport(PDF_EXPORT_RETENTION_DAYS + 2)
+    const other = await completedExport(PDF_EXPORT_RETENTION_DAYS + 1)
+    const failingKey = failing.filePath!
+    cloud.failingDestroys.add(failingKey)
+    const reported: unknown[] = []
+    const previous = setErrorReporter({ capture: (error) => reported.push(error) })
+
+    try {
+      const purged = await purgeExpiredPdfExports(
+        DateTime.now().minus({ days: PDF_EXPORT_RETENTION_DAYS })
+      )
+      assert.equal(purged, 2)
+    } finally {
+      setErrorReporter(previous)
+    }
+
+    assert.lengthOf(reported, 1)
+    assert.isFalse(cloud.has(other.filePath!))
+    assert.isTrue(cloud.has(failingKey))
+    // Plus de lien de téléchargement ; le fichier attend dans l'outbox.
+    await failing.refresh()
+    assert.isNull(failing.filePath)
+    const pending = await PendingFileDeletion.all()
+    assert.deepEqual(
+      pending.map((row) => row.publicId),
+      [failingKey]
+    )
+  })
+
+  test('purge nocturne : une clé hors exports n’est ni supprimée ni inscrite', async ({
+    assert,
+  }) => {
+    const legacy = await completedExport(PDF_EXPORT_RETENTION_DAYS + 1)
+    legacy.filePath = 'exports/pdf_export_1.pdf'
+    await legacy.save()
+
+    assert.equal(
+      await purgeExpiredPdfExports(DateTime.now().minus({ days: PDF_EXPORT_RETENTION_DAYS })),
+      1
+    )
+
+    await legacy.refresh()
+    assert.isNull(legacy.filePath)
+    assert.lengthOf(cloud.destroyed, 0)
+    assert.lengthOf(await PendingFileDeletion.all(), 0)
+  })
+
+  test('purge nocturne sans export expiré : rien à faire', async ({ assert }) => {
+    await completedExport(1)
+    assert.equal(
+      await purgeExpiredPdfExports(DateTime.now().minus({ days: PDF_EXPORT_RETENTION_DAYS })),
+      0
+    )
   })
 
   test('le job applique la rétention par défaut', async ({ assert }) => {

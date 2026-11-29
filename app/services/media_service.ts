@@ -1,7 +1,7 @@
 import { MediaNotFoundError } from '#exceptions/media_errors'
 import Media from '#models/media'
 import { CloudinaryFolders, CloudinaryService } from '#services/cloudinary_service'
-import { reportError } from '#services/error_tracking_service'
+import { FileDeletionOutboxService } from '#services/file_deletion_outbox_service'
 import {
   DOCUMENT_MIME_TYPES,
   MEDIA_DELIVERY_TYPES,
@@ -11,7 +11,7 @@ import {
 import type { MediaOwner, MediaUploadInput } from '#shared/types/media/documents'
 import type { CloudinaryAsset } from '#shared/types/storage/cloudinary'
 import { inject } from '@adonisjs/core'
-import logger from '@adonisjs/core/services/logger'
+import db from '@adonisjs/lucid/services/db'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { randomUUID } from 'node:crypto'
 import type { Readable } from 'node:stream'
@@ -103,10 +103,19 @@ export class MediaService {
     }
   }
 
-  /** Supprime la ligne puis le fichier (best effort : un échec est signalé, pas propagé). */
+  /**
+   * Supprime la ligne et inscrit le fichier dans l'outbox (#175) dans la même
+   * transaction, puis détruit le fichier (un échec est signalé, pas propagé :
+   * `ProcessPendingFileDeletionsJob` le retentera).
+   */
   async delete(media: Media): Promise<void> {
-    await media.delete()
-    await this.destroyFiles([mediaAsset(media)])
+    const outbox = this.outbox()
+    const asset = mediaAsset(media)
+    await db.transaction(async (trx) => {
+      await outbox.enqueue([asset], trx)
+      await media.useTransaction(trx).delete()
+    })
+    await outbox.destroy([asset])
   }
 
   /**
@@ -129,18 +138,18 @@ export class MediaService {
     return rows.map(mediaAsset)
   }
 
-  /** Détruit les fichiers ; renvoie le nombre effectivement supprimés. */
+  /**
+   * Détruit les fichiers ; renvoie le nombre effectivement supprimés. Un
+   * échec est signalé et le fichier reste dans l'outbox (#175), retenté par
+   * `ProcessPendingFileDeletionsJob`.
+   */
   async destroyFiles(assets: CloudinaryAsset[]): Promise<number> {
-    let destroyed = 0
-    for (const asset of assets) {
-      try {
-        if (await this.cloudinary.destroy(asset)) destroyed++
-      } catch (error) {
-        logger.warn('media : suppression Cloudinary impossible')
-        reportError(error, { tags: { feature: 'media' } })
-      }
-    }
+    const { destroyed } = await this.outbox().destroy(assets)
     return destroyed
+  }
+
+  private outbox(): FileDeletionOutboxService {
+    return new FileDeletionOutboxService(this.cloudinary)
   }
 
   private ownedBy(owner: MediaOwner) {
