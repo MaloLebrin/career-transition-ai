@@ -22,4 +22,12 @@ describe('NavLink', () => {
     render(<NavLink href="/dashboard" icon="dashboard" label="Dashboard" />)
     expect(screen.getByRole('link')).toHaveAttribute('aria-current', 'page')
   })
+
+  test('libellé en casse de phrase, qui passe à la ligne au lieu de déborder du menu', () => {
+    render(<NavLink href="/x" icon="users" label="Demandes d'accompagnement" />)
+    const label = screen.getByText("Demandes d'accompagnement")
+    expect(label).not.toHaveClass('uppercase')
+    expect(label).not.toHaveClass('tracking-wider')
+    expect(label).toHaveClass('min-w-0', 'break-words')
+  })
 })

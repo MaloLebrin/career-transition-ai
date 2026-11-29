@@ -17,6 +17,16 @@ interface DashboardLayoutProps {
   candidateSidebar?: boolean
 }
 
+/**
+ * Grille menu + contenu : colonne de menu fixe (17 rem). Sur grand écran, la grille déborde dans la
+ * marge gauche du conteneur centré (jusqu'à 5 rem) : le menu se décale à gauche et le contenu
+ * garde sa largeur. 80 rem / 96 rem = largeurs du conteneur de `Layout` (xl / 2xl).
+ */
+const sidebarGridClass =
+  'grid grid-cols-1 lg:grid-cols-[17rem_minmax(0,1fr)] gap-6 flex-1 min-h-0 ' +
+  'xl:ml-[calc(-1_*_clamp(0rem,(100vw_-_80rem)/2,5rem))] ' +
+  '2xl:ml-[calc(-1_*_clamp(0rem,(100vw_-_96rem)/2,5rem))]'
+
 const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   children,
   selectedEmployeeId = null,
@@ -68,7 +78,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
     <Layout userRole={userRole} onRoleChange={() => {}} onLogout={logout} userName={user.name}>
       <ImpersonationBanner />
       {showSidebar ? (
-        <div className="grid grid-cols-1 lg:grid-cols-6 gap-6 flex-1 min-h-0">
+        <div className={sidebarGridClass}>
           <AdvisorSidebar
             selectedEmployeeId={selectedEmployeeId}
             showSuperAdminLinks={superAdmin}
@@ -77,12 +87,12 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 .length
             }
           />
-          <div className="lg:col-span-5">{children}</div>
+          <div className="min-w-0">{children}</div>
         </div>
       ) : candidateSidebar && !isAdvisor && !superAdmin ? (
-        <div className="grid grid-cols-1 lg:grid-cols-6 gap-6 flex-1 min-h-0">
+        <div className={sidebarGridClass}>
           <CandidateSidebar />
-          <div className="lg:col-span-5">{children}</div>
+          <div className="min-w-0">{children}</div>
         </div>
       ) : (
         <>{children}</>

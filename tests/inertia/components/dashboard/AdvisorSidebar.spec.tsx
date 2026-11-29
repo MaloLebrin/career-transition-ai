@@ -38,7 +38,7 @@ describe('AdvisorSidebar', () => {
 
     expect(screen.getByText('Navigation')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /^Bureau$/ })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /^PDF Générés/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^PDF générés/ })).toHaveAttribute(
       'href',
       '/dashboard/conseiller/pdf-exports'
     )

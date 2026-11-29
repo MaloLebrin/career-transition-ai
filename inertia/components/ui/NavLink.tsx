@@ -151,14 +151,14 @@ const NavLink = memo(function NavLink({
       aria-label={ariaLabel ?? label}
     >
       <div
-        className={`transition-colors duration-200 ${
+        className={`shrink-0 transition-colors duration-200 ${
           active ? 'text-accent' : 'text-muted-soft group-hover:text-muted'
         }`}
       >
         {ICONS[icon]}
       </div>
       <span
-        className={`text-[11px] uppercase tracking-wider transition-colors duration-200 ${
+        className={`min-w-0 break-words text-sm leading-snug transition-colors duration-200 ${
           active ? 'opacity-100' : 'opacity-70 group-hover:opacity-100'
         }`}
       >
@@ -166,13 +166,13 @@ const NavLink = memo(function NavLink({
       </span>
       {typeof badgeCount === 'number' && badgeCount > 0 && (
         <span
-          className="ml-auto inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-tint-apricot text-tint-apricot-ink text-[10px] font-black"
+          className="ml-auto shrink-0 inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-tint-apricot text-tint-apricot-ink text-[10px] font-bold"
           aria-label={`${badgeCount} tâches en cours`}
         >
           {badgeCount > 99 ? '99+' : badgeCount}
         </span>
       )}
-      {active && <div className="ml-auto w-1 h-4 bg-accent rounded-full" aria-hidden />}
+      {active && <div className="ml-auto shrink-0 w-1 h-4 bg-accent rounded-full" aria-hidden />}
     </Link>
   )
 })

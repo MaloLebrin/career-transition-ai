@@ -57,6 +57,17 @@ describe('DashboardLayout — sidebar selon le rôle', () => {
     expect(sidebarProps.at(-1)?.showSuperAdminLinks).toBe(true)
   })
 
+  test('réserve au menu une colonne de largeur fixe (libellés longs non tronqués)', () => {
+    authState.role = 'super_admin'
+    render(<DashboardLayout>contenu</DashboardLayout>)
+
+    const grid = screen.getByRole('navigation', { name: 'sidebar' }).parentElement
+    expect(grid).toHaveClass('lg:grid-cols-[17rem_minmax(0,1fr)]')
+    expect(grid).not.toHaveClass('lg:grid-cols-6')
+    // Décalage dans la marge gauche du conteneur sur grand écran.
+    expect(grid?.className).toContain('xl:ml-[calc(-1_*_clamp(0rem,(100vw_-_80rem)/2,5rem))]')
+  })
+
   test('affiche la sidebar conseiller pour un advisor', () => {
     authState.role = 'advisor'
     render(<DashboardLayout>contenu</DashboardLayout>)
