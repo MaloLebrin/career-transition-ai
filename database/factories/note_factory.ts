@@ -12,7 +12,6 @@ export const NoteFactory = factory
       exerciseResultId: null,
       visibility: faker.helpers.arrayElement(noteVisibilityValues),
       content: faker.lorem.sentence(),
-      deletedAt: null,
     }
   })
   .build()

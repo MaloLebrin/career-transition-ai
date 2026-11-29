@@ -16,6 +16,7 @@ et les documents candidat (#50, table `media`).
 | `#services/pdf_storage_service`           | Exports PDF : `pdfExportKey`, `storePdf`, `readPdfStream`, `deletePdf`, purge à 30 jours. Résout `CloudinaryService` via le conteneur à chaque appel (fake en test).                                                                |
 | `#services/branding_service`              | Logo : `uploadLogo` (nouveau `public_id` à chaque envoi, ancien détruit après l'enregistrement, nouveau détruit si l'enregistrement échoue), `deleteLogo`.                                                                          |
 | `#services/media_service`                 | Table `media` (polymorphe `entity_type` + `entity_id`, `organization_id` pour le scoping) : `upload` (destruction compensatoire si l'insertion échoue), `list`, `get`, `download`, `delete`, `deleteAllForEntity` + `destroyFiles`. |
+| `#services/file_deletion_outbox_service`  | Outbox des suppressions (#175, table `pending_file_deletions`) : `enqueue` (dans la transaction de la purge), `destroy` (fichier par fichier, échec inscrit et signalé), `drain` (job `ProcessPendingFileDeletionsJob`).            |
 | `#services/candidate_documents_service`   | Documents d'un candidat (30 max) : fiche résolue par rôle, droit de suppression, `storeImportedCv` (CV de l'import IA, best effort).                                                                                                |
 | `app/exceptions/storage_errors.ts`        | `CloudinaryNotConfiguredError` (503), `CloudinaryDownloadError` (502). Pannes, donc hors `ignoreCodes` : elles remontent dans Sentry.                                                                                               |
 | `tests/support/fake_cloudinary.ts`        | `swapFakeCloudinary()` / `restoreCloudinary()` : stockage en mémoire, journal `uploaded` / `downloaded` / `destroyed`. Aucun appel réseau en test ni en CI.                                                                         |
@@ -53,12 +54,37 @@ réponses portent `Referrer-Policy: strict-origin-when-cross-origin`
 
 ## Suppression
 
-- Purge nocturne (`PurgeExpiredPdfExportsJob`) : PDF de plus de 30 jours.
+Toute suppression de fichier candidat (PDF, document) passe par l'outbox
+`pending_file_deletions` (#175, `#services/file_deletion_outbox_service`) :
+
+- les purges inscrivent leurs fichiers **dans la transaction** qui supprime les
+  lignes, puis les détruisent une fois la transaction validée ; un fichier
+  détruit (ou déjà absent) quitte l'outbox ;
+- un échec Cloudinary est signalé (`reportError`, tag `feature: file_deletion`, au premier échec puis à la 24e tentative seulement — `FILE_DELETION_REPORTED_ATTEMPTS`),
+  laisse le fichier inscrit (`attempts`, `last_attempt_at`) et n'arrête pas les
+  fichiers suivants ;
+- `ProcessPendingFileDeletionsJob` (queue `default`, chaque heure à la 20e
+  minute, `start/scheduler.ts`) retente l'outbox par lots de 200, les moins
+  récemment essayés d'abord. Un fichier présent n'est jamais retiré de
+  l'outbox sans avoir été supprimé (un fichier absent l'est après le délai de
+  grâce, ci-dessous) : `SELECT count(*) FROM pending_file_deletions WHERE
+attempts > 0` doit revenir à 0 ; une ligne dont `attempts` grimpe est à
+  examiner (clé, droits).
+
+Cas couverts :
+
+- Purge nocturne (`PurgeExpiredPdfExportsJob`) : PDF de plus de 30 jours, clé
+  retirée de `pdf_exports` dans la même transaction que l'inscription.
 - Effacement d'un candidat (`node ace candidate:purge <id>`) : ses PDF et ses
-  documents, après la transaction en base (les lignes `media` sont supprimées
-  dans la transaction : pas de clé étrangère vers l'entité).
+  documents. Les lignes `pdf_exports` partent en cascade avec la fiche et les
+  lignes `media` dans la transaction (pas de clé étrangère vers l'entité) :
+  l'outbox est la seule trace des fichiers à retirer si le stockage échoue.
+  La purge inscrit aussi la clé attendue de chaque export (`pdfExportKey`),
+  même sans fichier : un job de génération en vol qui téléverserait le PDF
+  après la purge est rattrapé. Un fichier absent reste donc dans l'outbox
+  `FILE_DELETION_ABSENT_GRACE_HOURS` (24 h) avant d'en être retiré.
 - Document : à sa suppression par le candidat (ses propres dépôts) ou par un
-  conseiller du cabinet.
+  conseiller du cabinet (un échec l'inscrit dans l'outbox).
 - Logo : l'ancien fichier au remplacement, le fichier à la suppression
   (`organizations.logo_public_id`). Un échec de suppression est signalé à
   Sentry sans annuler l'action.

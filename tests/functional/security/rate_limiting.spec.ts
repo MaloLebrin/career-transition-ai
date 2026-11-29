@@ -5,6 +5,7 @@ import { RATE_LIMIT_ERROR_KEY, rateLimitMessage } from '#shared/helpers/rate_lim
 import ExerciseResult from '#models/exercise_result'
 import {
   DOCUMENT_UPLOAD_LIMIT,
+  DOSSIER_DOWNLOAD_LIMIT,
   EXERCISE_DRAFT_LIMIT,
   EXERCISE_RESULT_LIMIT,
   PDF_EXPORT_LIMIT,
@@ -549,14 +550,55 @@ test.group('Rate limiting — sauvegarde d’exercice, M5 (functional)', (group)
   })
 })
 
+test.group('Rate limiting — dossier ZIP du candidat, #174 (functional)', (group) => {
+  group.each.setup(() => truncateDb())
+
+  test(`le ${DOSSIER_DOWNLOAD_LIMIT + 1}ᵉ dossier en une heure renvoie 429, par compte`, async ({
+    assert,
+    client,
+  }) => {
+    const advisor = await createAdvisor()
+    const other = await createAdvisor()
+    // Fiche inexistante : le limiteur compte avant le contrôleur, sans générer de PDF.
+    const url = '/dashboard/conseiller/employees/987654321/dossier'
+
+    for (let i = 0; i < DOSSIER_DOWNLOAD_LIMIT; i++) {
+      const attempt = await client
+        .get(url)
+        .loginAs(advisor)
+        .header('Accept', 'application/json')
+        .header('X-Forwarded-For', `203.0.113.${i + 1}`)
+        .redirects(0)
+      assert.notEqual(attempt.status(), 429)
+    }
+
+    const blocked = await client
+      .get(url)
+      .loginAs(advisor)
+      .header('Accept', 'application/json')
+      .header('X-Forwarded-For', '198.51.100.42')
+      .redirects(0)
+    blocked.assertStatus(429)
+
+    const free = await client
+      .get(url)
+      .loginAs(other)
+      .header('Accept', 'application/json')
+      .header('X-Forwarded-For', '198.51.100.42')
+      .redirects(0)
+    assert.notEqual(free.status(), 429)
+  })
+})
+
 /**
- * Endpoints coûteux (#177) : génération de PDF (rendu synchrone + dépôt
- * Cloudinary) et dépôt de documents (quota Cloudinary, plafond contourné en
- * déposant puis supprimant). Quota par compte : la requête est comptée avant
- * le contrôleur, d'où des fiches inexistantes (404) ou un dépôt sans fichier
- * (erreur de validation) — aucun rendu ni envoi pendant le test.
+ * Endpoints coûteux (#177) : export PDF de la synthèse et sa relance (rendu +
+ * dépôt Cloudinary) et dépôt de documents (quota Cloudinary, plafond contourné
+ * en déposant puis supprimant). Le dossier ZIP a son propre limiteur, plus
+ * strict (`throttleDossierDownload`, #174, ci-dessus). Quota par compte : la
+ * requête est comptée avant le contrôleur, d'où des fiches inexistantes (404)
+ * ou un dépôt sans fichier (erreur de validation) — aucun rendu ni envoi.
  */
-test.group('Rate limiting — PDF et documents, #177 (functional)', (group) => {
+test.group('Rate limiting — export PDF et documents, #177 (functional)', (group) => {
   group.each.setup(() => truncateDb())
 
   const MISSING_EMPLOYEE = 999_999
@@ -572,46 +614,54 @@ test.group('Rate limiting — PDF et documents, #177 (functional)', (group) => {
     }
   }
 
-  test(`GET …/dossier : la ${PDF_EXPORT_LIMIT + 1}ᵉ génération en une minute renvoie 429, par compte`, async ({
+  test(`POST …/synthesis/pdf : le ${PDF_EXPORT_LIMIT + 1}ᵉ export en une minute renvoie 429, par compte`, async ({
     assert,
     client,
   }) => {
     const advisor = await createAdvisor()
     const other = await createAdvisor()
-    const url = `/dashboard/conseiller/employees/${MISSING_EMPLOYEE}/dossier`
+    const url = `/dashboard/conseiller/employees/${MISSING_EMPLOYEE}/synthesis/pdf`
 
     await exhaust(assert, PDF_EXPORT_LIMIT, (i) =>
       client
-        .get(url)
+        .post(url)
         .loginAs(advisor)
         .header('X-Forwarded-For', `203.0.113.${i + 1}`)
         .redirects(0)
     )
 
-    const blocked = await client.get(url).loginAs(advisor).redirects(0)
+    const blocked = await client.post(url).loginAs(advisor).redirects(0)
     blocked.assertStatus(429)
     assert.exists(blocked.header('retry-after'))
 
-    const free = await client.get(url).loginAs(other).redirects(0)
+    const free = await client.post(url).loginAs(other).redirects(0)
     assert.notEqual(free.status(), 429)
   })
 
-  test('dossier et export de synthèse (conseiller et candidat) partagent le quota PDF', async ({
+  test('export et relance (conseiller), export candidat : quota PDF par compte', async ({
     assert,
     client,
   }) => {
     const advisor = await createAdvisor()
     const base = `/dashboard/conseiller/employees/${MISSING_EMPLOYEE}`
-    const urls = [`${base}/dossier`, `${base}/synthesis/pdf`, `${base}/synthesis/pdf/1/retry`]
+    const urls = [`${base}/synthesis/pdf`, `${base}/synthesis/pdf/1/retry`]
 
-    await exhaust(assert, PDF_EXPORT_LIMIT, (i) => {
-      const url = urls[i % urls.length]
-      const request = url.endsWith('/dossier') ? client.get(url) : client.post(url)
-      return request.loginAs(advisor).redirects(0)
-    })
-
-    const blocked = await client.post(`${base}/synthesis/pdf`).loginAs(advisor).redirects(0)
+    await exhaust(assert, PDF_EXPORT_LIMIT, (i) =>
+      client
+        .post(urls[i % urls.length])
+        .loginAs(advisor)
+        .redirects(0)
+    )
+    const blocked = await client.post(`${base}/synthesis/pdf/1/retry`).loginAs(advisor).redirects(0)
     blocked.assertStatus(429)
+
+    // Quota PDF épuisé : le dossier ZIP garde son propre compteur (#174).
+    const dossier = await client
+      .get(`${base}/dossier`)
+      .loginAs(advisor)
+      .header('Accept', 'application/json')
+      .redirects(0)
+    assert.notEqual(dossier.status(), 429)
 
     const { user } = await createCandidate()
     await exhaust(assert, PDF_EXPORT_LIMIT, () =>
@@ -652,8 +702,8 @@ test.group('Rate limiting — PDF et documents, #177 (functional)', (group) => {
     const blocked = await client.post(`${base}/documents`).loginAs(advisor).redirects(0)
     blocked.assertStatus(429)
 
-    // Quota de dépôt épuisé : la génération de PDF garde son propre compteur.
-    const pdf = await client.get(`${base}/dossier`).loginAs(advisor).redirects(0)
+    // Quota de dépôt épuisé : l'export PDF garde son propre compteur.
+    const pdf = await client.post(`${base}/synthesis/pdf`).loginAs(advisor).redirects(0)
     assert.notEqual(pdf.status(), 429)
   })
 })

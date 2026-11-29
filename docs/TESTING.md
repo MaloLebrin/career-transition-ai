@@ -64,6 +64,14 @@ l'écriture risquée dans sa propre transaction (`db.transaction(...)`, qui devi
 `withGlobalTransaction()`), sans quoi le repli échoue dès qu'il s'exécute dans une transaction — en
 test comme chez un futur appelant transactionnel.
 
+### Tests de concurrence : suite `functional`
+
+Une course (deux requêtes simultanées) se teste par `Promise.allSettled` de deux appels de
+service. Sous `withGlobalTransaction()`, les deux appels partagent **une** connexion : un verrou
+`FOR UPDATE` ne bloque rien et le test ne prouve rien. Ces tests vivent donc dans
+`tests/functional/concurrency/` (`truncateDb()`, une connexion du pool par appel), même s'ils
+n'envoient aucune requête HTTP (#173).
+
 ## Organisation des specs (calquée sur boat-management)
 
 | Où                                       | Quoi                                                                                                                                  |

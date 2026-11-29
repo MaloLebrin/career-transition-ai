@@ -1,5 +1,6 @@
 import { MediaNotFoundError } from '#exceptions/media_errors'
 import Media from '#models/media'
+import PendingFileDeletion from '#models/pending_file_deletion'
 import { MediaService } from '#services/media_service'
 import { MEDIA_ENTITY_TYPES } from '#shared/constants/media'
 import type { IncomingMediaFile, MediaOwner } from '#shared/types/media/documents'
@@ -180,5 +181,76 @@ test.group('MediaService', (group) => {
     ])
 
     assert.equal(destroyed, 0)
+    // #175 : le fichier reste à supprimer, retenté par le job.
+    const pending = await PendingFileDeletion.findByOrFail('publicId', 'x')
+    assert.equal(pending.attempts, 1)
+  })
+
+  test('delete (#175) : ligne et fichier supprimés, outbox vide', async ({ assert }) => {
+    const owner = await ownerFor()
+    const mediaService = await service()
+    const media = await mediaService.upload({
+      ...owner,
+      kind: 'cv',
+      file: await incomingFile(),
+      uploadedById: null,
+    })
+
+    await mediaService.delete(media)
+
+    assert.isNull(await Media.find(media.id))
+    assert.isFalse(cloud.has(media.cloudinaryPublicId))
+    assert.lengthOf(await PendingFileDeletion.all(), 0)
+  })
+
+  test('delete (#175) : stockage en échec → ligne supprimée, fichier inscrit dans l’outbox', async ({
+    assert,
+  }) => {
+    const owner = await ownerFor()
+    const mediaService = await service()
+    const media = await mediaService.upload({
+      ...owner,
+      kind: 'cv',
+      file: await incomingFile(),
+      uploadedById: null,
+    })
+    cloud.failingDestroys.add(media.cloudinaryPublicId)
+
+    await mediaService.delete(media)
+
+    assert.isNull(await Media.find(media.id))
+    assert.isTrue(cloud.has(media.cloudinaryPublicId))
+    const pending = await PendingFileDeletion.all()
+    assert.deepEqual(
+      pending.map((row) => row.publicId),
+      [media.cloudinaryPublicId]
+    )
+  })
+
+  test('delete (#175) : si la base échoue, ni fichier détruit ni inscription', async ({
+    assert,
+  }) => {
+    const owner = await ownerFor()
+    const mediaService = await service()
+    const media = await mediaService.upload({
+      ...owner,
+      kind: 'cv',
+      file: await incomingFile(),
+      uploadedById: null,
+    })
+    const originalDelete = Media.prototype.delete
+    Media.prototype.delete = async function () {
+      throw new Error('db down')
+    }
+
+    try {
+      await assert.rejects(() => mediaService.delete(media), 'db down')
+    } finally {
+      Media.prototype.delete = originalDelete
+    }
+
+    assert.isNotNull(await Media.find(media.id))
+    assert.isTrue(cloud.has(media.cloudinaryPublicId))
+    assert.lengthOf(await PendingFileDeletion.all(), 0)
   })
 })

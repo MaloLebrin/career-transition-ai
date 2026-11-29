@@ -84,6 +84,7 @@ Job : `app/jobs/generate_employee_synthesis_pdf.ts`
   - Écrit le PDF privé sur Cloudinary (`#services/pdf_storage_service` → `#services/cloudinary_service`)
   - Met à jour `pdf_exports` (`file_path` = clé relative `exports/pdf_export_<id>.pdf`, `file_name`, `mime_type`, `size`)
   - Met à jour `pdf_exports.status` : `pending → processing → completed/failed`
+- **Idempotence** (#174) : le job prend l'export par un passage conditionnel `UPDATE … SET status = 'processing' WHERE id = ? AND status = 'pending'` (`claimPendingPdfExport`) et sort aussitôt si l'export n'est plus `pending` (rejoué après `completed`, doublon remis en file par le balayage). La valeur de `started_at` posée à la prise sert de jeton : succès, échec et remise en attente ne s'écrivent que si l'export est encore `processing` avec ce jeton. Un export balayé ou relancé pendant une génération lente n'est donc pas écrasé ; le fichier écrit est retiré, sauf si un autre job a terminé le même export. Un job redistribué après l'arrêt de son worker (`stalledCount > 0`) reprend l'export resté `processing` (`reclaimStalledPdfExport`). Toute erreur après la prise remet l'export en `pending` pour le nouvel essai (2 au plus). Essais épuisés : `failed()` pose `failed` sur un export resté `pending` (jamais sur un `processing`, détenu par un autre job), avec le motif générique `PDF_EXPORT_FAILED_MESSAGE` ; le détail technique part dans le logger et `reportError` (id de l'export seulement). Diffusions temps réel et notifications « PDF prêt » ne sont jamais bloquantes.
 - **Suivi temps réel** :
   - Des événements sont diffusés via Transmit (SSE) sur les channels `users/{id}/pdf-exports` et `organizations/{orgId}/pdf-exports`
   - La page **Exports PDF** (menu conseiller « Tâches ») et le badge de menu se mettent à jour sans refresh
@@ -93,7 +94,7 @@ Job : `app/jobs/generate_employee_synthesis_pdf.ts`
 - **Conseiller** : `POST /dashboard/conseiller/employees/:id/synthesis/pdf`
 - **Candidat** : `POST /dashboard/candidat/synthesis/pdf`
 
-Ces endpoints créent un enregistrement `pdf_exports` puis dispatchent le job dans la queue `pdfs`.
+Ces endpoints passent par `EmployeeSynthesisService.requestPdfExport` (seul point de création, organisation de la fiche) : création de la ligne `pdf_exports` puis dispatch dans la queue `pdfs`. Les deux étapes ne sont pas atomiques : un export resté `pending` est rattrapé par le balayage `recover-stale-pdf-exports` ci-dessous.
 
 #### Téléchargement
 
@@ -151,7 +152,9 @@ Le fichier `start/scheduler.ts` est préchargé (env `web`) et sert à définir 
 Planifications en place :
 
 - `purge-expired-pdf-exports` : `PurgeExpiredPdfExportsJob` (queue `pdfs`), chaque nuit à 3 h (Europe/Paris), supprime les PDF générés il y a plus de `PDF_EXPORT_RETENTION_DAYS` (30) jours.
+- `recover-stale-pdf-exports` : `RecoverStalePdfExportsJob` (queue `pdfs`), toutes les 10 minutes (#174, `#services/stale_pdf_exports_service`) : un export `pending` depuis plus de `PDF_EXPORT_STALE_MINUTES` (15) minutes est remis en file (dispatch perdu ; une mise en file impossible est signalée à `reportError` et l'export repris au balayage suivant) ; un export `processing` depuis plus de 15 minutes (worker arrêté pendant la génération) passe en `failed` avec le motif générique, relançable depuis la fiche. Une panne de diffusion n'interrompt pas le balayage.
 - `purge-expired-contact-blocks` : `PurgeExpiredContactBlocksJob` (queue `default`), chaque nuit à 3 h 30 (Europe/Paris), lève les blocages d'adresses du formulaire de contact posés il y a plus de `CONTACT_BLOCK_RETENTION_YEARS` (3) ans.
+- `process-pending-file-deletions` : `ProcessPendingFileDeletionsJob` (queue `default`), chaque heure à la 20e minute, retente les suppressions de fichiers Cloudinary restées dans l'outbox `pending_file_deletions` (#175, [CLOUDINARY.md](CLOUDINARY.md#suppression)).
 
 Exemples d’API (selon la doc AdonisJS queue) :
 

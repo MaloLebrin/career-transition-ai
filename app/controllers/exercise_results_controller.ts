@@ -299,7 +299,6 @@ export default class ExerciseResultsController {
       ? await Note.query()
           .where('employeeId', employee.id)
           .where('exerciseResultId', latest.id)
-          .whereNull('deletedAt')
           .preload('author')
           .orderBy('createdAt', 'desc')
       : []

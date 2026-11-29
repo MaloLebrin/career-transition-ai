@@ -24,7 +24,6 @@ import { assertPage } from '#tests/support/inertia_page'
 import { assertFieldErrors, assertNoFieldErrors, inertiaErrors } from '#tests/support/validation'
 import { truncateDb } from '#tests/utils/db'
 import { test } from '@japa/runner'
-import { DateTime } from 'luxon'
 import { fakeMail, type RecordingMailProvider, restoreMail } from './helpers.js'
 
 const BASE = '/dashboard/conseiller/employees'
@@ -248,12 +247,6 @@ test.group('Conseiller — candidats : fiche et mise à jour', (group) => {
       employeeId: employee.id,
       authorId: colleague.id,
       visibility: NOTE_VISIBILITY.SHARED,
-    }).create()
-    await NoteFactory.merge({
-      organizationId: org.id,
-      employeeId: employee.id,
-      authorId: advisor.id,
-      deletedAt: DateTime.now(),
     }).create()
 
     const response = await client.get(`${BASE}/${employee.id}`).loginAs(advisor).withInertia()

@@ -1,3 +1,4 @@
+import Note from '#models/note'
 import { ExerciseResultFactory } from '#database/factories/exercise_result_factory'
 import { NoteFactory } from '#database/factories/note_factory'
 import { SupportPlanStepFactory } from '#database/factories/support_plan_step_factory'
@@ -177,7 +178,7 @@ test.group('NotesService — modification et suppression', (group) => {
     assert.equal(note.visibility, NOTE_VISIBILITY.SHARED)
   })
 
-  test("softDelete garde la ligne et la note n'est plus modifiable", async ({ assert }) => {
+  test("delete efface la ligne (#175) et la note n'est plus modifiable", async ({ assert }) => {
     const service = new NotesService()
     const advisor = await createAdvisor()
     const employee = await createEmployeeFor(advisor)
@@ -187,10 +188,9 @@ test.group('NotesService — modification et suppression', (group) => {
       authorId: advisor.id,
     }).create()
 
-    await service.softDelete(note)
+    await service.delete(note)
 
-    await note.refresh()
-    assert.isNotNull(note.deletedAt)
+    assert.isNull(await Note.find(note.id))
     const error = await service.getEditableNote(advisor, note.id).catch((e) => e)
     assert.instanceOf(error, NoteNotFoundError)
   })

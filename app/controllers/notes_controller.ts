@@ -43,12 +43,12 @@ export default class NotesController {
   }
 
   /**
-   * Delete a note (soft delete, author only).
+   * Delete a note (hard delete, author only — #175).
    */
   public async destroy({ auth, params, response, session }: HttpContext) {
     const note = await this.notesService.getEditableNote(auth.getUserOrFail(), Number(params.id))
 
-    await this.notesService.softDelete(note)
+    await this.notesService.delete(note)
 
     session.flash('success', 'Note supprimée')
     return response.redirect().back()

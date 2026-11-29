@@ -1,5 +1,5 @@
 import { middleware } from '#start/kernel'
-import { throttleDocumentUpload, throttlePdfExport } from '#start/limiter'
+import { throttleDocumentUpload, throttleDossierDownload, throttlePdfExport } from '#start/limiter'
 import router from '@adonisjs/core/services/router'
 const EmployeesController = () => import('#controllers/employees_controller')
 const SupportPlanStepsController = () => import('#controllers/support_plan_steps_controller')
@@ -21,7 +21,9 @@ router
         router.get('/', [EmployeesController, 'showDashboard'])
         router.put('/', [EmployeesController, 'updateFromDashboard'])
         router.get('/profile', [EmployeesController, 'showProfileDashboard'])
-        router.get('/dossier', [EmployeesController, 'downloadDossier']).use(throttlePdfExport)
+        router
+          .get('/dossier', [EmployeesController, 'downloadDossier'])
+          .use(throttleDossierDownload)
         router.post('/onboarding/resend', [EmployeesController, 'resendOnboardingLink'])
         router.post('/archive', [EmployeesController, 'archive'])
         router.post('/restore', [EmployeesController, 'restore'])

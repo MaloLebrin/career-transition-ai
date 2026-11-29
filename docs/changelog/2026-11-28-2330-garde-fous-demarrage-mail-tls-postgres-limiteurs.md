@@ -28,10 +28,10 @@ n'avaient aucune limite.
   paramètres TLS de `DB_URL` (`sslmode`, `sslrootcert`…) sont retirés : `pg` les
   relisait et `sslmode=no-verify` coupait la vérification. Le compose
   (`DB_SSL=false`) n'est pas concerné.
-- **Limiteurs par compte.** `throttlePdfExport` (10/min : dossier, export et
-  relance de la synthèse PDF, côté conseiller et candidat) et
-  `throttleDocumentUpload` (10/min, compteur distinct : dépôt de documents
-  côté candidat et conseiller).
+- **Limiteurs par compte.** `throttlePdfExport` (10/min : export et relance de
+  la synthèse PDF, côté conseiller et candidat) et `throttleDocumentUpload`
+  (10/min, compteur distinct : dépôt de documents côté candidat et conseiller).
+  Le dossier ZIP garde le limiteur de #174 (`throttleDossierDownload`, 10/h).
 - **Déploiement.** `deploy/.env.example` passe à `MAIL_PROVIDER=resend` (clé
   `change-me-…`). Les jobs CI `smoke-prod-build` et `docker-image` et
   `scripts/smoke_compose_prod.sh` posent le drapeau console.

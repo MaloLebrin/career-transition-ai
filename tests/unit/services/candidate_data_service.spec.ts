@@ -1,5 +1,6 @@
 import CandidateExport from '#commands/candidate_export'
 import CandidatePurge from '#commands/candidate_purge'
+import ProcessPendingFileDeletionsJob from '#jobs/process_pending_file_deletions_job'
 import { CandidatePaymentFactory } from '#database/factories/candidate_payment_factory'
 import { ChatConversationFactory } from '#database/factories/chat_conversation_factory'
 import { ChatMessageFactory } from '#database/factories/chat_message_factory'
@@ -21,6 +22,9 @@ import ExpertRequest from '#models/expert_request'
 import Media from '#models/media'
 import Notification from '#models/notification'
 import PdfExport from '#models/pdf_export'
+import PendingFileDeletion from '#models/pending_file_deletion'
+import Note from '#models/note'
+import { NotesService } from '#services/notes_service'
 import User from '#models/user'
 import { CloudinaryService } from '#services/cloudinary_service'
 import { pdfExportKey, storePdf } from '#services/pdf_storage_service'
@@ -181,6 +185,144 @@ test.group('candidate_data_service | purge', (group) => {
     assert.equal(summary!.filesDeleted, 0)
     assert.isNull(await Employee.find(employee.id))
     assert.lengthOf(await Media.query().where('entityId', employee.id), 0)
+  })
+
+  test('#175 : un PDF dont la suppression échoue est inscrit dans l’outbox, puis retiré par le job', async ({
+    assert,
+  }) => {
+    const { employee, pdfKey, documentKey } = await seedCandidate()
+    cloud.failingDestroys.add(pdfKey)
+
+    const summary = await purgeCandidate(employee.id)
+
+    // La ligne `pdf_exports` est partie en cascade : seule l'outbox garde la trace du fichier.
+    assert.equal(summary!.filesDeleted, 1)
+    assert.lengthOf(await PdfExport.query().where('employeeId', employee.id), 0)
+    assert.isTrue(cloud.has(pdfKey))
+    assert.isFalse(cloud.has(documentKey))
+    const pending = await PendingFileDeletion.all()
+    assert.deepEqual(
+      pending.map((row) => row.publicId),
+      [pdfKey]
+    )
+    assert.equal(pending[0].attempts, 1)
+
+    cloud.failingDestroys.clear()
+    await ProcessPendingFileDeletionsJob.dispatch({}).run()
+
+    assert.isFalse(cloud.has(pdfKey))
+    assert.lengthOf(await PendingFileDeletion.all(), 0)
+  })
+
+  test('#175 : un document dont la suppression échoue reste aussi dans l’outbox', async ({
+    assert,
+  }) => {
+    const { employee, documentKey } = await seedCandidate()
+    cloud.failingDestroys.add(documentKey)
+
+    await purgeCandidate(employee.id)
+
+    const pending = await PendingFileDeletion.all()
+    assert.deepEqual(
+      pending.map((row) => row.publicId),
+      [documentKey]
+    )
+  })
+
+  test('#175 : si la base échoue, aucun fichier n’est supprimé ni inscrit', async ({ assert }) => {
+    const { employee, pdfKey, documentKey, user } = await seedCandidate()
+    // Fait échouer la transaction après l'inscription dans l'outbox.
+    const originalDelete = User.prototype.delete
+    User.prototype.delete = async function () {
+      throw new Error('db down')
+    }
+
+    try {
+      await assert.rejects(() => purgeCandidate(employee.id), 'db down')
+    } finally {
+      User.prototype.delete = originalDelete
+    }
+
+    assert.isNotNull(await Employee.find(employee.id))
+    assert.isNotNull(await User.find(user.id))
+    assert.isTrue(cloud.has(pdfKey))
+    assert.isTrue(cloud.has(documentKey))
+    assert.lengthOf(await PendingFileDeletion.all(), 0)
+  })
+
+  test('#175 : une clé hors exports n’est jamais supprimée ; un export en cours garde sa clé attendue', async ({
+    assert,
+  }) => {
+    const { employee, advisor } = await seedCandidate()
+    const legacy = await PdfExportFactory.merge({
+      userId: advisor.id,
+      organizationId: employee.organizationId,
+      employeeId: employee.id,
+      filePath: 'exports/ancien.pdf',
+    }).create()
+    const inFlight = await PdfExportFactory.merge({
+      userId: advisor.id,
+      organizationId: employee.organizationId,
+      employeeId: employee.id,
+      filePath: null,
+    }).create()
+    const legacyKey = pdfExportKey(employee.organizationId, legacy.id)
+    const inFlightKey = pdfExportKey(employee.organizationId, inFlight.id)
+
+    const summary = await purgeCandidate(employee.id)
+
+    assert.equal(summary!.pdfExports, 3)
+    assert.equal(summary!.filesDeleted, 2)
+    assert.notInclude(
+      cloud.destroyed.map((a) => a.publicId),
+      'exports/ancien.pdf'
+    )
+    // Clés attendues (fichier absent pour l'instant) gardées pendant le délai de grâce.
+    const pending = await PendingFileDeletion.query().orderBy('publicId')
+    assert.sameMembers(
+      pending.map((row) => row.publicId),
+      [legacyKey, inFlightKey]
+    )
+
+    // Le job d'export en vol téléverse son PDF après la purge : le passage suivant le supprime.
+    await storePdf(inFlightKey, new TextEncoder().encode('%PDF-1.4 tardif'))
+    await ProcessPendingFileDeletionsJob.dispatch({}).run()
+    assert.isFalse(cloud.has(inFlightKey))
+  })
+
+  test('#175 : notes supprimées par le conseiller absentes de la base, les autres purgées avec la fiche', async ({
+    assert,
+  }) => {
+    const { employee, advisor } = await seedCandidate()
+    const deleted = await NoteFactory.merge({
+      organizationId: employee.organizationId,
+      employeeId: employee.id,
+      authorId: advisor.id,
+      visibility: NOTE_VISIBILITY.SHARED,
+      content: 'Note effacée',
+    }).create()
+    await NoteFactory.merge({
+      organizationId: employee.organizationId,
+      employeeId: employee.id,
+      authorId: advisor.id,
+      visibility: NOTE_VISIBILITY.SHARED,
+      content: 'Note conservée',
+    }).create()
+
+    await new NotesService().delete(deleted)
+    const loaded = await loadCandidateForExport(employee.id)
+    const snapshot = candidateDataSnapshot(loaded!)
+
+    // Suppression réelle : rien de caché en base hors de l'export.
+    assert.deepEqual(
+      snapshot.notes.map((n) => n.content),
+      ['Note conservée']
+    )
+    assert.lengthOf(await Note.query().where('employeeId', employee.id), 1)
+
+    const summary = await purgeCandidate(employee.id)
+    assert.equal(summary!.notes, 1)
+    assert.lengthOf(await Note.query().where('employeeId', employee.id), 0)
   })
 
   test('particulier (#106) : demandes d’accompagnement supprimées, paiements conservés anonymisés', async ({

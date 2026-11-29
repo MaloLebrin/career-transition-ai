@@ -14,7 +14,7 @@ Checklist des points à traiter avant ou pour la mise en production.
 - [ ] **HTTPS** — Forcer HTTPS et cookies sécurisés en production.
 - [x] **Garde-fous de démarrage (#177)** — le serveur refuse de démarrer en production avec `MAIL_PROVIDER=console` (sauf `MAIL_ALLOW_CONSOLE_IN_PRODUCTION=true`) ou sans `MAIL_FROM_EMAIL` (`config/mail.ts`). À vérifier au déploiement : `MAIL_ALLOW_CONSOLE_IN_PRODUCTION` absent de l'env de production.
 - [ ] **TLS Postgres vérifié (#177)** — certificat du serveur vérifié par défaut (`rejectUnauthorized: true`). Neon et Render passent avec les CA publiques ; pour une CA privée, renseigner `DB_SSL_CA` (PEM). `DB_SSL_REJECT_UNAUTHORIZED=false` empêche le démarrage en production ; les paramètres `sslmode`… de `DB_URL` sont ignorés. Après déploiement : `/health` à 200 (une erreur de certificat y apparaîtrait).
-- [x] **Endpoints coûteux limités (#177)** — `throttlePdfExport` (dossier, export et relance de la synthèse PDF) et `throttleDocumentUpload` (dépôt de documents), 10 / minute par compte (`start/limiter.ts`).
+- [x] **Endpoints coûteux limités (#177)** — `throttlePdfExport` (export et relance de la synthèse PDF ; le dossier ZIP relève de `throttleDossierDownload`, 10 / heure, #174) et `throttleDocumentUpload` (dépôt de documents), 10 / minute par compte (`start/limiter.ts`).
 - [ ] **CORS / CSP** — Ajuster les en-têtes si l’app est consommée par un autre domaine ou intégrée en iframe.
 - [ ] **Paiement (épic B2C, `docs/STRIPE.md`)** — `STRIPE_ENABLED=false` tant que les CGV ne sont pas validées ; au passage à `true` : clés live, endpoint webhook et `STRIPE_WEBHOOK_SECRET` renseignés, prix TTC confirmé, test du parcours complet en mode test au préalable.
 

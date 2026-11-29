@@ -173,6 +173,23 @@ export const throttleDataExport = limiter.define(
 )
 
 /**
+ * Dossier ZIP d'un candidat (#174) : chaque téléchargement génère tous les PDF
+ * dans la requête HTTP. 10 / heure par compte (clé userId, appliqué après `auth()`).
+ */
+export const DOSSIER_DOWNLOAD_LIMIT = 10
+
+export const throttleDossierDownload = limiter.define(
+  'dossier_download',
+  ({ auth, request }: HttpContext) => {
+    return limiter
+      .allowRequests(DOSSIER_DOWNLOAD_LIMIT)
+      .every('1 hour')
+      .usingKey(auth.user ? `user_${auth.user.id}` : clientIp(request))
+      .limitExceeded(frenchMessage)
+  }
+)
+
+/**
  * Départ vers Stripe Checkout (#102) : chaque appel peut créer une session
  * chez le prestataire. 10 / heure par compte (clé userId, appliqué après `auth()`).
  */
@@ -232,7 +249,7 @@ export const throttleChatMessage = limiter.define(
 )
 
 /**
- * Génération de PDF (#177) : dossier candidat (rendu synchrone), export de la
+ * Génération de PDF (#177) : export de la
  * synthèse et sa relance, côté conseiller et candidat. Chaque appel coûte un
  * rendu (CPU) et un dépôt Cloudinary. 10/min par compte (après `auth()`).
  */
