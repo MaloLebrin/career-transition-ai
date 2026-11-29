@@ -5,13 +5,16 @@ Checklist des points à traiter avant ou pour la mise en production.
 ## Onboarding & emails
 
 - [x] **Envoi d’email réel** — `MailService` (providers `resend` et `console`) et `OnboardingMailService` envoient les liens d’activation : voir [MAIL.md](MAIL.md). Envoi sans domaine tranché (issue #19) : domaine vérifié chez Resend.
-- [ ] **Domaine vérifié chez Resend** — SPF/DKIM (+ DMARC), région EU, puis `MAIL_PROVIDER=resend`, `RESEND_API_KEY`, `MAIL_FROM_EMAIL=no-reply@<domaine>` : voir [MAIL.md](MAIL.md#domaine-vérifié-production-issue-19). D’ici là, `MAIL_PROVIDER=console` et lien lu dans les logs.
+- [ ] **Domaine vérifié chez Resend** — SPF/DKIM (+ DMARC), région EU, puis `MAIL_PROVIDER=resend`, `RESEND_API_KEY`, `MAIL_FROM_EMAIL=no-reply@<domaine>` : voir [MAIL.md](MAIL.md#domaine-vérifié-production-issue-19). Prérequis au démarrage : `MAIL_PROVIDER=console` est refusé en production (#177), sauf `MAIL_ALLOW_CONSOLE_IN_PRODUCTION=true` pour un test de fumée — sortie masquée, aucun lien lisible dans les logs.
 - [ ] **(Optionnel) Doublon Employee** — En cas de ré-invitation (même email, pas encore onboardé), éviter de créer un second `Employee` : réutiliser celui existant (recherche par email + organisation) ou documenter le comportement actuel.
 
 ## Sécurité & configuration
 
 - [ ] **Secrets et variables d’environnement** — Vérifier que les clés (session, DB, API externes) sont en env et jamais en dur.
 - [ ] **HTTPS** — Forcer HTTPS et cookies sécurisés en production.
+- [x] **Garde-fous de démarrage (#177)** — le serveur refuse de démarrer en production avec `MAIL_PROVIDER=console` (sauf `MAIL_ALLOW_CONSOLE_IN_PRODUCTION=true`) ou sans `MAIL_FROM_EMAIL` (`config/mail.ts`). À vérifier au déploiement : `MAIL_ALLOW_CONSOLE_IN_PRODUCTION` absent de l'env de production.
+- [ ] **TLS Postgres vérifié (#177)** — certificat du serveur vérifié par défaut (`rejectUnauthorized: true`). Neon et Render passent avec les CA publiques ; pour une CA privée, renseigner `DB_SSL_CA` (PEM). `DB_SSL_REJECT_UNAUTHORIZED=false` empêche le démarrage en production ; les paramètres `sslmode`… de `DB_URL` sont ignorés. Après déploiement : `/health` à 200 (une erreur de certificat y apparaîtrait).
+- [x] **Endpoints coûteux limités (#177)** — `throttlePdfExport` (export et relance de la synthèse PDF ; le dossier ZIP relève de `throttleDossierDownload`, 10 / heure, #174) et `throttleDocumentUpload` (dépôt de documents), 10 / minute par compte (`start/limiter.ts`).
 - [ ] **CORS / CSP** — Ajuster les en-têtes si l’app est consommée par un autre domaine ou intégrée en iframe.
 - [ ] **Paiement (épic B2C, `docs/STRIPE.md`)** — `STRIPE_ENABLED=false` tant que les CGV ne sont pas validées ; au passage à `true` : clés live, endpoint webhook et `STRIPE_WEBHOOK_SECRET` renseignés, prix TTC confirmé, test du parcours complet en mode test au préalable.
 

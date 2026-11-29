@@ -1,5 +1,5 @@
 import { middleware } from '#start/kernel'
-import { throttleDossierDownload } from '#start/limiter'
+import { throttleDocumentUpload, throttleDossierDownload, throttlePdfExport } from '#start/limiter'
 import router from '@adonisjs/core/services/router'
 const EmployeesController = () => import('#controllers/employees_controller')
 const SupportPlanStepsController = () => import('#controllers/support_plan_steps_controller')
@@ -31,10 +31,13 @@ router
         router.put('/synthesis', [EmployeeSynthesesController, 'updateAdvisor'])
         router.post('/synthesis/share', [EmployeeSynthesesController, 'share'])
         router.post('/synthesis/unshare', [EmployeeSynthesesController, 'unshare'])
-        router.post('/synthesis/pdf', [EmployeeSynthesesController, 'generateShareablePdfAdvisor'])
+        router
+          .post('/synthesis/pdf', [EmployeeSynthesesController, 'generateShareablePdfAdvisor'])
+          .use(throttlePdfExport)
         router
           .post('/synthesis/pdf/:exportId/retry', [EmployeeSynthesesController, 'retryPdfAdvisor'])
           .where('exportId', router.matchers.number())
+          .use(throttlePdfExport)
         router
           .delete('/synthesis/pdf/:exportId', [EmployeeSynthesesController, 'destroyPdfAdvisor'])
           .where('exportId', router.matchers.number())
@@ -58,6 +61,7 @@ router
          */
         router
           .post('/documents', [CandidateDocumentsController, 'store'])
+          .use(throttleDocumentUpload)
           .as('conseiller.employees.documents.store')
         router
           .get('/documents/:mediaId', [CandidateDocumentsController, 'download'])
