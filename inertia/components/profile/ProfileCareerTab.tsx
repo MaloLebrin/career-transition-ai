@@ -6,11 +6,18 @@ import { ExperienceCard } from './ExperienceCard'
 
 export type CareerItemType = 'experiences' | 'educations'
 
+export type CareerItemField = keyof Experience | keyof Education
+
 interface ProfileCareerTabProps {
   experiences: Experience[]
   educations: Education[]
   onAdd: (type: CareerItemType) => void
-  onUpdate: (type: CareerItemType, id: number, field: string, value: string | boolean) => void
+  onUpdate: (
+    type: CareerItemType,
+    id: number,
+    field: CareerItemField,
+    value: string | boolean
+  ) => void
   onRemove: (type: CareerItemType, id: number) => void
 }
 

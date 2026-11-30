@@ -3,7 +3,7 @@ import { extractCVData } from '../../helpers/ai'
 import { JobType, Skill } from '../../types'
 import type { Employee } from '../../types/employee'
 import { AddSkillModal } from './AddSkillModal'
-import { type CareerItemType, ProfileCareerTab } from './ProfileCareerTab'
+import { type CareerItemField, type CareerItemType, ProfileCareerTab } from './ProfileCareerTab'
 import { ProfileHeader } from './ProfileHeader'
 import { ProfileInfoTab } from './ProfileInfoTab'
 import { ProfileSkillsTab } from './ProfileSkillsTab'
@@ -104,7 +104,12 @@ const ProfilePage: React.FC<Props> = ({ employee, onSave, onBack }) => {
     setFormData({ ...formData, [type]: [newItem, ...formData[type]] })
   }
 
-  const updateItem = (type: CareerItemType, id: number, field: string, value: string | boolean) => {
+  const updateItem = (
+    type: CareerItemType,
+    id: number,
+    field: CareerItemField,
+    value: string | boolean
+  ) => {
     const updated = (formData[type] as Array<{ id: number }>).map((item) =>
       item.id === id ? { ...item, [field]: value } : item
     )

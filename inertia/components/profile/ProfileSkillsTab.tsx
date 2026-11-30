@@ -1,17 +1,8 @@
+import { SKILL_LEVELS, skillLevelLabel } from '#shared/constants/skill_levels'
 import React from 'react'
 import type { Skill } from '../../types'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
-
-export const SKILL_LEVELS = [1, 2, 3, 4, 5] as const
-
-export const SKILL_LEVEL_LABELS: Record<number, string> = {
-  1: 'Débutant',
-  2: 'Intermédiaire',
-  3: 'Confirmé',
-  4: 'Avancé',
-  5: 'Expert',
-}
 
 interface ProfileSkillsTabProps {
   skills: Skill[]
@@ -56,7 +47,7 @@ export const ProfileSkillsTab: React.FC<ProfileSkillsTabProps> = ({
           <div className="mb-4">
             <div className="text-sm font-bold text-brand-navy mb-1">{skill.name}</div>
             <div className="text-[10px] font-bold text-brand-sage uppercase tracking-widest">
-              {SKILL_LEVEL_LABELS[skill.level]}
+              {skillLevelLabel(skill.level)}
             </div>
           </div>
           <div className="flex gap-1.5">

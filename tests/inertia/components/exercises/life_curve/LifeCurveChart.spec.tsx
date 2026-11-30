@@ -45,7 +45,7 @@ describe('LifeCurveChart', () => {
   })
 
   test.each([[[]], [POINTS.slice(0, 1)]])(
-    'invite à saisir tant qu’il y a moins de 2 points',
+    'invite à saisir tant qu’il y a moins de 2 points (%# point(s))',
     (points) => {
       render(<LifeCurveChart points={points} />)
       expect(

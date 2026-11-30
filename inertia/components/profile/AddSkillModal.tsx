@@ -1,9 +1,9 @@
+import { SKILL_LEVELS, skillLevelLabel } from '#shared/constants/skill_levels'
 import React from 'react'
 import type { Skill } from '../../types'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
 import Input from '../ui/Input'
-import { SKILL_LEVEL_LABELS, SKILL_LEVELS } from './ProfileSkillsTab'
 
 interface AddSkillModalProps {
   skill: Skill
@@ -67,7 +67,7 @@ export const AddSkillModal: React.FC<AddSkillModalProps> = ({
           </div>
           <div className="text-center">
             <span className="text-[10px] font-bold text-brand-sage uppercase tracking-[0.2em]">
-              {SKILL_LEVEL_LABELS[skill.level] && `Niveau ${SKILL_LEVEL_LABELS[skill.level]}`}
+              {skillLevelLabel(skill.level) && `Niveau ${skillLevelLabel(skill.level)}`}
             </span>
           </div>
         </div>
