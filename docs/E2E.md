@@ -7,6 +7,7 @@ sessions, CSRF, Transmit, redirections par rôle. Là où `tests/functional` tes
 ## Lancer la suite
 
 ```bash
+pnpm test:e2e:install  # Chromium de Playwright, une fois
 pnpm test:db:up        # Postgres de test (service postgres_test, port 5432)
 pnpm test:e2e          # toute la suite (démarre le serveur E2E tout seul)
 pnpm test:e2e --project=auth   # une zone (sous-dossier de tests/e2e/specs)
@@ -15,7 +16,7 @@ pnpm test:e2e:ui       # mode interactif (pas à pas, sélecteurs, traces)
 pnpm test:e2e:report   # dernier rapport HTML (tmp/e2e/report)
 ```
 
-Navigateur : `pnpm exec playwright install chromium` la première fois. Un Chromium déjà installé
+Navigateur : `pnpm test:e2e:install` la première fois (et après une montée de version de Playwright). Un Chromium déjà installé
 ailleurs se donne par `E2E_CHROMIUM_PATH=/chemin/vers/chromium`.
 
 Ne lancez pas `pnpm test` (Japa) pendant qu'un serveur E2E tourne : les deux démarrent Vite sur le
