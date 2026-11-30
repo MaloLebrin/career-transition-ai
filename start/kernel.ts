@@ -28,7 +28,7 @@ server.use([
   () => import('#middleware/security_headers_middleware'),
   () => import('@adonisjs/static/static_middleware'),
   () => import('@adonisjs/cors/cors_middleware'),
-  () => import('@adonisjs/vite/vite_middleware'),
+  () => import('#middleware/vite_dev_server_middleware'),
   () => import('#middleware/inertia_middleware'),
 ])
 

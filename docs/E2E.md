@@ -21,16 +21,21 @@ ailleurs se donne par `E2E_CHROMIUM_PATH=/chemin/vers/chromium`.
 
 Le serveur E2E a son propre cache Vite (`VITE_CACHE_DIR=node_modules/.vite-e2e`, `tests/e2e/env.ts`) :
 deux process Vite qui partagent un cache se le corrompent (pages servies sans leurs modules, non
-hydratées). Si un serveur E2E resté ouvert se met malgré tout à répondre 404 sur `/@vite/client`
-ou `inertia/app.tsx` (attente d'hydratation en échec), arrêtez-le
-(`pkill -f tests/e2e/server/start.ts`) : Playwright en relancera un. L'erreur d'hydratation
-liste les modules servis en erreur (`waitForHydration`, `tests/e2e/pages/hydration.ts`).
+hydratées). L'erreur d'hydratation liste les modules servis en erreur (`waitForHydration`,
+`tests/e2e/pages/hydration.ts`).
 
-Un serveur Vite dont l'optimiseur de dépendances reste bloqué sert des pages qui ne s'hydratent
-jamais (vu une fois en CI, non reproduit en local). Trois garde-fous évitent qu'il brûle tout le
-job : le préchauffage exige l'hydratation de chaque page (quelques rechargements, puis échec — les
-zones qui en dépendent sont sautées), `maxFailures: 10` en CI arrête la suite tôt, et le rapport
-Playwright est publié même quand le job est annulé par sa limite de durée.
+**404 sur `/@vite/client` et `inertia/app.tsx`** (pages jamais hydratées, préchauffage en échec) :
+cause trouvée et corrigée en #179. AdonisJS écoute le port HTTP _avant_ que le provider Vite crée
+son serveur de dev, et le middleware de `@adonisjs/vite` mémorisait ce serveur dans son
+constructeur (singleton). La sonde `/__e2e/ping` de Playwright, reçue dans cette fenêtre, le figeait
+sans serveur Vite jusqu'à l'arrêt du process. `#middleware/vite_dev_server_middleware` (déclaré dans
+`start/kernel.ts` à la place de celui du paquet) relit le serveur à chaque requête. Si le symptôme
+revient, chercher d'abord ce qui peut figer l'état de Vite au démarrage.
+
+Restent trois garde-fous pour qu'un serveur cassé ne brûle pas tout le job : le préchauffage exige
+l'hydratation de chaque page (quelques rechargements, puis échec — les zones qui en dépendent sont
+sautées), `maxFailures: 10` en CI arrête la suite tôt, et le rapport Playwright est publié même
+quand le job est annulé par sa limite de durée.
 
 En local, un serveur E2E déjà lancé sur le port 3340 est réutilisé (`reuseExistingServer`) : après
 une modification du harnais (`tests/e2e/server/`), l'arrêter pour qu'il soit relancé.
