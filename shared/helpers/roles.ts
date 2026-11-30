@@ -62,3 +62,14 @@ export const ROLE_CATEGORY_LABELS: Record<RoleCategory, string> = {
   [ROLE_CATEGORY.EXPERT]: 'Expert',
   [ROLE_CATEGORY.TALENT]: 'Talent',
 } as const
+
+/**
+ * Accueil de l'espace d'un rôle. Rediriger directement ici (et non vers
+ * `/dashboard`, qui redirige à son tour) garde le message flash : la seconde
+ * redirection le consommerait avant l'affichage.
+ */
+export function dashboardHomeFor(role: UserRole | string | undefined | null): string {
+  if (role === USERS_ROLES.EMPLOYEE) return '/dashboard/candidat'
+  if (role === USERS_ROLES.SUPER_ADMIN) return '/dashboard/super-admin'
+  return '/dashboard/conseiller'
+}

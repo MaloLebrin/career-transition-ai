@@ -79,7 +79,8 @@ test.group('EmailVerificationController.verify', () => {
 
     const advisor = makeCtx({ id: 9, role: 'advisor' })
     await controller.verify(advisor.ctx)
-    assert.equal(advisor.calls.redirect, '/dashboard')
+    // Accueil final du rôle, pas /dashboard : sa redirection perdrait le flash.
+    assert.equal(advisor.calls.redirect, '/dashboard/conseiller')
   })
 
   test('lien invalide : flash erreur, même destination', async ({ assert }) => {
@@ -96,7 +97,7 @@ test.group('EmailVerificationController.verify', () => {
     const changed = makeCtx({ id: 9, role: 'advisor' })
     await makeController({ verify: async () => ({ outcome: 'email_changed' }) }).verify(changed.ctx)
     assert.deepEqual(changed.flashes, [['success', EMAIL_CHANGED_MESSAGE]])
-    assert.equal(changed.calls.redirect, '/dashboard')
+    assert.equal(changed.calls.redirect, '/dashboard/conseiller')
 
     const taken = makeCtx(undefined)
     await makeController({ verify: async () => ({ outcome: 'email_taken' }) }).verify(taken.ctx)

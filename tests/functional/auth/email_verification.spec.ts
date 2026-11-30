@@ -132,7 +132,7 @@ test.group('Vérification — GET /auth/verify-email/:token (functional)', (grou
     assert.isNotNull(await verifiedAtOf(user))
   })
 
-  test('autre rôle connecté (conseiller) : le lien vérifie quand même son porteur, retour sur /dashboard', async ({
+  test('autre rôle connecté (conseiller) : le lien vérifie quand même son porteur, retour sur l’espace conseiller', async ({
     assert,
     client,
   }) => {
@@ -143,7 +143,8 @@ test.group('Vérification — GET /auth/verify-email/:token (functional)', (grou
     const response = await client.get(VERIFY(token.plainToken!)).loginAs(advisor).redirects(0)
 
     response.assertStatus(302)
-    response.assertHeader('location', '/dashboard')
+    // Directement vers l'espace (pas /dashboard, dont la redirection perdrait le flash).
+    response.assertHeader('location', '/dashboard/conseiller')
     assert.isNotNull(await verifiedAtOf(user))
     assert.isNull(await verifiedAtOf(advisor))
   })

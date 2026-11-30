@@ -5,8 +5,8 @@ import { EmployeesService } from '#services/employees_service'
 import { ExerciseAccessService } from '#services/exercise_access_service'
 import { EXERCISE_LIST } from '#shared/constants/exercises'
 import { getExerciseProgressByType } from '#shared/helpers/exercise_progress'
-import { USERS_ROLES } from '#shared/types/advisor/roles'
 import { employeeToObject } from '#transformers/employee_transformer'
+import { dashboardHomeFor } from '#shared/helpers/roles'
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 
@@ -27,17 +27,7 @@ export default class DashboardController {
       return response.unauthorized()
     }
 
-    switch (user.role) {
-      case USERS_ROLES.EMPLOYEE:
-        return response.redirect('/dashboard/candidat')
-      case USERS_ROLES.ADVISOR:
-      case USERS_ROLES.ADMIN:
-        return response.redirect('/dashboard/conseiller')
-      case USERS_ROLES.SUPER_ADMIN:
-        return response.redirect('/dashboard/super-admin')
-      default:
-        return response.redirect('/dashboard/conseiller')
-    }
+    return response.redirect(dashboardHomeFor(user.role))
   }
 
   /**
