@@ -23,34 +23,36 @@ export function SupportPlanStepCard({
 }: SupportPlanStepCardProps) {
   return (
     <div className="group p-6 rounded-[32px] border border-brand-navy/5 bg-brand-ivory/30 hover:bg-white hover:border-brand-sage/30 hover:shadow-xl transition-all flex flex-col justify-between relative">
-      <SupportPlanStepActions
-        step={step}
-        onToggleLock={onToggleLock}
-        onEdit={onEdit}
-        onDelete={onDelete}
-      />
       <div className="mb-4">
-        <div className="flex items-center gap-2 mb-2">
-          <div
-            className={`px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest ${
-              step.completed ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'
-            }`}
-          >
-            {step.completed ? 'Validée' : 'À faire'}
-          </div>
-          {step.isLocked && (
-            <div className="px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest bg-amber-100 text-amber-600 flex items-center gap-1">
-              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
-                />
-              </svg>
-              Verrouillée
+        <div className="flex items-start justify-between gap-3 mb-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <div
+              className={`px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest ${
+                step.completed ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'
+              }`}
+            >
+              {step.completed ? 'Validée' : 'À faire'}
             </div>
-          )}
+            {step.isLocked && (
+              <div className="px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest bg-amber-100 text-amber-600 flex items-center gap-1">
+                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                  />
+                </svg>
+                Verrouillée
+              </div>
+            )}
+          </div>
+          <SupportPlanStepActions
+            step={step}
+            onToggleLock={onToggleLock}
+            onEdit={onEdit}
+            onDelete={onDelete}
+          />
         </div>
         <h4 className="font-bold text-brand-navy text-lg group-hover:text-brand-sage mt-2">
           RDV {(step.sortOrder ?? 0) + 1}

@@ -43,4 +43,19 @@ describe('SupportPlanStepCard', () => {
     expect(screen.getByRole('heading', { name: 'RDV 1' })).toBeInTheDocument()
     expect(screen.getByTitle('Déverrouiller')).toBeInTheDocument()
   })
+
+  test('actions dans la ligne des badges, jamais par-dessus (#202)', () => {
+    render(
+      <SupportPlanStepCard
+        employeeId="5"
+        step={planStep({ isLocked: true })}
+        hasResults={false}
+        {...handlers}
+      />
+    )
+    const actions = screen.getByTitle('Supprimer').parentElement as HTMLElement
+    expect(actions.className).not.toContain('absolute')
+    expect(actions.className).toContain('focus-within:opacity-100')
+    expect(actions.parentElement).toContainElement(screen.getByText('Verrouillée'))
+  })
 })

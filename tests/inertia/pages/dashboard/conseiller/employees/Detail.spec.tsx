@@ -148,6 +148,18 @@ describe('Fiche accompagné (conseiller)', () => {
     expect(within(stepCard('RDV 4')).getByText("Pas d'exercice associé")).toBeInTheDocument()
   })
 
+  test('actions d’étape dans la ligne des badges, sans chevauchement', () => {
+    renderWithUser(<DashboardEmployeeDetail employeeId="5" employee={makeEmployee()} />)
+    const card = stepCard('RDV 2')
+    const actions = within(card).getByTitle('Supprimer').parentElement as HTMLElement
+    // Non-régression : les actions étaient en `absolute` par-dessus les badges
+    expect(actions.className).not.toContain('absolute')
+    const row = actions.parentElement as HTMLElement
+    expect(within(row).getByText('Verrouillée')).toBeInTheDocument()
+    expect(within(row).getByText('À faire')).toBeInTheDocument()
+    expect(actions.className).toContain('focus-within:opacity-100')
+  })
+
   test('verrouiller / déverrouiller une étape envoie la bonne action', async () => {
     const { user } = renderWithUser(
       <DashboardEmployeeDetail employeeId="5" employee={makeEmployee()} />
