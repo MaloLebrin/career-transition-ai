@@ -26,6 +26,8 @@ export const e2eServerEnv: Record<string, string> = {
   LOG_LEVEL: process.env.E2E_LOG_LEVEL ?? 'warn',
   NODE_ENV: 'development',
   DEV_MODE: 'true',
+  // Cache Vite propre au serveur E2E : jamais partagé avec `pnpm dev` ni `pnpm test`.
+  VITE_CACHE_DIR: 'node_modules/.vite-e2e',
   SESSION_DRIVER: 'cookie',
   DB_HOST: process.env.E2E_DB_HOST ?? '127.0.0.1',
   DB_PORT: process.env.E2E_DB_PORT ?? '5432',

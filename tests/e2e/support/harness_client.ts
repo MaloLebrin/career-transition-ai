@@ -19,6 +19,9 @@ export interface ScenarioResults {
   'b2c-candidate': { expert: E2eAccount; candidate: E2eAccount }
   'super-admin': { superAdmin: E2eAccount }
   'blocked-contact': { email: string }
+  'advisor-with-candidates': { advisor: E2eAccount; zoeEmail: string }
+  'advisor-candidate-results': { advisor: E2eAccount; candidate: E2eAccount }
+  'advisor-failed-pdf': { advisor: E2eAccount; candidate: E2eAccount }
   'b2b-synthesis': { advisor: E2eAccount; candidate: E2eAccount }
   'b2b-with-plan': { advisor: E2eAccount; candidate: E2eAccount }
   'b2b-invited': {

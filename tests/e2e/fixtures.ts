@@ -26,6 +26,14 @@ interface Fixtures {
    * par `tests/e2e/server/config_overrides.ts`) : ex. un flag d'inscription fermé.
    */
   withConfig: (overrides: Record<string, unknown>) => Promise<void>
+  /**
+   * Second navigateur, à la session indépendante (ex. le candidat pendant que
+   * `page` est le conseiller), surveillé comme `page` (erreurs JS, console, 5xx).
+   */
+  otherBrowser: {
+    page: Page
+    loginAs: (account: Pick<E2eAccount, 'email'>, redirect?: string) => Promise<void>
+  }
 }
 
 /**
@@ -71,11 +79,22 @@ export const test = base.extend<Fixtures>({
   },
 
   loginAs: async ({ page }, use) => {
-    await use(async (account, redirect = '/dashboard') => {
-      const params = new URLSearchParams({ email: account.email, redirect })
-      await page.goto(`/__e2e/login?${params}`)
-      await waitForHydration(page)
+    await use((account, redirect) => openSession(page, account, redirect))
+  },
+
+  otherBrowser: async ({ browser, baseURL }, use) => {
+    const context = await browser.newContext({
+      baseURL,
+      locale: 'fr-FR',
+      timezoneId: 'Europe/Paris',
+      reducedMotion: 'reduce',
     })
+    const page = await context.newPage()
+    const errors: string[] = []
+    watch(page, errors)
+    await use({ page, loginAs: (account, redirect) => openSession(page, account, redirect) })
+    await context.close()
+    expect(errors, 'erreurs du second navigateur').toEqual([])
   },
 
   pageErrors: [
@@ -88,6 +107,16 @@ export const test = base.extend<Fixtures>({
     { auto: true },
   ],
 })
+
+async function openSession(
+  page: Page,
+  account: Pick<E2eAccount, 'email'>,
+  redirect = '/dashboard'
+): Promise<void> {
+  const params = new URLSearchParams({ email: account.email, redirect })
+  await page.goto(`/__e2e/login?${params}`)
+  await waitForHydration(page)
+}
 
 function watch(page: Page, errors: string[]) {
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))

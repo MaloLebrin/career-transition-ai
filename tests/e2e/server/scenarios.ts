@@ -1,12 +1,18 @@
 import { EducationFactory } from '#database/factories/education_factory'
+import { EmployeeFactory } from '#database/factories/employee_factory'
 import { EmployeeSynthesisFactory } from '#database/factories/employee_synthesis_factory'
+import { ExerciseResultFactory } from '#database/factories/exercise_result_factory'
+import { PdfExportFactory } from '#database/factories/pdf_export_factory'
 import { EMPLOYEE_SYNTHESIS_SHARE_STATUSES } from '#models/employee_synthesis'
+import { EXERCICE_RESULTS_TYPES } from '#shared/constants/exercises'
+import { PDF_EXPORT_FAILED_MESSAGE, PDF_EXPORT_STATUSES } from '#shared/constants/pdf_export'
 import { ExperienceFactory } from '#database/factories/experience_factory'
 import { SupportPlanStepExerciseFactory } from '#database/factories/support_plan_step_exercise_factory'
 import { SupportPlanStepFactory } from '#database/factories/support_plan_step_factory'
 import BlockedContactEmail from '#models/blocked_contact_email'
 import { EmployeesService } from '#services/employees_service'
 import type User from '#models/user'
+import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import {
   createAdmin,
@@ -207,6 +213,107 @@ export const SCENARIOS: Record<string, Scenario> = {
       advisor: account(advisor),
       candidate: account(candidate.user, candidate.employee.id),
     }
+  },
+
+  /**
+   * Conseiller qui suit `count` candidats (25 par page de liste) : « Candidat
+   * E2E 01 »… plus une candidate au nom repérable, « Zoé Lambert », pour la
+   * recherche. Fiches sans compte (« En attente » d'accompagnement), actives.
+   */
+  async 'advisor-with-candidates'(params) {
+    const count = Math.max(0, Number(params.count ?? 3))
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
+    const tag = randomUUID().slice(0, 8)
+    const rows = Array.from({ length: count }, (_, index) => {
+      const isZoe = index === 0
+      return {
+        organizationId: organization.id,
+        advisorId: advisor.id,
+        userId: null,
+        name: isZoe ? 'Zoé Lambert' : `Candidat E2E ${String(index + 1).padStart(2, '0')}`,
+        email: isZoe ? `zoe.${tag}@example.test` : `candidat${index + 1}.${tag}@example.test`,
+        status: EMPLOYEES_STATUS.ACTIVE,
+        onboarded: true,
+      }
+    })
+    if (count > 0) await EmployeeFactory.merge(rows).createMany(count)
+    return { advisor: account(advisor), zoeEmail: `zoe.${tag}@example.test` }
+  },
+
+  /**
+   * Candidat onboardé avec des résultats d'exercices complétés : Valeurs
+   * (analysées) et Personnalité (analyse IA en échec, relançable). Son plan ouvre
+   * ces deux exercices : après une réinitialisation, il peut les refaire.
+   */
+  async 'advisor-candidate-results'() {
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
+    const candidate = await createCandidate({ organization, advisor })
+    await ExerciseResultFactory.merge({
+      employeeId: candidate.employee.id,
+      type: EXERCICE_RESULTS_TYPES.VALUES,
+      data: {
+        selectedValues: ["L'autonomie", 'La bienveillance', 'La réalisation'],
+        peopleExercise: [{ name: 'Simone Veil', values: 'Courage et justice' }],
+      },
+    })
+      .apply('analyzed')
+      .create()
+    await ExerciseResultFactory.merge({
+      employeeId: candidate.employee.id,
+      type: EXERCICE_RESULTS_TYPES.PERSONALITY,
+      data: {
+        openness: 8,
+        conscientiousness: 7,
+        extraversion: 4,
+        agreeableness: 6,
+        neuroticism: 3,
+      },
+    })
+      .apply('analysisFailed')
+      .create()
+    const step = await SupportPlanStepFactory.merge({
+      employeeId: candidate.employee.id,
+      advisorId: advisor.id,
+      title: 'Bilan de départ',
+      isLocked: false,
+    }).create()
+    await SupportPlanStepExerciseFactory.merge([
+      { supportPlanStepId: step.id, exerciseType: EXERCICE_RESULTS_TYPES.VALUES, sortOrder: 0 },
+      {
+        supportPlanStepId: step.id,
+        exerciseType: EXERCICE_RESULTS_TYPES.PERSONALITY,
+        sortOrder: 1,
+      },
+    ]).createMany(2)
+    return { advisor: account(advisor), candidate: account(candidate.user, candidate.employee.id) }
+  },
+
+  /** Synthèse partagée dont le dernier export PDF a échoué (relançable / supprimable). */
+  async 'advisor-failed-pdf'() {
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
+    const candidate = await createCandidate({ organization, advisor })
+    await EmployeeSynthesisFactory.merge({
+      organizationId: organization.id,
+      employeeId: candidate.employee.id,
+      shareStatus: EMPLOYEE_SYNTHESIS_SHARE_STATUSES.SHARED,
+      sharedAt: DateTime.now(),
+      sharedByUserId: advisor.id,
+      expertNotesInternal: 'NOTE-INTERNE-CONFIDENTIELLE',
+    }).create()
+    await PdfExportFactory.merge({
+      userId: advisor.id,
+      organizationId: organization.id,
+      employeeId: candidate.employee.id,
+      advisorUserId: advisor.id,
+      status: PDF_EXPORT_STATUSES.FAILED,
+      errorMessage: PDF_EXPORT_FAILED_MESSAGE,
+      startedAt: DateTime.now().minus({ minutes: 2 }),
+      finishedAt: DateTime.now().minus({ minutes: 1 }),
+    }).create()
+    return { advisor: account(advisor), candidate: account(candidate.user, candidate.employee.id) }
   },
 
   /** Particulier B2C (`paid`, `emailVerified` en option) et un expert interne. */
