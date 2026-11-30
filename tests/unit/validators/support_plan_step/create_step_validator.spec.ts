@@ -57,4 +57,12 @@ test.group('createStepValidator', () => {
   test('rejette un lieu/lien de plus de 512 caractères', async ({ assert }) => {
     await assert.rejects(() => createStepValidator.validate({ locationOrLink: 'x'.repeat(513) }))
   })
+
+  test('rejette un exercice associé en double (#181)', async ({ assert }) => {
+    await assert.rejects(() =>
+      createStepValidator.validate({
+        associatedExercises: [EXERCICE_RESULTS_TYPES.VALUES, EXERCICE_RESULTS_TYPES.VALUES],
+      })
+    )
+  })
 })

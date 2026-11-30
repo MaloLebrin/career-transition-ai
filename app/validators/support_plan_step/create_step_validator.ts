@@ -11,7 +11,7 @@ export const createStepValidator = vine.create(
     scheduledAt: vine.string().nullable().optional(),
     status: vine.enum(appointmentStatusValues).optional(),
     locationOrLink: vine.string().maxLength(512).nullable().optional(),
-    associatedExercises: vine.array(vine.enum(exerciceResultTypesValues)).optional(),
+    associatedExercises: vine.array(vine.enum(exerciceResultTypesValues)).distinct().optional(),
     sortOrder: vine.number().optional(),
     isLocked: vine.boolean().optional(),
   })

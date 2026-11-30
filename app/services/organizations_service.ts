@@ -1,4 +1,5 @@
 import type { AdvisorDto, OrganizationDto } from '#dtos/organization_dto'
+import { OrganizationNotFoundError } from '#exceptions/organization_errors'
 import Organization from '#models/organization'
 import User from '#models/user'
 import { userToAdvisorDto } from '#shared/helpers/advisor/mappers'
@@ -16,7 +17,13 @@ export class OrganizationsService {
     return org ? mapOrganization(org) : null
   }
 
-  public async update(org: Organization, input: UpdateOrganizationInput): Promise<OrganizationDto> {
+  /** Met à jour l'organisation `organizationId` (celle de l'utilisateur connecté) ; absente → 404. */
+  public async update(
+    organizationId: number,
+    input: UpdateOrganizationInput
+  ): Promise<OrganizationDto> {
+    const org = await Organization.find(organizationId)
+    if (!org) throw new OrganizationNotFoundError()
     org.merge({
       name: input.name ?? org.name,
       slug: input.slug ?? org.slug,

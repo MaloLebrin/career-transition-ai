@@ -12,6 +12,8 @@ import { PDF_EXPORT_STATUSES } from '#shared/constants/pdf_export'
 import { QUEUE_NAMES } from '#utils/queues/queue_names'
 import type { ResultsEntitlement } from '#shared/types/billing/entitlement'
 import type { LatestPdfJob } from '#shared/types/pdf_export/latest_job'
+import type { UpdateSynthesisInput } from '#shared/types/employee_synthesis/inputs'
+import { DateTime } from 'luxon'
 
 export type EmployeeSynthesisPayload = {
   employee: ReturnType<typeof mapEmployee>
@@ -172,6 +174,52 @@ export class EmployeeSynthesisService {
   ): Promise<void> {
     const pdfExport = await this.findFailedExport(user, employeeId, exportId)
     await pdfExport.delete()
+  }
+
+  /** Textes de la synthèse saisis par le conseiller ; un champ absent passe à `null`. */
+  public async updateAdvisorContent(
+    employee: Employee,
+    input: UpdateSynthesisInput
+  ): Promise<EmployeeSynthesis> {
+    const synthesis = await this.getOrCreateRow(this.scopeOf(employee))
+    synthesis.merge({
+      expertNotesInternal: input.expertNotesInternal ?? null,
+      expertCommentsShared: input.expertCommentsShared ?? null,
+      executiveSummaryOverride: input.executiveSummaryOverride ?? null,
+    })
+    await synthesis.save()
+    return synthesis
+  }
+
+  /**
+   * Partage la synthèse avec le candidat. Renvoie `true` si elle ne l'était pas
+   * encore (le candidat est alors notifié par l'appelant).
+   */
+  public async share(employee: Employee, sharedBy: User): Promise<boolean> {
+    const synthesis = await this.getOrCreateRow(this.scopeOf(employee))
+    const wasShared = synthesis.shareStatus === EMPLOYEE_SYNTHESIS_SHARE_STATUSES.SHARED
+    synthesis.merge({
+      shareStatus: EMPLOYEE_SYNTHESIS_SHARE_STATUSES.SHARED,
+      sharedAt: DateTime.now(),
+      sharedByUserId: sharedBy.id,
+    })
+    await synthesis.save()
+    return !wasShared
+  }
+
+  /** Retire le partage : la synthèse redevient un brouillon. */
+  public async unshare(employee: Employee): Promise<void> {
+    const synthesis = await this.getOrCreateRow(this.scopeOf(employee))
+    synthesis.merge({
+      shareStatus: EMPLOYEE_SYNTHESIS_SHARE_STATUSES.DRAFT,
+      sharedAt: null,
+      sharedByUserId: null,
+    })
+    await synthesis.save()
+  }
+
+  private scopeOf(employee: Employee) {
+    return { organizationId: employee.organizationId, employeeId: employee.id }
   }
 
   public async getOrCreateRow(input: {

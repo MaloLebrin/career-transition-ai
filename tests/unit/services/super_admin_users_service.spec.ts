@@ -555,3 +555,38 @@ test.group('SuperAdminUsersService.update / setDisabled / destroy (#73)', (group
     await assert.rejects(() => service.destroy(actor, otherSuper.id), SuperAdminUserLockedError)
   })
 })
+
+test.group('SuperAdminUsersService.resendOnboardingInvitationById (#181)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  test('renvoie l’invitation d’un compte client et rend l’utilisateur', async ({ assert }) => {
+    await createPlatformOrganization()
+    const user = await createAdvisor()
+    user.onboardingCompletedAt = null
+    await user.save()
+    const calls: unknown[] = []
+    const service = new SuperAdminUsersService({
+      sendSetPasswordLink: async (p: unknown) => calls.push(p),
+    } as any)
+
+    const resent = await service.resendOnboardingInvitationById(user.id)
+
+    assert.equal(resent.id, user.id)
+    assert.lengthOf(calls, 1)
+    assert.lengthOf(await OnboardingToken.query().where('userId', user.id), 1)
+  })
+
+  test('compte de la plateforme ou inconnu → SuperAdminUserNotFoundError', async ({ assert }) => {
+    const superAdmin = await createSuperAdmin()
+    const service = new SuperAdminUsersService({ sendSetPasswordLink: async () => {} } as any)
+
+    await assert.rejects(
+      () => service.resendOnboardingInvitationById(superAdmin.id),
+      SuperAdminUserNotFoundError
+    )
+    await assert.rejects(
+      () => service.resendOnboardingInvitationById(999999),
+      SuperAdminUserNotFoundError
+    )
+  })
+})

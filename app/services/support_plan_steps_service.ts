@@ -1,0 +1,217 @@
+import { EmployeeNotFoundError } from '#exceptions/employee_errors'
+import { SupportPlanStepNotFoundError } from '#exceptions/support_plan_step_errors'
+import Employee from '#models/employee'
+import SupportPlanStep from '#models/support_plan_step'
+import SupportPlanStepExercise from '#models/support_plan_step_exercise'
+import type User from '#models/user'
+import { CandidateNotificationsService } from '#services/candidate_notifications_service'
+import { teamEmployeeScope } from '#services/team_employee_scope_service'
+import { APPOINTMENTS_STATUSES } from '#shared/constants/appointment'
+import type { ExerciceResultType } from '#shared/constants/exercises'
+import type {
+  CreateSupportPlanStepInput,
+  UpdateSupportPlanStepInput,
+} from '#shared/types/support_plan_step/inputs'
+import { inject } from '@adonisjs/core'
+import db from '@adonisjs/lucid/services/db'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
+import { DateTime } from 'luxon'
+
+/** ISO 8601 → `DateTime`, `null` pour une valeur vide. */
+function toDateTime(value: string | null | undefined): DateTime | null {
+  return value ? DateTime.fromISO(value) : null
+}
+
+/**
+ * Rendez-vous (étapes) du plan d'accompagnement d'un candidat, gérés par son
+ * équipe (#181).
+ *
+ * Le candidat est lu dans le périmètre de l'équipe (`teamEmployeeScope`) et le
+ * rendez-vous doit lui appartenir : hors de portée → 404, jamais 403. Chaque
+ * écriture (étape + exercices associés) se fait dans une seule transaction :
+ * un échec au milieu du remplacement des exercices ne laisse pas un rendez-vous
+ * sans exercices. Le contrôle de rôle est porté par la route
+ * (`advisorOrAdmin({ allowExpert: false })`).
+ *
+ * Les notifications du candidat (#70) partent après la validation de la
+ * transaction, jamais pour une écriture annulée.
+ */
+@inject()
+export class SupportPlanStepsService {
+  constructor(private candidateNotifications: CandidateNotificationsService) {}
+
+  /** Crée un rendez-vous, à la suite des existants si `sortOrder` est absent. */
+  public async create(
+    user: User,
+    employeeId: number,
+    input: CreateSupportPlanStepInput
+  ): Promise<SupportPlanStep> {
+    const { employee, step } = await db.transaction(async (trx) => {
+      const target = await this.findEmployee(user, employeeId, trx)
+      const created = await SupportPlanStep.create(
+        {
+          employeeId: target.id,
+          advisorId: user.id,
+          title: input.title ?? null,
+          description: input.description ?? null,
+          instructions: input.instructions ?? null,
+          dueDate: toDateTime(input.dueDate),
+          scheduledAt: toDateTime(input.scheduledAt),
+          status: input.status ?? APPOINTMENTS_STATUSES.SCHEDULED,
+          locationOrLink: input.locationOrLink ?? null,
+          sortOrder: input.sortOrder ?? (await this.nextSortOrder(target.id, trx)),
+          isLocked: input.isLocked ?? true,
+          completed: false,
+        },
+        { client: trx }
+      )
+      await this.replaceExercises(created, input.associatedExercises ?? [], trx)
+      return { employee: target, step: created }
+    })
+
+    if (!step.isLocked) await this.candidateNotifications.stepUnlocked(employee, step)
+    if (step.scheduledAt) await this.candidateNotifications.appointmentScheduled(employee, step)
+    return step
+  }
+
+  /**
+   * Met à jour les champs fournis. `associatedExercises` présent remplace la
+   * liste (vide = aucun exercice), absent la conserve.
+   */
+  public async update(
+    user: User,
+    employeeId: number,
+    stepId: number,
+    input: UpdateSupportPlanStepInput
+  ): Promise<SupportPlanStep> {
+    const { employee, step, wasLocked, previousScheduledAt } = await db.transaction(async (trx) => {
+      const target = await this.findEmployee(user, employeeId, trx)
+      const found = await this.findStep(target, stepId, trx)
+      const before = {
+        wasLocked: found.isLocked,
+        previousScheduledAt: found.scheduledAt?.toMillis() ?? null,
+      }
+
+      found.merge(this.changes(input))
+      await found.save()
+
+      if (input.associatedExercises !== undefined) {
+        await this.replaceExercises(found, input.associatedExercises, trx)
+      }
+      return { employee: target, step: found, ...before }
+    })
+
+    if (wasLocked && !step.isLocked) {
+      await this.candidateNotifications.stepUnlocked(employee, step)
+    }
+    if (step.scheduledAt && step.scheduledAt.toMillis() !== previousScheduledAt) {
+      await this.candidateNotifications.appointmentScheduled(employee, step)
+    }
+    return step
+  }
+
+  /** Supprime un rendez-vous (ses exercices partent en cascade). */
+  public async destroy(user: User, employeeId: number, stepId: number): Promise<void> {
+    await db.transaction(async (trx) => {
+      const employee = await this.findEmployee(user, employeeId, trx)
+      const step = await this.findStep(employee, stepId, trx)
+      await step.delete()
+    })
+  }
+
+  /**
+   * Verrouille ou déverrouille un rendez-vous. Le candidat n'est notifié que
+   * lorsqu'une étape verrouillée s'ouvre.
+   */
+  public async setLocked(
+    user: User,
+    employeeId: number,
+    stepId: number,
+    locked: boolean
+  ): Promise<SupportPlanStep> {
+    const { employee, step, wasLocked } = await db.transaction(async (trx) => {
+      const target = await this.findEmployee(user, employeeId, trx)
+      const found = await this.findStep(target, stepId, trx)
+      const before = found.isLocked
+      found.isLocked = locked
+      await found.save()
+      return { employee: target, step: found, wasLocked: before }
+    })
+
+    if (wasLocked && !locked) await this.candidateNotifications.stepUnlocked(employee, step)
+    return step
+  }
+
+  private async findEmployee(
+    user: User,
+    employeeId: number,
+    trx: TransactionClientContract
+  ): Promise<Employee> {
+    const employee = await Employee.query({ client: trx })
+      .where('id', employeeId)
+      .where(teamEmployeeScope(user))
+      .first()
+    if (!employee) throw new EmployeeNotFoundError()
+    return employee
+  }
+
+  private async findStep(
+    employee: Employee,
+    stepId: number,
+    trx: TransactionClientContract
+  ): Promise<SupportPlanStep> {
+    const step = await SupportPlanStep.query({ client: trx })
+      .where('id', stepId)
+      .where('employeeId', employee.id)
+      .first()
+    if (!step) throw new SupportPlanStepNotFoundError()
+    return step
+  }
+
+  private async nextSortOrder(employeeId: number, trx: TransactionClientContract) {
+    const row = await SupportPlanStep.query({ client: trx })
+      .where('employeeId', employeeId)
+      .max('sort_order as max')
+      .first()
+    const max = row?.$extras?.max
+    return max === null || max === undefined ? 0 : Number(max) + 1
+  }
+
+  /** Champs du modèle à modifier : seuls les champs présents dans `input`. */
+  private changes(input: UpdateSupportPlanStepInput): Partial<SupportPlanStep> {
+    const changes: Partial<SupportPlanStep> = {}
+    if (input.title !== undefined) changes.title = input.title ?? null
+    if (input.description !== undefined) changes.description = input.description ?? null
+    if (input.instructions !== undefined) changes.instructions = input.instructions ?? null
+    if (input.dueDate !== undefined) changes.dueDate = toDateTime(input.dueDate)
+    if (input.scheduledAt !== undefined) changes.scheduledAt = toDateTime(input.scheduledAt)
+    if (input.endedAt !== undefined) changes.endedAt = toDateTime(input.endedAt)
+    if (input.status !== undefined) changes.status = input.status
+    if (input.locationOrLink !== undefined) changes.locationOrLink = input.locationOrLink ?? null
+    if (input.sortOrder !== undefined) changes.sortOrder = input.sortOrder
+    if (input.isLocked !== undefined) changes.isLocked = input.isLocked
+    if (input.completed !== undefined) changes.completed = input.completed
+    if (input.notes !== undefined) changes.notes = input.notes ?? null
+    return changes
+  }
+
+  /** Remplace les exercices associés, dans l'ordre donné, dans la transaction. */
+  private async replaceExercises(
+    step: SupportPlanStep,
+    exerciseTypes: ExerciceResultType[],
+    trx: TransactionClientContract
+  ): Promise<void> {
+    await SupportPlanStepExercise.query({ client: trx })
+      .where('supportPlanStepId', step.id)
+      .delete()
+    if (exerciseTypes.length === 0) return
+    await SupportPlanStepExercise.createMany(
+      exerciseTypes.map((exerciseType, index) => ({
+        supportPlanStepId: step.id,
+        exerciseType,
+        sortOrder: index,
+      })),
+      { client: trx }
+    )
+  }
+}

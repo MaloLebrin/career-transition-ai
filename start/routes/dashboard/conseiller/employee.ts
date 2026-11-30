@@ -48,13 +48,18 @@ router
         router.get('/steps/:stepId', [EmployeesController, 'showStepDetail'])
 
         /**
-         * Support Plan Steps Management
+         * Support Plan Steps Management — équipe du cabinet seulement (advisor,
+         * admin) : l'expert de la plateforme n'édite pas le plan (#181).
          */
-        router.post('/steps', [SupportPlanStepsController, 'store'])
-        router.put('/steps/:stepId', [SupportPlanStepsController, 'update'])
-        router.delete('/steps/:stepId', [SupportPlanStepsController, 'destroy'])
-        router.post('/steps/:stepId/unlock', [SupportPlanStepsController, 'unlock'])
-        router.post('/steps/:stepId/lock', [SupportPlanStepsController, 'lock'])
+        router
+          .group(() => {
+            router.post('/steps', [SupportPlanStepsController, 'store'])
+            router.put('/steps/:stepId', [SupportPlanStepsController, 'update'])
+            router.delete('/steps/:stepId', [SupportPlanStepsController, 'destroy'])
+            router.post('/steps/:stepId/unlock', [SupportPlanStepsController, 'unlock'])
+            router.post('/steps/:stepId/lock', [SupportPlanStepsController, 'lock'])
+          })
+          .use(middleware.advisorOrAdmin({ allowExpert: false }))
 
         /**
          * Employee Documents (Cloudinary, privés)

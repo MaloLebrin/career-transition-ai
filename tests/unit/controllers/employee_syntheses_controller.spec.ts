@@ -17,9 +17,9 @@ import { createAdvisor, createCandidate, createEmployeeFor } from '#tests/suppor
 /**
  * Unit — `EmployeeSynthesesController` (vues et mutations conseiller / candidat).
  * `EmployeeSynthesisService` est remplacé par un faux injecté au constructeur,
- * qui délègue au vrai service les lectures migrées depuis le contrôleur (#101) ;
- * les vues conseiller interrogent encore `Employee` elles-mêmes (dette figée dans
- * `controllers_thin.spec.ts`), d'où la base isolée par une transaction globale.
+ * qui délègue au vrai service les lectures (#101) et les écritures du conseiller
+ * (#181, validées par `updateSynthesisValidator`) ; la base est donc isolée par
+ * une transaction globale.
  *
  * La génération PDF (`generateShareablePdf*`) est couverte par
  * `employee_syntheses_generate_pdf.spec.ts`.
@@ -53,7 +53,7 @@ type ScopeInput = { organizationId: number; employeeId: number }
 class FakeSynthesisService {
   public buildForAdvisorCalls: ScopeInput[] = []
   public buildForCandidateCalls: ScopeInput[] = []
-  public getOrCreateRowCalls: ScopeInput[] = []
+  public writes: Array<[string, number]> = []
   public buildError: Error | null = null
   private real = new EmployeeSynthesisService()
 
@@ -68,10 +68,26 @@ class FakeSynthesisService {
     return CANDIDATE_PAYLOAD
   }
 
-  /** Délègue au vrai service : la ligne créée/relue est ce que le contrôleur modifie. */
-  async getOrCreateRow(input: ScopeInput) {
-    this.getOrCreateRowCalls.push(input)
-    return this.real.getOrCreateRow(input)
+  /** Écritures du conseiller (#181) : enregistrées puis déléguées au vrai service. */
+  async updateAdvisorContent(
+    ...args: Parameters<EmployeeSynthesisService['updateAdvisorContent']>
+  ) {
+    this.writes.push(['updateAdvisorContent', args[0].id])
+    return this.real.updateAdvisorContent(...args)
+  }
+
+  async share(...args: Parameters<EmployeeSynthesisService['share']>) {
+    this.writes.push(['share', args[0].id])
+    return this.real.share(...args)
+  }
+
+  async unshare(...args: Parameters<EmployeeSynthesisService['unshare']>) {
+    this.writes.push(['unshare', args[0].id])
+    return this.real.unshare(...args)
+  }
+
+  findTeamEmployee(...args: Parameters<EmployeeSynthesisService['findTeamEmployee']>) {
+    return this.real.findTeamEmployee(...args)
   }
 
   // Lectures migrées depuis le contrôleur (#101) : déléguées au vrai service.
@@ -105,9 +121,12 @@ function makeContext(
   const state = { redirectedBack: false }
   const rendered: Array<{ component: string; props: Record<string, any> }> = []
   const ctx = {
-    auth: { user },
+    auth: { user, getUserOrFail: () => user },
     params,
-    request: { input: (key: string) => inputs[key] },
+    request: {
+      validateUsing: (validator: { validate: (data: unknown) => Promise<unknown> }) =>
+        validator.validate(inputs),
+    },
     session: {
       flash(key: string, value: string) {
         flashes.push([key, value])
@@ -278,9 +297,7 @@ test.group('EmployeeSynthesesController.updateAdvisor', (group) => {
 
     await controller.updateAdvisor(ctx)
 
-    assert.deepEqual(service.getOrCreateRowCalls, [
-      { organizationId: advisor.organizationId, employeeId: employee.id },
-    ])
+    assert.deepEqual(service.writes, [['updateAdvisorContent', employee.id]])
     const row = await EmployeeSynthesis.findByOrFail('employeeId', employee.id)
     assert.equal(row.expertNotesInternal, 'Notes internes')
     assert.equal(row.expertCommentsShared, 'Commentaires')
@@ -319,7 +336,7 @@ test.group('EmployeeSynthesesController.updateAdvisor', (group) => {
     )
 
     await expectRowNotFound(assert, () => controller.updateAdvisor(ctx))
-    assert.lengthOf(service.getOrCreateRowCalls, 0)
+    assert.lengthOf(service.writes, 0)
     assert.isNull(await EmployeeSynthesis.findBy('employeeId', employee.id))
     assert.lengthOf(flashes, 0)
   })
@@ -391,7 +408,7 @@ test.group('EmployeeSynthesesController.share / unshare', (group) => {
     await expectRowNotFound(assert, () =>
       controller.unshare(makeContext(intruder, { id: String(employee.id) }).ctx)
     )
-    assert.lengthOf(service.getOrCreateRowCalls, 0)
+    assert.lengthOf(service.writes, 0)
     assert.isNull(await EmployeeSynthesis.findBy('employeeId', employee.id))
   })
 })

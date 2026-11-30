@@ -3,7 +3,14 @@ import SupportPlanStep from '#models/support_plan_step'
 import SupportPlanStepExercise from '#models/support_plan_step_exercise'
 import { APPOINTMENTS_STATUSES } from '#shared/constants/appointment'
 import { EXERCICE_RESULTS_TYPES } from '#shared/constants/exercises'
-import { createAdvisor, createEmployeeFor, createSuperAdmin } from '#tests/support/actors'
+import {
+  createAdvisor,
+  createEmployeeFor,
+  createPlatformOrganization,
+  createSuperAdmin,
+  createUser,
+} from '#tests/support/actors'
+import { USERS_ROLES } from '#shared/types/advisor/roles'
 import { assertFieldErrors, assertNoFieldErrors, inertiaErrors } from '#tests/support/validation'
 import { truncateDb } from '#tests/utils/db'
 import { test } from '@japa/runner'
@@ -124,7 +131,7 @@ test.group('Conseiller — étapes : création', (group) => {
     await db.assertEmpty('support_plan_steps')
   })
 
-  test('un super admin est refusé par le contrôleur (403)', async ({ client, db }) => {
+  test('un super admin est refusé par la route (403)', async ({ client, db }) => {
     const superAdmin = await createSuperAdmin()
     const employee = await createEmployeeFor(superAdmin)
 
@@ -276,9 +283,7 @@ test.group('Conseiller — étapes : modification, suppression, verrouillage', (
     assert.isTrue(step.isLocked)
   })
 
-  test('un super admin est refusé par le contrôleur (403) sur chaque action', async ({
-    client,
-  }) => {
+  test('un super admin est refusé par la route (403) sur chaque action', async ({ client }) => {
     const superAdmin = await createSuperAdmin()
     const employee = await createEmployeeFor(superAdmin)
     const step = await SupportPlanStepFactory.merge({ employeeId: employee.id }).create()
@@ -292,6 +297,62 @@ test.group('Conseiller — étapes : modification, suppression, verrouillage', (
       const response = await request.loginAs(superAdmin).redirects(0)
       response.assertStatus(403)
     }
+  })
+
+  test('un expert de la plateforme est refusé par la route (403), même sur son candidat (#181)', async ({
+    client,
+    assert,
+  }) => {
+    const expert = await createUser(USERS_ROLES.EXPERT, await createPlatformOrganization())
+    const employee = await createEmployeeFor(expert)
+    const step = await SupportPlanStepFactory.merge({
+      employeeId: employee.id,
+      title: 'Intacte',
+      isLocked: true,
+    }).create()
+
+    for (const request of [
+      client.post(stepsUrl(employee.id)).json({ title: 'x' }),
+      client.put(`${stepsUrl(employee.id)}/${step.id}`).json({ title: 'x' }),
+      client.delete(`${stepsUrl(employee.id)}/${step.id}`),
+      client.post(`${stepsUrl(employee.id)}/${step.id}/unlock`),
+      client.post(`${stepsUrl(employee.id)}/${step.id}/lock`),
+    ]) {
+      const response = await request.loginAs(expert).redirects(0)
+      response.assertStatus(403)
+    }
+
+    await step.refresh()
+    assert.equal(step.title, 'Intacte')
+    assert.isTrue(step.isLocked)
+    assert.lengthOf(await SupportPlanStep.query().where('employeeId', employee.id), 1)
+  })
+
+  test('un exercice associé en double est refusé sans toucher aux exercices (#181)', async ({
+    client,
+    assert,
+  }) => {
+    const advisor = await createAdvisor()
+    const employee = await createEmployeeFor(advisor)
+    const step = await SupportPlanStepFactory.merge({ employeeId: employee.id }).create()
+    await SupportPlanStepExercise.create({
+      supportPlanStepId: step.id,
+      exerciseType: EXERCICE_RESULTS_TYPES.DISC,
+      sortOrder: 0,
+    })
+
+    const response = await client
+      .put(`${stepsUrl(employee.id)}/${step.id}`)
+      .json({
+        associatedExercises: [EXERCICE_RESULTS_TYPES.VALUES, EXERCICE_RESULTS_TYPES.VALUES],
+      })
+      .loginAs(advisor)
+      .withInertia()
+      .redirects(0)
+
+    response.assertStatus(303)
+    assert.deepEqual(Object.keys(inertiaErrors(response)), ['associatedExercises'])
+    assert.deepEqual(await exerciseTypesOf(step.id), [EXERCICE_RESULTS_TYPES.DISC])
   })
 
   test('déverrouille puis reverrouille une étape', async ({ client, assert }) => {

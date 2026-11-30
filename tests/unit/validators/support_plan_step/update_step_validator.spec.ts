@@ -40,4 +40,12 @@ test.group('updateStepValidator', () => {
   test('rejette un sortOrder non numérique', async ({ assert }) => {
     await assert.rejects(() => updateStepValidator.validate({ sortOrder: 'premier' }))
   })
+
+  test('rejette un exercice associé en double (#181)', async ({ assert }) => {
+    await assert.rejects(() =>
+      updateStepValidator.validate({
+        associatedExercises: [EXERCICE_RESULTS_TYPES.VALUES, EXERCICE_RESULTS_TYPES.VALUES],
+      })
+    )
+  })
 })

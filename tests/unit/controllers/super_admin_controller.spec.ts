@@ -305,7 +305,7 @@ test.group('SuperAdminController.exerciseUsageExport', (group) => {
     const bodyChunks: any[] = []
 
     const ctx = {
-      auth: { user: { id: 1, role: 'super_admin' as const } },
+      auth: { getUserOrFail: () => ({ id: 1, role: 'super_admin' as const }) },
       request: {
         qs: () => ({
           from: today,

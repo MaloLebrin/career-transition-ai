@@ -15,6 +15,11 @@ import {
   createPlatformOrganization,
 } from '#tests/support/actors'
 import OrganizationNameAlreadyUsedException from '#exceptions/organization_name_already_used_exception'
+import {
+  OrganizationNotEmptyError,
+  OrganizationNotFoundError,
+  PlatformOrganizationLockedError,
+} from '#exceptions/organization_errors'
 
 test.group('SuperAdminOrganizationsService.createOrganizationWithOwner', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
@@ -279,6 +284,60 @@ test.group('SuperAdminOrganizationsService.show / update (#73)', (group) => {
     await assert.rejects(
       () => service.update(platform.id, org.id, { name: 'cabinet pris' }),
       OrganizationNameAlreadyUsedException
+    )
+  })
+})
+
+test.group('SuperAdminOrganizationsService.clientOptions / destroy (#181)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  const service = new SuperAdminOrganizationsService({} as any)
+
+  test('clientOptions : organisations clientes triées par nom, sans la plateforme', async ({
+    assert,
+  }) => {
+    const platform = await createPlatformOrganization()
+    const zed = await Organization.create({ name: 'Zèbre conseil', slug: `zebre-${Date.now()}` })
+    const alpha = await Organization.create({ name: 'Alpha RH', slug: `alpha-${Date.now()}` })
+
+    const options = await service.clientOptions(platform.id)
+
+    const ids = options.map((option) => option.id)
+    assert.notInclude(ids, platform.id)
+    assert.isBelow(ids.indexOf(alpha.id), ids.indexOf(zed.id))
+    assert.deepEqual(
+      options.find((option) => option.id === alpha.id),
+      { id: alpha.id, name: 'Alpha RH', slug: alpha.slug }
+    )
+  })
+
+  test('destroy : supprime une organisation vide', async ({ assert }) => {
+    const org = await createOrganization()
+
+    await service.destroy(org.id)
+
+    assert.isNull(await Organization.find(org.id))
+  })
+
+  test('destroy : inconnue → 404, plateforme → 422, non vide → 409', async ({ assert }) => {
+    const platform = await createPlatformOrganization()
+    const withUser = await createOrganization()
+    await createAdmin(withUser)
+    const withEmployee = await createOrganization()
+    await EmployeeFactory.merge({
+      organizationId: withEmployee.id,
+      userId: null,
+      advisorId: null,
+    }).create()
+
+    await assert.rejects(() => service.destroy(999999), OrganizationNotFoundError)
+    await assert.rejects(() => service.destroy(platform.id), PlatformOrganizationLockedError)
+    await assert.rejects(() => service.destroy(withUser.id), OrganizationNotEmptyError)
+    await assert.rejects(() => service.destroy(withEmployee.id), OrganizationNotEmptyError)
+
+    assert.lengthOf(
+      await Organization.query().whereIn('id', [platform.id, withUser.id, withEmployee.id]),
+      3
     )
   })
 })

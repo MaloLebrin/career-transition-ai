@@ -151,6 +151,16 @@ export class SuperAdminUsersService {
   }
 
   /**
+   * Renvoie l'invitation d'un utilisateur d'une organisation cliente (inconnu ou
+   * compte de la plateforme → 404). Rend l'utilisateur pour le message de succès.
+   */
+  public async resendOnboardingInvitationById(userId: number): Promise<User> {
+    const user = await this.findInScope(userId)
+    await this.resendOnboardingInvitation(user)
+    return user
+  }
+
+  /**
    * Change le rôle d’un utilisateur d’une organisation cliente.
    *
    * Hors périmètre (inexistant ou compte de l’organisation plateforme, #92) → 404 ;

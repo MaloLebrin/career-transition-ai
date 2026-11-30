@@ -19,9 +19,12 @@ Un contrôleur fait, dans l'ordre : récupérer l'utilisateur (`auth.getUserOrFa
 charger la ressource **via le service** (scopée organisation) → valider (`request.validateUsing`) →
 appeler le service → flash + redirection (ou `inertia.render`).
 
-- **Pas de `Model.query()` / `.related().query()` dans un contrôleur** : garde
-  `tests/unit/hygiene/controllers_thin.spec.ts` (cliquet — on ne relève jamais une ligne de base,
-  on la baisse quand on migre un contrôleur).
+- **Aucun accès Lucid dans un contrôleur** — `Model.query()`, `.related().query()`, mais aussi
+  `Model.find*`, `Model.create*`, `firstOrCreate`, `.save()`, `.delete()`, `load*`, `preload` :
+  garde `tests/unit/hygiene/controllers_thin.spec.ts` (deux lignes de base en cliquet, #181 — on
+  ne relève jamais une ligne de base, on la baisse quand on migre un contrôleur).
+- Plusieurs écritures liées (une ressource et ses lignes filles) : une seule `db.transaction`
+  dans le service (référence : `support_plan_steps_service.ts`).
 - Le service est injecté : `@inject()` sur le contrôleur + `constructor(private xService: XService)`.
 - Pas de `try/catch` pour traduire une erreur métier en réponse : `handler.ts` s'en charge.
 

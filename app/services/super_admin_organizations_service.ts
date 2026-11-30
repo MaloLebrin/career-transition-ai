@@ -1,4 +1,8 @@
-import { OrganizationNotFoundError } from '#exceptions/organization_errors'
+import {
+  OrganizationNotEmptyError,
+  OrganizationNotFoundError,
+  PlatformOrganizationLockedError,
+} from '#exceptions/organization_errors'
 import OrganizationNameAlreadyUsedException from '#exceptions/organization_name_already_used_exception'
 import Employee from '#models/employee'
 import OnboardingToken from '#models/onboarding_token'
@@ -14,7 +18,9 @@ import type {
   OrganizationListItem,
   OrganizationListParams,
   OrganizationUpdateInput,
+  ClientOrganizationOption,
 } from '#shared/types/super_admin/lists'
+import { lockOrganization } from '#utils/organization_lock'
 import { containsPattern, paginationMeta } from '#utils/pagination'
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
@@ -135,6 +141,39 @@ export class SuperAdminOrganizationsService {
     if (input.slug?.trim()) organization.slug = input.slug.trim()
     await organization.save()
     return organization
+  }
+
+  /** Organisations clientes (hors plateforme) pour un sélecteur, triées par nom. */
+  public async clientOptions(platformOrganizationId: number): Promise<ClientOrganizationOption[]> {
+    const organizations = await Organization.query()
+      .where('id', '!=', platformOrganizationId)
+      .orderBy('name', 'asc')
+      .select('id', 'name', 'slug')
+    return organizations.map((org) => ({ id: org.id, name: org.name, slug: org.slug }))
+  }
+
+  /**
+   * Supprime une organisation vide. Inconnue → 404, plateforme → 422, encore des
+   * comptes ou des candidats (clés étrangères en RESTRICT) → 409. Le compte et la
+   * suppression se font sous le verrou de l'organisation (`lockOrganization`) :
+   * une invitation simultanée, qui le prend aussi, ne peut pas se glisser entre
+   * les deux.
+   */
+  public async destroy(id: number): Promise<void> {
+    await db.transaction(async (trx) => {
+      const organization = await lockOrganization(trx, id)
+      if (!organization) throw new OrganizationNotFoundError()
+      if (organization.isPlatform) throw new PlatformOrganizationLockedError()
+
+      const [users, employees] = await Promise.all([
+        User.query({ client: trx }).where('organizationId', id).count('* as total'),
+        Employee.query({ client: trx }).where('organizationId', id).count('* as total'),
+      ])
+      if (Number(users[0].$extras.total) > 0 || Number(employees[0].$extras.total) > 0) {
+        throw new OrganizationNotEmptyError()
+      }
+      await organization.delete()
+    })
   }
 
   private async findClient(platformOrganizationId: number, id: number): Promise<Organization> {
