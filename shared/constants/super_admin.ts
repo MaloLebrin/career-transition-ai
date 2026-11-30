@@ -6,6 +6,8 @@ export const SUPER_ADMIN_PATHS = {
   user: (id: number) => `/dashboard/super-admin/users/${id}`,
   userDisable: (id: number) => `/dashboard/super-admin/users/${id}/disable`,
   userEnable: (id: number) => `/dashboard/super-admin/users/${id}/enable`,
+  userRole: (id: number) => `/dashboard/super-admin/users/${id}/role`,
+  userResendOnboarding: (id: number) => `/dashboard/super-admin/users/${id}/resend-onboarding`,
   contactRequests: '/dashboard/super-admin/contact-requests',
   contactRequestStatus: (id: number) => `/dashboard/super-admin/contact-requests/${id}/status`,
   contactRequestBlockSender: (id: number) =>

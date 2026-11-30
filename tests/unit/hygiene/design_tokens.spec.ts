@@ -20,7 +20,10 @@ const LEGACY_CLASS =
 
 const BASELINE: Record<string, number> = {
   'inertia/components/auth': 0,
-  'inertia/components/dashboard': 227,
+  // 227 → 278 (#179) : déplacement sans migration des 51 classes de la fiche conseiller
+  // (pages/…/employees/Detail.tsx → components/dashboard/advisor/employees/detail/),
+  // compensé par la baisse de inertia/pages ci-dessous (pages mortes supprimées).
+  'inertia/components/dashboard': 278,
   'inertia/components/design-system': 0,
   'inertia/components/errors': 0,
   'inertia/components/exercises': 225,
@@ -33,7 +36,7 @@ const BASELINE: Record<string, number> = {
   'inertia/components/profile': 60,
   'inertia/components/settings': 11,
   'inertia/components/ui': 0,
-  'inertia/pages': 365,
+  'inertia/pages': 218,
 }
 
 const REMOVED_TOKENS = [

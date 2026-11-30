@@ -1,0 +1,70 @@
+import { formatDateTimeFR } from '#shared/helpers/date'
+import type { SupportPlanStep } from '~/types'
+import { SupportPlanStepActions } from './SupportPlanStepActions'
+import { SupportPlanStepExercises } from './SupportPlanStepExercises'
+
+interface SupportPlanStepCardProps {
+  employeeId: string
+  step: SupportPlanStep
+  hasResults: boolean
+  onToggleLock: (step: SupportPlanStep) => void
+  onEdit: (step: SupportPlanStep) => void
+  onDelete: (step: SupportPlanStep) => void
+}
+
+/** Carte d'une étape (RDV) de la feuille de route, côté conseiller. */
+export function SupportPlanStepCard({
+  employeeId,
+  step,
+  hasResults,
+  onToggleLock,
+  onEdit,
+  onDelete,
+}: SupportPlanStepCardProps) {
+  return (
+    <div className="group p-6 rounded-[32px] border border-brand-navy/5 bg-brand-ivory/30 hover:bg-white hover:border-brand-sage/30 hover:shadow-xl transition-all flex flex-col justify-between relative">
+      <SupportPlanStepActions
+        step={step}
+        onToggleLock={onToggleLock}
+        onEdit={onEdit}
+        onDelete={onDelete}
+      />
+      <div className="mb-4">
+        <div className="flex items-center gap-2 mb-2">
+          <div
+            className={`px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest ${
+              step.completed ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'
+            }`}
+          >
+            {step.completed ? 'Validée' : 'À faire'}
+          </div>
+          {step.isLocked && (
+            <div className="px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest bg-amber-100 text-amber-600 flex items-center gap-1">
+              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                />
+              </svg>
+              Verrouillée
+            </div>
+          )}
+        </div>
+        <h4 className="font-bold text-brand-navy text-lg group-hover:text-brand-sage mt-2">
+          RDV {(step.sortOrder ?? 0) + 1}
+        </h4>
+        {step.scheduledAt && (
+          <p className="text-sm text-brand-terracotta font-medium mt-1">
+            {formatDateTimeFR(step.scheduledAt)}
+          </p>
+        )}
+        {step.instructions && (
+          <p className="text-sm text-brand-navy/60 mt-1 line-clamp-2">{step.instructions}</p>
+        )}
+      </div>
+      <SupportPlanStepExercises employeeId={employeeId} step={step} hasResults={hasResults} />
+    </div>
+  )
+}

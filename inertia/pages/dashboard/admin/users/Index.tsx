@@ -3,6 +3,7 @@ import {
   ROLE_FILTER_ALL_DESCRIPTION,
   SUPER_ADMIN_CREATABLE_ROLES,
 } from '#shared/constants/roles'
+import { SUPER_ADMIN_PATHS } from '#shared/constants/super_admin'
 import { ROLE_LABELS, isSuperAdmin } from '#shared/helpers/roles'
 import { USERS_ROLES, type UserRole } from '#shared/types/advisor/roles'
 import type { PaginationMeta } from '#shared/types/pagination'
@@ -37,7 +38,7 @@ interface UsersAdminProps {
   filters: { search: string; role: UserRole | 'all' }
 }
 
-const LIST_PATH = '/dashboard/super-admin/users'
+const LIST_PATH = SUPER_ADMIN_PATHS.users
 const LIST_ONLY = ['users']
 
 type PendingRoleChange = {
@@ -143,7 +144,7 @@ export default function UsersAdmin({ users, organizations, pagination, filters }
     const { userId, newRole } = pendingRoleChange
     setRoleSubmitting(true)
     router.post(
-      `/dashboard/super-admin/users/${userId}/role`,
+      SUPER_ADMIN_PATHS.userRole(userId),
       { role: newRole },
       {
         preserveScroll: true,
@@ -163,7 +164,7 @@ export default function UsersAdmin({ users, organizations, pagination, filters }
   const handleResendOnboarding = (id: number) => {
     setResendSubmittingId(id)
     router.post(
-      `/dashboard/super-admin/users/${id}/resend-onboarding`,
+      SUPER_ADMIN_PATHS.userResendOnboarding(id),
       {},
       {
         preserveScroll: true,
