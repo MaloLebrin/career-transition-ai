@@ -1,6 +1,5 @@
 import { expect, test } from '../../fixtures.js'
 import { expectFlash } from '../../pages/flash.js'
-import { visit } from '../../pages/hydration.js'
 
 const exercises = (employeeId: number) => `/dashboard/conseiller/employees/${employeeId}/exercises`
 

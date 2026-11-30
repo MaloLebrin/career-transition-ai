@@ -19,11 +19,11 @@ pnpm test:e2e:report   # dernier rapport HTML (tmp/e2e/report)
 Navigateur : `pnpm test:e2e:install` la première fois (et après une montée de version de Playwright). Un Chromium déjà installé
 ailleurs se donne par `E2E_CHROMIUM_PATH=/chemin/vers/chromium`.
 
-Ne lancez pas `pnpm test` (Japa) pendant qu'un serveur E2E tourne : les deux démarrent Vite sur le
-même cache `node_modules/.vite`, et le serveur E2E se met à répondre 404 sur ses assets (pages non
-hydratées). Arrêtez-le, Playwright en relancera un. Si les pages restent non hydratées après ça,
-le cache de dépendances est corrompu (dossiers `deps_temp_*` laissés par des runs concurrents) :
-`rm -rf node_modules/.vite/deps node_modules/.vite/deps_temp_*`, Vite le reconstruit au démarrage.
+Le serveur E2E a son propre cache Vite (`VITE_CACHE_DIR=node_modules/.vite-e2e`, `tests/e2e/env.ts`) :
+deux process Vite qui partagent un cache se le corrompent (pages servies sans leurs modules, non
+hydratées). Si un serveur E2E resté ouvert se met malgré tout à répondre 404 sur `/@vite/client`
+ou `inertia/app.tsx` (attente d'hydratation en échec), arrêtez-le
+(`pkill -f tests/e2e/server/start.ts`) : Playwright en relancera un.
 
 En local, un serveur E2E déjà lancé sur le port 3340 est réutilisé (`reuseExistingServer`) : après
 une modification du harnais (`tests/e2e/server/`), l'arrêter pour qu'il soit relancé.
@@ -97,6 +97,9 @@ Règles :
   `data-testid` seulement pour un élément sans nom accessible.
 - **Hydratation** : `visit(page, path)` (ou `loginAs`) avant d'interagir. Un clic avant que React
   ait repris le HTML du SSR soumet le formulaire en natif, sans jeton CSRF.
+- **Deux acteurs à la fois** (le conseiller agit, le candidat le voit) : fixture `otherBrowser`,
+  second contexte à la session indépendante (`otherBrowser.loginAs(...)`, `otherBrowser.page`),
+  surveillé comme `page`. Recharger sa page (`visit`) après l'action de l'autre.
 - **Changer de compte** dans un même test : `signOutBrowser()`, qui quitte la page avant de vider
   les cookies (sinon le flux SSE Transmit encore ouvert repose l'ancien `XSRF-TOKEN`).
 - **Attentes** : jamais de `waitForTimeout`. Attendre un état visible (`expect(...).toBeVisible()`)
@@ -127,7 +130,14 @@ Corrigés depuis (2026-11-30, chacun avec son test de non-régression) : premier
 ou de formation sur un profil vide, progression DISC sur 24 blocs, avatar DiceBear remplacé par
 des initiales locales, « Créer » du Combobox qui laissait la liste ouverte, rebond du bouton
 « Suivant » des Valeurs sous `motion-safe`, erreur d'hydratation des pages marketing pour les
-utilisateurs à mouvement réduit.
+utilisateurs à mouvement réduit ; puis, avec l'espace conseiller : modification d'une note qui la
+repassait en privée avec un contenu vide, dates formatées dans le fuseau du serveur au lieu de
+`Europe/Paris` (erreurs d'hydratation), message de confirmation d'e-mail perdu pour les
+conseillers, flash d'une action effacé par les abonnements Transmit partis en même temps (store de
+session `cookie`).
+
+Observation sans défaut de sécurité : « Renvoyer l'invitation » n'invalide pas le lien d'activation
+précédent ; les deux restent valables jusqu'à leur expiration ou la première activation.
 
 ## Déboguer un échec
 
@@ -158,7 +168,7 @@ disque par `playwright.config.ts`) :
 | `particulier` | B2C : inscription, paiement, expert, chat               |
 | `super-admin` | back-office                                             |
 
-Seules `public`, `auth`, `acces` et `candidat` ont des specs pour l'instant ; une zone sans dossier ne tourne pas.
+Seules `public`, `auth`, `acces`, `candidat` et `conseiller` ont des specs pour l'instant ; une zone sans dossier ne tourne pas.
 
 Pour économiser les minutes facturées, le job `plan` lance `scripts/ci_e2e_plan.mjs` sur les
 fichiers modifiés de la PR :
@@ -190,7 +200,7 @@ node scripts/ci_e2e_plan.mjs --all --explain                                # to
 | 1   | Socle + smoke : pages publiques, santé, connexion / déconnexion par rôle, cloisonnement   | livré   |
 | 2   | Public et authentification : contact, inscription, mot de passe oublié, flags fermés      | livré   |
 | 3   | Candidat B2B : onboarding, profil, documents, 8 exercices, synthèse, RGPD                 | livré   |
-| 4   | Conseiller : candidats, plan d'étapes, notes, résultats, synthèse et PDF, réglages        | à faire |
+| 4   | Conseiller : candidats, plan d'étapes, notes, résultats, synthèse et PDF, réglages        | livré   |
 | 5   | Admin de cabinet : équipe, licences, organisation, isolement inter-organisations          | à faire |
 | 6   | B2C : inscription, vérification, verrouillage, paiement, expert, chat temps réel          | à faire |
 | 7   | Super admin : organisations, comptes, impersonation, contacts, usage, demandes, paiements | à faire |
