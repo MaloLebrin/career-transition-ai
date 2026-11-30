@@ -75,7 +75,7 @@ describe('getExerciseProgress', () => {
     ).toBe(67)
   })
 
-  test('DISC : sélections complètes sur 15 blocs, ou scores finaux', () => {
+  test('DISC : sélections complètes sur les 24 blocs, ou scores finaux', () => {
     expect(
       getExerciseProgress('disc', {
         selections: {
@@ -84,7 +84,12 @@ describe('getExerciseProgress', () => {
           3: { most: 'c', least: 'd' },
         },
       })
-    ).toBe(13)
+    ).toBe(8)
+    // Non-régression : le calcul divisait par 15, d'où 100 % dès le 15ᵉ bloc.
+    const fifteenBlocks = Object.fromEntries(
+      Array.from({ length: 15 }, (_, i) => [i + 1, { most: 'a', least: 'b' }])
+    )
+    expect(getExerciseProgress('disc', { selections: fifteenBlocks })).toBe(63)
     expect(getExerciseProgress('disc', { D: 10, I: 20, S: 30, C: 40 })).toBe(100)
     expect(getExerciseProgress('disc', { D: 10, I: 20 })).toBe(0)
   })

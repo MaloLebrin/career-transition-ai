@@ -25,6 +25,13 @@ export const EXERCICE_RESULTS_TYPES = {
 
 export const exerciceResultTypesValues = Object.values(EXERCICE_RESULTS_TYPES)
 
+/**
+ * Nombre de blocs du questionnaire DISC (`DISC_BLOCKS`, côté front). Sert au
+ * calcul de progression d'un brouillon (`shared/helpers/exercise_progress.ts`),
+ * qui ne peut pas importer `inertia/` ; un test vérifie que les deux concordent.
+ */
+export const DISC_BLOCK_COUNT = 24
+
 export type ExerciceResultType =
   (typeof EXERCICE_RESULTS_TYPES)[keyof typeof EXERCICE_RESULTS_TYPES]
 
