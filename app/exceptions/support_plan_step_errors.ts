@@ -12,3 +12,10 @@ export class SupportPlanStepNotFoundError extends DomainException {
     super(message, { status: 404, code: 'E_SUPPORT_PLAN_STEP_NOT_FOUND' })
   }
 }
+
+/** Date de rendez-vous illisible (hors ISO 8601) → 422, jamais une 500. */
+export class SupportPlanStepInvalidDateError extends DomainException {
+  constructor(message: string = 'Date du rendez-vous invalide.') {
+    super(message, { status: 422, code: 'E_SUPPORT_PLAN_STEP_INVALID_DATE' })
+  }
+}

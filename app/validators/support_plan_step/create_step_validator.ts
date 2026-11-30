@@ -1,4 +1,5 @@
 import vine from '@vinejs/vine'
+import { isoDateString } from '#validators/iso_date_rule'
 import { exerciceResultTypesValues } from '#models/exercise_result'
 import { appointmentStatusValues } from '#shared/constants/appointment'
 
@@ -7,8 +8,8 @@ export const createStepValidator = vine.create(
     title: vine.string().trim().maxLength(255).nullable().optional(),
     description: vine.string().trim().nullable().optional(),
     instructions: vine.string().trim().nullable().optional(),
-    dueDate: vine.string().nullable().optional(),
-    scheduledAt: vine.string().nullable().optional(),
+    dueDate: isoDateString().nullable().optional(),
+    scheduledAt: isoDateString().nullable().optional(),
     status: vine.enum(appointmentStatusValues).optional(),
     locationOrLink: vine.string().maxLength(512).nullable().optional(),
     associatedExercises: vine.array(vine.enum(exerciceResultTypesValues)).distinct().optional(),

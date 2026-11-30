@@ -1,7 +1,10 @@
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { EmployeeNotFoundError } from '#exceptions/employee_errors'
-import { SupportPlanStepNotFoundError } from '#exceptions/support_plan_step_errors'
+import {
+  SupportPlanStepInvalidDateError,
+  SupportPlanStepNotFoundError,
+} from '#exceptions/support_plan_step_errors'
 import type Employee from '#models/employee'
 import SupportPlanStep from '#models/support_plan_step'
 import SupportPlanStepExercise from '#models/support_plan_step_exercise'
@@ -143,6 +146,28 @@ test.group('SupportPlanStepsService.create', (group) => {
 
     assert.lengthOf(await SupportPlanStep.query().where('employeeId', employee.id), 0)
     assert.deepEqual(notified, [])
+  })
+})
+
+test.group('SupportPlanStepsService — dates invalides (#181)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+  group.each.setup(seed)
+
+  test('une date illisible lève une erreur 422 sans rien écrire', async ({ assert }) => {
+    const step = await createStep({ title: 'Intact' })
+
+    await assert.rejects(
+      () => service.create(advisor, employee.id, { title: 'x', scheduledAt: 'demain' }),
+      SupportPlanStepInvalidDateError
+    )
+    await assert.rejects(
+      () => service.update(advisor, employee.id, step.id, { title: 'y', endedAt: 'jamais' }),
+      SupportPlanStepInvalidDateError
+    )
+
+    await step.refresh()
+    assert.equal(step.title, 'Intact')
+    assert.lengthOf(await SupportPlanStep.query().where('employeeId', employee.id), 1)
   })
 })
 

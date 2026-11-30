@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { act, render, screen, fireEvent } from '@testing-library/react'
 import EmployeeSynthesisPage from '../../../../../../inertia/pages/dashboard/conseiller/employees/Synthesis'
 
 // ─── mocks ────────────────────────────────────────────────────────────────────
@@ -289,5 +289,66 @@ describe('EmployeeSynthesisPage — score des résultats (#168)', () => {
 
     expect(screen.getByText('Analyse Motivations')).toBeInTheDocument()
     expect(screen.queryByText(/Score/)).not.toBeInTheDocument()
+  })
+})
+
+describe('EmployeeSynthesisPage — enregistrement refusé (#181)', () => {
+  beforeEach(async () => {
+    const { router } = await import('@inertiajs/react')
+    vi.mocked(router.put).mockClear()
+  })
+
+  function renderPage() {
+    return render(
+      <EmployeeSynthesisPage
+        employeeId="10"
+        employee={baseEmployee as never}
+        synthesis={makeSynthesis('draft')}
+        latestCompletedByType={{}}
+        latestPdfJob={null}
+      />
+    )
+  }
+
+  test('les trois textes sont bornés à la longueur acceptée par le serveur', () => {
+    renderPage()
+
+    for (const name of ['Commentaires partageables', 'Résumé exécutif', 'Notes internes']) {
+      expect(screen.getByRole('textbox', { name })).toHaveAttribute('maxLength', '20000')
+    }
+  })
+
+  test('affiche l’erreur de validation sous le champ refusé, puis l’efface au succès', async () => {
+    const { router } = await import('@inertiajs/react')
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    const options = vi.mocked(router.put).mock.calls[0][2] as {
+      onError: (errors: Record<string, string>) => void
+      onSuccess: () => void
+    }
+    act(() => options.onError({ expertNotesInternal: 'Le texte est trop long.' }))
+
+    const field = screen.getByRole('textbox', { name: 'Notes internes' })
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('alert')).toHaveTextContent('Le texte est trop long.')
+
+    act(() => options.onSuccess())
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(field).toHaveAttribute('aria-invalid', 'false')
+  })
+
+  test('envoie le texte saisi au serveur', async () => {
+    const { router } = await import('@inertiajs/react')
+    renderPage()
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Résumé exécutif' }), {
+      target: { value: 'Synthèse courte' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+    expect(vi.mocked(router.put).mock.calls[0][1]).toMatchObject({
+      executiveSummaryOverride: 'Synthèse courte',
+    })
   })
 })

@@ -294,6 +294,39 @@ test.group('EmployeeSynthesisService — saisie et partage du conseiller (#181)'
     assert.equal(row?.shareStatus, EMPLOYEE_SYNTHESIS_SHARE_STATUSES.DRAFT)
   })
 
+  test('updateAdvisorContent : un texte vide après trim est enregistré à null', async ({
+    assert,
+  }) => {
+    const employee = await createEmployeeFor(await createAdvisor())
+
+    await service.updateAdvisorContent(employee, {
+      expertNotesInternal: '',
+      expertCommentsShared: 'Visible',
+      executiveSummaryOverride: '',
+    })
+
+    const row = await service.findRow({
+      organizationId: employee.organizationId,
+      employeeId: employee.id,
+    })
+    assert.isNull(row?.expertNotesInternal)
+    assert.isNull(row?.executiveSummaryOverride)
+    assert.equal(row?.expertCommentsShared, 'Visible')
+  })
+
+  test('getOrCreateRow relit la ligne existante au lieu d’en créer une seconde', async ({
+    assert,
+  }) => {
+    const employee = await createEmployeeFor(await createAdvisor())
+    const scope = { organizationId: employee.organizationId, employeeId: employee.id }
+
+    const first = await service.getOrCreateRow(scope)
+    const second = await service.getOrCreateRow(scope)
+
+    assert.equal(second.id, first.id)
+    assert.lengthOf(await EmployeeSynthesis.query().where('employeeId', employee.id), 1)
+  })
+
   test('share rend true au premier partage seulement ; unshare repasse en brouillon', async ({
     assert,
   }) => {

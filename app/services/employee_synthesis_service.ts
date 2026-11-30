@@ -13,6 +13,8 @@ import { QUEUE_NAMES } from '#utils/queues/queue_names'
 import type { ResultsEntitlement } from '#shared/types/billing/entitlement'
 import type { LatestPdfJob } from '#shared/types/pdf_export/latest_job'
 import type { UpdateSynthesisInput } from '#shared/types/employee_synthesis/inputs'
+import { onUniqueViolation } from '#utils/unique_violation'
+import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
 
 export type EmployeeSynthesisPayload = {
@@ -26,6 +28,9 @@ export type EmployeeSynthesisPayload = {
   }
   latestCompletedByType: Partial<Record<ExerciseResult['type'], number>>
 }
+
+/** Index unique d'une synthèse par candidat (migration `create_employee_syntheses_table`). */
+const SYNTHESIS_ROW_UNIQUE = 'employee_syntheses_organization_id_employee_id_unique'
 
 export class EmployeeSynthesisService {
   /** Fiche du candidat connecté (son organisation), 404 sinon. */
@@ -182,29 +187,37 @@ export class EmployeeSynthesisService {
     input: UpdateSynthesisInput
   ): Promise<EmployeeSynthesis> {
     const synthesis = await this.getOrCreateRow(this.scopeOf(employee))
+    // `|| null` : un texte rogné à vide ('' après `trim`) n'est pas une valeur.
     synthesis.merge({
-      expertNotesInternal: input.expertNotesInternal ?? null,
-      expertCommentsShared: input.expertCommentsShared ?? null,
-      executiveSummaryOverride: input.executiveSummaryOverride ?? null,
+      expertNotesInternal: input.expertNotesInternal || null,
+      expertCommentsShared: input.expertCommentsShared || null,
+      executiveSummaryOverride: input.executiveSummaryOverride || null,
     })
     await synthesis.save()
     return synthesis
   }
 
   /**
-   * Partage la synthèse avec le candidat. Renvoie `true` si elle ne l'était pas
-   * encore (le candidat est alors notifié par l'appelant).
+   * Partage la synthèse avec le candidat. Renvoie `true` seulement pour la
+   * requête qui la fait passer de brouillon à partagée (le candidat est alors
+   * notifié par l'appelant) : la transition est un `UPDATE … WHERE share_status
+   * <> 'shared'` atomique, deux clics simultanés ne notifient qu'une fois.
+   * Une synthèse déjà partagée garde sa date et son auteur de partage.
    */
   public async share(employee: Employee, sharedBy: User): Promise<boolean> {
     const synthesis = await this.getOrCreateRow(this.scopeOf(employee))
-    const wasShared = synthesis.shareStatus === EMPLOYEE_SYNTHESIS_SHARE_STATUSES.SHARED
-    synthesis.merge({
-      shareStatus: EMPLOYEE_SYNTHESIS_SHARE_STATUSES.SHARED,
-      sharedAt: DateTime.now(),
-      sharedByUserId: sharedBy.id,
-    })
-    await synthesis.save()
-    return !wasShared
+    const now = DateTime.now().toJSDate()
+    const changed = await db
+      .from(EmployeeSynthesis.table)
+      .where('id', synthesis.id)
+      .whereNot('share_status', EMPLOYEE_SYNTHESIS_SHARE_STATUSES.SHARED)
+      .update({
+        share_status: EMPLOYEE_SYNTHESIS_SHARE_STATUSES.SHARED,
+        shared_at: now,
+        shared_by_user_id: sharedBy.id,
+        updated_at: now,
+      })
+    return Number(changed) > 0
   }
 
   /** Retire le partage : la synthèse redevient un brouillon. */
@@ -222,22 +235,35 @@ export class EmployeeSynthesisService {
     return { organizationId: employee.organizationId, employeeId: employee.id }
   }
 
+  /**
+   * Ligne de synthèse du candidat, créée en brouillon si besoin. Deux créations
+   * simultanées : l'index unique `(organization_id, employee_id)` refuse la
+   * seconde, qui relit la ligne gagnante au lieu de remonter en 500.
+   */
   public async getOrCreateRow(input: {
     organizationId: number
     employeeId: number
   }): Promise<EmployeeSynthesis> {
-    return await EmployeeSynthesis.firstOrCreate(
-      { organizationId: input.organizationId, employeeId: input.employeeId },
-      {
-        organizationId: input.organizationId,
-        employeeId: input.employeeId,
-        shareStatus: EMPLOYEE_SYNTHESIS_SHARE_STATUSES.DRAFT,
-        sharedAt: null,
-        sharedByUserId: null,
-        expertCommentsShared: null,
-        expertNotesInternal: null,
-        executiveSummaryOverride: null,
-      }
+    const scope = { organizationId: input.organizationId, employeeId: input.employeeId }
+    const existing = await EmployeeSynthesis.query().where(scope).first()
+    if (existing) return existing
+
+    return onUniqueViolation(
+      SYNTHESIS_ROW_UNIQUE,
+      (trx) =>
+        EmployeeSynthesis.create(
+          {
+            ...scope,
+            shareStatus: EMPLOYEE_SYNTHESIS_SHARE_STATUSES.DRAFT,
+            sharedAt: null,
+            sharedByUserId: null,
+            expertCommentsShared: null,
+            expertNotesInternal: null,
+            executiveSummaryOverride: null,
+          },
+          { client: trx }
+        ),
+      () => EmployeeSynthesis.query().where(scope).firstOrFail()
     )
   }
 

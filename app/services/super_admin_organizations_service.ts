@@ -20,6 +20,7 @@ import type {
   OrganizationUpdateInput,
   ClientOrganizationOption,
 } from '#shared/types/super_admin/lists'
+import { isForeignKeyViolation } from '#utils/foreign_key_violation'
 import { lockOrganization } from '#utils/organization_lock'
 import { containsPattern, paginationMeta } from '#utils/pagination'
 import { inject } from '@adonisjs/core'
@@ -155,25 +156,33 @@ export class SuperAdminOrganizationsService {
   /**
    * Supprime une organisation vide. Inconnue → 404, plateforme → 422, encore des
    * comptes ou des candidats (clés étrangères en RESTRICT) → 409. Le compte et la
-   * suppression se font sous le verrou de l'organisation (`lockOrganization`) :
-   * une invitation simultanée, qui le prend aussi, ne peut pas se glisser entre
-   * les deux.
+   * suppression se font sous le verrou de l'organisation (`lockOrganization`), que
+   * prennent les écritures soumises aux licences. Une insertion qui ne le prend
+   * pas peut encore se glisser entre les deux : la clé étrangère refuse alors la
+   * suppression (23503), traduite aussi en 409.
    */
   public async destroy(id: number): Promise<void> {
-    await db.transaction(async (trx) => {
-      const organization = await lockOrganization(trx, id)
-      if (!organization) throw new OrganizationNotFoundError()
-      if (organization.isPlatform) throw new PlatformOrganizationLockedError()
+    try {
+      await db.transaction(async (trx) => {
+        const organization = await lockOrganization(trx, id)
+        if (!organization) throw new OrganizationNotFoundError()
+        if (organization.isPlatform) throw new PlatformOrganizationLockedError()
 
-      const [users, employees] = await Promise.all([
-        User.query({ client: trx }).where('organizationId', id).count('* as total'),
-        Employee.query({ client: trx }).where('organizationId', id).count('* as total'),
-      ])
-      if (Number(users[0].$extras.total) > 0 || Number(employees[0].$extras.total) > 0) {
-        throw new OrganizationNotEmptyError()
-      }
-      await organization.delete()
-    })
+        const [users, employees] = await Promise.all([
+          User.query({ client: trx }).where('organizationId', id).count('* as total'),
+          Employee.query({ client: trx }).where('organizationId', id).count('* as total'),
+        ])
+        if (Number(users[0].$extras.total) > 0 || Number(employees[0].$extras.total) > 0) {
+          throw new OrganizationNotEmptyError()
+        }
+        await organization.delete()
+      })
+    } catch (error) {
+      // Membre inséré entre le compte et la suppression par un chemin qui ne prend
+      // pas le verrou : la clé étrangère RESTRICT refuse la suppression (23503).
+      if (isForeignKeyViolation(error)) throw new OrganizationNotEmptyError()
+      throw error
+    }
   }
 
   private async findClient(platformOrganizationId: number, id: number): Promise<Organization> {

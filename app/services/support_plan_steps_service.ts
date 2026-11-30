@@ -1,11 +1,15 @@
 import { EmployeeNotFoundError } from '#exceptions/employee_errors'
-import { SupportPlanStepNotFoundError } from '#exceptions/support_plan_step_errors'
+import {
+  SupportPlanStepInvalidDateError,
+  SupportPlanStepNotFoundError,
+} from '#exceptions/support_plan_step_errors'
 import Employee from '#models/employee'
 import SupportPlanStep from '#models/support_plan_step'
 import SupportPlanStepExercise from '#models/support_plan_step_exercise'
 import type User from '#models/user'
 import { CandidateNotificationsService } from '#services/candidate_notifications_service'
 import { teamEmployeeScope } from '#services/team_employee_scope_service'
+import { forNoKeyUpdate } from '#utils/row_lock'
 import { APPOINTMENTS_STATUSES } from '#shared/constants/appointment'
 import type { ExerciceResultType } from '#shared/constants/exercises'
 import type {
@@ -17,9 +21,16 @@ import db from '@adonisjs/lucid/services/db'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { DateTime } from 'luxon'
 
-/** ISO 8601 → `DateTime`, `null` pour une valeur vide. */
+/**
+ * ISO 8601 → `DateTime`, `null` pour une valeur vide. Les validateurs n'acceptent
+ * que des dates ISO valides (`isoDateString`) ; une date invalide qui arriverait
+ * quand même lève `SupportPlanStepInvalidDateError` (422) plutôt qu'une 500.
+ */
 function toDateTime(value: string | null | undefined): DateTime | null {
-  return value ? DateTime.fromISO(value) : null
+  if (!value) return null
+  const date = DateTime.fromISO(value)
+  if (!date.isValid) throw new SupportPlanStepInvalidDateError()
+  return date
 }
 
 /**
@@ -160,10 +171,12 @@ export class SupportPlanStepsService {
     stepId: number,
     trx: TransactionClientContract
   ): Promise<SupportPlanStep> {
-    const step = await SupportPlanStep.query({ client: trx })
-      .where('id', stepId)
-      .where('employeeId', employee.id)
-      .first()
+    // Verrou de la ligne jusqu'à la fin de la transaction : deux écritures sur le
+    // même rendez-vous s'enchaînent au lieu de supprimer/réinsérer ses exercices
+    // en même temps (sinon la seconde insertion heurte l'index unique, 23505).
+    const step = await forNoKeyUpdate(
+      SupportPlanStep.query({ client: trx }).where('id', stepId).where('employeeId', employee.id)
+    ).first()
     if (!step) throw new SupportPlanStepNotFoundError()
     return step
   }

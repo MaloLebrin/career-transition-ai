@@ -48,4 +48,9 @@ test.group('updateStepValidator', () => {
       })
     )
   })
+
+  test('rejette une date de rendez-vous illisible (#181)', async ({ assert }) => {
+    await assert.rejects(() => updateStepValidator.validate({ scheduledAt: 'demain' }))
+    await assert.rejects(() => updateStepValidator.validate({ dueDate: '2026-02-30' }))
+  })
 })

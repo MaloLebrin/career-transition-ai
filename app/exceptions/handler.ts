@@ -101,6 +101,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     'E_ADVISOR_LICENSE_LIMIT',
     'E_CANDIDATE_LICENSE_LIMIT',
     'E_SUPPORT_PLAN_STEP_NOT_FOUND',
+    'E_SUPPORT_PLAN_STEP_INVALID_DATE',
     'E_PLATFORM_ORGANIZATION_LOCKED',
     'E_ORGANIZATION_NOT_EMPTY',
   ]

@@ -31,4 +31,16 @@ test.group('updateSynthesisValidator', () => {
       })
     )
   })
+
+  test('message en français pour un texte trop long', async ({ assert }) => {
+    try {
+      await updateSynthesisValidator.validate({
+        expertNotesInternal: 'a'.repeat(SYNTHESIS_TEXT_MAX_LENGTH + 1),
+      })
+      assert.fail('aurait dû être refusé')
+    } catch (error: any) {
+      assert.match(error.messages[0].message, /^Ce texte dépasse 20\s000 caractères\.$/)
+      assert.equal(error.messages[0].field, 'expertNotesInternal')
+    }
+  })
 })
