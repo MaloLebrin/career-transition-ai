@@ -30,6 +30,10 @@ test.describe('synthèse rédigée par le conseiller', () => {
       .fill(INTERNAL)
     await page.getByRole('button', { name: 'Enregistrer' }).click()
     await expectFlash(page, 'Synthèse mise à jour.')
+    await visit(page, synthesis(candidate.employeeId!))
+    await expect(
+      page.getByPlaceholder('Si rempli, ce texte remplacera le résumé auto.')
+    ).toHaveValue('Profil rigoureux et fédérateur.')
     await expect(page.getByRole('button', { name: 'Générer PDF (async)' })).toBeDisabled()
 
     // 2. Tant qu'elle n'est pas partagée, le candidat ne la voit pas.
@@ -38,7 +42,7 @@ test.describe('synthèse rédigée par le conseiller', () => {
 
     // 3. Partage : commentaires et résumé visibles, notes internes jamais.
     await page.getByRole('button', { name: 'Partager au talent' }).click()
-    await expectFlash(page, 'Synthèse partagée au talent.')
+    await expect(page.getByRole('button', { name: 'Désactiver le partage' })).toBeVisible()
     await visit(otherBrowser.page, CANDIDATE_SYNTHESIS)
     await expect(
       otherBrowser.page.getByText('Beau parcours : visez le contrôle de gestion.')
@@ -48,7 +52,6 @@ test.describe('synthèse rédigée par le conseiller', () => {
 
     // 4. PDF (queue synchrone en E2E) : téléchargeable, sans les notes internes.
     await page.getByRole('button', { name: 'Générer PDF (async)' }).click()
-    await expectFlash(page, 'Génération PDF lancée.')
     const link = page.getByRole('link', { name: /Télécharger PDF/ })
     await expect(link).toBeVisible({ timeout: 20_000 })
     const downloadPromise = page.waitForEvent('download')
@@ -67,7 +70,7 @@ test.describe('synthèse rédigée par le conseiller', () => {
     // 5. Retrait du partage : le candidat perd l'accès.
     await visit(page, synthesis(candidate.employeeId!))
     await page.getByRole('button', { name: 'Désactiver le partage' }).click()
-    await expectFlash(page, 'Partage désactivé.')
+    await expect(page.getByRole('button', { name: 'Partager au talent' })).toBeVisible()
     await visit(otherBrowser.page, CANDIDATE_SYNTHESIS)
     await expect(otherBrowser.page.getByText(/n’est pas encore partagée/)).toBeVisible()
   })

@@ -1,6 +1,5 @@
 import { expect, test } from '../../fixtures.js'
 import { AdvisorRecord } from '../../pages/advisor_record.js'
-import { expectFlash } from '../../pages/flash.js'
 import { visit } from '../../pages/hydration.js'
 import type { Page } from '@playwright/test'
 
@@ -31,7 +30,8 @@ async function addNote(page: Page, content: string, visibility: 'Privée' | 'Par
   await page.getByRole('button', { name: new RegExp(`^${visibility}`) }).click()
   await page.getByPlaceholder('Écris ta note ici...').fill(content)
   await page.getByRole('button', { name: 'Ajouter la note' }).click()
-  await expectFlash(page, 'Note ajoutée')
+  // État plutôt que flash : l'ajout recharge la page, ce qui remplace le message.
+  await expect(noteCard(page, content)).toBeVisible()
 }
 
 test.describe('notes du conseiller', () => {
@@ -66,7 +66,6 @@ test.describe('notes du conseiller', () => {
     await expect(page.getByRole('heading', { name: 'Modifier la note' })).toBeVisible()
     await page.getByPlaceholder('Écris ta note ici...').fill('Note corrigée après le RDV.')
     await page.getByRole('button', { name: 'Mettre à jour' }).click()
-    await expectFlash(page, 'Note mise à jour')
     await expect(noteCard(page, 'Note corrigée après le RDV.')).toContainText(/Modifié le/)
 
     await otherBrowser.loginAs(candidate, '/dashboard/candidat/profile')
@@ -77,7 +76,6 @@ test.describe('notes du conseiller', () => {
       .getByRole('dialog', { name: 'Supprimer la note' })
       .getByRole('button', { name: 'Supprimer' })
       .click()
-    await expectFlash(page, 'Note supprimée')
     await expect(page.getByText('Aucune note', { exact: true })).toBeVisible()
 
     await visit(otherBrowser.page, '/dashboard/candidat/profile')
