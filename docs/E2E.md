@@ -9,7 +9,8 @@ sessions, CSRF, Transmit, redirections par rôle. Là où `tests/functional` tes
 ```bash
 pnpm test:db:up        # Postgres de test (service postgres_test, port 5432)
 pnpm test:e2e          # toute la suite (démarre le serveur E2E tout seul)
-pnpm test:e2e smoke    # un dossier ou un fichier
+pnpm test:e2e --project=auth   # une zone (sous-dossier de tests/e2e/specs)
+pnpm test:e2e auth/login       # un fichier
 pnpm test:e2e:ui       # mode interactif (pas à pas, sélecteurs, traces)
 pnpm test:e2e:report   # dernier rapport HTML (tmp/e2e/report)
 ```
@@ -106,9 +107,50 @@ Chaque échec garde trace, capture et vidéo dans `tmp/e2e/results/` ; le rappor
 pnpm exec playwright show-trace tmp/e2e/results/<test>/trace.zip
 ```
 
-En CI (job `test-e2e`), le rapport et les résultats sont publiés en artefact `playwright-report`
-quand le job échoue ; un test est relancé deux fois avant d'être compté en échec (et signalé
-« flaky » s'il passe à la relance).
+En CI, le rapport et les résultats sont publiés en artefact `playwright-report-<n>` quand un job
+échoue ; un test est relancé une fois avant d'être compté en échec (et signalé « flaky » s'il passe
+à la relance).
+
+## Zones et CI
+
+Chaque sous-dossier de `tests/e2e/specs/` est une **zone** et un projet Playwright (dérivé du
+disque par `playwright.config.ts`) :
+
+| Zone          | Parcours                                                |
+| ------------- | ------------------------------------------------------- |
+| `public`      | pages marketing, contact, santé                         |
+| `auth`        | connexion, déconnexion, inscription, mots de passe      |
+| `acces`       | cloisonnement des espaces, matrice d'accès (transverse) |
+| `candidat`    | candidat B2B : onboarding, profil, exercices, synthèse  |
+| `conseiller`  | candidats, plan, notes, résultats, PDF                  |
+| `cabinet`     | admin de cabinet : équipe, licences, organisation       |
+| `particulier` | B2C : inscription, paiement, expert, chat               |
+| `super-admin` | back-office                                             |
+
+Seules `public`, `auth` et `acces` ont des specs pour l'instant ; une zone sans dossier ne tourne pas.
+
+Pour économiser les minutes facturées, le job `plan` lance `scripts/ci_e2e_plan.mjs` sur les
+fichiers modifiés de la PR :
+
+1. **Seules les zones touchées tournent.** Un spec active sa zone, un fichier propre à une zone
+   (règles `AREA_RULES` : pages, composants, routes et contrôleurs de la zone) active la sienne, un
+   fichier hors parcours navigateur (`OUTSIDE_E2E` : doc, autres suites de tests, Docker…)
+   n'active rien, et **tout autre fichier** (services, modèles, middlewares, `shared/`, `ui/`,
+   harnais…) active toutes les zones. Une règle manquante coûte des minutes, jamais un trou.
+2. **Le moins de jobs possible.** Un job coûte ~2 min fixes (dépendances, navigateur, serveur,
+   préchauffage Vite), arrondies à la minute : on n'ouvre un job de plus que par tranche de
+   `TESTS_PER_JOB` tests (40), au plus `MAX_E2E_JOBS` (3), zones réparties par poids.
+
+Aucune zone touchée : les jobs `test-e2e (…)` sont sautés et le check agrégé `test-e2e` (celui à
+exiger dans la protection de branche) reste vert. Sur `main`, toutes les zones tournent.
+
+```bash
+git diff --name-only origin/main | node scripts/ci_e2e_plan.mjs --explain   # ce que lancerait la CI
+node scripts/ci_e2e_plan.mjs --all --explain                                # toute la suite
+```
+
+**Nouvelle zone** : un dossier sous `tests/e2e/specs/` et son entrée dans `AREA_RULES` (exigée par
+`tests/unit/hygiene/ci_e2e_plan.spec.ts`).
 
 ## Couverture
 

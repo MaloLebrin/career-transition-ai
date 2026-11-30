@@ -98,6 +98,7 @@ tests/
   support/        # acteurs (createAdvisor…), assertPage, assertions de validation
 scripts/
   ci_test_shards.mjs  # génère la matrice de shards du job test-backend (CI)
+  ci_e2e_plan.mjs     # zones E2E touchées par la PR → matrice du job test-e2e (CI)
   smoke_prod_build.mjs  # test de fumée du build de prod (job smoke-prod-build, CI)
   smoke_compose_prod.sh # test de fumée du compose de prod (job docker-image, CI)
 deploy/           # compose de production (Caddy, migrate/seed, backup.sh) — fichiers sur Cloudinary, aucun volume app/worker
@@ -196,7 +197,7 @@ Tokens et règles dans `DESIGN.md` (racine) : rôles de couleur nommés (jamais 
 - Chaque modèle a sa factory (`database/factories/<modele>_factory.ts`, garde `tests/unit/hygiene/model_factories.spec.ts`) ; chaque fichier de `app/services`, `app/controllers`, `app/utils`, `app/mappers`, `shared/helpers`, `shared/constants` a un test miroir `<nom>.spec.ts` (garde `tests/unit/hygiene/mirror_tests.spec.ts`, liste blanche réservée aux fichiers de types purs).
 - Les tests backend tournent sur **PostgreSQL** (`pnpm test:db:up` avant `pnpm test`), jamais SQLite.
 - Tests HTTP (`tests/functional/`) : isolation par `truncateDb()` (`#tests/utils/db`), pas de transaction globale (invisible aux handlers).
-- Tests E2E (`tests/e2e/`, `docs/E2E.md`) : données par scénario (`harness.scenario(...)`, jamais de base partagée entre specs), sélecteurs accessibles en français (`getByRole`, `field()`), `visit()` avant toute interaction (hydratation), `signOutBrowser()` pour changer de compte, jamais de `waitForTimeout`. Les fakes et routes `/__e2e/*` n'existent que dans `tests/e2e/server/start.ts`, jamais dans `app/` ni `start/`.
+- Tests E2E (`tests/e2e/`, `docs/E2E.md`) : données par scénario (`harness.scenario(...)`, jamais de base partagée entre specs), sélecteurs accessibles en français (`getByRole`, `field()`), `visit()` avant toute interaction (hydratation), `signOutBrowser()` pour changer de compte, jamais de `waitForTimeout`. Les fakes et routes `/__e2e/*` n'existent que dans `tests/e2e/server/start.ts`, jamais dans `app/` ni `start/`. Un sous-dossier de `tests/e2e/specs/` = une zone (projet Playwright) ; nouvelle zone → entrée dans `AREA_RULES` de `scripts/ci_e2e_plan.mjs`.
 - `.env.test`, le service `postgres_test` du compose et le bloc `env:` de `.github/workflows/ci.yml` doivent rester alignés.
 - La matrice de shards de la CI est générée (`scripts/ci_test_shards.mjs`) : ne jamais écrire de filtre `--files` à la main dans le workflow.
 

@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
+import { readdirSync } from 'node:fs'
 import { E2E_BASE_URL, e2eServerEnv } from './tests/e2e/env.js'
 
 /**
@@ -8,12 +9,26 @@ import { E2E_BASE_URL, e2eServerEnv } from './tests/e2e/env.js'
  */
 const isCi = !!process.env.CI
 
+const SPECS_DIR = './tests/e2e/specs'
+
+/**
+ * Un projet par partie de l'app : chaque sous-dossier de `tests/e2e/specs/`
+ * (public, auth, candidat…). Dérivé du disque, jamais listé à la main : la CI
+ * lance `--project=<zone>` selon les fichiers modifiés
+ * (`scripts/ci_e2e_plan.mjs`), et un dossier oublié ne tournerait jamais.
+ */
+const AREAS = readdirSync(SPECS_DIR, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name)
+  .sort()
+
 export default defineConfig({
-  testDir: './tests/e2e/specs',
+  testDir: SPECS_DIR,
   outputDir: './tmp/e2e/results',
   fullyParallel: true,
   forbidOnly: isCi,
-  retries: isCi ? 2 : 0,
+  // Une seule relance : un vrai échec coûte deux passages, pas trois.
+  retries: isCi ? 1 : 0,
   workers: isCi ? 2 : undefined,
   timeout: 30_000,
   expect: { timeout: 7_000 },
@@ -35,11 +50,12 @@ export default defineConfig({
     // Premier passage sur chaque page : Vite compile et optimise les
     // dépendances (rechargement possible) avant que les vrais specs tournent.
     { name: 'warmup', testMatch: /warmup\.setup\.ts/ },
-    {
-      name: 'chromium',
+    ...AREAS.map((area) => ({
+      name: area,
+      testDir: `${SPECS_DIR}/${area}`,
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['warmup'],
-    },
+    })),
   ],
   webServer: {
     command:

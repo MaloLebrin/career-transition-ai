@@ -177,7 +177,7 @@ privé de son `.spec.ts`. Deux conséquences :
 | ------------------ | ----------------------------------------------------- | -------------------------------------------------------------------- |
 | `plan`             | `git diff`, `node scripts/ci_test_shards.mjs`         | fichiers modifiés + matrice ; sauté sur une PR en draft              |
 | `checks`           | `pnpm lint`, `pnpm typecheck`, `pnpm test:inertia`    | un seul job ; `tsconfig.json` exclut `tests/` (specs non typés)      |
-| `test-e2e`         | `pnpm test:e2e`                                       | Playwright + Chromium, rapport et traces en artefact ([E2E](E2E.md)) |
+| `test-e2e`         | `pnpm test:e2e --project=<zone>`                      | zones touchées seulement, regroupées ([E2E](E2E.md#zones-et-ci))     |
 | `test-backend`     | voir ci-dessus                                        | agrégation des shards                                                |
 | `smoke-prod-build` | `pnpm run build`, `node scripts/smoke_prod_build.mjs` | tient lieu de job `build`, voir ci-dessous                           |
 | `docker-image`     | `docker/build-push-action` + `smoke_compose_prod.sh`  | seulement si l'image ou `deploy/` peuvent changer ; couches en cache |
