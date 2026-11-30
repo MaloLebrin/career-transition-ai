@@ -1,8 +1,10 @@
 import ViteDevServerMiddleware from '#middleware/vite_dev_server_middleware'
+import app from '@adonisjs/core/services/app'
 import type { HttpContext } from '@adonisjs/core/http'
 import type { Vite } from '@adonisjs/vite'
 import { test } from '@japa/runner'
 import { EventEmitter } from 'node:events'
+import { readFile } from 'node:fs/promises'
 
 type DevHandler = (req: unknown, res: EventEmitter, fallthrough: () => Promise<void>) => void
 
@@ -86,5 +88,14 @@ test.group('ViteDevServerMiddleware', () => {
         }),
       'route en erreur'
     )
+  })
+})
+
+test.group('ViteDevServerMiddleware | branchement', () => {
+  test('le kernel utilise ce middleware, jamais celui de @adonisjs/vite', async ({ assert }) => {
+    // `node ace configure @adonisjs/vite` réécrirait l'import d'origine (#179).
+    const kernel = await readFile(app.makePath('start/kernel.ts'), 'utf8')
+    assert.include(kernel, "import('#middleware/vite_dev_server_middleware')")
+    assert.notInclude(kernel, '@adonisjs/vite/vite_middleware')
   })
 })

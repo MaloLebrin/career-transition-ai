@@ -29,8 +29,10 @@ cause trouvée et corrigée en #179. AdonisJS écoute le port HTTP _avant_ que l
 son serveur de dev, et le middleware de `@adonisjs/vite` mémorisait ce serveur dans son
 constructeur (singleton). La sonde `/__e2e/ping` de Playwright, reçue dans cette fenêtre, le figeait
 sans serveur Vite jusqu'à l'arrêt du process. `#middleware/vite_dev_server_middleware` (déclaré dans
-`start/kernel.ts` à la place de celui du paquet) relit le serveur à chaque requête. Si le symptôme
-revient, chercher d'abord ce qui peut figer l'état de Vite au démarrage.
+`start/kernel.ts` à la place de celui du paquet, garde dans son spec) relit le serveur à chaque
+requête. En plus, `GET /__e2e/ping` répond 503 tant que l'app n'a pas fini `ready()` et que le
+serveur de dev Vite n'existe pas : Playwright ne lance préchauffage et specs qu'une fois Vite prêt.
+Si le symptôme revient, chercher d'abord ce qui peut figer l'état de Vite au démarrage.
 
 Restent trois garde-fous pour qu'un serveur cassé ne brûle pas tout le job : le préchauffage exige
 l'hydratation de chaque page (quelques rechargements, puis échec — les zones qui en dépendent sont

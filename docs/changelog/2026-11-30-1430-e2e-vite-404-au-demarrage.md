@@ -13,6 +13,11 @@ cache Vite corrompu, mais une course au démarrage, reproduite en local à chaqu
 - **Correctif.** `#middleware/vite_dev_server_middleware` remplace celui du paquet dans
   `start/kernel.ts` : même relais vers le serveur de dev, relu à chaque requête. En production
   (build), il n'y a pas de serveur de dev et le middleware passe la main.
+- **Sonde honnête.** `GET /__e2e/ping` (attendu par `webServer.url` de Playwright) répond 503
+  tant que l'app n'a pas fini `ready()` et que le serveur de dev Vite n'existe pas : préchauffage
+  et specs ne partent plus avant Vite.
+- **Garde.** Le spec du middleware échoue si `start/kernel.ts` reprend celui de `@adonisjs/vite`
+  (ce que ferait `node ace configure @adonisjs/vite`).
 - **Vérification.** Serveur E2E lancé avec une sonde dès l'ouverture du port : 3 essais sur 3 en
   404 avec l'ancien middleware, 3 sur 3 en 200 avec le nouveau.
 - **Tests.** `tests/unit/middleware/vite_dev_server_middleware.spec.ts`, dont un test de
