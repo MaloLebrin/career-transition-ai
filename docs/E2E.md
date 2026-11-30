@@ -21,7 +21,9 @@ ailleurs se donne par `E2E_CHROMIUM_PATH=/chemin/vers/chromium`.
 
 Ne lancez pas `pnpm test` (Japa) pendant qu'un serveur E2E tourne : les deux démarrent Vite sur le
 même cache `node_modules/.vite`, et le serveur E2E se met à répondre 404 sur ses assets (pages non
-hydratées). Arrêtez-le, Playwright en relancera un.
+hydratées). Arrêtez-le, Playwright en relancera un. Si les pages restent non hydratées après ça,
+le cache de dépendances est corrompu (dossiers `deps_temp_*` laissés par des runs concurrents) :
+`rm -rf node_modules/.vite/deps node_modules/.vite/deps_temp_*`, Vite le reconstruit au démarrage.
 
 En local, un serveur E2E déjà lancé sur le port 3340 est réutilisé (`reuseExistingServer`) : après
 une modification du harnais (`tests/e2e/server/`), l'arrêter pour qu'il soit relancé.
@@ -116,15 +118,16 @@ Relevés par la suite, à corriger chacun dans sa propre issue. Un test qui docu
 marqué `test.fail(...)` : il passera au vert — et donc échouera — dès le correctif, ce qui force à
 retirer l'annotation.
 
-| Défaut                                                                                                                                         | Où                                                     | Dans la suite                           |
-| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------- |
-| Avatar de l'en-tête chargé depuis `api.dicebear.com` : bloqué par la CSP, et le nom complet part chez un tiers                                 | `layout/header/Avatar.tsx`, `config/shield.ts`         | erreur console tolérée (`fixtures.ts`)  |
-| Profil vide : « Ajouter une expérience / une formation » se désactive sans afficher le formulaire (rendu seulement si la liste n'est pas vide) | `ExperiencesCard.tsx`, `EducationsCard.tsx`            | `candidat/profile.spec.ts`, `test.fail` |
-| Combobox : la liste reste ouverte après « Créer « … » » et rend le reste de la modale inerte                                                   | `ui/Combobox.tsx`                                      | contourné (`Escape`)                    |
-| Progression DISC calculée sur 15 blocs au lieu de 24 : 100 % dès le 15ᵉ                                                                        | `shared/helpers/exercise_progress.ts` (`discProgress`) | non vérifié par l'E2E                   |
-| Bouton « Suivant : Figures marquantes » animé en boucle (`animate-bounce`), sans repli `prefers-reduced-motion`                                | `ValuesTool.tsx`                                       | clic forcé                              |
-| Avertissement React de dev (Fragment + `ref`) émis par `@headlessui/react`                                                                     | Combobox                                               | erreur console tolérée                  |
-| Un clic avant l'hydratation soumet le formulaire de connexion en natif, sans jeton CSRF                                                        | `LoginPage.tsx`                                        | `visit()` attend l'hydratation          |
+| Défaut                                                                                  | Où                  | Dans la suite                  |
+| --------------------------------------------------------------------------------------- | ------------------- | ------------------------------ |
+| Avertissement React de dev (Fragment + `ref`) interne à `@headlessui/react` 2.2.9       | options du Combobox | erreur console tolérée         |
+| Un clic avant l'hydratation soumet le formulaire de connexion en natif, sans jeton CSRF | `LoginPage.tsx`     | `visit()` attend l'hydratation |
+
+Corrigés depuis (2026-11-30, chacun avec son test de non-régression) : premier ajout d'expérience
+ou de formation sur un profil vide, progression DISC sur 24 blocs, avatar DiceBear remplacé par
+des initiales locales, « Créer » du Combobox qui laissait la liste ouverte, rebond du bouton
+« Suivant » des Valeurs sous `motion-safe`, erreur d'hydratation des pages marketing pour les
+utilisateurs à mouvement réduit.
 
 ## Déboguer un échec
 
