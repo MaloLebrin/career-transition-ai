@@ -38,7 +38,20 @@ function exemptFromCsrf(patterns: string[]) {
 function registerRoutes() {
   router
     .group(() => {
-      router.get('/ping', () => ({ ok: true }))
+      /**
+       * Sonde de démarrage de Playwright (`webServer.url`) : 503 tant que l'app
+       * n'a pas fini `ready()` — où `@adonisjs/vite` crée son serveur de dev,
+       * après l'ouverture du port. Sans cela, specs et préchauffage pouvaient
+       * partir avant Vite (modules en 404, pages non hydratées, #179).
+       */
+      router.get('/ping', async ({ response }) => {
+        const { Vite } = await import('@adonisjs/vite')
+        const vite = await app.container.make(Vite)
+        if (!app.isReady || !vite.getDevServer()) {
+          return response.serviceUnavailable({ ok: false })
+        }
+        return { ok: true }
+      })
 
       /** Vide la boîte mail et les compteurs de rate limiting. */
       router.post('/reset', async () => {

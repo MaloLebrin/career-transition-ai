@@ -1,0 +1,44 @@
+import { render, screen } from '@testing-library/react'
+import { describe, expect, test } from 'vitest'
+
+import { SupportPlanStepExercises } from '~/components/dashboard/advisor/employees/detail/SupportPlanStepExercises'
+import { planStep } from './fixtures'
+
+describe('SupportPlanStepExercises', () => {
+  test('avec résultats : lien vers le détail de l’étape', () => {
+    render(<SupportPlanStepExercises employeeId="5" step={planStep()} hasResults />)
+    expect(screen.getByRole('link', { name: /Voir les résultats/ })).toHaveAttribute(
+      'href',
+      '/dashboard/conseiller/employees/5/steps/10'
+    )
+  })
+
+  test('sans résultat : exercices associés, accord au pluriel', () => {
+    render(
+      <SupportPlanStepExercises
+        employeeId="5"
+        step={planStep({ associatedExercises: ['motivation', 'life_curve'] })}
+        hasResults={false}
+      />
+    )
+    expect(screen.getByText('2 exercices associés')).toBeInTheDocument()
+    expect(screen.getByText('life curve')).toBeInTheDocument()
+    expect(screen.getByText(/consultent uniquement les résultats/)).toBeInTheDocument()
+  })
+
+  test('un seul exercice : accord au singulier', () => {
+    render(
+      <SupportPlanStepExercises
+        employeeId="5"
+        step={planStep({ associatedExercises: ['targeting'] })}
+        hasResults={false}
+      />
+    )
+    expect(screen.getByText('1 exercice associé')).toBeInTheDocument()
+  })
+
+  test('aucun exercice associé', () => {
+    render(<SupportPlanStepExercises employeeId="5" step={planStep()} hasResults={false} />)
+    expect(screen.getByText("Pas d'exercice associé")).toBeInTheDocument()
+  })
+})
