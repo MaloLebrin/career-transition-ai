@@ -17,6 +17,12 @@ export default defineConfig({
   ssr: {
     noExternal: ['@headlessui/react'],
   },
+  server: {
+    // `tmp/` reçoit les rapports, traces et captures Playwright (docs/E2E.md) :
+    // leurs fichiers .html déclencheraient un rechargement complet des pages
+    // ouvertes par les tests.
+    watch: { ignored: ['**/tmp/**'] },
+  },
 
   /**
    * Define aliases for importing modules from

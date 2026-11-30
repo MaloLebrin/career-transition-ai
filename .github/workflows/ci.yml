@@ -126,6 +126,9 @@ jobs:
       - name: Typecheck
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm typecheck
+      - name: Typecheck E2E (tests/e2e)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm typecheck:e2e
       - name: Frontend tests (Vitest)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test:inertia
@@ -379,3 +382,61 @@ jobs:
             echo "One or more test-backend shards failed."
             exit 1
           fi
+
+  # Suite E2E Playwright (docs/E2E.md) : Chromium contre l'app servie par
+  # `tests/e2e/server/start.ts` (fakes Stripe / Cloudinary / e-mails, routes
+  # `/__e2e/*`), sur la base `career_transition_ai_e2e` créée dans ce même
+  # Postgres. L'environnement du serveur vient de `tests/e2e/env.ts`, pas d'ici.
+  # Rapport HTML, traces, captures et vidéos des échecs en artefact.
+  test-e2e:
+    name: test-e2e
+    needs: [plan]
+    if: needs.plan.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      # Navigateurs en cache, clés par version de Playwright (lockfile).
+      - id: playwright
+        run: echo "version=$(pnpm exec playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: browsers
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+      - if: steps.browsers.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+      - name: E2E (Playwright)
+        run: pnpm test:e2e
+        env:
+          CI: true
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && failure() }}
+        with:
+          name: playwright-report
+          path: |
+            tmp/e2e/report
+            tmp/e2e/results
+          retention-days: 7

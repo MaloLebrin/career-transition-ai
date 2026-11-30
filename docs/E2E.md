@@ -1,0 +1,124 @@
+# Tests E2E (Playwright)
+
+Un vrai navigateur (Chromium) contre l'application complète : SSR Inertia, hydratation React,
+sessions, CSRF, Transmit, redirections par rôle. Là où `tests/functional` teste une requête HTTP et
+`tests/inertia` un composant isolé, un spec E2E rejoue un parcours d'utilisateur de bout en bout.
+
+## Lancer la suite
+
+```bash
+pnpm test:db:up        # Postgres de test (service postgres_test, port 5432)
+pnpm test:e2e          # toute la suite (démarre le serveur E2E tout seul)
+pnpm test:e2e smoke    # un dossier ou un fichier
+pnpm test:e2e:ui       # mode interactif (pas à pas, sélecteurs, traces)
+pnpm test:e2e:report   # dernier rapport HTML (tmp/e2e/report)
+```
+
+Navigateur : `pnpm exec playwright install chromium` la première fois. Un Chromium déjà installé
+ailleurs se donne par `E2E_CHROMIUM_PATH=/chemin/vers/chromium`.
+
+En local, un serveur E2E déjà lancé sur le port 3340 est réutilisé (`reuseExistingServer`) : après
+une modification du harnais (`tests/e2e/server/`), l'arrêter pour qu'il soit relancé.
+
+## Ce que lance Playwright
+
+`playwright.config.ts` démarre, avant les specs :
+
+1. `tests/e2e/server/prepare_database.ts` : crée la base `career_transition_ai_e2e` sur le Postgres
+   de test si besoin, puis `migration:fresh` (en `NODE_ENV=test`, pour ne jamais régénérer
+   `database/schema.ts`). Jamais la base `test` de `pnpm test`.
+2. `tests/e2e/server/start.ts` : copie de `bin/server.ts` avec l'environnement de
+   `tests/e2e/env.ts` — Vite en middleware (`NODE_ENV=development` + `DEV_MODE`, aucun build),
+   session en cookie, queue `sync` (PDF et analyses dans la requête, sans worker), Transmit en
+   mémoire, inscriptions et paiement ouverts.
+
+Puis le projet `warmup` visite les pages une première fois : Vite compile et pré-bundle les
+dépendances (ce qui peut recharger la page) avant que les vrais specs tournent.
+
+## Le harnais (`tests/e2e/server/`)
+
+Installé par `start.ts` au démarrage, **uniquement** dans ce process — rien dans `app/`, `start/`
+ni le build de production :
+
+| Élément           | Fichier                         | Rôle                                                                                           |
+| ----------------- | ------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Stripe            | `tests/support/fake_stripe`     | passerelle en mémoire (`swapFakeStripe`), aucun appel réseau                                   |
+| Cloudinary        | `tests/support/fake_cloudinary` | stockage en mémoire (`swapFakeCloudinary`)                                                     |
+| E-mails           | `mail_outbox.ts`                | `MailService.prototype.send` détourné vers une boîte lisible (`new MailService()` est partout) |
+| Routes `/__e2e/*` | `harness.ts`                    | pilotage depuis les specs, exemptées de CSRF                                                   |
+| Scénarios         | `scenarios.ts`                  | jeux de données nommés, bâtis sur `tests/support/actors.ts`                                    |
+
+Routes de pilotage :
+
+| Route                                 | Usage                                                          |
+| ------------------------------------- | -------------------------------------------------------------- |
+| `POST /__e2e/scenarios/:name`         | crée un jeu de données neuf, rend comptes et ids               |
+| `GET /__e2e/login?email=&redirect=`   | ouvre la session d'un compte (hors specs d'authentification)   |
+| `GET /__e2e/mails?to=`                | e-mails envoyés (sujet, texte, liens extraits)                 |
+| `POST /__e2e/rate-limits/clear`       | vide les compteurs de rate limiting (appelé avant chaque spec) |
+| `POST /__e2e/stripe/sessions/:id/pay` | paie la session Checkout simulée, rend l'URL de retour         |
+| `POST /__e2e/reset`                   | vide la boîte mail et les compteurs                            |
+
+Tous les comptes des scénarios ont le mot de passe `password` (`UserFactory`).
+
+## Écrire un spec
+
+```ts
+import { expect, test } from '../../fixtures.js'
+import { field } from '../../pages/forms.js'
+import { visit } from '../../pages/hydration.js'
+
+test('le conseiller ajoute un candidat', async ({ page, harness, loginAs }) => {
+  const { advisor } = await harness.scenario('advisor')
+  await loginAs(advisor, '/dashboard/conseiller/employees')
+  await page.getByRole('button', { name: '+ Nouveau candidat' }).click()
+  await field(page, 'Nom complet').fill('Camille Martin')
+  // …
+})
+```
+
+Règles :
+
+- **Données** : chaque spec crée les siennes (`harness.scenario(...)`), les specs tournent en
+  parallèle sur la même base, jamais vidée entre deux tests. Un besoin nouveau = un scénario de
+  plus dans `scenarios.ts` (et son type dans `support/harness_client.ts`).
+- **Sélecteurs** : rôles et libellés français (`getByRole`, `field(page, 'Email')`), comme un
+  utilisateur. `field()` gère l'astérisque des champs requis et le groupe étiqueté de `ui/Input`.
+  `data-testid` seulement pour un élément sans nom accessible.
+- **Hydratation** : `visit(page, path)` (ou `loginAs`) avant d'interagir. Un clic avant que React
+  ait repris le HTML du SSR soumet le formulaire en natif, sans jeton CSRF.
+- **Changer de compte** dans un même test : `signOutBrowser()`, qui quitte la page avant de vider
+  les cookies (sinon le flux SSE Transmit encore ouvert repose l'ancien `XSRF-TOKEN`).
+- **Attentes** : jamais de `waitForTimeout`. Attendre un état visible (`expect(...).toBeVisible()`)
+  ou une réponse (`page.waitForResponse(...)`, ex. l'enregistrement d'un brouillon d'exercice).
+- **Erreurs** : la fixture automatique `pageErrors` fait échouer un spec sur toute exception JS,
+  erreur console ou réponse 5xx. Un défaut connu toléré (`IGNORED_CONSOLE_ERRORS` de
+  `fixtures.ts`) porte un commentaire et disparaît avec son correctif.
+- **Page objects** légers dans `tests/e2e/pages/` (ex. `LoginPage`), seulement pour un écran
+  repris par plusieurs specs.
+
+## Déboguer un échec
+
+Chaque échec garde trace, capture et vidéo dans `tmp/e2e/results/` ; le rapport HTML
+(`pnpm test:e2e:report`) les relie. Une trace se rejoue pas à pas :
+
+```bash
+pnpm exec playwright show-trace tmp/e2e/results/<test>/trace.zip
+```
+
+En CI (job `test-e2e`), le rapport et les résultats sont publiés en artefact `playwright-report`
+quand le job échoue ; un test est relancé deux fois avant d'être compté en échec (et signalé
+« flaky » s'il passe à la relance).
+
+## Couverture
+
+| Lot | Parcours                                                                                  | État    |
+| --- | ----------------------------------------------------------------------------------------- | ------- |
+| 1   | Socle + smoke : pages publiques, santé, connexion / déconnexion par rôle, cloisonnement   | livré   |
+| 2   | Public et authentification : contact, inscription, mot de passe oublié, flags fermés      | à faire |
+| 3   | Candidat B2B : onboarding, profil, documents, 8 exercices, synthèse, RGPD                 | à faire |
+| 4   | Conseiller : candidats, plan d'étapes, notes, résultats, synthèse et PDF, réglages        | à faire |
+| 5   | Admin de cabinet : équipe, licences, organisation, isolement inter-organisations          | à faire |
+| 6   | B2C : inscription, vérification, verrouillage, paiement, expert, chat temps réel          | à faire |
+| 7   | Super admin : organisations, comptes, impersonation, contacts, usage, demandes, paiements | à faire |
+| 8   | Transverse : matrice d'accès, rate limiting, accessibilité (axe), mobile                  | à faire |
