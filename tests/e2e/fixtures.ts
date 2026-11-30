@@ -35,8 +35,9 @@ interface Fixtures {
 const IGNORED_CONSOLE_ERRORS = [
   // Ressource 4xx volontaire (page 403/404 testée) : déjà vérifiée par le spec.
   /Failed to load resource: the server responded with a status of 4\d\d/,
-  // Avertissement React de dev émis par `@headlessui/react` (Combobox) : le
-  // composant racine rend un Fragment qui reçoit une `ref`. Absent du build de prod.
+  // Avertissement React de dev interne à `@headlessui/react` 2.2.9 (un composant
+  // `forwardRef` des options du Combobox rend un Fragment qui reçoit une `ref`).
+  // Absent du build de prod ; à retirer quand la bibliothèque le corrige.
   /Invalid prop `%s` supplied to `React\.Fragment`.*\bref\b/,
 ]
 

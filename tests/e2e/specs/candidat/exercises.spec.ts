@@ -64,8 +64,7 @@ test.describe('exercices du candidat', () => {
         .click()
     }
     await expect(page.getByText('Votre hiérarchie (10/10)')).toBeVisible()
-    // Bouton animé en boucle (`animate-bounce`) : jamais « stable » pour Playwright.
-    await page.getByRole('button', { name: 'Suivant : Figures marquantes' }).click({ force: true })
+    await page.getByRole('button', { name: 'Suivant : Figures marquantes' }).click()
     await page.getByPlaceholder('Nom de la personne').first().fill('Simone Veil')
     await page
       .getByPlaceholder('Quelles valeurs cette personne représente-t-elle pour vous ?')

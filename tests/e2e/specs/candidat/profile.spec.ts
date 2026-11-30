@@ -108,9 +108,7 @@ test.describe('profil du candidat', () => {
     const combobox = page.getByRole('combobox', { name: /Compétence/ })
     const modal = page.locator('form').filter({ has: combobox })
     await combobox.fill('Analyse budgétaire')
-    await page.getByRole('button', { name: 'Créer « Analyse budgétaire »' }).click()
-    // La liste d'options reste ouverte après « Créer » (et rend le reste inerte) : on la referme.
-    await combobox.press('Escape')
+    await page.getByRole('option', { name: 'Créer « Analyse budgétaire »' }).click()
     await modal.getByRole('button', { name: '4', exact: true }).click()
     await modal.getByRole('button', { name: 'Ajouter', exact: true }).click()
 

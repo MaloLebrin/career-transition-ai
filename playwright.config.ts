@@ -39,6 +39,9 @@ export default defineConfig({
     baseURL: E2E_BASE_URL,
     locale: 'fr-FR',
     timezoneId: 'Europe/Paris',
+    // Utilisateur à mouvement réduit : les animations décoratives sont coupées
+    // (`motion-safe:`), Playwright n'attend pas qu'un élément animé se stabilise.
+    contextOptions: { reducedMotion: 'reduce' },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
