@@ -29,6 +29,9 @@ export default defineConfig({
   forbidOnly: isCi,
   // Une seule relance : un vrai échec coûte deux passages, pas trois.
   retries: isCi ? 1 : 0,
+  // Serveur cassé (pages jamais hydratées) : chaque spec attendrait son timeout
+  // jusqu'à la limite du job. On s'arrête tôt — le rapport et les traces partent.
+  maxFailures: isCi ? 10 : 0,
   workers: isCi ? 2 : undefined,
   timeout: 30_000,
   expect: { timeout: 7_000 },

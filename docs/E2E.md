@@ -23,7 +23,14 @@ Le serveur E2E a son propre cache Vite (`VITE_CACHE_DIR=node_modules/.vite-e2e`,
 deux process Vite qui partagent un cache se le corrompent (pages servies sans leurs modules, non
 hydratées). Si un serveur E2E resté ouvert se met malgré tout à répondre 404 sur `/@vite/client`
 ou `inertia/app.tsx` (attente d'hydratation en échec), arrêtez-le
-(`pkill -f tests/e2e/server/start.ts`) : Playwright en relancera un.
+(`pkill -f tests/e2e/server/start.ts`) : Playwright en relancera un. L'erreur d'hydratation
+liste les modules servis en erreur (`waitForHydration`, `tests/e2e/pages/hydration.ts`).
+
+Un serveur Vite dont l'optimiseur de dépendances reste bloqué sert des pages qui ne s'hydratent
+jamais (vu une fois en CI, non reproduit en local). Trois garde-fous évitent qu'il brûle tout le
+job : le préchauffage exige l'hydratation de chaque page (quelques rechargements, puis échec — les
+zones qui en dépendent sont sautées), `maxFailures: 10` en CI arrête la suite tôt, et le rapport
+Playwright est publié même quand le job est annulé par sa limite de durée.
 
 En local, un serveur E2E déjà lancé sur le port 3340 est réutilisé (`reuseExistingServer`) : après
 une modification du harnais (`tests/e2e/server/`), l'arrêter pour qu'il soit relancé.
