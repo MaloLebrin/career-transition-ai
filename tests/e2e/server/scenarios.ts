@@ -1,3 +1,4 @@
+import BlockedContactEmail from '#models/blocked_contact_email'
 import type User from '#models/user'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import {
@@ -9,6 +10,7 @@ import {
   createOrganization,
   createSuperAdmin,
 } from '#tests/support/actors'
+import { DateTime } from 'luxon'
 
 /** Mot de passe de tous les comptes créés par les scénarios (`UserFactory`). */
 export const E2E_PASSWORD = 'password'
@@ -62,9 +64,22 @@ export const SCENARIOS: Record<string, Scenario> = {
     }
   },
 
-  /** Conseiller d'un cabinet neuf, sans candidat. */
-  async 'advisor'() {
-    return { advisor: account(await createAdvisor()) }
+  /** Conseiller d'un cabinet neuf, sans candidat (`{ disabled: true }` : compte désactivé). */
+  async 'advisor'(params) {
+    const advisor = await createAdvisor()
+    if (params.disabled === true) {
+      advisor.disabledAt = DateTime.now()
+      await advisor.save()
+    }
+    return { advisor: account(advisor) }
+  },
+
+  /** Adresse bloquée depuis la boîte des demandes de contact (`{ email }`). */
+  async 'blocked-contact'(params) {
+    const email = String(params.email ?? '').toLowerCase()
+    if (!email) throw new Error('blocked-contact : `email` requis')
+    await BlockedContactEmail.create({ email, blockedByUserId: null })
+    return { email }
   },
 
   /** Candidat B2B onboardé (ou non : `{ onboarded: false }`) et son conseiller. */

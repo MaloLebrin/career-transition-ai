@@ -1,5 +1,6 @@
 import { test as base, expect, type Page } from '@playwright/test'
 import { waitForHydration } from './pages/hydration.js'
+import { CONFIG_OVERRIDE_HEADER } from './support/protocol.js'
 import { type E2eAccount, HarnessClient } from './support/harness_client.js'
 
 /**
@@ -20,6 +21,11 @@ interface Fixtures {
    */
   signOutBrowser: () => Promise<void>
   pageErrors: string[]
+  /**
+   * Surcharge de config pour les requêtes de cette page seulement (en-tête lu
+   * par `tests/e2e/server/config_overrides.ts`) : ex. un flag d'inscription fermé.
+   */
+  withConfig: (overrides: Record<string, unknown>) => Promise<void>
 }
 
 /**
@@ -45,6 +51,21 @@ export const test = base.extend<Fixtures>({
     await use(async () => {
       await page.goto('about:blank')
       await page.context().clearCookies()
+    })
+  },
+
+  withConfig: async ({ page, baseURL }, use) => {
+    await use(async (overrides) => {
+      // Requêtes vers l'app seulement : sur une autre origine (Google Fonts),
+      // l'en-tête inconnu déclencherait un refus CORS.
+      await page.route(`${baseURL}/**`, (route) =>
+        route.continue({
+          headers: {
+            ...route.request().headers(),
+            [CONFIG_OVERRIDE_HEADER]: JSON.stringify(overrides),
+          },
+        })
+      )
     })
   },
 

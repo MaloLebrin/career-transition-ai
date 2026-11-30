@@ -18,6 +18,7 @@ export interface ScenarioResults {
   'b2b-candidate': { advisor: E2eAccount; candidate: E2eAccount }
   'b2c-candidate': { expert: E2eAccount; candidate: E2eAccount }
   'super-admin': { superAdmin: E2eAccount }
+  'blocked-contact': { email: string }
 }
 
 /** Client des routes de pilotage `/__e2e/*` du serveur E2E. */
@@ -42,6 +43,16 @@ export class HarnessClient {
 
   async mails(to?: string): Promise<CapturedMail[]> {
     return this.json(await this.request.get('/__e2e/mails', { params: to ? { to } : {} }))
+  }
+
+  /** Dernier e-mail reçu par `to` dont le sujet correspond, ou `undefined`. */
+  async lastMail(to: string, subject?: RegExp): Promise<CapturedMail | undefined> {
+    const mails = await this.mails(to)
+    return mails.filter((mail) => !subject || subject.test(mail.subject)).at(-1)
+  }
+
+  async expirePasswordResets(email: string): Promise<void> {
+    await this.json(await this.request.post('/__e2e/password-resets/expire', { data: { email } }))
   }
 
   async clearRateLimits(): Promise<void> {

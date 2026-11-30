@@ -52,6 +52,13 @@ test.describe('connexion par le formulaire', () => {
     await expect(page).toHaveURL(/\/auth\/login/)
   })
 
+  test('un compte désactivé est refusé', async ({ page, harness }) => {
+    const { advisor } = await harness.scenario('advisor', { disabled: true })
+    await submitLogin(page, advisor)
+    await expect(page).toHaveURL(/\/auth\/login/)
+    await expect(page.getByRole('alert').first()).toContainText('Ce compte est désactivé.')
+  })
+
   test('un visiteur est renvoyé vers la connexion', async ({ page }) => {
     await page.goto('/dashboard')
     await expect(page).toHaveURL(/\/auth\/login/)

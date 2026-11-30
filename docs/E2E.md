@@ -41,13 +41,14 @@ dépendances (ce qui peut recharger la page) avant que les vrais specs tournent.
 Installé par `start.ts` au démarrage, **uniquement** dans ce process — rien dans `app/`, `start/`
 ni le build de production :
 
-| Élément           | Fichier                         | Rôle                                                                                           |
-| ----------------- | ------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Stripe            | `tests/support/fake_stripe`     | passerelle en mémoire (`swapFakeStripe`), aucun appel réseau                                   |
-| Cloudinary        | `tests/support/fake_cloudinary` | stockage en mémoire (`swapFakeCloudinary`)                                                     |
-| E-mails           | `mail_outbox.ts`                | `MailService.prototype.send` détourné vers une boîte lisible (`new MailService()` est partout) |
-| Routes `/__e2e/*` | `harness.ts`                    | pilotage depuis les specs, exemptées de CSRF                                                   |
-| Scénarios         | `scenarios.ts`                  | jeux de données nommés, bâtis sur `tests/support/actors.ts`                                    |
+| Élément            | Fichier                         | Rôle                                                                                           |
+| ------------------ | ------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Stripe             | `tests/support/fake_stripe`     | passerelle en mémoire (`swapFakeStripe`), aucun appel réseau                                   |
+| Cloudinary         | `tests/support/fake_cloudinary` | stockage en mémoire (`swapFakeCloudinary`)                                                     |
+| E-mails            | `mail_outbox.ts`                | `MailService.prototype.send` détourné vers une boîte lisible (`new MailService()` est partout) |
+| Config par requête | `config_overrides.ts`           | `config.get(...)` surchargé pour les seules requêtes qui portent l'en-tête `x-e2e-config`      |
+| Routes `/__e2e/*`  | `harness.ts`                    | pilotage depuis les specs, exemptées de CSRF                                                   |
+| Scénarios          | `scenarios.ts`                  | jeux de données nommés, bâtis sur `tests/support/actors.ts`                                    |
 
 Routes de pilotage :
 
@@ -59,6 +60,7 @@ Routes de pilotage :
 | `POST /__e2e/rate-limits/clear`       | vide les compteurs de rate limiting (appelé avant chaque spec) |
 | `POST /__e2e/stripe/sessions/:id/pay` | paie la session Checkout simulée, rend l'URL de retour         |
 | `POST /__e2e/reset`                   | vide la boîte mail et les compteurs                            |
+| `POST /__e2e/password-resets/expire`  | fait expirer les liens de réinitialisation d'un compte         |
 
 Tous les comptes des scénarios ont le mot de passe `password` (`UserFactory`).
 
@@ -92,6 +94,11 @@ Règles :
   les cookies (sinon le flux SSE Transmit encore ouvert repose l'ancien `XSRF-TOKEN`).
 - **Attentes** : jamais de `waitForTimeout`. Attendre un état visible (`expect(...).toBeVisible()`)
   ou une réponse (`page.waitForResponse(...)`, ex. l'enregistrement d'un brouillon d'exercice).
+- **Flag fermé** (inscriptions…) : `await withConfig({ 'registration.enabled': false })` avant la
+  visite. La surcharge ne vaut que pour les requêtes de cette page vers l'app, les specs parallèles
+  gardent la config normale. Elle couvre les lectures `config.get(...)` faites pendant la requête,
+  pas une config importée comme module (`#config/billing`, figée au démarrage).
+- **Données uniques** hors scénario : `uniqueEmail()` de `support/data.ts` (domaine `.test`).
 - **Erreurs** : la fixture automatique `pageErrors` fait échouer un spec sur toute exception JS,
   erreur console ou réponse 5xx. Un défaut connu toléré (`IGNORED_CONSOLE_ERRORS` de
   `fixtures.ts`) porte un commentaire et disparaît avec son correctif.
@@ -157,7 +164,7 @@ node scripts/ci_e2e_plan.mjs --all --explain                                # to
 | Lot | Parcours                                                                                  | État    |
 | --- | ----------------------------------------------------------------------------------------- | ------- |
 | 1   | Socle + smoke : pages publiques, santé, connexion / déconnexion par rôle, cloisonnement   | livré   |
-| 2   | Public et authentification : contact, inscription, mot de passe oublié, flags fermés      | à faire |
+| 2   | Public et authentification : contact, inscription, mot de passe oublié, flags fermés      | livré   |
 | 3   | Candidat B2B : onboarding, profil, documents, 8 exercices, synthèse, RGPD                 | à faire |
 | 4   | Conseiller : candidats, plan d'étapes, notes, résultats, synthèse et PDF, réglages        | à faire |
 | 5   | Admin de cabinet : équipe, licences, organisation, isolement inter-organisations          | à faire |
