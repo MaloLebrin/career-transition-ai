@@ -70,18 +70,14 @@ const NotesSection = memo(function NotesSection({
     (data: { content: string; visibility: NoteVisibility }) => {
       if (!editingNote) return
       setIsLoading(true)
-      router.put(
-        `/dashboard/conseiller/notes/${editingNote.id}`,
-        data,
-        {
-          preserveScroll: true,
-          onSuccess: () => {
-            setEditingNote(null)
-            router.reload({ preserveScroll: true })
-          },
-          onFinish: () => setIsLoading(false),
-        }
-      )
+      router.put(`/dashboard/conseiller/notes/${editingNote.id}`, data, {
+        preserveScroll: true,
+        onSuccess: () => {
+          setEditingNote(null)
+          router.reload({ preserveScroll: true })
+        },
+        onFinish: () => setIsLoading(false),
+      })
     },
     [editingNote]
   )
@@ -105,9 +101,11 @@ const NotesSection = memo(function NotesSection({
       <div className="flex justify-between items-start gap-4 mb-6">
         <div className="flex items-center gap-3">
           <StickyNote className="w-5 h-5 text-brand-sage" />
-          {title && <h3 className="text-sm font-bold text-brand-navy/40 uppercase tracking-[0.15em]">
-            {title}
-          </h3>}
+          {title && (
+            <h3 className="text-sm font-bold text-brand-navy/40 uppercase tracking-[0.15em]">
+              {title}
+            </h3>
+          )}
         </div>
         {isAdvisor && !isAddOpen && !editingNote && (
           <Button size="xs" onClick={() => setIsAddOpen(true)}>
@@ -120,19 +118,28 @@ const NotesSection = memo(function NotesSection({
       {/* Mode Modal */}
       {useModal && (
         <>
-          <NoteModal
-            isOpen={isAddOpen}
-            onSubmit={handleCreate}
-            onCancel={() => setIsAddOpen(false)}
-            isLoading={isLoading}
-          />
-          <NoteModal
-            isOpen={!!editingNote}
-            note={editingNote}
-            onSubmit={handleUpdate}
-            onCancel={() => setEditingNote(null)}
-            isLoading={isLoading}
-          />
+          {/* Montées à l'ouverture (et par note en édition) : l'état du formulaire
+              part de la note éditée. Une modale montée une fois pour toutes
+              gardait son état initial vide — contenu effacé et note partagée
+              repassée en privée à l'enregistrement. */}
+          {isAddOpen && (
+            <NoteModal
+              isOpen
+              onSubmit={handleCreate}
+              onCancel={() => setIsAddOpen(false)}
+              isLoading={isLoading}
+            />
+          )}
+          {editingNote && (
+            <NoteModal
+              key={editingNote.id}
+              isOpen
+              note={editingNote}
+              onSubmit={handleUpdate}
+              onCancel={() => setEditingNote(null)}
+              isLoading={isLoading}
+            />
+          )}
         </>
       )}
 
@@ -168,7 +175,7 @@ const NotesSection = memo(function NotesSection({
       ) : notes.length === 0 ? (
         <p className="text-center py-8 text-brand-navy/40 text-sm italic">Aucune note</p>
       ) : (
-        <div className="space-y-4">          
+        <div className="space-y-4">
           {notes.map((note) => (
             <NoteCard
               key={note.id}
