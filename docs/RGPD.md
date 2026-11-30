@@ -11,14 +11,14 @@ Contact pour l'exercice des droits : `contact@transitioncarriere.fr`
 
 ## 1. Avant toute donnée réelle — checklist
 
-- [ ] **Mistral : opt-out de l'utilisation des données pour l'entraînement.**
+- [x] **Mistral : opt-out de l'utilisation des données pour l'entraînement.**
+      Fait le 2026-11-30 dans la [console](https://console.mistral.ai/)
+      (_Admin / Privacy_ : usage des données pour l'entraînement désactivé).
       Le plan gratuit _Experiment_ de La Plateforme autorise Mistral à
-      utiliser les prompts pour améliorer ses modèles, sauf opt-out. Dans la
-      [console](https://console.mistral.ai/) : _Admin / Privacy_ → désactiver
-      l'usage des données pour l'entraînement (ou passer sur un plan payant
-      qui l'exclut). Vérifier les conditions à jour du plan choisi. Les pages
-      légales affirment qu'**aucune donnée n'est utilisée pour
-      l'entraînement** : cette case doit être cochée avant la mise en ligne.
+      utiliser les prompts pour améliorer ses modèles, sauf opt-out : à
+      revérifier à chaque changement de plan ou de compte (nouvelle clé
+      d'organisation), car les pages légales affirment qu'**aucune donnée
+      n'est utilisée pour l'entraînement**.
 - [ ] **Hébergeur** : renseigner le prestataire et la région (UE) dans
       `SUBPROCESSORS` (`shared/constants/legal.ts`) et dans `SecurityPage.tsx`.
 - [ ] **Resend** : vérifier la région du compte (UE ou États-Unis) et mettre à
