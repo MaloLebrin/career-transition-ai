@@ -13,6 +13,10 @@ export default defineConfig({
   ],
   optimizeDeps: {
     include: ['@headlessui/react'],
+    // Dev : analyser toutes les pages au démarrage. Sans cela, Vite découvre des
+    // dépendances au fil des visites, les ré-optimise et recharge les pages
+    // ouvertes (formulaires perdus, tests E2E interrompus).
+    entries: ['inertia/app.tsx', 'inertia/pages/**/*.tsx'],
   },
   ssr: {
     noExternal: ['@headlessui/react'],

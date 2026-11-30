@@ -1,4 +1,5 @@
-import { motion, useReducedMotion, type Variants } from 'motion/react'
+import { motion, type Variants } from 'motion/react'
+import { useHydratedReducedMotion } from '~/hooks/use_hydrated_reduced_motion'
 import React from 'react'
 
 export interface RevealItemProps {
@@ -13,7 +14,7 @@ const VARIANTS: Variants = {
 
 /** Élément d'un `RevealGroup` : fondu et glissement vers le haut quand le groupe entre. */
 export const RevealItem: React.FC<RevealItemProps> = ({ children, className }) => {
-  const reduce = useReducedMotion()
+  const reduce = useHydratedReducedMotion()
   if (reduce) return <div className={className}>{children}</div>
 
   return (
