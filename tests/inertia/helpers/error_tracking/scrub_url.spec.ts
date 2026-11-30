@@ -43,6 +43,13 @@ describe('scrubUrl (#178)', () => {
     expect(scrubUrl('/assets/app-Bx12.js:10:4')).toBe('/assets/app-Bx12.js:10:4')
   })
 
+  // Revue #199 : `user:motdepasse@` passait tel quel.
+  test("retire les identifiants d'une URL", () => {
+    expect(scrubUrl('postgres://app:S3cret@db:5432/app')).toBe('postgres://db:5432/app')
+    expect(scrubUrl('redis://:pw@host')).toBe('redis://host')
+    expect(scrubUrl('https://user@app.example.com/x?y=1')).toBe('https://app.example.com/x')
+  })
+
   test('entrées vides ou absentes', () => {
     expect(scrubUrl('')).toBe('')
     expect(scrubUrl(undefined)).toBeUndefined()
@@ -67,6 +74,15 @@ describe('scrubUrlsInText (#178)', () => {
     )
     expect(scrubUrlsInText(`GET /onboarding/${TOKEN} a échoué`)).toBe(
       'GET /onboarding/:token a échoué'
+    )
+  })
+
+  test("retire les identifiants d'une URL au milieu d'un texte, avec ou sans chemin", () => {
+    expect(
+      scrubUrlsInText('connexion à postgres://app:S3cret@db:5432/app refusée (code 28P01)')
+    ).toBe('connexion à postgres://db:5432/app refusée (code 28P01)')
+    expect(scrubUrlsInText('ECONNREFUSED redis://:pw@cache ; nouvel essai')).toBe(
+      'ECONNREFUSED redis://cache ; nouvel essai'
     )
   })
 

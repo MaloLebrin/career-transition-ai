@@ -68,21 +68,33 @@ const URL_BREADCRUMB_CATEGORIES = new Set(['http', 'fetch', 'xhr', 'navigation']
 const BREADCRUMB_URL_FIELDS = ['url', 'from', 'to']
 
 /**
+ * Query string et fragment rangés à part par Sentry (`http.query`,
+ * `http.fragment` des requêtes sortantes) : retirés, comme dans l'URL.
+ */
+const QUERY_OR_FRAGMENT_KEY = /(^|\.)(query|fragment)$/
+
+/**
  * Nettoie un breadcrumb avant envoi (#178) : les `console.*` sont écartés
  * (ils peuvent contenir n'importe quelle donnée), les URL des requêtes et des
- * navigations perdent leurs jetons et leur query string.
+ * navigations perdent leurs jetons et leur query string, et les champs
+ * `*.query` / `*.fragment` disparaissent.
  */
 export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null {
   if (breadcrumb.category === 'console') return null
 
   const scrubbed: Breadcrumb = { ...breadcrumb }
   if (scrubbed.message) scrubbed.message = scrubUrlsInText(scrubbed.message)
-  if (scrubbed.data && URL_BREADCRUMB_CATEGORIES.has(scrubbed.category ?? '')) {
+  if (scrubbed.data) {
+    const hasUrls = URL_BREADCRUMB_CATEGORIES.has(scrubbed.category ?? '')
     scrubbed.data = Object.fromEntries(
-      Object.entries(scrubbed.data).map(([key, value]) => [
-        key,
-        BREADCRUMB_URL_FIELDS.includes(key) && typeof value === 'string' ? scrubUrl(value) : value,
-      ])
+      Object.entries(scrubbed.data)
+        .filter(([key]) => !QUERY_OR_FRAGMENT_KEY.test(key))
+        .map(([key, value]) => [
+          key,
+          hasUrls && BREADCRUMB_URL_FIELDS.includes(key) && typeof value === 'string'
+            ? scrubUrl(value)
+            : value,
+        ])
     )
   }
   return scrubbed
@@ -91,8 +103,9 @@ export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null {
 /**
  * Retire d'un événement tout ce qui pourrait identifier une personne :
  * utilisateur réduit à son id, pas d'IP, de cookies, de corps de requête, de
- * query string, ni d'en-têtes hors liste blanche ; jetons retirés du chemin de
- * l'URL et de la transaction (#178), breadcrumbs nettoyés.
+ * query string, ni d'en-têtes hors liste blanche ; jetons retirés de l'URL, de
+ * la transaction, du message et des messages d'exception (#178), breadcrumbs
+ * nettoyés.
  */
 export function scrubEvent(event: ErrorEvent): ErrorEvent {
   if (event.user) {
@@ -110,7 +123,15 @@ export function scrubEvent(event: ErrorEvent): ErrorEvent {
       ),
     }
   }
-  if (event.transaction) event.transaction = scrubUrl(event.transaction)
+  // `GET /onboarding/abc` : le chemin est extrait du texte avant la règle de préfixe.
+  if (event.transaction) event.transaction = scrubUrlsInText(event.transaction)
+  if (event.message) event.message = scrubUrlsInText(event.message)
+  if (event.logentry?.message) event.logentry.message = scrubUrlsInText(event.logentry.message)
+  if (event.exception?.values) {
+    event.exception.values = event.exception.values.map((exception) =>
+      exception.value ? { ...exception, value: scrubUrlsInText(exception.value) } : exception
+    )
+  }
   if (event.breadcrumbs) {
     event.breadcrumbs = event.breadcrumbs
       .map(scrubBreadcrumb)

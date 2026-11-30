@@ -536,7 +536,7 @@ Actif dès que `SENTRY_DSN` est défini, sur le serveur **et** le worker
 | Jobs en **échec définitif** (retries épuisés), avec queue, nom du job, id et nombre de tentatives          | tentatives rejouées, **payload** du job                                 |
 | Utilisateur réduit à son **id**                                                                            | nom, e-mail, IP, cookies, corps de requête, query string (`scrubEvent`) |
 | Erreurs de **rendu React** (`POST /client-errors`, #178), avec l'URL nettoyée et la pile des composants    | props de la page, nom, e-mail ; id lu dans la session                   |
-| Breadcrumbs `http` / `navigation`, URL nettoyées (`scrubBreadcrumb`)                                       | breadcrumbs `console` ; **jetons** des URL (`scrubUrl` → `:token`)      |
+| Breadcrumbs `http` / `navigation`, URL nettoyées (`scrubBreadcrumb`), sans `http.query` ni `http.fragment` | breadcrumbs `console` ; **jetons** des URL (`scrubUrl` → `:token`)      |
 
 Pas de traces de performance (`tracesSampleRate: 0`) : le quota gratuit
 (5 000 événements/mois) reste pour les erreurs.
@@ -547,7 +547,7 @@ dans le chemin (`/onboarding/:token`, `/auth/password-reset/:token`,
 (`#shared/helpers/error_tracking/scrub_url`) le remplace par `:token` dans
 l'URL, la transaction, les breadcrumbs, le message et la stack, ainsi que tout
 segment d'allure secrète (32 caractères `[A-Za-z0-9_-]` ou plus), et retire
-query string et fragment. Une nouvelle route à jeton s'ajoute à
+query string, fragment et identifiants d'URL (`postgres://user:motdepasse@…`). Une nouvelle route à jeton s'ajoute à
 `TOKEN_PATH_PREFIXES` (`#shared/constants/error_tracking`).
 
 Côté navigateur, une erreur de rendu React affiche un écran de secours

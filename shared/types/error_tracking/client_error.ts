@@ -1,7 +1,8 @@
 /** Rapport d'erreur de rendu React envoyé par le navigateur (`POST /client-errors`, #178). */
 export interface ClientErrorPayload {
   name: string
-  message: string
+  /** Absent pour `new Error()` (message vide) : le nom en tient lieu. */
+  message?: string
   stack?: string
   componentStack?: string
   /** URL de la page, déjà passée par `scrubUrl` côté navigateur (refait côté serveur). */

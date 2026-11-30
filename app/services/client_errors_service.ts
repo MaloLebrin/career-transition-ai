@@ -20,7 +20,7 @@ export class ClientErrorsService {
   report(payload: ClientErrorPayload, context: ClientErrorContext): boolean {
     if (context.fetchSite && context.fetchSite !== 'same-origin') return false
 
-    const error = new Error(scrubUrlsInText(payload.message))
+    const error = new Error(scrubUrlsInText(payload.message || payload.name))
     error.name = payload.name
     error.stack = payload.stack ? scrubUrlsInText(payload.stack) : undefined
 

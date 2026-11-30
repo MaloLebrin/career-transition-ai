@@ -10,15 +10,20 @@ restait affiché jusqu'au rechargement de la page.
   (`#shared/helpers/error_tracking/scrub_url`) : le segment qui suit
   `/onboarding`, `/auth/password-reset` ou `/auth/verify-email`, ainsi que tout
   segment d'allure secrète, devient `:token` ; query string et fragment sont
-  retirés. Il s'applique à l'URL de la requête, à la transaction, au message et
-  à la stack.
+  retirés, ainsi que les identifiants d'URL (`scheme://user:motdepasse@`). Il
+  s'applique à l'URL de la requête, à la transaction (`GET /chemin`), au
+  message de l'événement, aux messages d'exception et à la stack.
 - **Breadcrumbs.** `beforeBreadcrumb: scrubBreadcrumb` : catégorie `console`
-  écartée, URL `http` / `navigation` nettoyées. L'intégration Console est retirée.
+  écartée, URL `http` / `navigation` nettoyées, champs `http.query` et
+  `http.fragment` (rangés à part par Sentry) retirés. L'intégration Console est
+  retirée.
 - **Erreurs React.** `ErrorBoundary` → `reportClientError` (`sendBeacon`) →
   `POST /client-errors` → `reportError`. Aucun SDK ni DSN dans le bundle,
   l'id utilisateur est lu dans la session, et rien des props n'est envoyé.
   Route exemptée de CSRF, requêtes d'un autre site ignorées, limiteur
-  `throttleClientErrors` (10/min).
+  `throttleClientErrors` (10/min). Une erreur sans message (`new Error()`) part
+  avec son nom. Le dédoublonnage côté navigateur purge sa carte (fenêtre de
+  10 s, 50 entrées au plus).
 - **Écran d'erreur.** Bouton « Réessayer » et remise à zéro à chaque navigation
   Inertia (`router.on('navigate')`). Une boundary par layout (`DashboardLayout`,
   `PublicLayout`) affiche une carte dans la page : en-tête et menu restent

@@ -113,6 +113,39 @@ test.group('error_tracking_service | scrubEvent', () => {
     })
   }
 
+  // Revue #199 : `GET /…` faisait échouer la règle de préfixe (jeton court non retiré).
+  test('retire un jeton court du chemin dans la transaction « MÉTHODE /chemin »', ({ assert }) => {
+    const event = scrubEvent({
+      type: undefined,
+      transaction: 'GET /auth/password-reset/abcd1234',
+    } as ErrorEvent)
+
+    assert.equal(event.transaction, 'GET /auth/password-reset/:token')
+  })
+
+  // Revue #199 : une URL répétée dans le message de l'erreur partait en clair.
+  test("nettoie les URL du message et des messages d'exception", ({ assert }) => {
+    const token = 'e'.repeat(64)
+    const event = scrubEvent({
+      type: undefined,
+      message: `échec de https://app.example.com/onboarding/${token}?email=jeanne@example.com`,
+      logentry: { message: `GET /auth/verify-email/${token}` },
+      exception: {
+        values: [
+          { type: 'Error', value: `redirect vers /onboarding/${token}?email=jeanne@example.com` },
+          { type: 'Error' },
+        ],
+      },
+    } as ErrorEvent)
+
+    assert.equal(event.message, 'échec de https://app.example.com/onboarding/:token')
+    assert.equal(event.logentry?.message, 'GET /auth/verify-email/:token')
+    assert.equal(event.exception?.values?.[0].value, 'redirect vers /onboarding/:token')
+    assert.deepEqual(event.exception?.values?.[1], { type: 'Error' })
+    assert.notInclude(JSON.stringify(event), token)
+    assert.notInclude(JSON.stringify(event), 'jeanne@example.com')
+  })
+
   test('nettoie les breadcrumbs déjà attachés et écarte ceux de la console', ({ assert }) => {
     const token = 'f'.repeat(64)
     const event = scrubEvent({
@@ -136,15 +169,17 @@ test.group('error_tracking_service | scrubBreadcrumb', () => {
     assert.isNull(scrubBreadcrumb({ category: 'console', message: 'Jeanne Martin', level: 'log' }))
   })
 
-  test("nettoie l'URL d'une requête sortante, sans toucher aux autres champs", ({ assert }) => {
+  // Revue #199 : Sentry range la query string à part (`http.query`, `http.fragment`).
+  test("nettoie l'URL d'une requête sortante et retire query string et fragment", ({ assert }) => {
     const breadcrumb = scrubBreadcrumb({
       category: 'http',
       type: 'http',
       data: {
         'url': `https://app.example.com/auth/password-reset/${token}?email=jeanne@example.com`,
-        'method': 'POST',
+        'http.method': 'POST',
         'status_code': 500,
-        'http.query': 'email=jeanne@example.com',
+        'http.query': '?email=jeanne@example.com&signature=abc',
+        'http.fragment': '#jeton',
       },
     })
 
@@ -153,11 +188,20 @@ test.group('error_tracking_service | scrubBreadcrumb', () => {
       type: 'http',
       data: {
         'url': 'https://app.example.com/auth/password-reset/:token',
-        'method': 'POST',
+        'http.method': 'POST',
         'status_code': 500,
-        'http.query': 'email=jeanne@example.com',
       },
     })
+    assert.notInclude(JSON.stringify(breadcrumb), 'jeanne@example.com')
+  })
+
+  test('retire aussi query et fragment hors des catégories à URL', ({ assert }) => {
+    const breadcrumb = scrubBreadcrumb({
+      category: 'custom',
+      data: { 'query': 'email=a@b.c', 'http.query': '?x=1', 'statut': 'ok' },
+    })
+
+    assert.deepEqual(breadcrumb?.data, { statut: 'ok' })
   })
 
   test('nettoie les URL de navigation et le message', ({ assert }) => {

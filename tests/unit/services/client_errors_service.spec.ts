@@ -67,6 +67,16 @@ test.group('ClientErrorsService.report', (group) => {
     assert.isUndefined(captured[0].context.extra)
   })
 
+  // Revue #199 : `new Error()` (message vide → null au bodyparser) n'était jamais remontée.
+  test('sans message, le nom de l’erreur en tient lieu', ({ assert }) => {
+    const { reporter, captured } = fakeReporter()
+    setErrorReporter(reporter)
+
+    new ClientErrorsService().report(payload({ message: undefined }), { userId: null })
+
+    assert.equal((captured[0].error as Error).message, 'TypeError')
+  })
+
   test("ignore une requête venue d'un autre site (route exemptée de CSRF)", ({ assert }) => {
     const { reporter, captured } = fakeReporter()
     setErrorReporter(reporter)

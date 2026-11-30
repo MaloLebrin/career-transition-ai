@@ -12,13 +12,17 @@ import {
  * - le segment qui suit un préfixe de `TOKEN_PATH_PREFIXES` devient `:token` ;
  * - tout segment qui ressemble à un secret (long, `[A-Za-z0-9_-]`) aussi ;
  * - query string et fragment sont retirés (ils peuvent porter un e-mail ou un
- *   jeton).
+ *   jeton) ;
+ * - les identifiants d'une URL (`scheme://user:motdepasse@hôte`) sont retirés.
  */
 
 const TOKEN_LIKE_SEGMENT = new RegExp(`^[A-Za-z0-9_-]{${TOKEN_LIKE_SEGMENT_MIN_LENGTH},}$`)
 
 /** Origine (`https://hôte:port`) d'une URL absolue, sinon chaîne vide. */
 const ORIGIN = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i
+
+/** Partie `user:motdepasse@` d'une origine (`postgres://app:S3cret@db`). */
+const USERINFO = /\/\/[^/@]*@/
 
 function scrubPath(path: string): string {
   const segments = path.split('/')
@@ -41,11 +45,14 @@ export function scrubUrl(url: string | undefined | null): string | undefined {
   if (typeof url !== 'string') return undefined
   const withoutQuery = url.split(/[?#]/, 1)[0]
   const origin = ORIGIN.exec(withoutQuery)?.[0] ?? ''
-  return origin + scrubPath(withoutQuery.slice(origin.length))
+  return origin.replace(USERINFO, '//') + scrubPath(withoutQuery.slice(origin.length))
 }
 
-/** URL absolues et chemins relatifs à la racine présents dans un texte libre. */
-const URL_IN_TEXT = /(?:[a-z][a-z0-9+.-]*:\/\/[^\s/?#"'`)]*)?\/[^\s"'`)]*/gi
+/**
+ * URL présentes dans un texte libre : absolues, avec ou sans chemin
+ * (`redis://:pw@host`), ou chemins relatifs à la racine (`/onboarding/…`).
+ */
+const URL_IN_TEXT = /[a-z][a-z0-9+.-]*:\/\/[^\s"'`)]*|\/[^\s"'`)]*/gi
 
 /**
  * Nettoie les URL contenues dans un texte (message d'erreur, stack,

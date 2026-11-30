@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { CLIENT_ERROR_LIMITS, CLIENT_ERRORS_PATH } from '#shared/constants/error_tracking'
 import {
+  CLIENT_ERROR_DEDUPE_MAX_KEYS,
+  CLIENT_ERROR_DEDUPE_MS,
   buildClientErrorPayload,
+  clientErrorDedupeSize,
   reportClientError,
   resetClientErrorReporter,
 } from '../../../inertia/services/client_error_reporter'
@@ -75,12 +78,43 @@ describe('client_error_reporter (#178)', () => {
     expect(payload.componentStack).toBeUndefined()
   })
 
+  // Revue #199 : le serveur refusait le message vide, l'erreur était perdue.
+  test('une erreur sans message envoie son nom à la place', () => {
+    expect(buildClientErrorPayload(new Error(), null, '/x').message).toBe('Error')
+    expect(buildClientErrorPayload(new TypeError(), null, '/x').message).toBe('TypeError')
+  })
+
   test('la même erreur sur la même page ne part qu’une fois', () => {
     reportClientError(new Error('boom'))
     reportClientError(new Error('boom'))
     reportClientError(new Error('autre'))
 
     expect(sendBeacon).toHaveBeenCalledTimes(2)
+  })
+
+  // Revue #199 : la carte grossissait sans fin dans un onglet ouvert longtemps.
+  test('la carte de dédoublonnage oublie les envois sortis de la fenêtre', () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
+    reportClientError(new Error('boom'))
+    expect(clientErrorDedupeSize()).toBe(1)
+
+    now.mockReturnValue(1_000_000 + CLIENT_ERROR_DEDUPE_MS)
+    reportClientError(new Error('autre'))
+
+    expect(clientErrorDedupeSize()).toBe(1)
+    reportClientError(new Error('boom'))
+    expect(sendBeacon).toHaveBeenCalledTimes(3)
+  })
+
+  test('la carte de dédoublonnage reste plafonnée', () => {
+    vi.spyOn(Date, 'now').mockReturnValue(2_000_000)
+
+    Array.from({ length: CLIENT_ERROR_DEDUPE_MAX_KEYS + 10 }, (_, index) =>
+      reportClientError(new Error(`erreur ${index}`))
+    )
+
+    expect(clientErrorDedupeSize()).toBe(CLIENT_ERROR_DEDUPE_MAX_KEYS)
+    expect(sendBeacon).toHaveBeenCalledTimes(CLIENT_ERROR_DEDUPE_MAX_KEYS + 10)
   })
 
   test('ne lève jamais, même sans sendBeacon ou si l’envoi échoue', () => {

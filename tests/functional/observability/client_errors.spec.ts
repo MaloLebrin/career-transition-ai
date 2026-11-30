@@ -71,6 +71,21 @@ test.group('POST /client-errors (functional)', (group) => {
     assert.notInclude(JSON.stringify(captured[0]), 'autre@example.com')
   })
 
+  // Revue #199 : message vide → null (bodyparser) → 422, l'erreur était perdue.
+  test('erreur sans message (`new Error()`) : 204 et remontée', async ({ assert, client }) => {
+    const captured = capture()
+
+    const response = await client
+      .post(CLIENT_ERRORS_PATH)
+      .header('X-Forwarded-For', '203.0.113.44')
+      .accept('json')
+      .json(body({ name: 'Error', message: '' }))
+
+    response.assertStatus(204)
+    assert.lengthOf(captured, 1)
+    assert.equal((captured[0].error as Error).message, 'Error')
+  })
+
   test("requête d'un autre site : 204 mais rien n'est remonté", async ({ assert, client }) => {
     const captured = capture()
 
