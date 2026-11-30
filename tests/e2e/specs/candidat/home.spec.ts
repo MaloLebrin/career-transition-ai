@@ -13,9 +13,10 @@ test.describe('feuille de route du candidat', () => {
     await loginAs(candidate, '/dashboard/candidat')
 
     await expect(page.getByText('Ma Feuille de Route')).toBeVisible()
-    await expect(page.getByText('Bilan de départ')).toBeVisible()
-    await expect(page.getByText('Projet professionnel')).toBeVisible()
-    await expect(page.getByText('Verrouillée')).toBeVisible()
+    // Une étape par rendez-vous, dans l'ordre du plan ; la seconde est verrouillée.
+    await expect(page.getByRole('heading', { name: 'RDV 1' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'RDV 2' })).toBeVisible()
+    await expect(page.getByText('Verrouillée')).toHaveCount(1)
     await expect(page.getByRole('progressbar', { name: 'Progression des exercices' })).toBeVisible()
 
     await page.getByRole('link', { name: /Voir tous les exercices/ }).click()
