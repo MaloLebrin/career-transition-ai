@@ -1,0 +1,404 @@
+import { test } from '@japa/runner'
+import testUtils from '@adonisjs/core/services/test_utils'
+import { EmployeeNotFoundError } from '#exceptions/employee_errors'
+import {
+  SupportPlanStepInvalidDateError,
+  SupportPlanStepNotFoundError,
+} from '#exceptions/support_plan_step_errors'
+import type Employee from '#models/employee'
+import SupportPlanStep from '#models/support_plan_step'
+import SupportPlanStepExercise from '#models/support_plan_step_exercise'
+import type User from '#models/user'
+import { SupportPlanStepsService } from '#services/support_plan_steps_service'
+import { SupportPlanStepFactory } from '#database/factories/support_plan_step_factory'
+import { SupportPlanStepExerciseFactory } from '#database/factories/support_plan_step_exercise_factory'
+import { APPOINTMENTS_STATUSES } from '#shared/constants/appointment'
+import { EXERCICE_RESULTS_TYPES } from '#shared/constants/exercises'
+import { createAdmin, createAdvisor, createEmployeeFor } from '#tests/support/actors'
+import { DateTime } from 'luxon'
+
+/**
+ * Unit — `SupportPlanStepsService` (#181) : rendez-vous du plan d'accompagnement,
+ * périmètre de l'équipe (autre organisation → 404) et transactions. Base isolée
+ * par une transaction globale par test ; les notifications du candidat (#70)
+ * sont enregistrées au lieu d'être envoyées.
+ */
+
+const notified: Array<[string, number]> = []
+const fakeCandidateNotifications = {
+  async stepUnlocked(_employee: Employee, step: SupportPlanStep) {
+    notified.push(['stepUnlocked', step.id])
+  },
+  async appointmentScheduled(_employee: Employee, step: SupportPlanStep) {
+    notified.push(['appointmentScheduled', step.id])
+  },
+}
+
+const service = new SupportPlanStepsService(fakeCandidateNotifications as any)
+
+let advisor: User
+let employee: Employee
+
+async function seed() {
+  notified.length = 0
+  advisor = await createAdvisor()
+  employee = await createEmployeeFor(advisor)
+}
+
+function createStep(overrides: Partial<SupportPlanStep> = {}) {
+  return SupportPlanStepFactory.merge({
+    employeeId: employee.id,
+    advisorId: advisor.id,
+    ...overrides,
+  }).create()
+}
+
+async function addExercise(step: SupportPlanStep, exerciseType: string, sortOrder = 0) {
+  await SupportPlanStepExerciseFactory.merge({
+    supportPlanStepId: step.id,
+    exerciseType: exerciseType as any,
+    sortOrder,
+  }).create()
+}
+
+async function exerciseTypesOf(step: SupportPlanStep) {
+  const exercises = await SupportPlanStepExercise.query()
+    .where('supportPlanStepId', step.id)
+    .orderBy('sortOrder')
+  return exercises.map((exercise) => exercise.exerciseType)
+}
+
+test.group('SupportPlanStepsService.create', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+  group.each.setup(seed)
+
+  test('crée le RDV avec les valeurs par défaut et ses exercices associés', async ({ assert }) => {
+    await createStep({ sortOrder: 4 })
+
+    const step = await service.create(advisor, employee.id, {
+      title: 'Bilan',
+      scheduledAt: '2026-10-01T10:00:00.000Z',
+      associatedExercises: [EXERCICE_RESULTS_TYPES.VALUES, EXERCICE_RESULTS_TYPES.DISC],
+    })
+
+    await step.refresh()
+    assert.equal(step.advisorId, advisor.id)
+    assert.equal(step.sortOrder, 5)
+    assert.equal(step.status, APPOINTMENTS_STATUSES.SCHEDULED)
+    assert.isTrue(step.isLocked)
+    assert.isFalse(step.completed)
+    assert.isNull(step.dueDate)
+    assert.equal(step.scheduledAt?.toUTC().toISO(), '2026-10-01T10:00:00.000Z')
+    assert.deepEqual(await exerciseTypesOf(step), [
+      EXERCICE_RESULTS_TYPES.VALUES,
+      EXERCICE_RESULTS_TYPES.DISC,
+    ])
+  })
+
+  test('premier RDV du candidat : sortOrder 0, sortOrder explicite respecté', async ({
+    assert,
+  }) => {
+    await service.create(advisor, employee.id, { title: 'Premier' })
+    await service.create(advisor, employee.id, {
+      title: 'Explicite',
+      sortOrder: 10,
+      isLocked: false,
+    })
+
+    const steps = await SupportPlanStep.query()
+      .where('employeeId', employee.id)
+      .orderBy('sortOrder')
+    assert.deepEqual(
+      steps.map((s) => [s.title, s.sortOrder, s.isLocked]),
+      [
+        ['Premier', 0, true],
+        ['Explicite', 10, false],
+      ]
+    )
+  })
+
+  test('un admin de la même organisation peut créer un RDV', async ({ assert }) => {
+    const admin = await createAdmin(await advisor.related('organization').query().firstOrFail())
+
+    const step = await service.create(admin, employee.id, { title: 'Admin' })
+
+    assert.equal(step.advisorId, admin.id)
+  })
+
+  test("404 sur un candidat d'une autre organisation, rien n'est créé", async ({ assert }) => {
+    await assert.rejects(
+      async () => service.create(await createAdvisor(), employee.id, { title: 'Intrus' }),
+      EmployeeNotFoundError
+    )
+    assert.lengthOf(await SupportPlanStep.query().where('employeeId', employee.id), 0)
+    assert.deepEqual(notified, [])
+  })
+
+  test("rollback : l'étape n'est pas créée si ses exercices échouent", async ({ assert }) => {
+    // Doublon : viole l'index unique (support_plan_step_id, exercise_type).
+    await assert.rejects(() =>
+      service.create(advisor, employee.id, {
+        title: 'Orpheline',
+        isLocked: false,
+        associatedExercises: [EXERCICE_RESULTS_TYPES.VALUES, EXERCICE_RESULTS_TYPES.VALUES],
+      })
+    )
+
+    assert.lengthOf(await SupportPlanStep.query().where('employeeId', employee.id), 0)
+    assert.deepEqual(notified, [])
+  })
+})
+
+test.group('SupportPlanStepsService — dates invalides (#181)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+  group.each.setup(seed)
+
+  test('une date illisible lève une erreur 422 sans rien écrire', async ({ assert }) => {
+    const step = await createStep({ title: 'Intact' })
+
+    await assert.rejects(
+      () => service.create(advisor, employee.id, { title: 'x', scheduledAt: 'demain' }),
+      SupportPlanStepInvalidDateError
+    )
+    await assert.rejects(
+      () => service.update(advisor, employee.id, step.id, { title: 'y', endedAt: 'jamais' }),
+      SupportPlanStepInvalidDateError
+    )
+
+    await step.refresh()
+    assert.equal(step.title, 'Intact')
+    assert.lengthOf(await SupportPlanStep.query().where('employeeId', employee.id), 1)
+  })
+})
+
+test.group('SupportPlanStepsService.update', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+  group.each.setup(seed)
+
+  test('met à jour les champs fournis et remplace les exercices', async ({ assert }) => {
+    const step = await createStep({ title: 'Avant', description: 'Garder', isLocked: true })
+    await addExercise(step, EXERCICE_RESULTS_TYPES.MOTIVATION)
+
+    await service.update(advisor, employee.id, step.id, {
+      title: 'Après',
+      endedAt: '2026-10-02T09:30:00.000Z',
+      status: APPOINTMENTS_STATUSES.COMPLETED,
+      completed: true,
+      isLocked: false,
+      notes: 'RAS',
+      associatedExercises: [EXERCICE_RESULTS_TYPES.TARGETING],
+    })
+
+    await step.refresh()
+    assert.equal(step.title, 'Après')
+    assert.equal(step.description, 'Garder')
+    assert.equal(step.status, APPOINTMENTS_STATUSES.COMPLETED)
+    assert.isTrue(step.completed)
+    assert.isFalse(step.isLocked)
+    assert.equal(step.notes, 'RAS')
+    assert.equal(step.endedAt?.toUTC().toISO(), '2026-10-02T09:30:00.000Z')
+    assert.deepEqual(await exerciseTypesOf(step), [EXERCICE_RESULTS_TYPES.TARGETING])
+  })
+
+  test('une liste d’exercices vide supprime les exercices ; absente, les conserve', async ({
+    assert,
+  }) => {
+    const step = await createStep()
+    await addExercise(step, EXERCICE_RESULTS_TYPES.DISC)
+
+    await service.update(advisor, employee.id, step.id, { title: 'Sans toucher' })
+    assert.deepEqual(await exerciseTypesOf(step), [EXERCICE_RESULTS_TYPES.DISC])
+
+    await service.update(advisor, employee.id, step.id, { associatedExercises: [] })
+    assert.deepEqual(await exerciseTypesOf(step), [])
+  })
+
+  test('rollback : un échec pendant la recréation des exercices conserve l’étape et ses exercices', async ({
+    assert,
+  }) => {
+    const step = await createStep({ title: 'Avant', isLocked: true })
+    await addExercise(step, EXERCICE_RESULTS_TYPES.MOTIVATION, 0)
+    await addExercise(step, EXERCICE_RESULTS_TYPES.DISC, 1)
+
+    // Les anciens exercices sont supprimés, puis l'insertion viole l'index unique.
+    await assert.rejects(() =>
+      service.update(advisor, employee.id, step.id, {
+        title: 'Après',
+        isLocked: false,
+        associatedExercises: [EXERCICE_RESULTS_TYPES.VALUES, EXERCICE_RESULTS_TYPES.VALUES],
+      })
+    )
+
+    await step.refresh()
+    assert.equal(step.title, 'Avant')
+    assert.isTrue(step.isLocked)
+    assert.deepEqual(await exerciseTypesOf(step), [
+      EXERCICE_RESULTS_TYPES.MOTIVATION,
+      EXERCICE_RESULTS_TYPES.DISC,
+    ])
+    assert.deepEqual(notified, [])
+  })
+
+  test("404 sur un candidat d'une autre organisation", async ({ assert }) => {
+    const step = await createStep({ title: 'Intact' })
+
+    await assert.rejects(
+      () => service.update(advisor, 999999, step.id, { title: 'Piraté' }),
+      EmployeeNotFoundError
+    )
+    await assert.rejects(
+      async () => service.update(await createAdvisor(), employee.id, step.id, { title: 'Piraté' }),
+      EmployeeNotFoundError
+    )
+    await step.refresh()
+    assert.equal(step.title, 'Intact')
+  })
+
+  test("404 sur un RDV qui n'appartient pas au candidat de la route", async ({ assert }) => {
+    const otherEmployee = await createEmployeeFor(advisor)
+    const foreignStep = await SupportPlanStepFactory.merge({
+      employeeId: otherEmployee.id,
+      title: 'Intact',
+    }).create()
+
+    await assert.rejects(
+      () => service.update(advisor, employee.id, foreignStep.id, { title: 'Piraté' }),
+      SupportPlanStepNotFoundError
+    )
+    await foreignStep.refresh()
+    assert.equal(foreignStep.title, 'Intact')
+  })
+})
+
+test.group('SupportPlanStepsService.destroy', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+  group.each.setup(seed)
+
+  test('supprime le RDV du candidat et ses exercices', async ({ assert }) => {
+    const step = await createStep()
+    await addExercise(step, EXERCICE_RESULTS_TYPES.DISC)
+
+    await service.destroy(advisor, employee.id, step.id)
+
+    assert.isNull(await SupportPlanStep.find(step.id))
+    assert.deepEqual(await exerciseTypesOf(step), [])
+  })
+
+  test("404 sur un candidat d'une autre organisation ou un RDV inexistant", async ({ assert }) => {
+    const step = await createStep()
+
+    await assert.rejects(
+      async () => service.destroy(await createAdvisor(), employee.id, step.id),
+      EmployeeNotFoundError
+    )
+    await assert.rejects(
+      () => service.destroy(advisor, employee.id, 999999),
+      SupportPlanStepNotFoundError
+    )
+    assert.isNotNull(await SupportPlanStep.find(step.id))
+  })
+})
+
+test.group('SupportPlanStepsService.setLocked', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+  group.each.setup(seed)
+
+  test('déverrouille puis reverrouille le RDV', async ({ assert }) => {
+    const step = await createStep({ isLocked: true })
+
+    await service.setLocked(advisor, employee.id, step.id, false)
+    await step.refresh()
+    assert.isFalse(step.isLocked)
+
+    await service.setLocked(advisor, employee.id, step.id, true)
+    await step.refresh()
+    assert.isTrue(step.isLocked)
+  })
+
+  test("404 sur un candidat d'une autre organisation ou un RDV inexistant", async ({ assert }) => {
+    const step = await createStep({ isLocked: true })
+
+    await assert.rejects(
+      async () => service.setLocked(await createAdvisor(), employee.id, step.id, false),
+      EmployeeNotFoundError
+    )
+    await assert.rejects(
+      () => service.setLocked(advisor, employee.id, 999999, false),
+      SupportPlanStepNotFoundError
+    )
+    await step.refresh()
+    assert.isTrue(step.isLocked)
+  })
+})
+
+test.group('SupportPlanStepsService — notifications du candidat (#70)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+  group.each.setup(seed)
+
+  test('create : RDV déverrouillé et planifié → étape débloquée + rendez-vous', async ({
+    assert,
+  }) => {
+    const step = await service.create(advisor, employee.id, {
+      title: 'Bilan',
+      isLocked: false,
+      scheduledAt: '2026-10-01T10:00:00.000Z',
+    })
+
+    assert.deepEqual(notified, [
+      ['stepUnlocked', step.id],
+      ['appointmentScheduled', step.id],
+    ])
+  })
+
+  test('create : RDV verrouillé sans date → aucune notification', async ({ assert }) => {
+    await service.create(advisor, employee.id, { title: 'Bilan' })
+
+    assert.deepEqual(notified, [])
+  })
+
+  test('update : déverrouillage et nouvelle date notifient, le reste non', async ({ assert }) => {
+    const step = await createStep({ isLocked: true, scheduledAt: null })
+
+    await service.update(advisor, employee.id, step.id, {
+      isLocked: false,
+      scheduledAt: '2026-10-01T10:00:00.000Z',
+    })
+    assert.deepEqual(notified, [
+      ['stepUnlocked', step.id],
+      ['appointmentScheduled', step.id],
+    ])
+
+    notified.length = 0
+    // Même date, étape déjà ouverte : rien de nouveau pour le candidat.
+    await service.update(advisor, employee.id, step.id, {
+      title: 'Renommé',
+      isLocked: false,
+      scheduledAt: '2026-10-01T10:00:00.000Z',
+    })
+    assert.deepEqual(notified, [])
+  })
+
+  test('update : rendez-vous déplacé → nouvelle notification', async ({ assert }) => {
+    const step = await createStep({
+      isLocked: false,
+      scheduledAt: DateTime.fromISO('2026-10-01T10:00:00.000Z'),
+    })
+
+    await service.update(advisor, employee.id, step.id, {
+      scheduledAt: '2026-11-05T09:30:00.000Z',
+    })
+
+    assert.deepEqual(notified, [['appointmentScheduled', step.id]])
+  })
+
+  test('setLocked : notifie seulement si une étape verrouillée s’ouvre', async ({ assert }) => {
+    const locked = await createStep({ isLocked: true })
+    const open = await createStep({ isLocked: false })
+
+    await service.setLocked(advisor, employee.id, locked.id, false)
+    await service.setLocked(advisor, employee.id, open.id, false)
+    await service.setLocked(advisor, employee.id, open.id, true)
+
+    assert.deepEqual(notified, [['stepUnlocked', locked.id]])
+  })
+})

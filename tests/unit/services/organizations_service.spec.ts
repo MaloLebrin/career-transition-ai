@@ -5,6 +5,7 @@ import { USERS_ROLES } from '#shared/types/advisor/roles'
 import hash from '@adonisjs/core/services/hash'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { test } from '@japa/runner'
+import { OrganizationNotFoundError } from '#exceptions/organization_errors'
 
 function uniqueSlug() {
   return `org-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
@@ -40,9 +41,19 @@ test.group('OrganizationsService', (group) => {
       slug,
       logoUrl: null,
     })
-    const dto = await service.update(org, { name: 'Updated' })
+    const dto = await service.update(org.id, { name: 'Updated' })
     assert.equal(dto.name, 'Updated')
     assert.isDefined(dto.slug)
+    await org.refresh()
+    assert.equal(org.name, 'Updated')
+  })
+
+  test('update : organisation inconnue → OrganizationNotFoundError (404)', async ({ assert }) => {
+    const service = new OrganizationsService()
+    await assert.rejects(
+      () => service.update(999999, { name: 'Fantôme' }),
+      OrganizationNotFoundError
+    )
   })
 
   test('listAdvisors returns advisors of organization', async ({ assert }) => {

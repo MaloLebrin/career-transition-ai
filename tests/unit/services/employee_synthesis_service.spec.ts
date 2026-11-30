@@ -268,3 +268,83 @@ test.group('EmployeeSynthesisService — exports en échec (#72)', (group) => {
     )
   })
 })
+
+test.group('EmployeeSynthesisService — saisie et partage du conseiller (#181)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  const service = new EmployeeSynthesisService()
+
+  test('updateAdvisorContent crée la ligne et enregistre les textes, absent → null', async ({
+    assert,
+  }) => {
+    const employee = await createEmployeeFor(await createAdvisor())
+
+    await service.updateAdvisorContent(employee, {
+      expertNotesInternal: 'Interne',
+      expertCommentsShared: 'Partagé',
+    })
+
+    const row = await service.findRow({
+      organizationId: employee.organizationId,
+      employeeId: employee.id,
+    })
+    assert.equal(row?.expertNotesInternal, 'Interne')
+    assert.equal(row?.expertCommentsShared, 'Partagé')
+    assert.isNull(row?.executiveSummaryOverride)
+    assert.equal(row?.shareStatus, EMPLOYEE_SYNTHESIS_SHARE_STATUSES.DRAFT)
+  })
+
+  test('updateAdvisorContent : un texte vide après trim est enregistré à null', async ({
+    assert,
+  }) => {
+    const employee = await createEmployeeFor(await createAdvisor())
+
+    await service.updateAdvisorContent(employee, {
+      expertNotesInternal: '',
+      expertCommentsShared: 'Visible',
+      executiveSummaryOverride: '',
+    })
+
+    const row = await service.findRow({
+      organizationId: employee.organizationId,
+      employeeId: employee.id,
+    })
+    assert.isNull(row?.expertNotesInternal)
+    assert.isNull(row?.executiveSummaryOverride)
+    assert.equal(row?.expertCommentsShared, 'Visible')
+  })
+
+  test('getOrCreateRow relit la ligne existante au lieu d’en créer une seconde', async ({
+    assert,
+  }) => {
+    const employee = await createEmployeeFor(await createAdvisor())
+    const scope = { organizationId: employee.organizationId, employeeId: employee.id }
+
+    const first = await service.getOrCreateRow(scope)
+    const second = await service.getOrCreateRow(scope)
+
+    assert.equal(second.id, first.id)
+    assert.lengthOf(await EmployeeSynthesis.query().where('employeeId', employee.id), 1)
+  })
+
+  test('share rend true au premier partage seulement ; unshare repasse en brouillon', async ({
+    assert,
+  }) => {
+    const advisor = await createAdvisor()
+    const employee = await createEmployeeFor(advisor)
+    const scope = { organizationId: employee.organizationId, employeeId: employee.id }
+
+    assert.isTrue(await service.share(employee, advisor))
+    assert.isFalse(await service.share(employee, advisor))
+    const shared = await service.findRow(scope)
+    assert.equal(shared?.shareStatus, EMPLOYEE_SYNTHESIS_SHARE_STATUSES.SHARED)
+    assert.equal(shared?.sharedByUserId, advisor.id)
+    assert.isNotNull(shared?.sharedAt)
+
+    await service.unshare(employee)
+    const draft = await service.findRow(scope)
+    assert.equal(draft?.shareStatus, EMPLOYEE_SYNTHESIS_SHARE_STATUSES.DRAFT)
+    assert.isNull(draft?.sharedAt)
+    assert.isNull(draft?.sharedByUserId)
+  })
+})

@@ -1,9 +1,8 @@
 import { test } from '@japa/runner'
 import OrganizationsController from '#controllers/organizations_controller'
 import type { OrganizationDto } from '#dtos/organization_dto'
-import Organization from '#models/organization'
 
-type UpdateCall = { org: Organization; payload: { name?: string; slug?: string } }
+type UpdateCall = { organizationId: number; payload: { name?: string; slug?: string } }
 
 class FakeOrganizationsService {
   public calls: Array<{ id: number }> = []
@@ -16,15 +15,15 @@ class FakeOrganizationsService {
   }
 
   async update(
-    org: Organization,
+    organizationId: number,
     payload: { name?: string; slug?: string }
   ): Promise<OrganizationDto> {
-    this.updateCalls.push({ org, payload })
+    this.updateCalls.push({ organizationId, payload })
     return {
-      id: org.id,
-      name: payload.name ?? org.name,
-      slug: payload.slug ?? org.slug,
-      createdAt: org.createdAt.toISO() ?? '',
+      id: organizationId,
+      name: payload.name ?? 'Cabinet',
+      slug: payload.slug ?? 'cabinet',
+      createdAt: '',
     }
   }
 }
@@ -60,12 +59,6 @@ function makeResponse() {
   return {
     status: '',
     redirectUrl,
-    unauthorizedCalled: false,
-    unauthorized() {
-      this.unauthorizedCalled = true
-      this.status = 'unauthorized'
-      return this
-    },
     redirect(url: string) {
       this.redirectUrl = url
       return this
@@ -74,33 +67,7 @@ function makeResponse() {
 }
 
 test.group('OrganizationsController.updateFromDashboard', () => {
-  test('returns 401 when user is not authenticated', async ({ assert }) => {
-    const service = new FakeOrganizationsService()
-    const controller = new OrganizationsController(
-      service as any,
-      new FakeAdvisorService() as any,
-      fakeEmailVerification
-    )
-    const response = makeResponse()
-
-    await controller.updateFromDashboard({
-      auth: { user: null },
-      request: {} as any,
-      response: response as any,
-      session: makeSession() as any,
-    } as any)
-
-    assert.isTrue(response.unauthorizedCalled)
-    assert.lengthOf(service.updateCalls, 0)
-  })
-
   test('calls service.update then redirects with flash', async ({ assert }) => {
-    const org = await Organization.create({
-      name: 'Original Name',
-      slug: `org-update-${Date.now()}`,
-      logoUrl: null,
-    })
-
     const service = new FakeOrganizationsService()
     const controller = new OrganizationsController(
       service as any,
@@ -113,14 +80,14 @@ test.group('OrganizationsController.updateFromDashboard', () => {
     const payload = { name: 'Updated Cabinet', slug: 'updated-slug' }
 
     await controller.updateFromDashboard({
-      auth: { user: { organizationId: org.id } },
+      auth: { getUserOrFail: () => ({ organizationId: 17 }) },
       request: { validateUsing: () => Promise.resolve(payload) },
       response: response as any,
       session: session as any,
     } as any)
 
     assert.lengthOf(service.updateCalls, 1)
-    assert.equal(service.updateCalls[0].org.id, org.id)
+    assert.equal(service.updateCalls[0].organizationId, 17)
     assert.deepEqual(service.updateCalls[0].payload, payload)
     assert.deepEqual(session.flashes, [['success', 'Cabinet mis à jour.']])
     assert.equal(response.redirectUrl, '/dashboard/conseiller/settings')
@@ -128,27 +95,6 @@ test.group('OrganizationsController.updateFromDashboard', () => {
 })
 
 test.group('OrganizationsController.storeAdvisorFromDashboard', () => {
-  test('returns 401 when user is not authenticated', async ({ assert }) => {
-    const service = new FakeOrganizationsService()
-    const advisorService = new FakeAdvisorService()
-    const controller = new OrganizationsController(
-      service as any,
-      advisorService as any,
-      fakeEmailVerification
-    )
-    const response = makeResponse()
-
-    await controller.storeAdvisorFromDashboard({
-      auth: { user: null },
-      request: {} as any,
-      response: response as any,
-      session: makeSession() as any,
-    } as any)
-
-    assert.isTrue(response.unauthorizedCalled)
-    assert.lengthOf(advisorService.inviteAdvisorCalls, 0)
-  })
-
   test('calls service.inviteAdvisor then redirects with success flash', async ({ assert }) => {
     const service = new FakeOrganizationsService()
     const advisorService = new FakeAdvisorService()
@@ -167,7 +113,7 @@ test.group('OrganizationsController.storeAdvisorFromDashboard', () => {
     }
 
     await controller.storeAdvisorFromDashboard({
-      auth: { user: { organizationId: 42 } },
+      auth: { getUserOrFail: () => ({ organizationId: 42 }) },
       request: {
         validateUsing: () => Promise.resolve(payload),
         protocol: () => 'https',

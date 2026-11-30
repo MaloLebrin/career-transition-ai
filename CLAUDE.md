@@ -131,7 +131,7 @@ Organisation plateforme (épic B2C #90, `docs/epics/b2c.md`) : `organizations.is
 | `middleware.guest()`                 | Invité uniquement                                                                                                                                                                             |
 | `middleware.superAdmin()`            | Super admin uniquement                                                                                                                                                                        |
 | `middleware.admin()`                 | Admin ou super admin                                                                                                                                                                          |
-| `middleware.advisorOrAdmin()`        | Advisor, admin ou expert (super admin exclu : espace dédié)                                                                                                                                   |
+| `middleware.advisorOrAdmin()`        | Advisor, admin ou expert (super admin exclu : espace dédié) ; `advisorOrAdmin({ allowExpert: false })` : équipe du cabinet seulement (plan d'accompagnement, #181)                            |
 | `middleware.notificationRecipient()` | Destinataires de notifications (`receivesNotifications` : advisor, admin, super admin, candidat)                                                                                              |
 | `middleware.candidate()`             | Candidat                                                                                                                                                                                      |
 | `middleware.checkOnboarding()`       | Vérification onboarding                                                                                                                                                                       |
@@ -207,7 +207,7 @@ Tokens et règles dans `DESIGN.md` (racine) : rôles de couleur nommés (jamais 
 Référence : `notes_controller.ts` + `notes_service.ts` + `note_errors.ts` (règle `thin-controllers-domain-errors`).
 
 - Contrôleur = utilisateur → ressource via service → `validateUsing` → service → flash + redirection. Service injecté (`@inject()`).
-- **Aucune requête Lucid dans un contrôleur** : tout `.query()` va dans `app/services/`. Garde `tests/unit/hygiene/controllers_thin.spec.ts` (cliquet : la dette existante est figée, on ne relève jamais une ligne de base, on la baisse en migrant).
+- **Aucun accès Lucid dans un contrôleur** : `.query()`, `Model.find*/create*/firstOrCreate`, `.save()`, `.delete()`, `load*`, `preload`… vont dans `app/services/`. Garde `tests/unit/hygiene/controllers_thin.spec.ts` (deux lignes de base en cliquet, `.query(` et autres accès Lucid, #181 : la dette existante est figée, on ne relève jamais une ligne de base, on la baisse en migrant). Écritures multiples (ex. étape + exercices, `#services/support_plan_steps_service`) dans une seule `db.transaction`.
 - Lectures scopées `user.organizationId` dans le service ; ressource d'une autre organisation → 404, jamais 403.
 - Erreurs métier dans `app/exceptions/<domaine>_errors.ts`, jamais inline : elles étendent `DomainException` (`status` + `code` `E_*` ajouté à `ignoreCodes`) et `handler.ts` les rend (flash + redirect back en Inertia, `{ message }` + statut sinon). Pas de `try/catch` de traduction dans le contrôleur.
 - Types d'entrée/sortie des services dans `shared/types/<domaine>/`, jamais inline dans `app/`.

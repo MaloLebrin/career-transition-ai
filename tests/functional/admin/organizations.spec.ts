@@ -202,6 +202,7 @@ test.group('Super admin — organisations : suppression', (group) => {
 
     const response = await client
       .delete(`${ORGS}/${org.id}`)
+      .header('referer', ORGS)
       .loginAs(superAdmin)
       .withInertia()
       .redirects(0)
@@ -223,6 +224,7 @@ test.group('Super admin — organisations : suppression', (group) => {
 
     const response = await client
       .delete(`${ORGS}/${org.id}`)
+      .header('referer', ORGS)
       .loginAs(superAdmin)
       .withInertia()
       .redirects(0)
@@ -247,6 +249,7 @@ test.group('Super admin — organisations : suppression', (group) => {
 
     const response = await client
       .delete(`${ORGS}/${org.id}`)
+      .header('referer', ORGS)
       .loginAs(superAdmin)
       .withInertia()
       .redirects(0)
@@ -266,6 +269,7 @@ test.group('Super admin — organisations : suppression', (group) => {
 
     const response = await client
       .delete(`${ORGS}/${org.id}`)
+      .header('referer', ORGS)
       .loginAs(superAdmin)
       .withInertia()
       .redirects(0)
@@ -284,6 +288,7 @@ test.group('Super admin — organisations : suppression', (group) => {
 
     const response = await client
       .delete(`${ORGS}/999999`)
+      .header('referer', ORGS)
       .loginAs(superAdmin)
       .withInertia()
       .redirects(0)

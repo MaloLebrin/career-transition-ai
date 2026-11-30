@@ -39,7 +39,7 @@ const BASELINE: Record<string, number> = {
   'inertia/components/profile': 47,
   'inertia/components/settings': 11,
   'inertia/components/ui': 0,
-  'inertia/pages': 218,
+  'inertia/pages': 209,
 }
 
 const REMOVED_TOKENS = [

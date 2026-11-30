@@ -63,3 +63,14 @@ export interface UserUpdateInput {
   name: string
   email: string
 }
+
+/** Option d'un sélecteur d'organisation. */
+export interface OrganizationOption {
+  id: number
+  name: string
+}
+
+/** Organisation cliente proposée à la création d'un compte (modale des utilisateurs). */
+export interface ClientOrganizationOption extends OrganizationOption {
+  slug: string
+}
