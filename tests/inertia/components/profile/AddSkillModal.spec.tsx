@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest'
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { AddSkillModal } from '~/components/profile/AddSkillModal'
 import { renderWithUser } from '../../support/render'
 
@@ -12,7 +12,7 @@ function renderModal(skill = { name: 'Excel', level: 3 }) {
 describe('AddSkillModal', () => {
   test('affiche la compétence en cours et son niveau', () => {
     renderModal()
-    expect(screen.getByRole('heading', { name: 'Ajouter une Compétence' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Ajouter une compétence' })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Nom de la compétence' })).toHaveValue('Excel')
     expect(screen.getByText('Niveau Confirmé')).toBeInTheDocument()
   })
@@ -23,7 +23,15 @@ describe('AddSkillModal', () => {
       target: { value: 'Python' },
     })
     expect(onChange).toHaveBeenLastCalledWith({ name: 'Python', level: 3 })
-    await user.click(screen.getByRole('button', { name: '5' }))
+    expect(screen.getByRole('button', { name: '3 — Confirmé' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    expect(screen.getByRole('button', { name: '5 — Expert' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    )
+    await user.click(screen.getByRole('button', { name: '5 — Expert' }))
     expect(onChange).toHaveBeenLastCalledWith({ name: 'Excel', level: 5 })
   })
 
@@ -36,7 +44,29 @@ describe('AddSkillModal', () => {
     const { user, onSubmit, onClose } = renderModal()
     await user.click(screen.getByRole('button', { name: 'Ajouter au profil' }))
     expect(onSubmit).toHaveBeenCalledOnce()
-    await user.click(screen.getAllByRole('button')[0])
+    await user.click(screen.getByRole('button', { name: 'Fermer' }))
     expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  test('focus initial sur le nom, Échap ferme', async () => {
+    const { user, onClose } = renderModal()
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Nom de la compétence' })).toHaveFocus()
+    )
+    await user.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  test('affiche l’erreur en ligne', () => {
+    renderWithUser(
+      <AddSkillModal
+        skill={{ name: 'Excel', level: 3 }}
+        onChange={vi.fn()}
+        onSubmit={vi.fn()}
+        onClose={vi.fn()}
+        error="Cette compétence existe déjà."
+      />
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent('Cette compétence existe déjà.')
   })
 })

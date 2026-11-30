@@ -13,21 +13,23 @@ interface EmployeeDetailHeaderProps {
 /** En-tête de la fiche candidat : identité, liens, actions du conseiller et rapport PDF. */
 export function EmployeeDetailHeader({ employeeId, employee }: EmployeeDetailHeaderProps) {
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false)
+  const [pdfError, setPdfError] = useState<string | null>(null)
 
   const handleDownloadPDF = useCallback(async () => {
     setIsGeneratingPDF(true)
+    setPdfError(null)
     try {
       const { generateComprehensivePDF } = await import('~/services/pdf_service')
       await generateComprehensivePDF(employee)
     } catch {
-      alert('Erreur PDF.')
+      setPdfError('Le rapport PDF n’a pas pu être généré. Réessayez dans un instant.')
     } finally {
       setIsGeneratingPDF(false)
     }
   }, [employee])
 
   return (
-    <Card className="p-8 flex flex-col md:flex-row md:justify-between md:items-center gap-6">
+    <Card className="p-8 flex flex-col md:flex-row md:flex-wrap md:justify-between md:items-center gap-6">
       <div className="flex items-center space-x-6">
         <div className="w-16 h-16 rounded-2xl bg-brand-sage/10 shadow-md shadow-brand-sage/10 flex items-center justify-center text-brand-sage font-bold text-xl">
           {employee.name[0]}
@@ -86,6 +88,14 @@ export function EmployeeDetailHeader({ employeeId, employee }: EmployeeDetailHea
           Rapport Expert
         </Button>
       </div>
+      {pdfError && (
+        <p
+          role="alert"
+          className="w-full rounded-xl bg-danger-soft p-3 text-sm font-bold text-danger md:basis-full"
+        >
+          {pdfError}
+        </p>
+      )}
     </Card>
   )
 }

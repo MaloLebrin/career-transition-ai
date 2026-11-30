@@ -55,6 +55,7 @@ export default function OrganizationsAdmin({
 
   const handleDeleteOrganization = (id: number) => {
     if (
+      // eslint-disable-next-line no-alert -- confirmation native héritée, à migrer vers ConfirmModal (hors #180)
       !window.confirm(
         'Voulez-vous vraiment supprimer cette organisation ? Cette action est potentiellement irréversible.'
       )

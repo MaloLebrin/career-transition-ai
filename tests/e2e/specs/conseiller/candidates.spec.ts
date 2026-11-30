@@ -9,7 +9,7 @@ const LIST = '/dashboard/conseiller/employees'
 
 async function invite(page: Page, values: { name: string; email: string }) {
   await page.getByRole('button', { name: '+ Nouveau candidat' }).click()
-  await expect(page.getByRole('heading', { name: 'Inviter un Talent' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Inviter un talent' })).toBeVisible()
   await field(page, 'Nom complet').fill(values.name)
   await field(page, 'Email professionnel').fill(values.email)
   await page.getByRole('button', { name: "Envoyer l'invitation" }).click()

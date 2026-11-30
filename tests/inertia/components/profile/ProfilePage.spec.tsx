@@ -63,7 +63,6 @@ const lastSaved = (onSave: ReturnType<typeof vi.fn>) => onSave.mock.calls.at(-1)
 describe('ProfilePage', () => {
   beforeEach(() => {
     vi.mocked(extractCVData).mockReset()
-    vi.mocked(alert).mockClear()
   })
 
   test('onglet Infos : édition du nom, des postes et du résumé puis sauvegarde', async () => {
@@ -227,35 +226,41 @@ describe('ProfilePage', () => {
     await user.click(screen.getByRole('button', { name: 'Compétences' }))
     await user.click(screen.getByRole('button', { name: '+ Ajouter une compétence' }))
 
-    const modal = screen.getByRole('heading', { name: 'Ajouter une Compétence' })
-      .parentElement as HTMLElement
+    const modal = screen.getByRole('dialog', { name: 'Ajouter une compétence' })
     const submit = within(modal).getByRole('button', { name: 'Ajouter au profil' })
     expect(submit).toBeDisabled()
     expect(within(modal).getByText('Niveau Confirmé')).toBeInTheDocument()
+    expect(within(modal).getByRole('button', { name: '3 — Confirmé' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
 
     const levels: Array<[string, string]> = [
-      ['1', 'Niveau Débutant'],
-      ['2', 'Niveau Intermédiaire'],
-      ['4', 'Niveau Avancé'],
-      ['5', 'Niveau Expert'],
+      ['1 — Débutant', 'Niveau Débutant'],
+      ['2 — Intermédiaire', 'Niveau Intermédiaire'],
+      ['4 — Avancé', 'Niveau Avancé'],
+      ['5 — Expert', 'Niveau Expert'],
     ]
     for (const [lvl, label] of levels) {
       await user.click(within(modal).getByRole('button', { name: lvl }))
       expect(within(modal).getByText(label)).toBeInTheDocument()
+      expect(within(modal).getByRole('button', { name: lvl })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      )
     }
 
-    // Doublon (insensible à la casse)
+    // Doublon (insensible à la casse) : message en ligne, effacé à la saisie suivante
     const nameInput = within(modal).getByRole('textbox', { name: 'Nom de la compétence' })
     await user.type(nameInput, 'excel')
     await user.click(submit)
-    expect(alert).toHaveBeenCalledWith('Cette compétence existe déjà.')
+    expect(within(modal).getByRole('alert')).toHaveTextContent('Cette compétence existe déjà.')
 
     await user.clear(nameInput)
+    expect(within(modal).queryByRole('alert')).not.toBeInTheDocument()
     await user.type(nameInput, 'Power BI')
     await user.click(submit)
-    expect(
-      screen.queryByRole('heading', { name: 'Ajouter une Compétence' })
-    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByText('Power BI')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Sauvegarder' }))
@@ -264,15 +269,12 @@ describe('ProfilePage', () => {
       { name: 'Power BI', level: 5 },
     ])
 
-    // Réouverture puis fermeture par la croix
+    // Réouverture puis fermeture par le bouton « Fermer »
     await user.click(screen.getByRole('button', { name: '+ Ajouter une compétence' }))
-    const reopened = screen.getByRole('heading', { name: 'Ajouter une Compétence' })
-      .parentElement as HTMLElement
+    const reopened = screen.getByRole('dialog', { name: 'Ajouter une compétence' })
     expect(within(reopened).getByRole('textbox', { name: 'Nom de la compétence' })).toHaveValue('')
-    await user.click(within(reopened).getAllByRole('button')[0])
-    expect(
-      screen.queryByRole('heading', { name: 'Ajouter une Compétence' })
-    ).not.toBeInTheDocument()
+    await user.click(within(reopened).getByRole('button', { name: 'Fermer' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   test('import de CV : fusionne les données extraites avec le profil', async () => {

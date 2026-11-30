@@ -65,7 +65,6 @@ describe('generateComprehensivePDF', () => {
     pdfMock.instances.length = 0
     pdfMock.captured.length = 0
     pdfMock.html2canvas.mockClear()
-    vi.mocked(alert).mockClear()
   })
 
   test('sans exercice : couverture, systémie et synthèse puis sauvegarde nommée d’après l’accompagné', async () => {
@@ -145,16 +144,12 @@ describe('generateComprehensivePDF', () => {
     expect(other.textContent).toContain('PAGE 07')
   })
 
-  test('en cas d’échec de capture : alerte, journalisation et nettoyage du DOM', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+  test('en cas d’échec de capture : l’erreur remonte à l’appelant et le DOM est nettoyé', async () => {
     pdfMock.html2canvas.mockRejectedValueOnce(new Error('canvas KO'))
 
-    await generateComprehensivePDF(makeEmployee())
+    await expect(generateComprehensivePDF(makeEmployee())).rejects.toThrow('canvas KO')
 
-    expect(consoleError).toHaveBeenCalledWith('PDF Export failed:', expect.any(Error))
-    expect(alert).toHaveBeenCalledWith('Erreur export PDF.')
     expect(pdfMock.instances[0].save).not.toHaveBeenCalled()
     expect(document.body.children).toHaveLength(0)
-    consoleError.mockRestore()
   })
 })

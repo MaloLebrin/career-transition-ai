@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest'
-import { screen, within } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import { ProfileSkillsTab } from '~/components/profile/ProfileSkillsTab'
 import { renderWithUser } from '../../support/render'
 
@@ -30,12 +30,17 @@ describe('ProfileSkillsTab', () => {
     await user.click(screen.getByRole('button', { name: '+ Ajouter une compétence' }))
     expect(onAddClick).toHaveBeenCalledOnce()
 
-    const card = screen.getByText('Excel').closest('.group') as HTMLElement
-    const [remove, ...levels] = within(card).getAllByRole('button')
-    expect(levels).toHaveLength(5)
-    await user.click(levels[1])
+    expect(screen.getAllByRole('button', { name: /^Excel : niveau/ })).toHaveLength(5)
+    expect(screen.getByRole('button', { name: 'Excel : niveau 4 — Avancé' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    expect(
+      screen.getByRole('button', { name: 'Excel : niveau 2 — Intermédiaire' })
+    ).toHaveAttribute('aria-pressed', 'false')
+    await user.click(screen.getByRole('button', { name: 'Excel : niveau 2 — Intermédiaire' }))
     expect(onLevelChange).toHaveBeenCalledWith('Excel', 2)
-    await user.click(remove)
+    await user.click(screen.getByRole('button', { name: 'Retirer Excel' }))
     expect(onRemove).toHaveBeenCalledWith('Excel')
   })
 })

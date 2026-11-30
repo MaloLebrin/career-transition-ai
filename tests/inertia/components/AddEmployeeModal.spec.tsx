@@ -1,5 +1,6 @@
 import { describe, test, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import AddEmployeeModal from '../../../inertia/components/modals/AddEmployeeModal'
 
 const mockPost = vi.fn()
@@ -24,18 +25,21 @@ vi.mock('@inertiajs/react', () => ({
 }))
 
 describe('AddEmployeeModal', () => {
-  test('renders title and can be closed with close button', () => {
+  test('boîte de dialogue nommée, décrite, fermée par le bouton « Fermer » ou Échap', async () => {
+    const user = userEvent.setup()
     const onClose = vi.fn()
     render(<AddEmployeeModal onClose={onClose} />)
 
-    expect(screen.getByText(/Inviter un Talent/i)).toBeInTheDocument()
-    expect(screen.getByText(/L'invitation sera envoyée par email/i)).toBeInTheDocument()
+    const dialog = screen.getByRole('dialog', { name: 'Inviter un talent' })
+    expect(dialog).toHaveAccessibleDescription(
+      "L'invitation sera envoyée par e-mail pour qu'il complète son profil."
+    )
+    await waitFor(() => expect(screen.getByRole('textbox', { name: /Nom complet/ })).toHaveFocus())
 
-    // first button is the close (top-right); second is submit
-    const buttons = screen.getAllByRole('button')
-    buttons[0].click()
-
+    await user.click(screen.getByRole('button', { name: 'Fermer' }))
     expect(onClose).toHaveBeenCalledTimes(1)
+    await user.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalledTimes(2)
   })
 
   test('submits form, then reset and onClose are called on success', () => {
@@ -57,5 +61,7 @@ describe('AddEmployeeModal', () => {
 
     const options = mockPost.mock.calls[0][1] as { onSuccess?: () => void }
     options.onSuccess?.()
+    expect(mockReset).toHaveBeenCalledOnce()
+    expect(onClose).toHaveBeenCalledOnce()
   })
 })

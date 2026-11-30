@@ -22,6 +22,7 @@ const TargetingTool: React.FC<Props> = ({ onSave, employeeProfile }) => {
     null
   )
   const [isSuggesting, setIsSuggesting] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const timer = useExerciseTimer()
 
   const handleAISuggest = async () => {
@@ -61,9 +62,10 @@ const TargetingTool: React.FC<Props> = ({ onSave, employeeProfile }) => {
   const handleSave = () => {
     const validTargets = targets.filter((t) => t.name.trim() !== '')
     if (validTargets.length === 0) {
-      alert('Veuillez ajouter au moins une cible avec un nom.')
+      setSaveError('Veuillez ajouter au moins une cible avec un nom.')
       return
     }
+    setSaveError(null)
     const duration = timer.elapsedSeconds()
     onSave({ targets: validTargets }, duration)
   }
@@ -226,6 +228,14 @@ const TargetingTool: React.FC<Props> = ({ onSave, employeeProfile }) => {
         </div>
       </div>
 
+      {saveError && (
+        <p
+          role="alert"
+          className="mt-12 rounded-xl bg-danger-soft p-4 text-sm font-bold text-danger"
+        >
+          {saveError}
+        </p>
+      )}
       <div className="mt-12 flex flex-col md:flex-row gap-4 border-t border-slate-50 pt-10">
         <Button onClick={handleSave} className="grow" size="lg" variant="emphasis">
           Valider mon ciblage expert

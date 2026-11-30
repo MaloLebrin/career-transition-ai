@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 
 import NoteModal from '~/components/ui/NoteModal'
 import { makeNote } from '../../support/factories'
@@ -58,33 +58,45 @@ describe('NoteModal', () => {
     expect(onSubmit).toHaveBeenCalledWith({ content: 'Nouveau texte', visibility: 'shared' })
   })
 
-  test('ferme via Annuler, la croix ou le fond, mais pas en cliquant dans la carte', async () => {
-    const onCancel = vi.fn()
-    const { user, container } = renderWithUser(
-      <NoteModal isOpen onSubmit={vi.fn()} onCancel={onCancel} />
+  test('boîte de dialogue nommée, focus initial sur le contenu, visibilité groupée', async () => {
+    renderWithUser(<NoteModal isOpen onSubmit={vi.fn()} onCancel={vi.fn()} />)
+
+    expect(screen.getByRole('dialog', { name: 'Nouvelle note' })).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Contenu de la note' })).toHaveFocus()
     )
+    const group = screen.getByRole('group', { name: 'Qui peut voir cette note ?' })
+    expect(within(group).getByRole('button', { name: /Privée/ })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+  })
+
+  test('ferme via Annuler, le bouton « Fermer » ou Échap, pas en cliquant dans la boîte', async () => {
+    const onCancel = vi.fn()
+    const { user } = renderWithUser(<NoteModal isOpen onSubmit={vi.fn()} onCancel={onCancel} />)
 
     await user.click(screen.getByRole('heading', { name: 'Nouvelle note' }))
     expect(onCancel).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole('button', { name: 'Annuler' }))
-    const [closeButton] = screen.getAllByRole('button')
-    await user.click(closeButton)
-    await user.click(container.firstElementChild as HTMLElement)
+    await user.click(screen.getByRole('button', { name: 'Fermer' }))
+    await user.keyboard('{Escape}')
     expect(onCancel).toHaveBeenCalledTimes(3)
   })
 
   test('en chargement : impossible de fermer, tout est désactivé', async () => {
     const onCancel = vi.fn()
-    const { user, container } = renderWithUser(
+    const { user } = renderWithUser(
       <NoteModal isOpen isLoading note={makeNote()} onSubmit={vi.fn()} onCancel={onCancel} />
     )
 
     expect(screen.getByRole('button', { name: 'Enregistrement...' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Annuler' })).toBeDisabled()
-    expect(screen.getByPlaceholderText('Écris ta note ici...')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Fermer' })).toBeDisabled()
+    expect(screen.getByRole('textbox', { name: 'Contenu de la note' })).toBeDisabled()
 
-    await user.click(container.firstElementChild as HTMLElement)
+    await user.keyboard('{Escape}')
     expect(onCancel).not.toHaveBeenCalled()
   })
 })

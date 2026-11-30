@@ -20,16 +20,27 @@ const ProfilePage: React.FC<Props> = ({ employee, onSave, onBack }) => {
   const [activeTab, setActiveTab] = useState<ProfileTab>('info')
   const [isSkillModalOpen, setIsSkillModalOpen] = useState(false)
   const [newSkill, setNewSkill] = useState<Skill>({ name: '', level: 3 })
+  const [skillError, setSkillError] = useState<string | null>(null)
   const form = useProfileForm(employee)
   const formData = form.values
   const { isExtracting, handleFileChange } = useCvExtraction(form.applyExtractedCv)
 
   const handleAddSkillSubmit = () => {
     const outcome = form.addSkill(newSkill)
-    if (outcome === 'duplicate') alert('Cette compétence existe déjà.')
+    if (outcome === 'duplicate') setSkillError('Cette compétence existe déjà.')
     if (outcome !== 'added') return
     setNewSkill({ name: '', level: 3 })
+    closeSkillModal()
+  }
+
+  const closeSkillModal = () => {
+    setSkillError(null)
     setIsSkillModalOpen(false)
+  }
+
+  const handleSkillChange = (skill: Skill) => {
+    setSkillError(null)
+    setNewSkill(skill)
   }
 
   return (
@@ -71,9 +82,10 @@ const ProfilePage: React.FC<Props> = ({ employee, onSave, onBack }) => {
       {isSkillModalOpen && (
         <AddSkillModal
           skill={newSkill}
-          onChange={setNewSkill}
+          onChange={handleSkillChange}
           onSubmit={handleAddSkillSubmit}
-          onClose={() => setIsSkillModalOpen(false)}
+          onClose={closeSkillModal}
+          error={skillError}
         />
       )}
     </div>
