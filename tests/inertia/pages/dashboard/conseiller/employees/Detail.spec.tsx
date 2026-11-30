@@ -93,7 +93,6 @@ describe('Fiche accompagné (conseiller)', () => {
   beforeEach(() => {
     resetInertiaMock()
     pdf.generateComprehensivePDF.mockReset()
-    vi.mocked(alert).mockClear()
   })
 
   test('sans accompagné : affiche un chargement', () => {
@@ -271,7 +270,7 @@ describe('Fiche accompagné (conseiller)', () => {
     expect(screen.getByText('Relancer')).toBeInTheDocument()
   })
 
-  test('rapport expert : génère le PDF, et alerte en cas d’erreur', async () => {
+  test('rapport expert : génère le PDF, message en ligne en cas d’erreur', async () => {
     const employee = makeEmployee()
     const { user } = renderWithUser(<DashboardEmployeeDetail employeeId="5" employee={employee} />)
 
@@ -280,7 +279,9 @@ describe('Fiche accompagné (conseiller)', () => {
 
     pdf.generateComprehensivePDF.mockRejectedValueOnce(new Error('KO'))
     await user.click(screen.getByRole('button', { name: /Rapport Expert/ }))
-    await waitFor(() => expect(alert).toHaveBeenCalledWith('Erreur PDF.'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Le rapport PDF n’a pas pu être généré.'
+    )
   })
 })
 

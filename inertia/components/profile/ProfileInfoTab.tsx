@@ -43,10 +43,11 @@ export const ProfileInfoTab: React.FC<ProfileInfoTabProps> = ({ values, onChange
     </div>
     <div className="space-y-6">
       <Card className="p-8">
-        <h3 className="text-sm font-bold text-brand-navy/20 uppercase tracking-widest mb-4">
+        <label htmlFor="profile-summary" className="block text-sm font-bold text-muted mb-4">
           À propos de moi
-        </h3>
+        </label>
         <textarea
+          id="profile-summary"
           className="w-full p-6 bg-brand-ivory/50 border border-brand-navy/5 rounded-3xl outline-none focus:ring-2 focus:ring-brand-sage focus:border-brand-sage font-medium text-brand-navy/70 text-sm h-64 resize-none transition-all focus:bg-white"
           value={values.summary}
           onChange={(e) => onChange({ summary: e.target.value })}

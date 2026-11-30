@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { screen } from '@testing-library/react'
 
-import SkillForm from '~/components/dashboard/employee/profile/SkillForm'
+import { SkillForm } from '~/components/dashboard/employee/profile/SkillForm'
 import {
   formSubmissions,
   resetInertiaMock,

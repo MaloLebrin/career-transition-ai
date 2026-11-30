@@ -1,6 +1,6 @@
 import { PlusIcon } from 'lucide-react'
 import { useState } from 'react'
-import AddSkillModal from '~/components/dashboard/employee/profile/AddSkillModal'
+import { AddSkillModal } from '~/components/dashboard/employee/profile/AddSkillModal'
 import Button from '~/components/ui/Button'
 import { EmployeeData } from '~/types/employee'
 import Card from '../../../ui/Card'
@@ -43,13 +43,17 @@ export const Skills = ({ employee, availableSkills = [] }: SkillsProps) => {
                   style={{ width: `${(s.level / 5) * 100}%` }}
                 />
               </div>
-              <span className="text-sm font-bold text-brand-navy/60 tabular-nums w-8">{s.level}/5</span>
+              <span className="text-sm font-bold text-brand-navy/60 tabular-nums w-8">
+                {s.level}/5
+              </span>
             </div>
           ))}
         </div>
       )}
 
-      {isAddOpen && <AddSkillModal onClose={() => setIsAddOpen(false)} availableSkills={availableSkills} />}
+      {isAddOpen && (
+        <AddSkillModal onClose={() => setIsAddOpen(false)} availableSkills={availableSkills} />
+      )}
     </Card>
-  );
-};
+  )
+}

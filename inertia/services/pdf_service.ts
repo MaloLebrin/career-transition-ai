@@ -322,9 +322,6 @@ export async function generateComprehensivePDF(employee: Employee) {
 
     const finalFileName = `Rapport_Transition_${employee.name.replace(/\s+/g, '_')}.pdf`
     pdf.save(finalFileName)
-  } catch (err) {
-    console.error('PDF Export failed:', err)
-    alert('Erreur export PDF.')
   } finally {
     document.body.removeChild(renderRoot)
   }

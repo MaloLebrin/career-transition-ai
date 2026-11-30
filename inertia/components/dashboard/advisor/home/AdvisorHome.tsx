@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { AccompanimentsSection } from '~/components/dashboard/advisor/home/accompaniment/AccompanimentsSection'
 import { UpcomingAppointmentsPanel } from '~/components/dashboard/advisor/home/accompaniment/UpcomingAppointmentsPanel'
 import type { AdvisorHomeProps } from '~/types/employee'
-import AddEmployeeModal from '../../../modals/AddEmployeeModal'
+import { AddEmployeeModal } from '../../../modals/AddEmployeeModal'
 import Button from '../../../ui/Button'
 import { StatsRow } from './stats/StatsRow'
 

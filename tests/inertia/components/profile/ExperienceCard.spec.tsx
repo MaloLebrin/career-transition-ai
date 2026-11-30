@@ -26,7 +26,7 @@ describe('ExperienceCard', () => {
     renderCard()
     expect(screen.getByRole('textbox', { name: 'Intitulé' })).toHaveValue('Comptable')
     expect(screen.getByRole('textbox', { name: 'Entreprise' })).toHaveValue('Fiducial')
-    expect(screen.getByRole('combobox')).toHaveValue('CDI')
+    expect(screen.getByRole('combobox', { name: 'Type de poste' })).toHaveValue('CDI')
     expect(screen.getByLabelText('Poste actuel')).not.toBeChecked()
     expect(screen.getByText('Fin')).toBeInTheDocument()
   })
@@ -42,7 +42,7 @@ describe('ExperienceCard', () => {
       target: { value: 'Chef comptable' },
     })
     expect(onUpdate).toHaveBeenLastCalledWith('title', 'Chef comptable')
-    await user.selectOptions(screen.getByRole('combobox'), 'Freelance')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Type de poste' }), 'Freelance')
     expect(onUpdate).toHaveBeenLastCalledWith('type', 'Freelance')
     await user.click(screen.getByLabelText('Poste actuel'))
     expect(onUpdate).toHaveBeenLastCalledWith('isCurrent', true)

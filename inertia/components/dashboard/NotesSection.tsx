@@ -7,7 +7,7 @@ import Card from '../ui/Card'
 import ConfirmModal from '../ui/ConfirmModal'
 import NoteCard from '../ui/NoteCard'
 import NoteForm from '../ui/NoteForm'
-import NoteModal from '../ui/NoteModal'
+import { NoteModal } from '../ui/NoteModal'
 
 type NoteContext = 'general' | 'step' | 'exercise'
 

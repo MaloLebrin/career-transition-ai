@@ -32,7 +32,6 @@ describe('EmployeeDetailHeader', () => {
   beforeEach(() => {
     resetInertiaMock()
     pdf.generateComprehensivePDF.mockReset()
-    vi.mocked(alert).mockClear()
   })
 
   test('identité, liens et actions du conseiller', () => {
@@ -62,15 +61,26 @@ describe('EmployeeDetailHeader', () => {
     expect(screen.getByRole('button', { name: /Rapport Expert/ })).toBeDisabled()
   })
 
-  test('rapport expert : génère le PDF, alerte en cas d’erreur', async () => {
+  test('rapport expert : génère le PDF, message en ligne en cas d’erreur', async () => {
     const candidate = employee()
     const { user } = renderWithUser(<EmployeeDetailHeader employeeId="5" employee={candidate} />)
 
     await user.click(screen.getByRole('button', { name: /Rapport Expert/ }))
     await waitFor(() => expect(pdf.generateComprehensivePDF).toHaveBeenCalledWith(candidate))
 
-    pdf.generateComprehensivePDF.mockRejectedValueOnce(new Error('KO'))
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const failure = new Error('KO')
+    pdf.generateComprehensivePDF.mockRejectedValueOnce(failure)
     await user.click(screen.getByRole('button', { name: /Rapport Expert/ }))
-    await waitFor(() => expect(alert).toHaveBeenCalledWith('Erreur PDF.'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Le rapport PDF n’a pas pu être généré.'
+    )
+    // L'erreur réelle reste journalisée pour le diagnostic.
+    expect(consoleError).toHaveBeenCalledWith(expect.any(String), failure)
+    consoleError.mockRestore()
+
+    // Un nouvel essai réussi efface le message.
+    await user.click(screen.getByRole('button', { name: /Rapport Expert/ }))
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
   })
 })

@@ -46,10 +46,11 @@ export const ExperienceCard: React.FC<ExperienceCardProps> = ({
           onChange={(e) => onUpdate('company', e.target.value)}
         />
         <div className="space-y-1">
-          <label className="text-[9px] font-bold text-brand-navy/40 uppercase tracking-widest px-2">
+          <label htmlFor={`type-${exp.id}`} className="text-sm font-bold text-muted px-2">
             Type de poste
           </label>
           <select
+            id={`type-${exp.id}`}
             className="w-full p-4 bg-white border border-brand-navy/10 rounded-2xl outline-none focus:ring-2 focus:ring-brand-sage focus:border-brand-sage font-bold transition-all text-sm h-[54px]"
             value={exp.type || 'CDI'}
             onChange={(e) => onUpdate('type', e.target.value)}
