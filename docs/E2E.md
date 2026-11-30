@@ -18,6 +18,10 @@ pnpm test:e2e:report   # dernier rapport HTML (tmp/e2e/report)
 Navigateur : `pnpm exec playwright install chromium` la première fois. Un Chromium déjà installé
 ailleurs se donne par `E2E_CHROMIUM_PATH=/chemin/vers/chromium`.
 
+Ne lancez pas `pnpm test` (Japa) pendant qu'un serveur E2E tourne : les deux démarrent Vite sur le
+même cache `node_modules/.vite`, et le serveur E2E se met à répondre 404 sur ses assets (pages non
+hydratées). Arrêtez-le, Playwright en relancera un.
+
 En local, un serveur E2E déjà lancé sur le port 3340 est réutilisé (`reuseExistingServer`) : après
 une modification du harnais (`tests/e2e/server/`), l'arrêter pour qu'il soit relancé.
 
@@ -105,6 +109,22 @@ Règles :
 - **Page objects** légers dans `tests/e2e/pages/` (ex. `LoginPage`), seulement pour un écran
   repris par plusieurs specs.
 
+## Défauts connus
+
+Relevés par la suite, à corriger chacun dans sa propre issue. Un test qui documente un défaut est
+marqué `test.fail(...)` : il passera au vert — et donc échouera — dès le correctif, ce qui force à
+retirer l'annotation.
+
+| Défaut                                                                                                                                         | Où                                                     | Dans la suite                           |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------- |
+| Avatar de l'en-tête chargé depuis `api.dicebear.com` : bloqué par la CSP, et le nom complet part chez un tiers                                 | `layout/header/Avatar.tsx`, `config/shield.ts`         | erreur console tolérée (`fixtures.ts`)  |
+| Profil vide : « Ajouter une expérience / une formation » se désactive sans afficher le formulaire (rendu seulement si la liste n'est pas vide) | `ExperiencesCard.tsx`, `EducationsCard.tsx`            | `candidat/profile.spec.ts`, `test.fail` |
+| Combobox : la liste reste ouverte après « Créer « … » » et rend le reste de la modale inerte                                                   | `ui/Combobox.tsx`                                      | contourné (`Escape`)                    |
+| Progression DISC calculée sur 15 blocs au lieu de 24 : 100 % dès le 15ᵉ                                                                        | `shared/helpers/exercise_progress.ts` (`discProgress`) | non vérifié par l'E2E                   |
+| Bouton « Suivant : Figures marquantes » animé en boucle (`animate-bounce`), sans repli `prefers-reduced-motion`                                | `ValuesTool.tsx`                                       | clic forcé                              |
+| Avertissement React de dev (Fragment + `ref`) émis par `@headlessui/react`                                                                     | Combobox                                               | erreur console tolérée                  |
+| Un clic avant l'hydratation soumet le formulaire de connexion en natif, sans jeton CSRF                                                        | `LoginPage.tsx`                                        | `visit()` attend l'hydratation          |
+
 ## Déboguer un échec
 
 Chaque échec garde trace, capture et vidéo dans `tmp/e2e/results/` ; le rapport HTML
@@ -134,7 +154,7 @@ disque par `playwright.config.ts`) :
 | `particulier` | B2C : inscription, paiement, expert, chat               |
 | `super-admin` | back-office                                             |
 
-Seules `public`, `auth` et `acces` ont des specs pour l'instant ; une zone sans dossier ne tourne pas.
+Seules `public`, `auth`, `acces` et `candidat` ont des specs pour l'instant ; une zone sans dossier ne tourne pas.
 
 Pour économiser les minutes facturées, le job `plan` lance `scripts/ci_e2e_plan.mjs` sur les
 fichiers modifiés de la PR :
@@ -165,7 +185,7 @@ node scripts/ci_e2e_plan.mjs --all --explain                                # to
 | --- | ----------------------------------------------------------------------------------------- | ------- |
 | 1   | Socle + smoke : pages publiques, santé, connexion / déconnexion par rôle, cloisonnement   | livré   |
 | 2   | Public et authentification : contact, inscription, mot de passe oublié, flags fermés      | livré   |
-| 3   | Candidat B2B : onboarding, profil, documents, 8 exercices, synthèse, RGPD                 | à faire |
+| 3   | Candidat B2B : onboarding, profil, documents, 8 exercices, synthèse, RGPD                 | livré   |
 | 4   | Conseiller : candidats, plan d'étapes, notes, résultats, synthèse et PDF, réglages        | à faire |
 | 5   | Admin de cabinet : équipe, licences, organisation, isolement inter-organisations          | à faire |
 | 6   | B2C : inscription, vérification, verrouillage, paiement, expert, chat temps réel          | à faire |

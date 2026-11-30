@@ -19,6 +19,12 @@ export interface ScenarioResults {
   'b2c-candidate': { expert: E2eAccount; candidate: E2eAccount }
   'super-admin': { superAdmin: E2eAccount }
   'blocked-contact': { email: string }
+  'b2b-synthesis': { advisor: E2eAccount; candidate: E2eAccount }
+  'b2b-with-plan': { advisor: E2eAccount; candidate: E2eAccount }
+  'b2b-invited': {
+    advisor: E2eAccount
+    candidate: { email: string; name: string; employeeId: number }
+  }
 }
 
 /** Client des routes de pilotage `/__e2e/*` du serveur E2E. */
@@ -49,6 +55,17 @@ export class HarnessClient {
   async lastMail(to: string, subject?: RegExp): Promise<CapturedMail | undefined> {
     const mails = await this.mails(to)
     return mails.filter((mail) => !subject || subject.test(mail.subject)).at(-1)
+  }
+
+  /** Chemin du lien reçu par `to` dont l'URL contient `marker` (ex. `/onboarding/`). */
+  async linkPath(to: string, marker: string): Promise<string> {
+    const mails = await this.mails(to)
+    const link = mails
+      .flatMap((mail) => mail.links)
+      .filter((url) => url.includes(marker))
+      .at(-1)
+    if (!link) throw new Error(`Aucun lien « ${marker} » dans les e-mails de ${to}`)
+    return new URL(link).pathname
   }
 
   async expirePasswordResets(email: string): Promise<void> {

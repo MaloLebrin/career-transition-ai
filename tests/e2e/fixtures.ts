@@ -38,6 +38,9 @@ const IGNORED_CONSOLE_ERRORS = [
   // Défaut connu : l'avatar de l'en-tête (`layout/header/Avatar.tsx`) charge
   // une image api.dicebear.com que la CSP (`config/shield.ts`, img-src) bloque.
   /api\.dicebear\.com.*violates the following Content Security Policy/,
+  // Avertissement React de dev émis par `@headlessui/react` (Combobox) : le
+  // composant racine rend un Fragment qui reçoit une `ref`. Absent du build de prod.
+  /Invalid prop `%s` supplied to `React\.Fragment`.*\bref\b/,
 ]
 
 export const test = base.extend<Fixtures>({

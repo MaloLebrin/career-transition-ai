@@ -1,4 +1,11 @@
+import { EducationFactory } from '#database/factories/education_factory'
+import { EmployeeSynthesisFactory } from '#database/factories/employee_synthesis_factory'
+import { EMPLOYEE_SYNTHESIS_SHARE_STATUSES } from '#models/employee_synthesis'
+import { ExperienceFactory } from '#database/factories/experience_factory'
+import { SupportPlanStepExerciseFactory } from '#database/factories/support_plan_step_exercise_factory'
+import { SupportPlanStepFactory } from '#database/factories/support_plan_step_factory'
 import BlockedContactEmail from '#models/blocked_contact_email'
+import { EmployeesService } from '#services/employees_service'
 import type User from '#models/user'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import {
@@ -10,6 +17,8 @@ import {
   createOrganization,
   createSuperAdmin,
 } from '#tests/support/actors'
+import app from '@adonisjs/core/services/app'
+import { randomUUID } from 'node:crypto'
 import { DateTime } from 'luxon'
 
 /** Mot de passe de tous les comptes créés par les scénarios (`UserFactory`). */
@@ -82,7 +91,10 @@ export const SCENARIOS: Record<string, Scenario> = {
     return { email }
   },
 
-  /** Candidat B2B onboardé (ou non : `{ onboarded: false }`) et son conseiller. */
+  /**
+   * Candidat B2B onboardé (ou non : `{ onboarded: false }`) et son conseiller.
+   * `{ withHistory: true }` : une expérience et une formation déjà saisies.
+   */
   async 'b2b-candidate'(params) {
     const organization = await createOrganization()
     const advisor = await createAdvisor(organization)
@@ -91,6 +103,106 @@ export const SCENARIOS: Record<string, Scenario> = {
       advisor,
       onboarded: params.onboarded !== false,
     })
+    if (params.withHistory === true) {
+      await ExperienceFactory.merge({
+        employeeId: candidate.employee.id,
+        title: 'Assistante comptable',
+        company: 'Cabinet Durand',
+      }).create()
+      await EducationFactory.merge({
+        employeeId: candidate.employee.id,
+        degree: 'BTS Comptabilité',
+        school: 'Lycée Jean Moulin',
+      }).create()
+    }
+    return {
+      advisor: account(advisor),
+      candidate: account(candidate.user, candidate.employee.id),
+    }
+  },
+
+  /**
+   * Candidat B2B invité par son conseiller, comme depuis « + Nouveau candidat » :
+   * `EmployeesService.create(..., { sendInvite: true })` crée compte et fiche et
+   * envoie le lien d'onboarding (boîte mail du harnais). Pas encore onboardé.
+   */
+  async 'b2b-invited'() {
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
+    const employees = await app.container.make(EmployeesService)
+    const email = `candidat.${randomUUID().slice(0, 12)}@example.test`
+    const employee = await employees.create(
+      {
+        organizationId: organization.id,
+        advisorId: advisor.id,
+        name: 'Claire Moreau',
+        email,
+        currentRole: 'Comptable',
+      },
+      { sendInvite: true }
+    )
+    return {
+      advisor: account(advisor),
+      candidate: { email, name: 'Claire Moreau', employeeId: employee.id },
+    }
+  },
+
+  /**
+   * Candidat B2B onboardé avec un plan d'accompagnement : une étape ouverte
+   * portant `unlocked` (types d'exercice) et, si `locked` est fourni, une étape
+   * verrouillée portant ces exercices-là.
+   */
+  async 'b2b-with-plan'(params) {
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
+    const candidate = await createCandidate({ organization, advisor })
+    const addStep = async (title: string, types: unknown, isLocked: boolean, sortOrder: number) => {
+      const exerciseTypes = Array.isArray(types) ? types.map(String) : []
+      if (exerciseTypes.length === 0) return
+      const step = await SupportPlanStepFactory.merge({
+        employeeId: candidate.employee.id,
+        advisorId: advisor.id,
+        title,
+        isLocked,
+        sortOrder,
+      }).create()
+      await SupportPlanStepExerciseFactory.merge(
+        exerciseTypes.map((exerciseType, index) => ({
+          supportPlanStepId: step.id,
+          exerciseType: exerciseType as never,
+          sortOrder: index,
+        }))
+      ).createMany(exerciseTypes.length)
+    }
+    await addStep('Bilan de départ', params.unlocked, false, 0)
+    await addStep('Projet professionnel', params.locked, true, 1)
+    return {
+      advisor: account(advisor),
+      candidate: account(candidate.user, candidate.employee.id),
+    }
+  },
+
+  /**
+   * Candidat B2B dont la synthèse est partagée (`{ shared: false }` : brouillon).
+   * Les notes internes du conseiller ne doivent jamais apparaître côté candidat.
+   */
+  async 'b2b-synthesis'(params) {
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
+    const candidate = await createCandidate({ organization, advisor })
+    const shared = params.shared !== false
+    await EmployeeSynthesisFactory.merge({
+      organizationId: organization.id,
+      employeeId: candidate.employee.id,
+      shareStatus: shared
+        ? EMPLOYEE_SYNTHESIS_SHARE_STATUSES.SHARED
+        : EMPLOYEE_SYNTHESIS_SHARE_STATUSES.DRAFT,
+      sharedAt: shared ? DateTime.now() : null,
+      sharedByUserId: shared ? advisor.id : null,
+      expertCommentsShared: shared ? 'Très beau parcours, cap sur le contrôle de gestion.' : null,
+      expertNotesInternal: 'NOTE-INTERNE-CONFIDENTIELLE',
+      executiveSummaryOverride: shared ? 'Profil rigoureux, orienté résultats.' : null,
+    }).create()
     return {
       advisor: account(advisor),
       candidate: account(candidate.user, candidate.employee.id),
