@@ -8,7 +8,7 @@ interface Props {
   onClose: () => void
 }
 
-const AddEmployeeModal: React.FC<Props> = ({ onClose }) => {
+export const AddEmployeeModal: React.FC<Props> = ({ onClose }) => {
   const { data, setData, post, processing, errors, reset } = useForm({
     name: '',
     email: '',
@@ -64,5 +64,3 @@ const AddEmployeeModal: React.FC<Props> = ({ onClose }) => {
     </Modal>
   )
 }
-
-export default AddEmployeeModal

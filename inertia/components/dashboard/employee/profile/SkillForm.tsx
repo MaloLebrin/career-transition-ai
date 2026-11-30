@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import Button from '~/components/ui/Button'
 import Combobox, { type ComboboxOption } from '~/components/ui/Combobox'
 
@@ -12,6 +12,8 @@ interface AvailableSkill {
 type Props = {
   onCancel: () => void
   availableSkills?: AvailableSkill[]
+  /** Prévient le parent pendant l'envoi (ex. modale non fermable). */
+  onProcessingChange?: (processing: boolean) => void
 }
 
 interface SkillOption extends ComboboxOption {
@@ -21,12 +23,16 @@ interface SkillOption extends ComboboxOption {
   category?: string | null
 }
 
-export default function SkillForm({ onCancel, availableSkills = [] }: Props) {
+export function SkillForm({ onCancel, availableSkills = [], onProcessingChange }: Props) {
   const { data, setData, post, processing, errors, reset } = useForm({
     name: '',
     category: '',
     level: 3 as 1 | 2 | 3 | 4 | 5,
   })
+
+  useEffect(() => {
+    onProcessingChange?.(processing)
+  }, [processing, onProcessingChange])
 
   const [selectedSkill, setSelectedSkill] = useState<SkillOption | null>(null)
 
@@ -98,23 +104,25 @@ export default function SkillForm({ onCancel, availableSkills = [] }: Props) {
         hint="Tape pour rechercher ou créer une nouvelle compétence"
       />
 
-      {selectedSkill && typeof selectedSkill.id === 'string' && selectedSkill.id.startsWith('new-') && (
-        <div className="space-y-1.5 w-full">
-          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 block">
-            Catégorie (optionnel)
-          </label>
-          <input
-            type="text"
-            className="w-full p-4 bg-white border border-brand-navy/10 rounded-2xl outline-none focus:border-brand-sage focus:ring-4 focus:ring-brand-sage/5 font-medium transition-all text-sm min-h-[54px]"
-            placeholder="Ex: Frontend, Backend, Soft skills..."
-            value={data.category}
-            onChange={(e) => setData('category', e.target.value)}
-          />
-          {errors.category && (
-            <p className="text-[9px] font-bold text-rose-500 px-2">{errors.category}</p>
-          )}
-        </div>
-      )}
+      {selectedSkill &&
+        typeof selectedSkill.id === 'string' &&
+        selectedSkill.id.startsWith('new-') && (
+          <div className="space-y-1.5 w-full">
+            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 block">
+              Catégorie (optionnel)
+            </label>
+            <input
+              type="text"
+              className="w-full p-4 bg-white border border-brand-navy/10 rounded-2xl outline-none focus:border-brand-sage focus:ring-4 focus:ring-brand-sage/5 font-medium transition-all text-sm min-h-[54px]"
+              placeholder="Ex: Frontend, Backend, Soft skills..."
+              value={data.category}
+              onChange={(e) => setData('category', e.target.value)}
+            />
+            {errors.category && (
+              <p className="text-[9px] font-bold text-rose-500 px-2">{errors.category}</p>
+            )}
+          </div>
+        )}
 
       <div className="space-y-1.5 w-full">
         <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 block">
@@ -137,9 +145,7 @@ export default function SkillForm({ onCancel, availableSkills = [] }: Props) {
             </button>
           ))}
         </div>
-        <p className="text-[9px] font-medium text-slate-400 px-2 mt-1">
-          1 = Débutant · 5 = Expert
-        </p>
+        <p className="text-[9px] font-medium text-slate-400 px-2 mt-1">1 = Débutant · 5 = Expert</p>
         {errors.level && <p className="text-[9px] font-bold text-rose-500 px-2">{errors.level}</p>}
       </div>
 

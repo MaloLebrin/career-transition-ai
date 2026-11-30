@@ -17,7 +17,7 @@ vi.mock('../../../../../../inertia/components/dashboard/DashboardLayout', () => 
 }))
 
 vi.mock('../../../../../../inertia/components/modals/AddEmployeeModal', () => ({
-  default: ({ onClose }: { onClose: () => void }) => (
+  AddEmployeeModal: ({ onClose }: { onClose: () => void }) => (
     <div data-testid="add-employee-modal">
       <button onClick={onClose}>Fermer</button>
     </div>

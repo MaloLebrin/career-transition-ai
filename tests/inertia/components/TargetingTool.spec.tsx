@@ -120,6 +120,8 @@ describe('TargetingTool — parcours complet', () => {
     await user.click(screen.getByRole('button', { name: /Ajouter manuellement/ }))
     const [newest] = screen.getAllByPlaceholderText(/AFPA, L'Oréal/)
     await user.type(newest, 'Pôle emploi')
+    // Le message disparaît dès qu'une cible est nommée.
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Valider mon ciblage expert/ }))
 
     expect(onSave.mock.calls[0][0].targets).toEqual([

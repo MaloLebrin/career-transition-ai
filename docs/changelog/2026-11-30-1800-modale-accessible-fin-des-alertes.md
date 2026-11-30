@@ -14,15 +14,19 @@ annoncent mal.
 - **Modales migrées.** `ui/NoteModal`, `modals/AddEmployeeModal` (titre en casse de phrase :
   « Inviter un talent »), `modals/StepEditorModal`, `dashboard/employee/profile/AddSkillModal`
   et `profile/AddSkillModal` (l'ancienne modale inline de `ProfilePage`, extraite par #201).
+  Toutes sont non fermables pendant l'envoi (la modale candidat suit le `processing` de
+  `SkillForm` via `onProcessingChange`) et passent en export nommé, comme `SkillForm`.
   `modals/StepDetailModal` n'est plus importée nulle part : non migrée.
 - **Profil.** `htmlFor` sur « Type de poste » (`ExperienceCard`) et « À propos de moi »
   (`ProfileInfoTab`) ; boutons de niveau 1 à 5 avec `aria-pressed` et un libellé
   (« 3 — Confirmé », « Excel : niveau 4 — Avancé ») dans la modale et l'onglet Compétences ;
-  bouton « Retirer <compétence> » libellé.
+  bouton « Retirer <compétence> » libellé et révélé au focus clavier ; fermer la modale
+  d'ajout efface le brouillon.
 - **Fin des `alert()`.** Compétence en double (`ProfilePage`), ciblage sans cible nommée
   (`TargetingTool`) et échec du rapport PDF de la fiche conseiller (`EmployeeDetailHeader`) :
   message en ligne `role="alert"`. `generateComprehensivePDF` laisse désormais remonter
-  l'erreur à l'appelant au lieu de l'afficher lui-même. Règle ESLint `no-alert` sur
+  l'erreur à l'appelant au lieu de l'afficher lui-même (l'appelant la journalise). Le message
+  du ciblage disparaît dès qu'une cible est nommée. Règle ESLint `no-alert` sur
   `inertia/**` (seule exception : le `window.confirm` hérité de la liste des organisations,
   motivé par un `eslint-disable`).
 - **Design tokens.** Lignes de base du cliquet baissées (`dashboard` 275, `modals` 59,

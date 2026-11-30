@@ -273,8 +273,25 @@ describe('ProfilePage', () => {
     await user.click(screen.getByRole('button', { name: '+ Ajouter une compétence' }))
     const reopened = screen.getByRole('dialog', { name: 'Ajouter une compétence' })
     expect(within(reopened).getByRole('textbox', { name: 'Nom de la compétence' })).toHaveValue('')
+    // Un brouillon abandonné (ici un doublon refusé) n'est pas conservé à la réouverture.
+    await user.type(
+      within(reopened).getByRole('textbox', { name: 'Nom de la compétence' }),
+      'excel'
+    )
+    await user.click(within(reopened).getByRole('button', { name: '1 — Débutant' }))
+    await user.click(within(reopened).getByRole('button', { name: 'Ajouter au profil' }))
+    expect(within(reopened).getByRole('alert')).toBeInTheDocument()
     await user.click(within(reopened).getByRole('button', { name: 'Fermer' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '+ Ajouter une compétence' }))
+    const fresh = screen.getByRole('dialog', { name: 'Ajouter une compétence' })
+    expect(within(fresh).getByRole('textbox', { name: 'Nom de la compétence' })).toHaveValue('')
+    expect(within(fresh).getByRole('button', { name: '3 — Confirmé' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    expect(within(fresh).queryByRole('alert')).not.toBeInTheDocument()
   })
 
   test('import de CV : fusionne les données extraites avec le profil', async () => {

@@ -34,7 +34,7 @@ export const ProfileSkillsTab: React.FC<ProfileSkillsTabProps> = ({
             aria-label={`Retirer ${skill.name}`}
             variant="ghost"
             size="sm"
-            className="absolute top-4 right-4 text-brand-navy/20 hover:text-rose-500 opacity-0 group-hover:opacity-100"
+            className="absolute top-4 right-4 text-brand-navy/20 hover:text-rose-500 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path

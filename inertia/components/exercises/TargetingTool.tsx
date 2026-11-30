@@ -52,6 +52,7 @@ const TargetingTool: React.FC<Props> = ({ onSave, employeeProfile }) => {
   }
 
   const updateTarget = (id: string, field: keyof TargetItem, value: string) => {
+    if (field === 'name') setSaveError(null)
     setTargets(targets.map((t) => (t.id === id ? { ...t, [field]: value } : t)))
   }
 

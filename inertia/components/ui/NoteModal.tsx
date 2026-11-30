@@ -12,7 +12,7 @@ interface NoteModalProps {
   isLoading?: boolean
 }
 
-const NoteModal = memo(function NoteModal({
+export const NoteModal = memo(function NoteModal({
   isOpen,
   note,
   onSubmit,
@@ -179,5 +179,3 @@ const NoteModal = memo(function NoteModal({
 })
 
 NoteModal.displayName = 'NoteModal'
-
-export default NoteModal

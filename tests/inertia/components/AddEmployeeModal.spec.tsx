@@ -1,7 +1,7 @@
 import { describe, test, expect, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import AddEmployeeModal from '../../../inertia/components/modals/AddEmployeeModal'
+import { AddEmployeeModal } from '../../../inertia/components/modals/AddEmployeeModal'
 
 const mockPost = vi.fn()
 const mockReset = vi.fn()

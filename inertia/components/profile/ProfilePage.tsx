@@ -29,12 +29,12 @@ const ProfilePage: React.FC<Props> = ({ employee, onSave, onBack }) => {
     const outcome = form.addSkill(newSkill)
     if (outcome === 'duplicate') setSkillError('Cette compétence existe déjà.')
     if (outcome !== 'added') return
-    setNewSkill({ name: '', level: 3 })
     closeSkillModal()
   }
 
   const closeSkillModal = () => {
     setSkillError(null)
+    setNewSkill({ name: '', level: 3 })
     setIsSkillModalOpen(false)
   }
 

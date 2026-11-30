@@ -21,7 +21,9 @@ export function EmployeeDetailHeader({ employeeId, employee }: EmployeeDetailHea
     try {
       const { generateComprehensivePDF } = await import('~/services/pdf_service')
       await generateComprehensivePDF(employee)
-    } catch {
+    } catch (error) {
+      // Erreur réelle conservée pour le diagnostic ; l'utilisateur voit un message générique.
+      console.error('Génération du rapport PDF impossible', error)
       setPdfError('Le rapport PDF n’a pas pu être généré. Réessayez dans un instant.')
     } finally {
       setIsGeneratingPDF(false)

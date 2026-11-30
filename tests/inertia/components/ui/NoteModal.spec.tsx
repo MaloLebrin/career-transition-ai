@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 
-import NoteModal from '~/components/ui/NoteModal'
+import { NoteModal } from '~/components/ui/NoteModal'
 import { makeNote } from '../../support/factories'
 import { renderWithUser } from '../../support/render'
 
