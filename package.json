@@ -21,6 +21,7 @@
     "test:db:down": "docker compose --profile test down postgres_test",
     "test:inertia": "vitest run",
     "test:inertia:coverage": "vitest run --coverage",
+    "test:e2e:install": "playwright install chromium",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:report": "playwright show-report tmp/e2e/report",

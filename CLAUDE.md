@@ -24,6 +24,7 @@ pnpm dev:with-worker            # serveur + workers
 pnpm test:db:up                 # démarre la base de test Postgres (profil `test` du compose)
 pnpm test                       # tests backend (Japa) — suites unit, integration, functional
 pnpm test:inertia               # tests frontend (Vitest)
+pnpm test:e2e:install           # Chromium de Playwright (une fois)
 pnpm test:e2e                   # tests E2E Playwright (docs/E2E.md) — Postgres de test requis
 pnpm test:db:down               # arrête la base de test
 pnpm test:coverage              # couverture backend (c8) → coverage/backend
