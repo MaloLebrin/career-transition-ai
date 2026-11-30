@@ -71,29 +71,35 @@ test.describe('profil du candidat', () => {
     await expect(page.getByText('Aucune formation renseignée.')).toBeVisible()
   })
 
-  // Défaut connu : sur un profil vide, « Ajouter une expérience / une formation »
-  // se désactive mais le formulaire n'est rendu que dans la branche « liste non
-  // vide » de `ExperiencesCard` / `EducationsCard` — impossible de saisir la
-  // première. `test.fail()` : ce test passera au vert (et donc échouera) dès le
-  // correctif, il faudra alors retirer l'annotation.
-  test('il ajoute sa première expérience sur un profil vide', async ({
+  // Non-régression : sur un profil vide, le formulaire d'ajout n'était pas rendu.
+  test('il saisit sa première expérience sur un profil vide', async ({
     page,
     harness,
     loginAs,
   }) => {
-    test.fail(true, 'formulaire absent quand la liste est vide (ExperiencesCard)')
-    test.setTimeout(15_000)
     await openProfile(page, harness, loginAs)
     await page.getByRole('button', { name: 'Ajouter une expérience' }).click()
-    await expect(field(page, 'Poste')).toBeVisible({ timeout: 3_000 })
+    await field(page, 'Poste').fill('Assistante comptable')
+    await field(page, 'Entreprise').fill('Cabinet Durand')
+    await fillMonth(page, 'Date de début', '03/2019')
+    await page.getByRole('checkbox', { name: 'Poste actuel' }).check()
+    await page.getByRole('button', { name: /^Ajouter l.expérience$/ }).click()
+
+    await expect(page.getByText('Assistante comptable')).toBeVisible()
+    await expect(page.getByText('Aucune expérience renseignée.')).toBeHidden()
   })
 
-  test('il ajoute sa première formation sur un profil vide', async ({ page, harness, loginAs }) => {
-    test.fail(true, 'formulaire absent quand la liste est vide (EducationsCard)')
-    test.setTimeout(15_000)
+  test('il saisit sa première formation sur un profil vide', async ({ page, harness, loginAs }) => {
     await openProfile(page, harness, loginAs)
     await page.getByRole('button', { name: 'Ajouter une formation' }).click()
-    await expect(field(page, 'Diplôme')).toBeVisible({ timeout: 3_000 })
+    await field(page, 'Diplôme').fill('BTS Comptabilité')
+    await field(page, 'Ecole').fill('Lycée Jean Moulin')
+    await fillMonth(page, 'Date de début', '09/2015')
+    await fillMonth(page, 'Date de fin', '06/2017')
+    await page.getByRole('button', { name: /^Ajouter la formation/ }).click()
+
+    await expect(page.getByText('BTS Comptabilité')).toBeVisible()
+    await expect(page.getByText('Aucune formation renseignée.')).toBeHidden()
   })
 
   test('il ajoute une compétence créée à la volée', async ({ page, harness, loginAs }) => {
