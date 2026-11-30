@@ -1,3 +1,4 @@
+import { formatInAppTimeZone } from '#shared/helpers/date'
 import { APP_NAME } from '#shared/constants/app'
 import html2canvas from 'html2canvas'
 import { jsPDF } from 'jspdf'
@@ -102,7 +103,7 @@ export async function generateComprehensivePDF(employee: Employee) {
       </div>
       <div class="pdf-footer" style="border-color: rgba(255,255,255,0.1); color: #64748b;">
         <span>${APP_NAME}</span>
-        <span>${new Date().toLocaleDateString('fr-FR', { year: 'numeric', month: 'long' })}</span>
+        <span>${formatInAppTimeZone(new Date(), { year: 'numeric', month: 'long' })}</span>
       </div>
     `
     renderRoot.appendChild(coverPage)

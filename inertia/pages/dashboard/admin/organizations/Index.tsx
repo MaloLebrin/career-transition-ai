@@ -1,4 +1,5 @@
 import { isSuperAdmin } from '#shared/helpers/roles'
+import { formatInAppTimeZone } from '#shared/helpers/date'
 import type { OrganizationListItem } from '#shared/types/super_admin/lists'
 import type { PaginationMeta } from '#shared/types/pagination'
 import { Head, router } from '@inertiajs/react'
@@ -153,7 +154,7 @@ export default function OrganizationsAdmin({
                       {org.employeesCount}
                     </td>
                     <td className="px-6 py-4 text-xs text-brand-navy/40">
-                      {org.createdAt ? new Date(org.createdAt).toLocaleDateString('fr-FR') : '—'}
+                      {formatInAppTimeZone(org.createdAt)}
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex justify-end gap-2">

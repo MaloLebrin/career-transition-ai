@@ -1,4 +1,4 @@
-import { todayInAppTimeZone } from '#shared/helpers/date'
+import { todayInAppTimeZone, formatInAppTimeZone } from '#shared/helpers/date'
 import { buildCompletedPlanPayload, buildExerciseEndpoint } from '#shared/helpers/exercise_hooks'
 import { router } from '@inertiajs/react'
 import { useCallback, useRef, useState } from 'react'
@@ -104,7 +104,7 @@ export function useExercises({ employee, basePath, onComplete }: UseExercisesOpt
       if (!employee || !slug) return false
 
       setIsAnalyzing(true)
-      const now = new Date().toLocaleString('fr-FR', {
+      const now = formatInAppTimeZone(new Date(), {
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',

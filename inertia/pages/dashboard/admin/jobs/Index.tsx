@@ -1,4 +1,5 @@
 import { Transmit } from '@adonisjs/transmit-client'
+import { formatInAppTimeZone } from '#shared/helpers/date'
 import { Head, router } from '@inertiajs/react'
 import { useEffect, useState } from 'react'
 import DashboardLayout from '~/components/dashboard/DashboardLayout'
@@ -9,6 +10,8 @@ import { listQuery } from '#shared/helpers/pagination'
 import type { PaginationMeta } from '#shared/types/pagination'
 
 import { PDF_EXPORT_STATUSES, type PdfExportStatus } from '#shared/constants/pdf_export'
+
+const DATE_TIME: Intl.DateTimeFormatOptions = { dateStyle: 'short', timeStyle: 'short' }
 
 export type PdfExportListItem = {
   id: number
@@ -217,13 +220,13 @@ export default function PdfExportsList({
                       </Badge>
                     </td>
                     <td className="px-4 py-4 text-xs text-brand-navy/70">
-                      {new Date(row.createdAt).toLocaleString()}
+                      {formatInAppTimeZone(row.createdAt, DATE_TIME)}
                     </td>
                     <td className="px-4 py-4 text-xs text-brand-navy/70">
-                      {row.startedAt ? new Date(row.startedAt).toLocaleString() : '—'}
+                      {formatInAppTimeZone(row.startedAt, DATE_TIME)}
                     </td>
                     <td className="px-4 py-4 text-xs text-brand-navy/70">
-                      {row.finishedAt ? new Date(row.finishedAt).toLocaleString() : '—'}
+                      {formatInAppTimeZone(row.finishedAt, DATE_TIME)}
                     </td>
                     <td className="px-6 py-4 text-xs text-brand-navy/60 max-w-xs">
                       {row.errorMessage ? (

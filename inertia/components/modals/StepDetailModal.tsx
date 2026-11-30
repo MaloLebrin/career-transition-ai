@@ -1,4 +1,5 @@
 import React from 'react'
+import { formatSessionDate } from '#shared/helpers/date'
 import { ExerciseResult, SupportPlanStep } from '../../types'
 import NotesSection from '../dashboard/NotesSection'
 import ExerciseResultVisualization from '../exercises/ExerciseResultVisualization'
@@ -12,17 +13,6 @@ interface Props {
   employeeId?: number
   onClose: () => void
   userRole: 'advisor' | 'employee'
-}
-
-function formatSessionDate(dateStr: string | undefined): string {
-  if (!dateStr) return '—'
-  const d = new Date(dateStr)
-  if (Number.isNaN(d.getTime())) return dateStr
-  return d.toLocaleDateString('fr-FR', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  })
 }
 
 const StepDetailModal: React.FC<Props> = ({ step, result, employeeId, onClose, userRole }) => {
@@ -45,10 +35,10 @@ const StepDetailModal: React.FC<Props> = ({ step, result, employeeId, onClose, u
       */}
       <Card className="w-full max-w-6xl relative animate-slideUp overflow-hidden flex flex-col max-h-[92vh] p-0">
         {/* Bouton de fermeture fixe par rapport au scroll */}
-        <Button 
-          onClick={onClose} 
-          variant="ghost" 
-          size="sm" 
+        <Button
+          onClick={onClose}
+          variant="ghost"
+          size="sm"
           className="absolute top-8 right-8 z-[210] bg-slate-50"
           icon={
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">

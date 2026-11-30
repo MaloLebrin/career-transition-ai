@@ -1,4 +1,5 @@
 import { Head } from '@inertiajs/react'
+import { formatSessionDate } from '#shared/helpers/date'
 import DashboardLayout from '~/components/dashboard/DashboardLayout'
 import AppLink from '~/components/ui/AppLink'
 import Card from '~/components/ui/Card'
@@ -13,13 +14,6 @@ export interface ExerciseResultListItem {
 interface ConseillerExerciseListProps {
   results: ExerciseResultListItem[]
   employeeId: string
-}
-
-function formatResultDate(dateStr: string): string {
-  if (!dateStr) return '—'
-  const d = new Date(dateStr)
-  if (Number.isNaN(d.getTime())) return dateStr
-  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
 }
 
 export default function ConseillerExerciseList({
@@ -52,7 +46,8 @@ export default function ConseillerExerciseList({
                 <Card className="p-6 h-full hover:border-brand-sage/30 transition-colors cursor-pointer">
                   <h3 className="text-lg font-semibold text-brand-navy mb-2">{r.title}</h3>
                   <p className="text-brand-navy/60 text-sm">
-                    {r.status === 'completed' ? 'Complété' : 'Brouillon'} le {formatResultDate(r.date)}
+                    {r.status === 'completed' ? 'Complété' : 'Brouillon'} le{' '}
+                    {formatSessionDate(r.date)}
                   </p>
                 </Card>
               </AppLink>
