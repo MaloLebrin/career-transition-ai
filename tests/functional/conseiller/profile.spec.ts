@@ -206,7 +206,7 @@ test.group('Conseiller — profil', (group) => {
       .loginAs(advisor)
       .redirects(0)
 
-    verify.assertHeader('location', '/dashboard')
+    verify.assertHeader('location', '/dashboard/conseiller')
     assert.equal(verify.flashMessage('error'), EMAIL_CHANGE_TAKEN_MESSAGE)
     const unchanged = await User.findOrFail(advisor.id)
     assert.equal(unchanged.email, previous)
