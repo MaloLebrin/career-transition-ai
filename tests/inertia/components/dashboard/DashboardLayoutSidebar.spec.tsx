@@ -103,3 +103,23 @@ describe('DashboardLayout — sidebar selon le rôle', () => {
     expect(screen.queryByRole('navigation', { name: 'sidebar' })).not.toBeInTheDocument()
   })
 })
+
+describe('DashboardLayout — page qui casse (#178)', () => {
+  test('le menu reste affiché, la page est remplacée par une carte d’erreur', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    authState.role = 'advisor'
+    function Broken(): never {
+      throw new Error('rendu cassé')
+    }
+
+    render(
+      <DashboardLayout>
+        <Broken />
+      </DashboardLayout>
+    )
+
+    expect(screen.getByRole('navigation', { name: 'sidebar' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Cette page n’a pas pu s’afficher')
+    consoleError.mockRestore()
+  })
+})

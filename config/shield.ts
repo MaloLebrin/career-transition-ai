@@ -1,4 +1,5 @@
 import { STRIPE_WEBHOOK_PATH } from '#shared/constants/billing'
+import { CLIENT_ERRORS_PATH } from '#shared/constants/error_tracking'
 import app from '@adonisjs/core/services/app'
 import { defineConfig } from '@adonisjs/shield'
 
@@ -36,7 +37,9 @@ const shieldConfig = defineConfig({
   csrf: {
     enabled: !app.inTest,
     // Webhook Stripe (#104) : requête serveur à serveur, authentifiée par signature.
-    exceptRoutes: [STRIPE_WEBHOOK_PATH],
+    // Erreurs React (#178) : `sendBeacon` ne porte pas l'en-tête XSRF ; la route
+    // ne fait qu'un envoi au suivi des erreurs (Sec-Fetch-Site vérifié, débit limité).
+    exceptRoutes: [STRIPE_WEBHOOK_PATH, CLIENT_ERRORS_PATH],
     enableXsrfCookie: true,
     methods: ['POST', 'PUT', 'PATCH', 'DELETE'],
   },

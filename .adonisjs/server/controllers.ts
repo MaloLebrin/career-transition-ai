@@ -41,4 +41,5 @@ export const controllers = {
   SuperAdminExpertRequests: () => import('#controllers/super_admin_expert_requests_controller'),
   SuperAdminSkills: () => import('#controllers/super_admin_skills_controller'),
   SupportPlanSteps: () => import('#controllers/support_plan_steps_controller'),
+  ClientErrors: () => import('#controllers/client_errors_controller'),
 }

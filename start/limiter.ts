@@ -28,6 +28,9 @@ export const EXERCISE_RESULT_LIMIT = 20
 /** Quota de `throttlePdfExport` (génération de PDF, requêtes par minute et par compte, #177). */
 export const PDF_EXPORT_LIMIT = 10
 
+/** Quota de `throttleClientErrors` (rapports d'erreur React, requêtes par minute, #178). */
+export const CLIENT_ERRORS_LIMIT = 10
+
 /** Quota de `throttleDocumentUpload` (dépôts de documents, requêtes par minute et par compte, #177). */
 export const DOCUMENT_UPLOAD_LIMIT = 10
 
@@ -272,6 +275,22 @@ export const throttleDocumentUpload = limiter.define(
   ({ auth, request }: HttpContext) => {
     return limiter
       .allowRequests(DOCUMENT_UPLOAD_LIMIT)
+      .every('1 minute')
+      .usingKey(auth.user ? `user_${auth.user.id}` : clientIp(request))
+      .limitExceeded(frenchMessage)
+  }
+)
+
+/**
+ * Erreurs de rendu React remontées par le navigateur (#178) : 10/min par
+ * compte, ou par IP pour un invité. Route exemptée de CSRF : le quota borne
+ * le volume envoyé au suivi des erreurs.
+ */
+export const throttleClientErrors = limiter.define(
+  'client_errors',
+  ({ auth, request }: HttpContext) => {
+    return limiter
+      .allowRequests(CLIENT_ERRORS_LIMIT)
       .every('1 minute')
       .usingKey(auth.user ? `user_${auth.user.id}` : clientIp(request))
       .limitExceeded(frenchMessage)

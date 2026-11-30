@@ -1,0 +1,30 @@
+# 2026-11-30 — Suivi des erreurs : jetons retirés des URL, erreurs React remontées, écran d'erreur récupérable (#178)
+
+Les liens envoyés par e-mail (onboarding, réinitialisation du mot de passe,
+vérification d'e-mail) portent leur jeton dans le chemin : `scrubEvent` ne
+retirait que la query string, et les jetons partaient donc chez Sentry. Côté
+navigateur, les crashs React n'étaient jamais signalés, et l'écran d'erreur
+restait affiché jusqu'au rechargement de la page.
+
+- **Jetons.** Nouveau helper pur `scrubUrl` / `scrubUrlsInText`
+  (`#shared/helpers/error_tracking/scrub_url`) : le segment qui suit
+  `/onboarding`, `/auth/password-reset` ou `/auth/verify-email`, ainsi que tout
+  segment d'allure secrète, devient `:token` ; query string et fragment sont
+  retirés. Il s'applique à l'URL de la requête, à la transaction, au message et
+  à la stack.
+- **Breadcrumbs.** `beforeBreadcrumb: scrubBreadcrumb` : catégorie `console`
+  écartée, URL `http` / `navigation` nettoyées. L'intégration Console est retirée.
+- **Erreurs React.** `ErrorBoundary` → `reportClientError` (`sendBeacon`) →
+  `POST /client-errors` → `reportError`. Aucun SDK ni DSN dans le bundle,
+  l'id utilisateur est lu dans la session, et rien des props n'est envoyé.
+  Route exemptée de CSRF, requêtes d'un autre site ignorées, limiteur
+  `throttleClientErrors` (10/min).
+- **Écran d'erreur.** Bouton « Réessayer » et remise à zéro à chaque navigation
+  Inertia (`router.on('navigate')`). Une boundary par layout (`DashboardLayout`,
+  `PublicLayout`) affiche une carte dans la page : en-tête et menu restent
+  utilisables.
+- **Tests.** Non-régression `scrubEvent` (3 routes à jeton, URL et
+  transaction), `scrubBreadcrumb`, `ClientErrorsService`, contrôleur,
+  fonctionnel `POST /client-errors` (invité, connecté, autre site, 422, 429),
+  Vitest `scrub_url`, `client_error_reporter`, `ErrorBoundary` (remontée,
+  remise à zéro après navigation, « Réessayer »), `ErrorFallbackCard` et layouts.

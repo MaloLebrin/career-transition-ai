@@ -8,6 +8,7 @@
 */
 
 import './routes/auth.js'
+import './routes/client_errors.js'
 import './routes/dashboard/admin/super_admin.js'
 import './routes/dashboard/ai.js'
 import './routes/dashboard/candidat.js'
