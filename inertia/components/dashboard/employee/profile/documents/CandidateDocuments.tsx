@@ -1,3 +1,4 @@
+import { formatInAppTimeZone } from '#shared/helpers/date'
 import {
   CANDIDATE_DOCUMENT_EXTENSIONS,
   CANDIDATE_DOCUMENT_MAX_SIZE,
@@ -71,7 +72,7 @@ export const CandidateDocuments = ({ documents, baseUrl }: CandidateDocumentsPro
                 </p>
                 <p className="text-xs text-brand-navy/50">
                   {MEDIA_KIND_LABELS[document.kind]} · {formatFileSize(document.bytes)} ·{' '}
-                  {new Date(document.createdAt).toLocaleDateString('fr-FR')}
+                  {formatInAppTimeZone(document.createdAt)}
                   {document.uploadedByName && ` · déposé par ${document.uploadedByName}`}
                 </p>
               </div>

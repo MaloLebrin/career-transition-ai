@@ -66,7 +66,7 @@ test.group('getExerciseProgress — règles par exercice', () => {
     )
   })
 
-  test('DISC : sélections complètes sur 15, ou scores déjà calculés', ({ assert }) => {
+  test('DISC : sélections complètes sur les 24 blocs, ou scores déjà calculés', ({ assert }) => {
     assert.equal(
       getExerciseProgress(T.DISC, {
         selections: {
@@ -76,7 +76,7 @@ test.group('getExerciseProgress — règles par exercice', () => {
           4: { most: 'C' },
         },
       }),
-      20
+      13
     )
     assert.equal(getExerciseProgress(T.DISC, { D: 1, I: 2, S: 3, C: 4 }), 100)
     assert.equal(getExerciseProgress(T.DISC, { D: 1, I: 2 }), 0)

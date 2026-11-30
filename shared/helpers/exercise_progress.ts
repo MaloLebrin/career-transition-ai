@@ -1,4 +1,8 @@
-import { EXERCISE_LIST, EXERCICE_RESULTS_TYPES } from '#shared/constants/exercises'
+import {
+  DISC_BLOCK_COUNT,
+  EXERCISE_LIST,
+  EXERCICE_RESULTS_TYPES,
+} from '#shared/constants/exercises'
 
 type ResultLike = {
   type: string
@@ -107,7 +111,7 @@ function discProgress(data: any): number {
   const selections = data?.selections ?? {}
   const entries = Object.values(selections) as Array<{ most?: string; least?: string }>
   const done = entries.filter((e) => isFilled(e?.most) && isFilled(e?.least)).length
-  if (done > 0) return ratioPercent(done, 15)
+  if (done > 0) return ratioPercent(done, DISC_BLOCK_COUNT)
   const hasScores = ['D', 'I', 'S', 'C'].every((k) => typeof data?.[k] === 'number')
   return hasScores ? 100 : 0
 }

@@ -78,6 +78,7 @@ const NoteModal = memo(function NoteModal({
               <button
                 type="button"
                 onClick={() => setVisibility('private')}
+                aria-pressed={visibility === 'private'}
                 disabled={isLoading}
                 className={`relative flex flex-col items-center gap-3 p-6 rounded-2xl border-2 transition-all cursor-pointer disabled:cursor-not-allowed ${
                   !isShared
@@ -109,6 +110,7 @@ const NoteModal = memo(function NoteModal({
               <button
                 type="button"
                 onClick={() => setVisibility('shared')}
+                aria-pressed={visibility === 'shared'}
                 disabled={isLoading}
                 className={`relative flex flex-col items-center gap-3 p-6 rounded-2xl border-2 transition-all cursor-pointer disabled:cursor-not-allowed ${
                   isShared

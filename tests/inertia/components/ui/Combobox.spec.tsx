@@ -88,6 +88,33 @@ describe('Combobox', () => {
     expect(onCreate).toHaveBeenCalledWith('Figma')
   })
 
+  // Non-régression : l'entrée « Créer » était un bouton posé dans la liste, qui
+  // restait ouverte après le clic et rendait le reste de la modale inerte.
+  test('créer ferme la liste et passe par une vraie option', async () => {
+    const onCreate = vi.fn()
+    const { user } = renderWithUser(<Controlled allowCreate onCreate={onCreate} />)
+
+    await user.type(screen.getByRole('combobox', { name: /Compétence/ }), 'Figma')
+    const create = await screen.findByRole('option', { name: 'Créer « Figma »' })
+    await user.click(create)
+
+    expect(onCreate).toHaveBeenCalledWith('Figma')
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  })
+
+  test('Entrée sur « Créer » crée l’option au clavier', async () => {
+    const onCreate = vi.fn()
+    const { user } = renderWithUser(<Controlled allowCreate onCreate={onCreate} />)
+
+    const input = screen.getByRole('combobox', { name: /Compétence/ })
+    await user.type(input, 'Notion')
+    await screen.findByRole('option', { name: 'Créer « Notion »' })
+    await user.keyboard('{ArrowDown}{Enter}')
+
+    expect(onCreate).toHaveBeenCalledWith('Notion')
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  })
+
   test('le bouton d’effacement vide la sélection', async () => {
     const onChangeSpy = vi.fn()
     const { user } = renderWithUser(<Controlled value={options[0]} onChangeSpy={onChangeSpy} />)

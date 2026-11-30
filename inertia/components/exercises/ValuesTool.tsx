@@ -204,7 +204,7 @@ const ValuesTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraftPromise 
               {rankedValues.length === 10 && (
                 <Button
                   onClick={() => setStep(2)}
-                  className="w-full mt-8 animate-bounce"
+                  className="w-full mt-8 motion-safe:animate-bounce"
                   variant="primary"
                   size="lg"
                 >

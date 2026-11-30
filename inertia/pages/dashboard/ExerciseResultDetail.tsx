@@ -1,4 +1,5 @@
 import { Head } from '@inertiajs/react'
+import { formatSessionDate } from '#shared/helpers/date'
 import DashboardLayout from '../../components/dashboard/DashboardLayout'
 import ExerciseResultVisualization from '../../components/exercises/ExerciseResultVisualization'
 import AppLink from '../../components/ui/AppLink'
@@ -12,17 +13,6 @@ interface ExerciseResultDetailProps {
   result: (Omit<ExerciseResult, 'type'> & { type: string }) | null
   exerciseType: string
   exerciseTitle: string
-}
-
-function formatSessionDate(dateStr: string | undefined): string {
-  if (!dateStr) return '—'
-  const d = new Date(dateStr)
-  if (Number.isNaN(d.getTime())) return dateStr
-  return d.toLocaleDateString('fr-FR', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  })
 }
 
 export default function ExerciseResultDetail({
@@ -55,9 +45,7 @@ export default function ExerciseResultDetail({
         ) : (
           <div className="space-y-8">
             <div className="mb-8">
-              <h1 className="text-3xl font-bold text-brand-navy tracking-tight">
-                {exerciseTitle}
-              </h1>
+              <h1 className="text-3xl font-bold text-brand-navy tracking-tight">{exerciseTitle}</h1>
               <p className="text-brand-navy/60 mt-1">Résultat de {employeeName}</p>
             </div>
 

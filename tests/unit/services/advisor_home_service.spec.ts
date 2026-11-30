@@ -215,9 +215,9 @@ test.group('AdvisorHomeService.sidebarFor (#176)', (group) => {
       sidebar!.items.map((e) => e.name),
       ['Alice', 'Zoé']
     )
-    sidebar!.items.forEach((item) => {
+    for (const item of sidebar!.items) {
       assert.sameMembers(Object.keys(item), ['id', 'name', 'onboarded'])
-    })
+    }
   })
 
   test('bornée à SIDEBAR_EMPLOYEES, en une seule requête, avec le total exact', async ({

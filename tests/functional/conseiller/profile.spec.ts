@@ -11,7 +11,8 @@ import {
   type RecordingMailProvider,
   restoreMail,
 } from '#tests/functional/conseiller/helpers'
-import { createAdvisor } from '#tests/support/actors'
+import { createAdvisor, createPlatformOrganization, createUser } from '#tests/support/actors'
+import { USERS_ROLES } from '#shared/types/advisor/roles'
 import { inertiaErrors } from '#tests/support/validation'
 import { truncateDb } from '#tests/utils/db'
 import { test } from '@japa/runner'
@@ -185,6 +186,33 @@ test.group('Conseiller — profil', (group) => {
     assert.isNull(token.usedAt)
   })
 
+  test('expert connecté : le lien confirmé ramène à son accueil, message affiché', async ({
+    client,
+    assert,
+  }) => {
+    // Redirection directe vers l'accueil du rôle (`dashboardHomeFor`) : passer
+    // par `/dashboard`, qui redirige à son tour, consommait le flash.
+    const expert = await createUser(USERS_ROLES.EXPERT, await createPlatformOrganization())
+
+    await client
+      .put(PROFILE)
+      .json({ name: expert.name, email: 'expert.nouveau@example.com' })
+      .loginAs(expert)
+      .withInertia()
+      .redirects(0)
+
+    const verify = await client
+      .get(VERIFY(mails.emailVerificationSecret(0)))
+      .loginAs(expert)
+      .redirects(0)
+
+    verify.assertStatus(302)
+    verify.assertHeader('location', '/dashboard/conseiller')
+    assert.equal(verify.flashMessage('success'), EMAIL_CHANGED_MESSAGE)
+    const fresh = await User.findOrFail(expert.id)
+    assert.equal(fresh.email, 'expert.nouveau@example.com')
+  })
+
   test('adresse prise entre la demande et le clic : rien ne change (#143)', async ({
     client,
     assert,
@@ -206,7 +234,7 @@ test.group('Conseiller — profil', (group) => {
       .loginAs(advisor)
       .redirects(0)
 
-    verify.assertHeader('location', '/dashboard')
+    verify.assertHeader('location', '/dashboard/conseiller')
     assert.equal(verify.flashMessage('error'), EMAIL_CHANGE_TAKEN_MESSAGE)
     const unchanged = await User.findOrFail(advisor.id)
     assert.equal(unchanged.email, previous)

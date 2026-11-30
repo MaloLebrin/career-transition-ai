@@ -44,6 +44,7 @@ jobs:
       code: ${{ steps.changes.outputs.code }}
       docker: ${{ steps.changes.outputs.docker }}
       shards: ${{ steps.compute.outputs.shards }}
+      e2e: ${{ steps.e2e.outputs.matrix }}
     steps:
       # Profondeur 2 : sur une PR, HEAD est le commit de merge et HEAD^1 la
       # base, donc le diff couvre toute la PR. Sur un push, la base est
@@ -66,12 +67,14 @@ jobs:
             echo "Base introuvable : CI complète."
             echo "code=true" >> "$GITHUB_OUTPUT"
             echo "docker=true" >> "$GITHUB_OUTPUT"
+            echo "all" > "$RUNNER_TEMP/changed_files"
             exit 0
           fi
           # --no-renames : un fichier déplacé compte aussi par son ancien chemin
           # (sortir un fichier de deploy/ doit relancer docker-image).
           files=$(git diff --name-only --no-renames "$base" HEAD)
           echo "$files"
+          echo "$files" > "$RUNNER_TEMP/changed_files"
           # Doc seule : Markdown, docs/, règles des agents.
           if echo "$files" | grep -qvE '^(docs/|\.claude/|\.cursor/)|\.mdc?$|^LICENSE$'; then
             echo "code=true" >> "$GITHUB_OUTPUT"
@@ -98,6 +101,15 @@ jobs:
             echo "shards=$(node scripts/ci_test_shards.mjs --unit-only)" >> "$GITHUB_OUTPUT"
             echo "Doc seule : shard unit-integration uniquement."
           fi
+      # Zones E2E touchées (public, auth, candidat…) regroupées en jobs : voir
+      # scripts/ci_e2e_plan.mjs. Matrice vide → test-e2e-shards est sauté.
+      - id: e2e
+        name: Matrice E2E
+        run: |
+          changed="$RUNNER_TEMP/changed_files"
+          if [ "$(cat "$changed")" = all ]; then flag=--all; else flag=; fi
+          echo "matrix=$(node scripts/ci_e2e_plan.mjs $flag < "$changed")" >> "$GITHUB_OUTPUT"
+          node scripts/ci_e2e_plan.mjs $flag --explain < "$changed"
 
   # Lint, typecheck et Vitest dans un seul job : une seule installation des
   # dépendances, et une seule minute arrondie au lieu de trois. Chaque étape
@@ -126,6 +138,9 @@ jobs:
       - name: Typecheck
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm typecheck
+      - name: Typecheck E2E (tests/e2e)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm typecheck:e2e
       - name: Frontend tests (Vitest)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test:inertia
@@ -379,3 +394,92 @@ jobs:
             echo "One or more test-backend shards failed."
             exit 1
           fi
+
+  # Suite E2E Playwright (docs/E2E.md) : Chromium contre l'app servie par
+  # `tests/e2e/server/start.ts` (fakes Stripe / Cloudinary / e-mails, routes
+  # `/__e2e/*`), sur la base `career_transition_ai_e2e` créée dans ce même
+  # Postgres. L'environnement du serveur vient de `tests/e2e/env.ts`, pas d'ici.
+  #
+  # Minutes facturées : seules les zones touchées par la PR tournent, regroupées
+  # dans le moins de jobs possible (`plan` → scripts/ci_e2e_plan.mjs) ; chaque
+  # job paie ~2 min fixes (dépendances, navigateur, serveur, préchauffage Vite).
+  test-e2e-shards:
+    name: 'test-e2e (${{ matrix.job.name }})'
+    needs: [plan]
+    if: needs.plan.outputs.e2e != '[]' && needs.plan.outputs.e2e != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJson(needs.plan.outputs.e2e) }}
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      # Navigateur en cache, clé par version de Playwright. `--only-shell` : le
+      # seul binaire utilisé en headless (pas le Chromium complet, ~2× plus lourd).
+      - id: playwright
+        run: echo "version=$(pnpm exec playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: browsers
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-shell-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+      - if: steps.browsers.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+      - name: 'E2E (Playwright) — ${{ matrix.job.name }}'
+        run: pnpm test:e2e ${{ matrix.job.projects }}
+        env:
+          CI: true
+      # Aussi quand le job est annulé (limite de durée atteinte) : ses traces
+      # sont les seules à expliquer un serveur E2E bloqué.
+      - uses: actions/upload-artifact@v4
+        if: ${{ failure() || cancelled() }}
+        with:
+          name: playwright-report-${{ strategy.job-index }}
+          path: |
+            tmp/e2e/report
+            tmp/e2e/results
+          retention-days: 7
+
+  # Job d'agrégation : l'unique check `test-e2e` à exiger dans la protection de
+  # branche, quel que soit le nombre de jobs — et vert quand aucune zone n'est
+  # touchée (matrice vide, shards sautés).
+  test-e2e:
+    name: test-e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [plan, test-e2e-shards]
+    if: ${{ !cancelled() && needs.plan.result != 'skipped' }}
+    steps:
+      - name: Check E2E results
+        run: |
+          if [ "${{ needs.plan.result }}" != "success" ]; then
+            echo "E2E matrix generation failed."
+            exit 1
+          fi
+          case "${{ needs.test-e2e-shards.result }}" in
+            success|skipped) ;;
+            *) echo "One or more test-e2e jobs failed."; exit 1 ;;
+          esac

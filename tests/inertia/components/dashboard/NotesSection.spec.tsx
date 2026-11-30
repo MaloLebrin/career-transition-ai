@@ -142,6 +142,31 @@ describe('NotesSection', () => {
     expect(screen.queryByRole('heading', { name: 'Modifier la note' })).not.toBeInTheDocument()
   })
 
+  // Non-régression (suite E2E) : la modale d'édition, montée une seule fois avant
+  // toute édition, s'ouvrait vide et sur « Privée » : une note partagée modifiée
+  // disparaissait de l'espace du candidat.
+  test('conseiller (modale) : l’édition part du contenu et de la visibilité de la note', async () => {
+    setInertiaOutcome('success')
+    const { user } = renderWithUser(<NotesSection employeeId={4} isAdvisor initialNotes={notes} />)
+    await user.click(screen.getAllByTitle('Modifier')[1])
+
+    const textarea = screen.getByPlaceholderText('Écris ta note ici...')
+    expect(textarea).toHaveValue('Note partagée')
+    expect(screen.getByRole('button', { name: /^Partagée/ })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+
+    await user.clear(textarea)
+    await user.type(textarea, 'Note partagée, corrigée')
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+    expect(routerSpies.put).toHaveBeenCalledWith(
+      '/dashboard/conseiller/notes/2',
+      { content: 'Note partagée, corrigée', visibility: 'shared' },
+      expect.anything()
+    )
+  })
+
   test('suppression confirmée : DELETE puis retrait de la note de la liste', async () => {
     setInertiaOutcome('success')
     const { user } = renderWithUser(<NotesSection employeeId={4} isAdvisor initialNotes={notes} />)

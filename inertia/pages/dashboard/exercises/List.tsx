@@ -1,4 +1,5 @@
 import { Head } from '@inertiajs/react'
+import { formatSessionDate } from '#shared/helpers/date'
 import DashboardLayout from '~/components/dashboard/DashboardLayout'
 import AppLink from '~/components/ui/AppLink'
 import Card from '~/components/ui/Card'
@@ -30,18 +31,13 @@ type Props =
       exercises?: never
     }
 
-function formatResultDate(dateStr: string): string {
-  if (!dateStr) return '—'
-  const d = new Date(dateStr)
-  if (Number.isNaN(d.getTime())) return dateStr
-  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
-}
-
 export default function ExerciseList(props: Props) {
   const isCandidat = props.context === 'candidat'
 
   const title = isCandidat ? 'Tous les exercices' : 'Résultats des exercices'
-  const backHref = isCandidat ? '/dashboard/candidat' : `/dashboard/conseiller/employees/${props.employeeId}`
+  const backHref = isCandidat
+    ? '/dashboard/candidat'
+    : `/dashboard/conseiller/employees/${props.employeeId}`
 
   return (
     <DashboardLayout hideSidebar={!isCandidat}>
@@ -82,7 +78,7 @@ export default function ExerciseList(props: Props) {
                     <h3 className="text-lg font-semibold text-brand-navy mb-2">{r.title}</h3>
                     <p className="text-brand-navy/60 text-sm">
                       {r.status === 'completed' ? 'Complété' : 'Brouillon'} le{' '}
-                      {formatResultDate(r.date)}
+                      {formatSessionDate(r.date)}
                     </p>
                   </Card>
                 </AppLink>
@@ -94,4 +90,3 @@ export default function ExerciseList(props: Props) {
     </DashboardLayout>
   )
 }
-

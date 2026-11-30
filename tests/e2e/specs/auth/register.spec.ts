@@ -1,0 +1,43 @@
+import { expect, test } from '../../fixtures.js'
+import { field } from '../../pages/forms.js'
+import { visit } from '../../pages/hydration.js'
+import { uniqueEmail, uniqueSuffix } from '../../support/data.js'
+import type { Page } from '@playwright/test'
+
+async function fillCabinetForm(page: Page, values: { email: string; password?: string }) {
+  await field(page, 'Organisation / Cabinet').fill(`Cabinet E2E ${uniqueSuffix()}`)
+  await field(page, 'Nom complet').fill('Dominique Bernard')
+  await field(page, 'Email').fill(values.email)
+  await field(page, 'Mot de passe').fill(values.password ?? 'motdepasse-solide')
+}
+
+test.describe('inscription d’un cabinet', () => {
+  test('un conseiller crée son cabinet et arrive dans son espace', async ({ page }) => {
+    const email = uniqueEmail('cabinet')
+    await visit(page, '/auth/register')
+    await fillCabinetForm(page, { email })
+    await page.getByRole('button', { name: 'Créer mon compte' }).click()
+
+    await expect(page).toHaveURL(/\/dashboard\/conseiller$/)
+  })
+
+  test('une adresse déjà utilisée est refusée', async ({ page, harness }) => {
+    const { advisor } = await harness.scenario('advisor')
+    await visit(page, '/auth/register')
+    // Casse ignorée : une adresse = un compte sur toute la plateforme (#169).
+    await fillCabinetForm(page, { email: advisor.email.toUpperCase() })
+    await page.getByRole('button', { name: 'Créer mon compte' }).click()
+
+    await expect(page.getByText('Cet email est déjà utilisé.')).toBeVisible()
+    await expect(page).toHaveURL(/\/auth\/register/)
+  })
+
+  test('un mot de passe trop court est signalé', async ({ page }) => {
+    await visit(page, '/auth/register')
+    await fillCabinetForm(page, { email: 'court@example.test', password: '123' })
+    await page.getByRole('button', { name: 'Créer mon compte' }).click()
+
+    await expect(field(page, 'Mot de passe')).toHaveAttribute('aria-invalid', 'true')
+    await expect(page).toHaveURL(/\/auth\/register/)
+  })
+})

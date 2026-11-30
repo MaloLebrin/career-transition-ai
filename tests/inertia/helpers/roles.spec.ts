@@ -1,4 +1,5 @@
 import {
+  dashboardHomeFor,
   isAdmin,
   isAdvisorOrAdmin,
   isConseillerDashboardRole,
@@ -63,5 +64,16 @@ describe('role helpers (inertia)', () => {
     expect(receivesNotifications('expert')).toBe(false)
     expect(receivesNotifications(undefined)).toBe(false)
     expect(receivesNotifications(null)).toBe(false)
+  })
+})
+
+describe('dashboardHomeFor', () => {
+  test('accueil propre à chaque rôle, jamais /dashboard (redirection qui perdrait le flash)', () => {
+    expect(dashboardHomeFor('employee')).toBe('/dashboard/candidat')
+    expect(dashboardHomeFor('advisor')).toBe('/dashboard/conseiller')
+    expect(dashboardHomeFor('admin')).toBe('/dashboard/conseiller')
+    expect(dashboardHomeFor('expert')).toBe('/dashboard/conseiller')
+    expect(dashboardHomeFor('super_admin')).toBe('/dashboard/super-admin')
+    expect(dashboardHomeFor(undefined)).toBe('/dashboard/conseiller')
   })
 })

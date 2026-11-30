@@ -1,4 +1,5 @@
 import { Head, router } from '@inertiajs/react'
+import { formatInAppTimeZone } from '#shared/helpers/date'
 import { useState } from 'react'
 import SupportPlanStep from '../../../app/models/support_plan_step'
 import DashboardLayout from '../../components/dashboard/DashboardLayout'
@@ -268,7 +269,7 @@ export default function DashboardEmployeeDetail({ employeeId, employee }: Employ
                                 EXERCISE_LIST.find((e) => e.slug === slug)?.title ??
                                 (res.type as string)
                               const dateStr = res.date
-                                ? new Date(res.date).toLocaleDateString('fr-FR', {
+                                ? formatInAppTimeZone(res.date, {
                                     day: 'numeric',
                                     month: 'short',
                                     year: 'numeric',

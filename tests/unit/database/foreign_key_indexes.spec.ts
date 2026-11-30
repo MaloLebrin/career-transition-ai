@@ -20,12 +20,12 @@ test.group('Migration — index des clés étrangères (#176)', () => {
       ])
     )
 
-    FOREIGN_KEY_INDEXES.forEach(({ table, columns, name }) => {
+    for (const { table, columns, name } of FOREIGN_KEY_INDEXES) {
       const row = byName.get(name)
       assert.exists(row, `index ${name} absent`)
       assert.equal(row!.tablename, table)
       assert.include(row!.indexdef, `(${columns.join(', ')})`)
-    })
+    }
   })
 
   test('les lectures de fiche par organisation et par conseiller utilisent un index', async ({

@@ -59,6 +59,13 @@ const minHeightBySize = {
   lg: 'min-h-[62px]',
 } as const
 
+/**
+ * Option « Créer « … » » : une vraie option de la liste (et non un bouton posé
+ * dedans), pour que sa sélection — clic ou Entrée — ferme la liste comme les
+ * autres et que le `listbox` ne contienne que des `option`.
+ */
+const CREATE_OPTION = { id: '__create__', label: '' } as const
+
 export default function Combobox<T extends ComboboxOption>({
   label,
   placeholder = 'Rechercher...',
@@ -103,10 +110,15 @@ export default function Combobox<T extends ComboboxOption>({
 
   const handleChange = useCallback(
     (option: T | null) => {
+      if ((option as unknown) === CREATE_OPTION) {
+        onCreate?.(query.trim())
+        setQuery('')
+        return
+      }
       onChange(option)
       setQuery('')
     },
-    [onChange]
+    [onChange, onCreate, query]
   )
 
   const handleInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
@@ -210,13 +222,12 @@ export default function Combobox<T extends ComboboxOption>({
                 ))}
 
                 {showCreateOption && onCreate && (
-                  <button
-                    type="button"
-                    onClick={() => onCreate(query.trim())}
-                    className="w-full cursor-pointer disabled:cursor-not-allowed select-none px-4 py-3 text-sm text-ink hover:bg-accent-soft transition-colors text-left border-t border-hairline"
+                  <ComboboxOption
+                    value={CREATE_OPTION as unknown as T}
+                    className="w-full cursor-pointer select-none px-4 py-3 text-sm text-ink data-focus:bg-accent-soft hover:bg-accent-soft transition-colors text-left border-t border-hairline"
                   >
                     <span className="font-medium">Créer « {query.trim()} »</span>
-                  </button>
+                  </ComboboxOption>
                 )}
               </>
             )}
