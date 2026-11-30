@@ -7,8 +7,8 @@ const shieldConfig = defineConfig({
    * Content-Security-Policy (#67). Scripts : même origine + nonce par requête
    * (`cspNonce`, passé à `@vite` / `@viteReactRefresh` dans le layout Edge).
    * Styles inline autorisés : attributs `style` de React et barre de
-   * progression d'Inertia. Origines externes : Google Fonts, logos Cloudinary,
-   * avatars DiceBear de la landing. En dev, websocket HMR de Vite.
+   * progression d'Inertia. Origines externes : Google Fonts et logos
+   * Cloudinary. En dev, websocket HMR de Vite.
    */
   csp: {
     enabled: true,

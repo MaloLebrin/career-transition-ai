@@ -35,9 +35,6 @@ interface Fixtures {
 const IGNORED_CONSOLE_ERRORS = [
   // Ressource 4xx volontaire (page 403/404 testée) : déjà vérifiée par le spec.
   /Failed to load resource: the server responded with a status of 4\d\d/,
-  // Défaut connu : l'avatar de l'en-tête (`layout/header/Avatar.tsx`) charge
-  // une image api.dicebear.com que la CSP (`config/shield.ts`, img-src) bloque.
-  /api\.dicebear\.com.*violates the following Content Security Policy/,
   // Avertissement React de dev émis par `@headlessui/react` (Combobox) : le
   // composant racine rend un Fragment qui reçoit une `ref`. Absent du build de prod.
   /Invalid prop `%s` supplied to `React\.Fragment`.*\bref\b/,
