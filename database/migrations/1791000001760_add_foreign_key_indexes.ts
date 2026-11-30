@@ -51,18 +51,18 @@ export const FOREIGN_KEY_INDEXES: Array<{ table: string; columns: string[]; name
 
 export default class extends BaseSchema {
   async up() {
-    FOREIGN_KEY_INDEXES.forEach(({ table, columns, name }) => {
+    for (const { table, columns, name } of FOREIGN_KEY_INDEXES) {
       this.schema.alterTable(table, (builder) => {
         builder.index(columns, name)
       })
-    })
+    }
   }
 
   async down() {
-    FOREIGN_KEY_INDEXES.forEach(({ table, columns, name }) => {
+    for (const { table, columns, name } of FOREIGN_KEY_INDEXES) {
       this.schema.alterTable(table, (builder) => {
         builder.dropIndex(columns, name)
       })
-    })
+    }
   }
 }
