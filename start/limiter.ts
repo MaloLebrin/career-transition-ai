@@ -31,6 +31,13 @@ export const PDF_EXPORT_LIMIT = 10
 /** Quota de `throttleClientErrors` (rapports d'erreur React, requêtes par minute, #178). */
 export const CLIENT_ERRORS_LIMIT = 10
 
+/**
+ * Plafond global de `throttleClientErrorsGlobal` (tous clients confondus, par
+ * minute, #178) : protège le quota Sentry contre une rotation d'IP ou une
+ * boucle de crash chez beaucoup d'utilisateurs.
+ */
+export const CLIENT_ERRORS_GLOBAL_LIMIT = 60
+
 /** Quota de `throttleDocumentUpload` (dépôts de documents, requêtes par minute et par compte, #177). */
 export const DOCUMENT_UPLOAD_LIMIT = 10
 
@@ -296,3 +303,17 @@ export const throttleClientErrors = limiter.define(
       .limitExceeded(frenchMessage)
   }
 )
+
+/**
+ * Plafond global des rapports d'erreur React (#178) : clé fixe, partagée par
+ * tous les clients. `throttleClientErrors` borne un compte ou une IP ; celui-ci
+ * borne le volume total envoyé au suivi des erreurs (route sans CSRF, ouverte
+ * aux invités).
+ */
+export const throttleClientErrorsGlobal = limiter.define('client_errors_global', () => {
+  return limiter
+    .allowRequests(CLIENT_ERRORS_GLOBAL_LIMIT)
+    .every('1 minute')
+    .usingKey('client_errors_global')
+    .limitExceeded(frenchMessage)
+})

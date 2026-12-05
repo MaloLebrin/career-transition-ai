@@ -4,7 +4,7 @@ import {
   type ErrorReporter,
 } from '#services/error_tracking_service'
 import { CLIENT_ERROR_LIMITS, CLIENT_ERRORS_PATH } from '#shared/constants/error_tracking'
-import { CLIENT_ERRORS_LIMIT } from '#start/limiter'
+import { CLIENT_ERRORS_GLOBAL_LIMIT, CLIENT_ERRORS_LIMIT } from '#start/limiter'
 import { createAdvisor } from '#tests/support/actors'
 import { truncateDb } from '#tests/utils/db'
 import { test } from '@japa/runner'
@@ -138,5 +138,28 @@ test.group('POST /client-errors (functional)', (group) => {
 
     blocked.assertStatus(429)
     assert.exists(blocked.header('retry-after'))
+  })
+
+  // 2ᵉ revue #199 : sans plafond global, une rotation d'IP vidait le quota Sentry.
+  test(`au-delà de ${CLIENT_ERRORS_GLOBAL_LIMIT} rapports par minute, toutes IP confondues : 429`, async ({
+    assert,
+    client,
+  }) => {
+    const captured = capture()
+
+    for (let i = 0; i < CLIENT_ERRORS_GLOBAL_LIMIT; i++) {
+      const attempt = await client
+        .post(CLIENT_ERRORS_PATH)
+        .header('X-Forwarded-For', `198.51.100.${i + 1}`)
+        .json(body())
+      attempt.assertStatus(204)
+    }
+    const blocked = await client
+      .post(CLIENT_ERRORS_PATH)
+      .header('X-Forwarded-For', '198.51.100.250')
+      .json(body())
+
+    blocked.assertStatus(429)
+    assert.lengthOf(captured, CLIENT_ERRORS_GLOBAL_LIMIT)
   })
 })

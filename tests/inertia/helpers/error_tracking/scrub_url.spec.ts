@@ -32,6 +32,18 @@ describe('scrubUrl (#178)', () => {
     expect(scrubUrl(`/nouvelle-route/${TOKEN}/fin`)).toBe('/nouvelle-route/:token/fin')
   })
 
+  // 2ᵉ revue #199 : `.`, `+` et `=` échappaient au filet générique.
+  test('masque un JWT ou un jeton base64 hors des routes connues', () => {
+    const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI0MiJ9.c2lnbmF0dXJlLWR1LWp3dA'
+    const base64 = 'q83vEjRWeJq8+3vEjRWeJq8/3vEjRWeJq8==='.replace('/', '+')
+    expect(scrubUrl(`/invitation/${jwt}`)).toBe('/invitation/:token')
+    expect(scrubUrl(`/lien/${base64}/ouvrir`)).toBe('/lien/:token/ouvrir')
+  })
+
+  test('un nom de fichier de 32 caractères ou plus est aussi masqué (accepté)', () => {
+    expect(scrubUrl('/assets/app-0123456789abcdef0123456789abcdef.js')).toBe('/assets/:token')
+  })
+
   test('ne touche pas aux chemins sans jeton', () => {
     expect(scrubUrl('/dashboard/conseiller/employees/42')).toBe(
       '/dashboard/conseiller/employees/42'
@@ -83,6 +95,12 @@ describe('scrubUrlsInText (#178)', () => {
     ).toBe('connexion à postgres://db:5432/app refusée (code 28P01)')
     expect(scrubUrlsInText('ECONNREFUSED redis://:pw@cache ; nouvel essai')).toBe(
       'ECONNREFUSED redis://cache ; nouvel essai'
+    )
+  })
+
+  test('laisse les dates et ratios intacts', () => {
+    expect(scrubUrlsInText('le 30/11/2026, étape 1/2, et/ou')).toBe(
+      'le 30/11/2026, étape 1/2, et/ou'
     )
   })
 

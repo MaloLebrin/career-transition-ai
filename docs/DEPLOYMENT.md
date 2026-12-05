@@ -546,9 +546,10 @@ dans le chemin (`/onboarding/:token`, `/auth/password-reset/:token`,
 `/auth/verify-email/:token`). `scrubUrl`
 (`#shared/helpers/error_tracking/scrub_url`) le remplace par `:token` dans
 l'URL, la transaction, les breadcrumbs, le message et la stack, ainsi que tout
-segment d'allure secrète (32 caractères `[A-Za-z0-9_-]` ou plus), et retire
+segment d'allure secrète (32 caractères ou plus, alphabet base64, base64url et JWT), et retire
 query string, fragment et identifiants d'URL (`postgres://user:motdepasse@…`). Une nouvelle route à jeton s'ajoute à
-`TOKEN_PATH_PREFIXES` (`#shared/constants/error_tracking`).
+`TOKEN_PATH_PREFIXES` (`#shared/constants/error_tracking`) : la garde
+`tests/unit/hygiene/token_routes.spec.ts` échoue sinon.
 
 Côté navigateur, une erreur de rendu React affiche un écran de secours
 (`ErrorBoundary`) au lieu d'une page blanche : carte dans le layout (en-tête et
@@ -557,7 +558,8 @@ menu restent utilisables) ou écran plein en dernier recours, avec
 `navigator.sendBeacon` vers `POST /client-errors` (aucun SDK ni DSN dans le
 bundle), qui la transmet à `reportError` : route exemptée de CSRF (la balise ne
 porte pas l'en-tête XSRF), requêtes d'un autre site ignorées
-(`Sec-Fetch-Site`), 10 rapports/min par compte ou IP, même erreur dédoublonnée
+(`Sec-Fetch-Site`), 10 rapports/min par compte ou IP et 60/min au total
+(`throttleClientErrorsGlobal`, pour préserver le quota Sentry), même erreur dédoublonnée
 côté navigateur.
 
 Mise en place :

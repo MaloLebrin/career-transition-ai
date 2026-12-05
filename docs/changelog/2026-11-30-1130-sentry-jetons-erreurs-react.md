@@ -9,25 +9,30 @@ restait affiché jusqu'au rechargement de la page.
 - **Jetons.** Nouveau helper pur `scrubUrl` / `scrubUrlsInText`
   (`#shared/helpers/error_tracking/scrub_url`) : le segment qui suit
   `/onboarding`, `/auth/password-reset` ou `/auth/verify-email`, ainsi que tout
-  segment d'allure secrète, devient `:token` ; query string et fragment sont
+  segment d'allure secrète (32 caractères ou plus, alphabet base64, base64url
+  et JWT), devient `:token` ; query string et fragment sont
   retirés, ainsi que les identifiants d'URL (`scheme://user:motdepasse@`). Il
   s'applique à l'URL de la requête, à la transaction (`GET /chemin`), au
   message de l'événement, aux messages d'exception et à la stack.
 - **Breadcrumbs.** `beforeBreadcrumb: scrubBreadcrumb` : catégorie `console`
-  écartée, URL `http` / `navigation` nettoyées, champs `http.query` et
+  écartée, champs `url` / `from` / `to` nettoyés quelle que soit la catégorie, champs `http.query` et
   `http.fragment` (rangés à part par Sentry) retirés. L'intégration Console est
   retirée.
 - **Erreurs React.** `ErrorBoundary` → `reportClientError` (`sendBeacon`) →
   `POST /client-errors` → `reportError`. Aucun SDK ni DSN dans le bundle,
   l'id utilisateur est lu dans la session, et rien des props n'est envoyé.
   Route exemptée de CSRF, requêtes d'un autre site ignorées, limiteur
-  `throttleClientErrors` (10/min). Une erreur sans message (`new Error()`) part
+  `throttleClientErrors` (10/min par compte ou IP) doublé d'un plafond global
+  `throttleClientErrorsGlobal` (60/min tous clients confondus) qui préserve le
+  quota Sentry face à une rotation d'IP ou une boucle de crash. Une erreur sans message (`new Error()`) part
   avec son nom. Le dédoublonnage côté navigateur purge sa carte (fenêtre de
   10 s, 50 entrées au plus).
 - **Écran d'erreur.** Bouton « Réessayer » et remise à zéro à chaque navigation
   Inertia (`router.on('navigate')`). Une boundary par layout (`DashboardLayout`,
   `PublicLayout`) affiche une carte dans la page : en-tête et menu restent
   utilisables.
+- **Garde.** `tests/unit/hygiene/token_routes.spec.ts` échoue si une route
+  `:token` n'est pas couverte par `TOKEN_PATH_PREFIXES`.
 - **Tests.** Non-régression `scrubEvent` (3 routes à jeton, URL et
   transaction), `scrubBreadcrumb`, `ClientErrorsService`, contrôleur,
   fonctionnel `POST /client-errors` (invité, connecté, autre site, 422, 429),

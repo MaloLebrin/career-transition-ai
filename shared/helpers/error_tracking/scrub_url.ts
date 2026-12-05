@@ -16,7 +16,12 @@ import {
  * - les identifiants d'une URL (`scheme://user:motdepasse@hôte`) sont retirés.
  */
 
-const TOKEN_LIKE_SEGMENT = new RegExp(`^[A-Za-z0-9_-]{${TOKEN_LIKE_SEGMENT_MIN_LENGTH},}$`)
+/**
+ * Segment d'allure secrète : jetons hex, base64 (`+`, `/` déjà séparateur,
+ * `=`), base64url, JWT (`xxx.yyy.zzz`) et leur forme encodée (`%2B`). Un nom
+ * de fichier de 32 caractères ou plus est aussi masqué : c'est accepté.
+ */
+const TOKEN_LIKE_SEGMENT = new RegExp(`^[A-Za-z0-9._~+=%-]{${TOKEN_LIKE_SEGMENT_MIN_LENGTH},}$`)
 
 /** Origine (`https://hôte:port`) d'une URL absolue, sinon chaîne vide. */
 const ORIGIN = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i
@@ -51,6 +56,12 @@ export function scrubUrl(url: string | undefined | null): string | undefined {
 /**
  * URL présentes dans un texte libre : absolues, avec ou sans chemin
  * (`redis://:pw@host`), ou chemins relatifs à la racine (`/onboarding/…`).
+ *
+ * La seconde alternative attrape **tout** `/` suivi de non-blancs : dates
+ * (`30/11/2026`), ratios (`1/2`), `et/ou`… C'est sans danger : `scrubUrl` ne
+ * fait que retirer `?…` / `#…` et masquer un segment qui suit un préfixe à
+ * jeton ou qui compte 32 caractères ou plus ; un texte ordinaire ressort
+ * inchangé (test « laisse les dates et ratios intacts »).
  */
 const URL_IN_TEXT = /[a-z][a-z0-9+.-]*:\/\/[^\s"'`)]*|\/[^\s"'`)]*/gi
 

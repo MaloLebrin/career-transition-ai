@@ -37,8 +37,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   componentDidMount() {
-    // Le filet de sécurité ne doit jamais lever lui-même (routeur partiel des tests).
-    if (typeof router?.on === 'function') this.stopListening = router.on('navigate', this.reset)
+    this.stopListening = router.on('navigate', this.reset)
   }
 
   componentWillUnmount() {

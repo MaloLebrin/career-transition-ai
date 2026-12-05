@@ -218,6 +218,19 @@ test.group('error_tracking_service | scrubBreadcrumb', () => {
     })
   })
 
+  // 2ᵉ revue #199 : les champs d'URL n'étaient nettoyés que pour http/fetch/xhr/navigation.
+  test("nettoie les champs d'URL quelle que soit la catégorie", ({ assert }) => {
+    const breadcrumb = scrubBreadcrumb({
+      category: 'ui.click',
+      data: { url: `/onboarding/${token}?email=a@b.c`, to: `/auth/verify-email/${token}` },
+    })
+
+    assert.deepEqual(breadcrumb?.data, {
+      url: '/onboarding/:token',
+      to: '/auth/verify-email/:token',
+    })
+  })
+
   test("ne modifie pas le breadcrumb d'origine", ({ assert }) => {
     const original = { category: 'http', data: { url: `/onboarding/${token}` } }
     scrubBreadcrumb(original)

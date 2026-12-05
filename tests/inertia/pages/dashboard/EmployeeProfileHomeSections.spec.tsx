@@ -13,7 +13,8 @@ vi.mock('@inertiajs/react', async (importOriginal) => {
   return {
     ...actual,
     Head: () => null,
-    router: { visit: vi.fn() },
+    // `on` : l'ErrorBoundary des layouts s'abonne à la navigation (#178).
+    router: { visit: vi.fn(), on: vi.fn(() => () => {}) },
     usePage: () => ({ url: '/dashboard/conseiller/employees/1/profile', props: {} }),
   }
 })

@@ -61,10 +61,7 @@ export function reportError(error: unknown, context: ErrorContext = {}): void {
   }
 }
 
-/** Catégories de breadcrumbs qui portent une URL (requêtes sortantes, navigation). */
-const URL_BREADCRUMB_CATEGORIES = new Set(['http', 'fetch', 'xhr', 'navigation'])
-
-/** Champs d'URL d'un breadcrumb `http` / `navigation`. */
+/** Champs d'URL d'un breadcrumb, nettoyés quelle que soit sa catégorie. */
 const BREADCRUMB_URL_FIELDS = ['url', 'from', 'to']
 
 /**
@@ -75,9 +72,9 @@ const QUERY_OR_FRAGMENT_KEY = /(^|\.)(query|fragment)$/
 
 /**
  * Nettoie un breadcrumb avant envoi (#178) : les `console.*` sont écartés
- * (ils peuvent contenir n'importe quelle donnée), les URL des requêtes et des
- * navigations perdent leurs jetons et leur query string, et les champs
- * `*.query` / `*.fragment` disparaissent.
+ * (ils peuvent contenir n'importe quelle donnée), les champs d'URL (`url`,
+ * `from`, `to`, toutes catégories) perdent leurs jetons et leur query string,
+ * et les champs `*.query` / `*.fragment` disparaissent.
  */
 export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null {
   if (breadcrumb.category === 'console') return null
@@ -85,13 +82,12 @@ export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null {
   const scrubbed: Breadcrumb = { ...breadcrumb }
   if (scrubbed.message) scrubbed.message = scrubUrlsInText(scrubbed.message)
   if (scrubbed.data) {
-    const hasUrls = URL_BREADCRUMB_CATEGORIES.has(scrubbed.category ?? '')
     scrubbed.data = Object.fromEntries(
       Object.entries(scrubbed.data)
         .filter(([key]) => !QUERY_OR_FRAGMENT_KEY.test(key))
         .map(([key, value]) => [
           key,
-          hasUrls && BREADCRUMB_URL_FIELDS.includes(key) && typeof value === 'string'
+          BREADCRUMB_URL_FIELDS.includes(key) && typeof value === 'string'
             ? scrubUrl(value)
             : value,
         ])

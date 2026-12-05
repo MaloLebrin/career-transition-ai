@@ -20,13 +20,13 @@ const lastSentAt = new Map<string, number>()
 
 /** Oublie les envois sortis de la fenêtre, puis les plus anciens au-delà du plafond. */
 function pruneDedupe(now: number): void {
-  const expired = [...lastSentAt]
-    .filter(([, sentAt]) => now - sentAt >= CLIENT_ERROR_DEDUPE_MS)
-    .map(([key]) => key)
-  const overflow = Math.max(0, lastSentAt.size - expired.length - CLIENT_ERROR_DEDUPE_MAX_KEYS)
-  const oldest = [...lastSentAt.keys()].filter((key) => !expired.includes(key)).slice(0, overflow)
-  // Suppression en place : effet de bord, d'où la boucle plutôt qu'une méthode de tableau.
-  for (const key of [...expired, ...oldest]) lastSentAt.delete(key)
+  // Suppressions en place dans la Map : effet de bord, d'où les boucles.
+  for (const [key, sentAt] of lastSentAt) {
+    if (now - sentAt >= CLIENT_ERROR_DEDUPE_MS) lastSentAt.delete(key)
+  }
+  while (lastSentAt.size > CLIENT_ERROR_DEDUPE_MAX_KEYS) {
+    lastSentAt.delete(lastSentAt.keys().next().value!)
+  }
 }
 
 function truncate(value: string | undefined, max: number): string | undefined {
