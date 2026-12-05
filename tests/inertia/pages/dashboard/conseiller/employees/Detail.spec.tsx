@@ -93,7 +93,6 @@ describe('Fiche accompagné (conseiller)', () => {
   beforeEach(() => {
     resetInertiaMock()
     pdf.generateComprehensivePDF.mockReset()
-    vi.mocked(alert).mockClear()
   })
 
   test('sans accompagné : affiche un chargement', () => {
@@ -146,6 +145,18 @@ describe('Fiche accompagné (conseiller)', () => {
     expect(within(noOrder).getByText('1 exercice associé')).toBeInTheDocument()
 
     expect(within(stepCard('RDV 4')).getByText("Pas d'exercice associé")).toBeInTheDocument()
+  })
+
+  test('actions d’étape dans la ligne des badges, sans chevauchement', () => {
+    renderWithUser(<DashboardEmployeeDetail employeeId="5" employee={makeEmployee()} />)
+    const card = stepCard('RDV 2')
+    const actions = within(card).getByTitle('Supprimer').parentElement as HTMLElement
+    // Non-régression : les actions étaient en `absolute` par-dessus les badges
+    expect(actions.className).not.toContain('absolute')
+    const row = actions.parentElement as HTMLElement
+    expect(within(row).getByText('Verrouillée')).toBeInTheDocument()
+    expect(within(row).getByText('À faire')).toBeInTheDocument()
+    expect(actions.className).toContain('focus-within:opacity-100')
   })
 
   test('verrouiller / déverrouiller une étape envoie la bonne action', async () => {
@@ -259,7 +270,7 @@ describe('Fiche accompagné (conseiller)', () => {
     expect(screen.getByText('Relancer')).toBeInTheDocument()
   })
 
-  test('rapport expert : génère le PDF, et alerte en cas d’erreur', async () => {
+  test('rapport expert : génère le PDF, message en ligne en cas d’erreur', async () => {
     const employee = makeEmployee()
     const { user } = renderWithUser(<DashboardEmployeeDetail employeeId="5" employee={employee} />)
 
@@ -268,7 +279,9 @@ describe('Fiche accompagné (conseiller)', () => {
 
     pdf.generateComprehensivePDF.mockRejectedValueOnce(new Error('KO'))
     await user.click(screen.getByRole('button', { name: /Rapport Expert/ }))
-    await waitFor(() => expect(alert).toHaveBeenCalledWith('Erreur PDF.'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Le rapport PDF n’a pas pu être généré.'
+    )
   })
 })
 

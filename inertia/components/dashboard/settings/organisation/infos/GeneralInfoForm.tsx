@@ -1,4 +1,5 @@
 import { useForm } from '@inertiajs/react'
+import { formatInAppTimeZone } from '#shared/helpers/date'
 import { useEffect } from 'react'
 import Button from '~/components/ui/Button'
 import Card from '~/components/ui/Card'
@@ -57,7 +58,7 @@ export const GeneralInfoForm = ({ organization: org, readOnly = false }: General
               Date de création
             </label>
             <div className="p-4 bg-slate-50 border-2 border-transparent rounded-2xl font-bold text-sm text-slate-400">
-              {new Date(org.createdAt).toLocaleDateString('fr-FR')}
+              {formatInAppTimeZone(org.createdAt)}
             </div>
           </div>
         </div>

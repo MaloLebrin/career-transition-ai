@@ -96,6 +96,3 @@ if (typeof window !== 'undefined' && !window.matchMedia) {
     dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia
 }
-
-// Stub window.alert used in a few components so jsdom doesn't throw
-vi.stubGlobal('alert', vi.fn())

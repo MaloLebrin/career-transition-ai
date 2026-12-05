@@ -54,6 +54,8 @@ export default configApp(
   {
     files: ['inertia/**/*.ts', 'inertia/**/*.tsx'],
     rules: {
+      // #180 : pas d'alert/confirm/prompt — message en ligne `role="alert"`, flash ou `ConfirmModal`.
+      'no-alert': 'error',
       'no-restricted-imports': [
         'error',
         {

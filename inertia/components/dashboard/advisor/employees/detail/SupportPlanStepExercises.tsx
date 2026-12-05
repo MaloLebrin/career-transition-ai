@@ -1,0 +1,66 @@
+import AppLink from '~/components/ui/AppLink'
+import { EXERCISE_COLORS } from '~/config/exercises'
+import type { ExerciseType, SupportPlanStep } from '~/types'
+
+interface SupportPlanStepExercisesProps {
+  employeeId: string
+  step: SupportPlanStep
+  hasResults: boolean
+}
+
+/** Pied de carte d'une étape : lien vers les résultats, exercices associés ou aucun exercice. */
+export function SupportPlanStepExercises({
+  employeeId,
+  step,
+  hasResults,
+}: SupportPlanStepExercisesProps) {
+  const exerciseCount = step.associatedExercises?.length ?? 0
+
+  if (hasResults) {
+    return (
+      <AppLink
+        href={`/dashboard/conseiller/employees/${employeeId}/steps/${step.id}`}
+        className="pt-4 border-t border-brand-navy/5 block"
+      >
+        <span className="text-[9px] font-bold text-brand-sage uppercase tracking-widest hover:underline">
+          Voir les résultats →
+        </span>
+      </AppLink>
+    )
+  }
+
+  if (exerciseCount === 0) {
+    return (
+      <div className="pt-4 border-t border-brand-navy/5">
+        <span className="text-[10px] font-medium text-brand-navy/40 uppercase tracking-widest">
+          Pas d'exercice associé
+        </span>
+      </div>
+    )
+  }
+
+  return (
+    <div className="pt-4 border-t border-brand-navy/5">
+      <span className="text-[10px] font-bold text-brand-navy/60 uppercase tracking-widest mb-2 block">
+        {exerciseCount} exercice{exerciseCount > 1 ? 's' : ''} associé
+        {exerciseCount > 1 ? 's' : ''}
+      </span>
+      <div className="flex flex-wrap gap-2">
+        {step.associatedExercises?.map((exerciseType) => {
+          const colors = EXERCISE_COLORS[exerciseType as ExerciseType]
+          return (
+            <span
+              key={exerciseType}
+              className={`px-2.5 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest border ${colors ? `${colors.bg} ${colors.text} ${colors.border}` : 'bg-brand-navy/5 text-brand-navy/50 border-brand-navy/10'}`}
+            >
+              {exerciseType.replace(/_/g, ' ')}
+            </span>
+          )
+        })}
+      </div>
+      <p className="mt-3 text-[10px] text-brand-navy/50 uppercase tracking-widest">
+        Les experts consultent uniquement les résultats des exercices.
+      </p>
+    </div>
+  )
+}

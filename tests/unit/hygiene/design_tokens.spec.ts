@@ -20,20 +20,26 @@ const LEGACY_CLASS =
 
 const BASELINE: Record<string, number> = {
   'inertia/components/auth': 0,
-  'inertia/components/dashboard': 227,
+  // 227 → 278 (#179) : déplacement sans migration des 51 classes de la fiche conseiller
+  // (pages/…/employees/Detail.tsx → components/dashboard/advisor/employees/detail/),
+  // compensé par la baisse de inertia/pages ci-dessous (pages mortes supprimées).
+  // 278 → 275 (#180) : AddSkillModal migrée sur ui/Modal.
+  'inertia/components/dashboard': 275,
   'inertia/components/design-system': 0,
   'inertia/components/errors': 0,
   'inertia/components/exercises': 225,
   'inertia/components/landing': 0,
   'inertia/components/layout': 0,
   'inertia/components/marketing': 0,
-  'inertia/components/modals': 86,
+  // 86 → 59 (#180) : AddEmployeeModal et StepEditorModal migrées sur ui/Modal.
+  'inertia/components/modals': 59,
   'inertia/components/notifications': 16,
   'inertia/components/onboarding': 23,
-  'inertia/components/profile': 60,
+  // 60 → 47 (#180) : AddSkillModal, ExperienceCard et ProfileInfoTab (libellés).
+  'inertia/components/profile': 47,
   'inertia/components/settings': 11,
   'inertia/components/ui': 0,
-  'inertia/pages': 365,
+  'inertia/pages': 209,
 }
 
 const REMOVED_TOKENS = [

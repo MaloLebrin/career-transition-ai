@@ -43,4 +43,26 @@ test.group('AdvisorOrAdminMiddleware', () => {
     assert.equal(calls.count, 0)
     assert.deepEqual(forbidden, [FORBIDDEN])
   })
+
+  test('allowExpert: false refuse l’expert et laisse passer advisor et admin (#181)', async ({
+    assert,
+  }) => {
+    const decisions = await Promise.all(
+      [USERS_ROLES.ADVISOR, USERS_ROLES.ADMIN, USERS_ROLES.EXPERT, USERS_ROLES.SUPER_ADMIN].map(
+        async (role) => {
+          const { ctx, forbidden } = makeCtx({ user: { id: 1, role } })
+          const { next, calls } = makeNext()
+          await new AdvisorOrAdminMiddleware().handle(ctx, next, { allowExpert: false })
+          return [role, calls.count, forbidden.length]
+        }
+      )
+    )
+
+    assert.deepEqual(decisions, [
+      [USERS_ROLES.ADVISOR, 1, 0],
+      [USERS_ROLES.ADMIN, 1, 0],
+      [USERS_ROLES.EXPERT, 0, 1],
+      [USERS_ROLES.SUPER_ADMIN, 0, 1],
+    ])
+  })
 })

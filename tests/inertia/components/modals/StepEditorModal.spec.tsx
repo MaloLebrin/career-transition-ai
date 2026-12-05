@@ -1,5 +1,6 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import StepEditorModal from '../../../../inertia/components/modals/StepEditorModal'
 
 const mockPost = vi.fn()
@@ -117,5 +118,42 @@ describe('StepEditorModal', () => {
         onSuccess: expect.any(Function),
       })
     )
+  })
+
+  test('boîte de dialogue nommée par son titre, champs et exercices étiquetés', () => {
+    render(<StepEditorModal employeeId={12} stepNumber={2} onClose={vi.fn()} />)
+
+    const dialog = screen.getByRole('dialog', { name: 'Nouveau RDV 2' })
+    expect(dialog).toHaveAccessibleDescription(
+      'Planifiez un nouveau rendez-vous pour la feuille de route.'
+    )
+    expect(screen.getByRole('textbox', { name: "Consigne pour l'accompagné" })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Exercices associés' })).toBeInTheDocument()
+  })
+
+  test('titre « Modifier RDV » en édition', () => {
+    render(
+      <StepEditorModal
+        employeeId={12}
+        step={{ id: 4, sortOrder: 0, instructions: '', isLocked: true } as never}
+        onClose={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('dialog', { name: 'Modifier RDV 1' })).toBeInTheDocument()
+  })
+
+  test('se ferme par le bouton « Fermer » ou par Échap', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    render(<StepEditorModal employeeId={12} stepNumber={1} onClose={onClose} />)
+
+    await user.click(screen.getByRole('button', { name: 'Fermer' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+
+    await waitFor(() =>
+      expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement)
+    )
+    await user.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalledTimes(2)
   })
 })

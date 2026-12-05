@@ -55,10 +55,6 @@ describe('TargetingTool', () => {
 describe('TargetingTool — parcours complet', () => {
   const profile = { skills: ['Pédagogie'], targetRole: 'Formateur' }
 
-  beforeEach(() => {
-    vi.mocked(alert).mockClear()
-  })
-
   test('sans profil, le bouton IA n’est pas proposé', () => {
     render(<TargetingTool onSave={vi.fn()} />)
     expect(screen.queryByRole('button', { name: /brainstormer/ })).not.toBeInTheDocument()
@@ -115,13 +111,17 @@ describe('TargetingTool — parcours complet', () => {
     render(<TargetingTool onSave={onSave} />)
 
     await user.click(screen.getByRole('button', { name: /Valider mon ciblage expert/ }))
-    expect(alert).toHaveBeenCalledWith('Veuillez ajouter au moins une cible avec un nom.')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Veuillez ajouter au moins une cible avec un nom.'
+    )
     expect(onSave).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole('button', { name: /Ajouter manuellement/ }))
     await user.click(screen.getByRole('button', { name: /Ajouter manuellement/ }))
     const [newest] = screen.getAllByPlaceholderText(/AFPA, L'Oréal/)
     await user.type(newest, 'Pôle emploi')
+    // Le message disparaît dès qu'une cible est nommée.
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Valider mon ciblage expert/ }))
 
     expect(onSave.mock.calls[0][0].targets).toEqual([

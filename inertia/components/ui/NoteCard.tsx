@@ -1,4 +1,5 @@
 import { Pencil, Trash2, Lock, Users } from 'lucide-react'
+import { formatInAppTimeZone } from '#shared/helpers/date'
 import { memo } from 'react'
 import type { Note } from '~/types/note'
 
@@ -15,7 +16,7 @@ const NoteCard = memo(function NoteCard({
   onDelete,
   showVisibilityBadge = true,
 }: NoteCardProps) {
-  const formattedDate = new Date(note.createdAt).toLocaleDateString('fr-FR', {
+  const formattedDate = formatInAppTimeZone(note.createdAt, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -25,7 +26,7 @@ const NoteCard = memo(function NoteCard({
 
   const isUpdated = note.updatedAt !== note.createdAt
   const formattedUpdateDate = isUpdated
-    ? new Date(note.updatedAt).toLocaleDateString('fr-FR', {
+    ? formatInAppTimeZone(note.updatedAt, {
         day: 'numeric',
         month: 'short',
         hour: '2-digit',

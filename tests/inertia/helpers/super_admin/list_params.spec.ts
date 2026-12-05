@@ -1,4 +1,6 @@
 import {
+  isCalendarDate,
+  parseExerciseUsageParams,
   parseOrganizationListParams,
   parseUserListParams,
 } from '#shared/helpers/super_admin/list_params'
@@ -32,5 +34,65 @@ describe('parseUserListParams', () => {
   test('un rôle inconnu ou « all » est ignoré', () => {
     expect(parseUserListParams({ role: 'root' }).role).toBeNull()
     expect(parseUserListParams({ role: 'all' }).role).toBeNull()
+  })
+})
+
+describe('parseExerciseUsageParams', () => {
+  const defaults = { from: '2026-10-31', to: '2026-11-30' }
+
+  test('lit la période et l’organisation', () => {
+    expect(
+      parseExerciseUsageParams(
+        { from: '2026-01-01', to: '2026-02-01', organizationId: '7' },
+        defaults
+      )
+    ).toEqual({ from: '2026-01-01', to: '2026-02-01', organizationId: 7 })
+  })
+
+  test('dates absentes ou vides : valeurs par défaut ; organisation invalide ignorée', () => {
+    expect(parseExerciseUsageParams({ from: '', organizationId: 'abc' }, defaults)).toEqual({
+      ...defaults,
+      organizationId: null,
+    })
+    expect(parseExerciseUsageParams({ organizationId: '0' }, defaults).organizationId).toBeNull()
+    expect(parseExerciseUsageParams({ organizationId: ['3'] }, defaults).organizationId).toBeNull()
+  })
+})
+
+describe('parseExerciseUsageParams — dates hors format (#181)', () => {
+  const defaults = { from: '2026-10-31', to: '2026-11-30' }
+
+  test('une date illisible, inexistante ou piégée prend la valeur par défaut', () => {
+    for (const value of [
+      'abc',
+      'a"b',
+      '2026-02-30',
+      '2026-1-05',
+      '2026-01-05T10:00',
+      ' 2026-01-05',
+    ]) {
+      expect(parseExerciseUsageParams({ from: value, to: value }, defaults)).toEqual({
+        ...defaults,
+        organizationId: null,
+      })
+    }
+  })
+
+  test('un identifiant d’organisation partiellement numérique est ignoré', () => {
+    expect(parseExerciseUsageParams({ organizationId: '7abc' }, defaults).organizationId).toBeNull()
+  })
+})
+
+describe('isCalendarDate', () => {
+  test('accepte une date existante, y compris un 29 février bissextile', () => {
+    expect(isCalendarDate('2026-11-30')).toBe(true)
+    expect(isCalendarDate('2028-02-29')).toBe(true)
+  })
+
+  test('refuse le reste', () => {
+    expect(isCalendarDate('2027-02-29')).toBe(false)
+    expect(isCalendarDate('2026-13-01')).toBe(false)
+    expect(isCalendarDate(20261130)).toBe(false)
+    expect(isCalendarDate(undefined)).toBe(false)
   })
 })

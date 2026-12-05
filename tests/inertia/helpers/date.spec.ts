@@ -2,6 +2,7 @@ import {
   APP_TIME_ZONE,
   formatDate,
   formatDateTimeFR,
+  formatInAppTimeZone,
   formatDurationSeconds,
   formatRelativeTime,
   formatSessionDate,
@@ -134,5 +135,23 @@ describe('todayInAppTimeZone (#170)', () => {
 
   test('en journée, même date qu’en UTC', () => {
     expect(todayInAppTimeZone(new Date('2026-11-28T12:00:00Z'))).toBe('2026-11-28')
+  })
+})
+
+describe('formatInAppTimeZone', () => {
+  // Non-régression (suite E2E) : sans fuseau explicite, le serveur (UTC) et le
+  // navigateur (Paris) formataient l'heure différemment → hydratation en échec.
+  test('formate dans le fuseau de l’application, quel que soit celui du runtime', () => {
+    // 23 h 30 UTC = 00 h 30 le lendemain à Paris (heure d'hiver).
+    const iso = '2026-11-30T23:30:00Z'
+    expect(formatInAppTimeZone(iso)).toBe('01/12/2026')
+    expect(formatInAppTimeZone(iso, { hour: '2-digit', minute: '2-digit' })).toBe('00:30')
+    expect(formatInAppTimeZone(new Date(iso), { day: 'numeric', month: 'short' })).toBe('1 déc.')
+  })
+
+  test('valeur absente ou invalide', () => {
+    expect(formatInAppTimeZone(null)).toBe('—')
+    expect(formatInAppTimeZone(undefined)).toBe('—')
+    expect(formatInAppTimeZone('pas une date')).toBe('pas une date')
   })
 })

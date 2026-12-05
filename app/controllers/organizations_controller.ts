@@ -1,4 +1,3 @@
-import Organization from '#models/organization'
 import { EmailVerificationService } from '#services/email_verification_service'
 import { OrganizationsService } from '#services/organizations_service'
 import { updateOrganizationValidator } from '#validators/organization/organization_update_validator'
@@ -19,11 +18,8 @@ export default class OrganizationsController {
    * Inertia form: update current user's organization then redirect with flash.
    */
   public async updateFromDashboard({ auth, request, response, session }: HttpContext) {
-    if (!auth.user) return response.unauthorized()
-    const orgId = auth.user.organizationId
-    const org = await Organization.findOrFail(orgId)
     const payload = await request.validateUsing(updateOrganizationValidator)
-    await this.organizationsService.update(org, payload)
+    await this.organizationsService.update(auth.getUserOrFail().organizationId, payload)
     session.flash('success', 'Cabinet mis à jour.')
     return response.redirect('/dashboard/conseiller/settings')
   }
@@ -32,11 +28,9 @@ export default class OrganizationsController {
    * Inertia form: invite advisor to current user's organization then redirect with flash.
    */
   public async storeAdvisorFromDashboard({ auth, request, response, session }: HttpContext) {
-    if (!auth.user) return response.unauthorized()
-    const orgId = auth.user.organizationId
     const payload = await request.validateUsing(inviteAdvisorValidator)
     await this.advisorService.inviteAdvisor({
-      organizationId: orgId,
+      organizationId: auth.getUserOrFail().organizationId,
       name: payload.name,
       email: payload.email,
       role: payload.role,
@@ -49,18 +43,15 @@ export default class OrganizationsController {
    * Inertia page: dashboard settings with organization and advisors.
    */
   public async settingsDashboard({ auth, inertia, response }: HttpContext) {
-    if (!auth.user) {
-      return response.unauthorized()
-    }
-
-    const orgId = auth.user.organizationId
+    const user = auth.getUserOrFail()
+    const orgId = user.organizationId
     const organization = await this.organizationsService.getById(orgId)
     if (!organization) {
       return response.notFound()
     }
     const members = await this.organizationsService.listAdvisors(orgId)
     // Nouvelle adresse en attente de confirmation (#143), affichée sous le champ e-mail.
-    const pendingEmail = await this.emailVerification.pendingEmailFor(auth.user)
+    const pendingEmail = await this.emailVerification.pendingEmailFor(user)
 
     return (inertia as any).render('dashboard/conseiller/settings/Home', {
       organization,

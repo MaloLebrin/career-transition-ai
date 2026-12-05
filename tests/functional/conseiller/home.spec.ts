@@ -233,9 +233,9 @@ test.group('Conseiller — accueil : coût borné (#176)', (group) => {
     const sidebar = props.sidebarEmployees as { items: Record<string, unknown>[]; total: number }
     assert.lengthOf(sidebar.items, ADVISOR_HOME_LIMITS.SIDEBAR_EMPLOYEES)
     assert.equal(sidebar.total, ADVISOR_HOME_LIMITS.SIDEBAR_EMPLOYEES + 1)
-    sidebar.items.forEach((item) => {
+    for (const item of sidebar.items) {
       assert.sameMembers(Object.keys(item), ['id', 'name', 'onboarded'])
-    })
+    }
     assert.notInclude(JSON.stringify(sidebar), 'Note privée du conseiller')
   })
 

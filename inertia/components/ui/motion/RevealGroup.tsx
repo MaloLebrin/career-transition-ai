@@ -1,4 +1,5 @@
-import { motion, useReducedMotion, type Variants } from 'motion/react'
+import { motion, type Variants } from 'motion/react'
+import { useHydratedReducedMotion } from '~/hooks/use_hydrated_reduced_motion'
 import React from 'react'
 
 export interface RevealGroupProps {
@@ -20,7 +21,7 @@ export const RevealGroup: React.FC<RevealGroupProps> = ({
   stagger = 0.08,
   delay = 0,
 }) => {
-  const reduce = useReducedMotion()
+  const reduce = useHydratedReducedMotion()
   if (reduce) return <div className={className}>{children}</div>
 
   const variants: Variants = {

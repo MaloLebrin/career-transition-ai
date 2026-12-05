@@ -1,14 +1,12 @@
 import { ResultsLockedError } from '#exceptions/billing_errors'
-import Employee from '#models/employee'
 import { EMPLOYEE_SYNTHESIS_SHARE_STATUSES } from '#models/employee_synthesis'
 import { CandidateNotificationsService } from '#services/candidate_notifications_service'
 import { EmployeeSynthesisService } from '#services/employee_synthesis_service'
 import { EntitlementsService } from '#services/entitlements_service'
 import { ACCOUNT_TYPES, EXERCISE_LOCK_REASONS } from '#shared/constants/b2c'
 import type { HttpContext } from '@adonisjs/core/http'
-import { teamEmployeeScope } from '#services/team_employee_scope_service'
+import { updateSynthesisValidator } from '#validators/employee_synthesis/update_synthesis_validator'
 import { inject } from '@adonisjs/core'
-import { DateTime } from 'luxon'
 
 const SHARE_REQUIRED_MESSAGE = 'La synthèse doit être partagée avant génération PDF.'
 
@@ -50,35 +48,16 @@ export default class EmployeeSynthesesController {
    * Advisor save (Inertia form): internal notes + shared comments + optional executive summary.
    * PUT /dashboard/conseiller/employees/:id/synthesis
    */
-  public async updateAdvisor(ctx: HttpContext) {
-    const user = ctx.auth.user!
-    const employeeId = Number(ctx.params.id)
+  public async updateAdvisor({ auth, params, request, response, session }: HttpContext) {
+    const employee = await this.synthesisService.findTeamEmployee(
+      auth.getUserOrFail(),
+      Number(params.id)
+    )
+    const payload = await request.validateUsing(updateSynthesisValidator)
+    await this.synthesisService.updateAdvisorContent(employee, payload)
 
-    // org scoping safety (middleware should already protect, but we keep the scope constraint)
-    await Employee.query().where('id', employeeId).where(teamEmployeeScope(user)).firstOrFail()
-
-    const synthesis = await this.synthesisService.getOrCreateRow({
-      organizationId: user.organizationId,
-      employeeId,
-    })
-
-    const expertNotesInternal = (ctx.request.input('expertNotesInternal') ?? null) as string | null
-    const expertCommentsShared = (ctx.request.input('expertCommentsShared') ?? null) as
-      | string
-      | null
-    const executiveSummaryOverride = (ctx.request.input('executiveSummaryOverride') ?? null) as
-      | string
-      | null
-
-    synthesis.merge({
-      expertNotesInternal,
-      expertCommentsShared,
-      executiveSummaryOverride,
-    })
-    await synthesis.save()
-
-    ctx.session.flash('success', 'Synthèse mise à jour.')
-    return ctx.response.redirect().back()
+    session.flash('success', 'Synthèse mise à jour.')
+    return response.redirect().back()
   }
 
   /**
@@ -86,53 +65,27 @@ export default class EmployeeSynthesesController {
    * POST /dashboard/conseiller/employees/:id/synthesis/share
    * POST /dashboard/conseiller/employees/:id/synthesis/unshare
    */
-  public async share(ctx: HttpContext) {
-    const user = ctx.auth.user!
-    const employeeId = Number(ctx.params.id)
+  public async share({ auth, params, response, session }: HttpContext) {
+    const user = auth.getUserOrFail()
+    const employee = await this.synthesisService.findTeamEmployee(user, Number(params.id))
 
-    const employee = await Employee.query()
-      .where('id', employeeId)
-      .where(teamEmployeeScope(user))
-      .firstOrFail()
+    if (await this.synthesisService.share(employee, user)) {
+      await this.candidateNotifications.synthesisShared(employee)
+    }
 
-    const synthesis = await this.synthesisService.getOrCreateRow({
-      organizationId: user.organizationId,
-      employeeId,
-    })
-
-    const wasShared = synthesis.shareStatus === EMPLOYEE_SYNTHESIS_SHARE_STATUSES.SHARED
-    synthesis.merge({
-      shareStatus: EMPLOYEE_SYNTHESIS_SHARE_STATUSES.SHARED,
-      sharedAt: DateTime.now(),
-      sharedByUserId: user.id,
-    })
-    await synthesis.save()
-    if (!wasShared) await this.candidateNotifications.synthesisShared(employee)
-
-    ctx.session.flash('success', 'Synthèse partagée au talent.')
-    return ctx.response.redirect().back()
+    session.flash('success', 'Synthèse partagée au talent.')
+    return response.redirect().back()
   }
 
-  public async unshare(ctx: HttpContext) {
-    const user = ctx.auth.user!
-    const employeeId = Number(ctx.params.id)
+  public async unshare({ auth, params, response, session }: HttpContext) {
+    const employee = await this.synthesisService.findTeamEmployee(
+      auth.getUserOrFail(),
+      Number(params.id)
+    )
+    await this.synthesisService.unshare(employee)
 
-    await Employee.query().where('id', employeeId).where(teamEmployeeScope(user)).firstOrFail()
-
-    const synthesis = await this.synthesisService.getOrCreateRow({
-      organizationId: user.organizationId,
-      employeeId,
-    })
-
-    synthesis.merge({
-      shareStatus: EMPLOYEE_SYNTHESIS_SHARE_STATUSES.DRAFT,
-      sharedAt: null,
-      sharedByUserId: null,
-    })
-    await synthesis.save()
-
-    ctx.session.flash('success', 'Partage désactivé.')
-    return ctx.response.redirect().back()
+    session.flash('success', 'Partage désactivé.')
+    return response.redirect().back()
   }
 
   /**

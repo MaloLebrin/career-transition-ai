@@ -1,5 +1,5 @@
 import { EmailVerificationService } from '#services/email_verification_service'
-import { USERS_ROLES } from '#shared/types/advisor/roles'
+import { dashboardHomeFor } from '#shared/helpers/roles'
 import type { EmailVerificationOutcome } from '#shared/types/auth/email_change'
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
@@ -61,6 +61,5 @@ export default class EmailVerificationController {
 }
 
 function destinationFor(user: { role: string } | undefined): string {
-  if (!user) return '/auth/login'
-  return user.role === USERS_ROLES.EMPLOYEE ? '/dashboard/candidat' : '/dashboard'
+  return user ? dashboardHomeFor(user.role) : '/auth/login'
 }

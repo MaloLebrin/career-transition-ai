@@ -1,3 +1,4 @@
+import { initialsOf } from '#shared/helpers/user/initials'
 import { USERS_ROLES, type UserRole } from '#shared/types/advisor/roles'
 import { useMemo } from 'react'
 
@@ -6,6 +7,11 @@ interface AvatarProps {
   userRole: UserRole
 }
 
+/**
+ * Nom, rôle et pastille d'initiales de l'en-tête. Les initiales sont rendues
+ * localement : aucune image tierce (l'ancien avatar DiceBear envoyait le nom de
+ * l'utilisateur à un service externe et la CSP le bloquait).
+ */
 export const Avatar = ({ userName, userRole }: AvatarProps) => {
   const roleToDisplay = useMemo(() => {
     if (userRole === USERS_ROLES.ADVISOR) return 'Expert Accompagnateur'
@@ -23,11 +29,13 @@ export const Avatar = ({ userName, userRole }: AvatarProps) => {
           {roleToDisplay}
         </div>
       </div>
-      <div className="h-10 w-10 rounded-2xl bg-canvas border-2 border-surface shadow-card overflow-hidden flex items-center justify-center">
-        <img
-          src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${userName || 'Felix'}`}
-          alt="avatar"
-        />
+      {/* Décoratif : le nom est déjà affiché juste à côté. */}
+      <div
+        aria-hidden="true"
+        data-testid="header-avatar"
+        className="h-10 w-10 rounded-2xl bg-tint-sun text-tint-sun-ink border-2 border-surface shadow-card flex items-center justify-center text-sm font-bold"
+      >
+        {initialsOf(userName)}
       </div>
     </div>
   )

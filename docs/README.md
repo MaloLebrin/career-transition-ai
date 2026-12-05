@@ -36,6 +36,7 @@ Ce dossier contient la documentation “source of truth” du projet : **dev**, 
 ## Qualité
 
 - **[Tests automatisés](TESTING.md)** — suites Japa (Postgres) et Vitest, base de test, shards de CI, couverture.
+- **[Tests E2E](E2E.md)** — Playwright contre l'app locale : harnais (fakes, routes `/__e2e/*`), écrire et déboguer un spec, couverture par lot.
 - **[Plan de tests manuels](MANUAL_TESTS.md)** — checklist de recette.
 
 ## Process

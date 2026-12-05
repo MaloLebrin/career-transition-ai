@@ -3,10 +3,10 @@ import { describe, expect, test } from 'vitest'
 
 describe('constantes de l’espace conseiller (#176)', () => {
   test('les bornes sont des entiers positifs', () => {
-    Object.values(ADVISOR_HOME_LIMITS).forEach((limit) => {
+    for (const limit of Object.values(ADVISOR_HOME_LIMITS)) {
       expect(Number.isInteger(limit)).toBe(true)
       expect(limit).toBeGreaterThan(0)
-    })
+    }
   })
 
   test('les liens « Voir tous » mènent à la liste paginée des candidats', () => {

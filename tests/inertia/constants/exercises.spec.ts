@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest'
+import { DISC_BLOCKS } from '~/components/exercises/disc/disc_questionnaire'
 import {
+  DISC_BLOCK_COUNT,
   EXERCICE_RESULTS_TYPES,
   EXERCISE_LIST,
   exerciceResultStatusValues,
@@ -74,5 +76,11 @@ describe('shared/constants/exercises', () => {
       expect(slugs).not.toContain(EXERCICE_RESULTS_TYPES.CV_ANALYSIS)
       expect(slugs).toHaveLength(exerciceResultTypesValues.length - 2)
     })
+  })
+})
+
+describe('DISC_BLOCK_COUNT', () => {
+  test('concorde avec le questionnaire affiché au candidat', () => {
+    expect(DISC_BLOCK_COUNT).toBe(DISC_BLOCKS.length)
   })
 })

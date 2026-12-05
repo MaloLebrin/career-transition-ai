@@ -23,6 +23,15 @@ describe('EducationsCard', () => {
     expect(screen.getByText('Aucune formation renseignée.')).toBeInTheDocument()
   })
 
+  // Non-régression : formulaire absent quand la liste était vide (suite E2E).
+  test('sans formation, « Ajouter une formation » ouvre le formulaire', async () => {
+    const { user } = renderWithUser(<EducationsCard employee={makeEmployee()} />)
+    await user.click(screen.getByRole('button', { name: 'Ajouter une formation' }))
+
+    expect(screen.getByRole('textbox', { name: /Diplôme/ })).toBeInTheDocument()
+    expect(screen.queryByText('Aucune formation renseignée.')).not.toBeInTheDocument()
+  })
+
   test('trie les formations de la plus récente à la plus ancienne', () => {
     renderWithUser(
       <EducationsCard

@@ -23,6 +23,19 @@ describe('ExperiencesCard', () => {
     expect(screen.getByText('Aucune expérience renseignée.')).toBeInTheDocument()
   })
 
+  // Non-régression : le formulaire n'était rendu que dans la branche « liste non
+  // vide », la première expérience ne pouvait pas être saisie (suite E2E).
+  test('sans expérience, « Ajouter une expérience » ouvre le formulaire', async () => {
+    const { user } = renderWithUser(<ExperiencesCard employee={makeEmployee()} />)
+    await user.click(screen.getByRole('button', { name: 'Ajouter une expérience' }))
+
+    expect(screen.getByRole('textbox', { name: /Poste/ })).toBeInTheDocument()
+    expect(screen.queryByText('Aucune expérience renseignée.')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Annuler' }))
+    expect(screen.getByText('Aucune expérience renseignée.')).toBeInTheDocument()
+  })
+
   test('trie par date de début décroissante, les dates nulles en dernier', () => {
     renderWithUser(
       <ExperiencesCard

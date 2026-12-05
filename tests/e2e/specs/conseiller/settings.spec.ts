@@ -1,0 +1,89 @@
+import { expect, test } from '../../fixtures.js'
+import { expectFlash } from '../../pages/flash.js'
+import { field } from '../../pages/forms.js'
+import { visit } from '../../pages/hydration.js'
+import { LoginPage } from '../../pages/login_page.js'
+import { uniqueEmail } from '../../support/data.js'
+import type { Page } from '@playwright/test'
+
+const SETTINGS = '/dashboard/conseiller/settings'
+
+function profileForm(page: Page) {
+  return page.locator('form').filter({
+    has: page.getByRole('button', { name: 'Mettre à jour mon profil' }),
+  })
+}
+
+test.describe('réglages du conseiller', () => {
+  test('il renomme son profil', async ({ page, harness, loginAs }) => {
+    const { advisor } = await harness.scenario('advisor')
+    await loginAs(advisor, SETTINGS)
+
+    const form = profileForm(page)
+    await field(form, 'Nom complet').fill('Camille Durand')
+    await form.getByRole('button', { name: 'Mettre à jour mon profil' }).click()
+    await expectFlash(page, 'Profil mis à jour.')
+    await visit(page, SETTINGS)
+    await expect(field(profileForm(page), 'Nom complet')).toHaveValue('Camille Durand')
+  })
+
+  test('changement d’e-mail : en attente, annulable, puis confirmé par le lien', async ({
+    page,
+    harness,
+    loginAs,
+    signOutBrowser,
+  }) => {
+    const { advisor } = await harness.scenario('advisor')
+    await loginAs(advisor, SETTINGS)
+    const form = profileForm(page)
+
+    // Première demande, annulée : l'adresse actuelle est conservée.
+    await field(form, 'Email professionnel').fill(uniqueEmail('abandon'))
+    await form.getByRole('button', { name: 'Mettre à jour mon profil' }).click()
+    await expectFlash(page, /Un lien de confirmation a été envoyé/)
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Confirmation en attente' })
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'Annuler la demande' }).click()
+    await expectFlash(page, 'Demande de changement d’adresse annulée')
+
+    // Seconde demande, confirmée depuis la nouvelle boîte.
+    const newEmail = uniqueEmail('nouvelle')
+    await field(profileForm(page), 'Email professionnel').fill(newEmail)
+    await profileForm(page).getByRole('button', { name: 'Mettre à jour mon profil' }).click()
+    await expectFlash(page, /Un lien de confirmation a été envoyé/)
+    await visit(page, await harness.linkPath(newEmail, '/auth/verify-email/'))
+    await expectFlash(page, 'Votre nouvelle adresse e-mail est confirmée.')
+
+    // L'ancienne adresse ne connecte plus, la nouvelle oui.
+    await signOutBrowser()
+    const login = new LoginPage(page)
+    await login.login({ email: advisor.email, password: advisor.password })
+    await expect(page).toHaveURL(/\/auth\/login/)
+    await login.login({ email: newEmail, password: advisor.password })
+    await expect(page).toHaveURL(/\/dashboard\/conseiller$/)
+  })
+
+  test('changement de mot de passe', async ({ page, harness, loginAs, signOutBrowser }) => {
+    const { advisor } = await harness.scenario('advisor')
+    await loginAs(advisor, SETTINGS)
+    const form = page.getByRole('form', { name: 'Changer mon mot de passe' })
+
+    await field(form, 'Mot de passe actuel').fill('pas-le-bon')
+    await field(form, 'Nouveau mot de passe').fill('nouveau-secret-2026')
+    await field(form, 'Confirmer le nouveau mot de passe').fill('nouveau-secret-2026')
+    await form.getByRole('button', { name: 'Changer mon mot de passe' }).click()
+    await expect(page.getByText('Le mot de passe actuel est incorrect.').first()).toBeVisible()
+
+    await field(form, 'Mot de passe actuel').fill(advisor.password)
+    await field(form, 'Nouveau mot de passe').fill('nouveau-secret-2026')
+    await field(form, 'Confirmer le nouveau mot de passe').fill('nouveau-secret-2026')
+    await form.getByRole('button', { name: 'Changer mon mot de passe' }).click()
+    await expectFlash(page, 'Mot de passe modifié.')
+    expect(await harness.mails(advisor.email)).not.toEqual([])
+
+    await signOutBrowser()
+    await new LoginPage(page).login({ email: advisor.email, password: 'nouveau-secret-2026' })
+    await expect(page).toHaveURL(/\/dashboard\/conseiller$/)
+  })
+})

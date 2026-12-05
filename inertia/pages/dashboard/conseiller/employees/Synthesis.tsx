@@ -1,3 +1,7 @@
+import {
+  SYNTHESIS_TEXT_MAX_LENGTH,
+  type SynthesisTextField,
+} from '#shared/constants/employee_synthesis'
 import { PDF_EXPORT_STATUSES } from '#shared/constants/pdf_export'
 import { Head, router } from '@inertiajs/react'
 import { useCallback, useMemo, useState } from 'react'
@@ -5,6 +9,7 @@ import DashboardLayout from '~/components/dashboard/DashboardLayout'
 import AppLink from '~/components/ui/AppLink'
 import Button from '~/components/ui/Button'
 import Card from '~/components/ui/Card'
+import { Textarea } from '~/components/ui/Textarea'
 import { EXERCISE_COLORS, EXERCISE_LIST, EXERCISE_SLUGS } from '~/config/exercises'
 import type { ExerciseType } from '~/types'
 import { useLivePdfExport } from '~/hooks/use_live_pdf_export'
@@ -36,6 +41,9 @@ export default function EmployeeSynthesisPage({
   latestPdfJob,
 }: SynthesisProps) {
   const [saving, setSaving] = useState(false)
+  // Erreurs de validation du dernier enregistrement (#181) : sans elles, un texte
+  // refusé (trop long…) donnait l'impression d'être enregistré.
+  const [errors, setErrors] = useState<Partial<Record<SynthesisTextField, string>>>({})
   const [generatingPdf, setGeneratingPdf] = useState(false)
   const livePdfJob = useLivePdfExport(employeeId, latestPdfJob)
   const [expertCommentsShared, setExpertCommentsShared] = useState(
@@ -73,6 +81,8 @@ export default function EmployeeSynthesisPage({
       },
       {
         preserveScroll: true,
+        onSuccess: () => setErrors({}),
+        onError: (next) => setErrors(next),
         onFinish: () => setSaving(false),
       }
     )
@@ -176,11 +186,14 @@ export default function EmployeeSynthesisPage({
               <h3 className="text-sm font-bold text-brand-sage uppercase tracking-widest mb-3">
                 Commentaires partageables (talent + PDF)
               </h3>
-              <textarea
-                className="w-full bg-white/50 border border-brand-sage/10 rounded-3xl p-5 text-sm min-h-[140px] outline-none focus:ring-2 focus:ring-brand-sage transition-all resize-none"
+              <Textarea
+                aria-label="Commentaires partageables"
+                className="min-h-[140px]"
+                maxLength={SYNTHESIS_TEXT_MAX_LENGTH}
                 value={expertCommentsShared}
                 onChange={(e) => setExpertCommentsShared(e.target.value)}
                 placeholder="Message au talent, recommandations, angles de lecture…"
+                error={errors.expertCommentsShared}
               />
               <div className="mt-3 text-xs text-brand-navy/50">
                 Statut partage:{' '}
@@ -192,11 +205,14 @@ export default function EmployeeSynthesisPage({
               <h3 className="text-sm font-bold text-brand-navy/40 uppercase tracking-widest mb-3">
                 Résumé exécutif (optionnel)
               </h3>
-              <textarea
-                className="w-full bg-white/50 border border-brand-navy/10 rounded-3xl p-5 text-sm min-h-[120px] outline-none focus:ring-2 focus:ring-brand-sage transition-all resize-none"
+              <Textarea
+                aria-label="Résumé exécutif"
+                className="min-h-[120px]"
+                maxLength={SYNTHESIS_TEXT_MAX_LENGTH}
                 value={executiveSummaryOverride}
                 onChange={(e) => setExecutiveSummaryOverride(e.target.value)}
                 placeholder="Si rempli, ce texte remplacera le résumé auto."
+                error={errors.executiveSummaryOverride}
               />
             </Card>
 
@@ -253,11 +269,14 @@ export default function EmployeeSynthesisPage({
               <h3 className="text-sm font-bold text-brand-terracotta uppercase tracking-widest mb-3">
                 Notes internes (expert uniquement)
               </h3>
-              <textarea
-                className="w-full bg-white/50 border border-brand-terracotta/20 rounded-3xl p-5 text-sm min-h-[220px] outline-none focus:ring-2 focus:ring-brand-terracotta transition-all resize-none"
+              <Textarea
+                aria-label="Notes internes"
+                className="min-h-[220px]"
+                maxLength={SYNTHESIS_TEXT_MAX_LENGTH}
                 value={expertNotesInternal}
                 onChange={(e) => setExpertNotesInternal(e.target.value)}
                 placeholder="Préparation d’entretien, hypothèses, zones à creuser…"
+                error={errors.expertNotesInternal}
               />
               <div className="mt-3 text-xs text-brand-navy/50">
                 Ces notes ne seront jamais visibles côté talent ni dans le PDF partageable.

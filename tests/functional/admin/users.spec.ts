@@ -273,6 +273,7 @@ test.group('Super admin — utilisateurs : création et relance', (group) => {
     for (const id of [colleague.id, 999999]) {
       const response = await client
         .post(`${USERS}/${id}/resend-onboarding`)
+        .header('referer', USERS)
         .loginAs(superAdmin)
         .withInertia()
         .redirects(0)

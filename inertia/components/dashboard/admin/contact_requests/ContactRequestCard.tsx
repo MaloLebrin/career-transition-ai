@@ -37,7 +37,6 @@ export function ContactRequestCard({ request }: ContactRequestCardProps) {
           <p className="font-medium text-ink">{request.name}</p>
           <p className="text-sm text-muted">
             <a
-              // eslint-disable-next-line no-restricted-syntax -- lien mailto: (exception documentée)
               href={`mailto:${request.email}`}
               className="text-accent underline-offset-4 hover:underline"
             >

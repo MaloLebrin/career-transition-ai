@@ -21,6 +21,23 @@ export function todayInAppTimeZone(now: Date = new Date()): string {
 }
 
 /**
+ * Date (et heure, selon `options`) en français, **dans le fuseau de
+ * l'application** : le rendu serveur (TZ du conteneur, souvent UTC) et le
+ * navigateur (fuseau de l'utilisateur) donnent alors le même texte. Sans fuseau
+ * explicite, les heures diffèrent et l'hydratation React échoue. Par défaut :
+ * date numérique (« 30/11/2026 »).
+ */
+export function formatInAppTimeZone(
+  date: string | Date | null | undefined,
+  options: Intl.DateTimeFormatOptions = { day: '2-digit', month: '2-digit', year: 'numeric' }
+): string {
+  if (!date) return '—'
+  const d = date instanceof Date ? date : new Date(date)
+  if (Number.isNaN(d.getTime())) return typeof date === 'string' ? date : '—'
+  return d.toLocaleString('fr-FR', { ...options, timeZone: APP_TIME_ZONE })
+}
+
+/**
  * Format a date string to a short month and year format (e.g. "janv. 2022")
  */
 export function formatDate(

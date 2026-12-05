@@ -1,0 +1,340 @@
+import { EducationFactory } from '#database/factories/education_factory'
+import { EmployeeFactory } from '#database/factories/employee_factory'
+import { EmployeeSynthesisFactory } from '#database/factories/employee_synthesis_factory'
+import { ExerciseResultFactory } from '#database/factories/exercise_result_factory'
+import { PdfExportFactory } from '#database/factories/pdf_export_factory'
+import { EMPLOYEE_SYNTHESIS_SHARE_STATUSES } from '#models/employee_synthesis'
+import { EXERCICE_RESULTS_TYPES } from '#shared/constants/exercises'
+import { PDF_EXPORT_FAILED_MESSAGE, PDF_EXPORT_STATUSES } from '#shared/constants/pdf_export'
+import { ExperienceFactory } from '#database/factories/experience_factory'
+import { SupportPlanStepExerciseFactory } from '#database/factories/support_plan_step_exercise_factory'
+import { SupportPlanStepFactory } from '#database/factories/support_plan_step_factory'
+import BlockedContactEmail from '#models/blocked_contact_email'
+import { EmployeesService } from '#services/employees_service'
+import type User from '#models/user'
+import { EMPLOYEES_STATUS } from '#shared/constants/employee'
+import { USERS_ROLES } from '#shared/types/advisor/roles'
+import {
+  createAdmin,
+  createAdvisor,
+  createB2cCandidate,
+  createCandidate,
+  createInHouseExpert,
+  createOrganization,
+  createSuperAdmin,
+} from '#tests/support/actors'
+import app from '@adonisjs/core/services/app'
+import { randomUUID } from 'node:crypto'
+import { DateTime } from 'luxon'
+
+/** Mot de passe de tous les comptes créés par les scénarios (`UserFactory`). */
+export const E2E_PASSWORD = 'password'
+
+/** Compte rendu à Playwright : de quoi se connecter et viser les bonnes URL. */
+export interface E2eAccount {
+  id: number
+  email: string
+  name: string | null
+  role: string
+  organizationId: number
+  password: string
+  employeeId?: number
+}
+
+function account(user: User, employeeId?: number): E2eAccount {
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    organizationId: user.organizationId,
+    password: E2E_PASSWORD,
+    ...(employeeId === undefined ? {} : { employeeId }),
+  }
+}
+
+type Scenario = (params: Record<string, unknown>) => Promise<Record<string, unknown>>
+
+/**
+ * Jeux de données nommés, créés à la demande par `POST /__e2e/scenarios/:name`.
+ * Chaque appel crée des comptes neufs (e-mails Faker uniques) : les specs
+ * tournent en parallèle sans se marcher dessus ni vider la base.
+ */
+export const SCENARIOS: Record<string, Scenario> = {
+  /** Un compte par rôle : candidat B2B (suivi par le conseiller), conseiller, admin, super admin, particulier. */
+  async 'one-per-role'() {
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
+    const admin = await createAdmin(organization)
+    const candidate = await createCandidate({ organization, advisor })
+    const superAdmin = await createSuperAdmin()
+    const b2c = await createB2cCandidate({ emailVerified: true })
+    return {
+      organizationId: organization.id,
+      candidate: account(candidate.user, candidate.employee.id),
+      advisor: account(advisor),
+      admin: account(admin),
+      superAdmin: account(superAdmin),
+      b2c: account(b2c.user, b2c.employee.id),
+    }
+  },
+
+  /** Conseiller d'un cabinet neuf, sans candidat (`{ disabled: true }` : compte désactivé). */
+  async 'advisor'(params) {
+    const advisor = await createAdvisor()
+    if (params.disabled === true) {
+      advisor.disabledAt = DateTime.now()
+      await advisor.save()
+    }
+    return { advisor: account(advisor) }
+  },
+
+  /** Adresse bloquée depuis la boîte des demandes de contact (`{ email }`). */
+  async 'blocked-contact'(params) {
+    const email = String(params.email ?? '').toLowerCase()
+    if (!email) throw new Error('blocked-contact : `email` requis')
+    await BlockedContactEmail.create({ email, blockedByUserId: null })
+    return { email }
+  },
+
+  /**
+   * Candidat B2B onboardé (ou non : `{ onboarded: false }`) et son conseiller.
+   * `{ withHistory: true }` : une expérience et une formation déjà saisies.
+   */
+  async 'b2b-candidate'(params) {
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
+    const candidate = await createCandidate({
+      organization,
+      advisor,
+      onboarded: params.onboarded !== false,
+    })
+    if (params.withHistory === true) {
+      await ExperienceFactory.merge({
+        employeeId: candidate.employee.id,
+        title: 'Assistante comptable',
+        company: 'Cabinet Durand',
+      }).create()
+      await EducationFactory.merge({
+        employeeId: candidate.employee.id,
+        degree: 'BTS Comptabilité',
+        school: 'Lycée Jean Moulin',
+      }).create()
+    }
+    return {
+      advisor: account(advisor),
+      candidate: account(candidate.user, candidate.employee.id),
+    }
+  },
+
+  /**
+   * Candidat B2B invité par son conseiller, comme depuis « + Nouveau candidat » :
+   * `EmployeesService.create(..., { sendInvite: true })` crée compte et fiche et
+   * envoie le lien d'onboarding (boîte mail du harnais). Pas encore onboardé.
+   */
+  async 'b2b-invited'() {
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
+    const employees = await app.container.make(EmployeesService)
+    const email = `candidat.${randomUUID().slice(0, 12)}@example.test`
+    const employee = await employees.create(
+      {
+        organizationId: organization.id,
+        advisorId: advisor.id,
+        name: 'Claire Moreau',
+        email,
+        currentRole: 'Comptable',
+      },
+      { sendInvite: true }
+    )
+    return {
+      advisor: account(advisor),
+      candidate: { email, name: 'Claire Moreau', employeeId: employee.id },
+    }
+  },
+
+  /**
+   * Candidat B2B onboardé avec un plan d'accompagnement : une étape ouverte
+   * portant `unlocked` (types d'exercice) et, si `locked` est fourni, une étape
+   * verrouillée portant ces exercices-là.
+   */
+  async 'b2b-with-plan'(params) {
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
+    const candidate = await createCandidate({ organization, advisor })
+    const addStep = async (title: string, types: unknown, isLocked: boolean, sortOrder: number) => {
+      const exerciseTypes = Array.isArray(types) ? types.map(String) : []
+      if (exerciseTypes.length === 0) return
+      const step = await SupportPlanStepFactory.merge({
+        employeeId: candidate.employee.id,
+        advisorId: advisor.id,
+        title,
+        isLocked,
+        sortOrder,
+      }).create()
+      await SupportPlanStepExerciseFactory.merge(
+        exerciseTypes.map((exerciseType, index) => ({
+          supportPlanStepId: step.id,
+          exerciseType: exerciseType as never,
+          sortOrder: index,
+        }))
+      ).createMany(exerciseTypes.length)
+    }
+    await addStep('Bilan de départ', params.unlocked, false, 0)
+    await addStep('Projet professionnel', params.locked, true, 1)
+    return {
+      advisor: account(advisor),
+      candidate: account(candidate.user, candidate.employee.id),
+    }
+  },
+
+  /**
+   * Candidat B2B dont la synthèse est partagée (`{ shared: false }` : brouillon).
+   * Les notes internes du conseiller ne doivent jamais apparaître côté candidat.
+   */
+  async 'b2b-synthesis'(params) {
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
+    const candidate = await createCandidate({ organization, advisor })
+    const shared = params.shared !== false
+    await EmployeeSynthesisFactory.merge({
+      organizationId: organization.id,
+      employeeId: candidate.employee.id,
+      shareStatus: shared
+        ? EMPLOYEE_SYNTHESIS_SHARE_STATUSES.SHARED
+        : EMPLOYEE_SYNTHESIS_SHARE_STATUSES.DRAFT,
+      sharedAt: shared ? DateTime.now() : null,
+      sharedByUserId: shared ? advisor.id : null,
+      expertCommentsShared: shared ? 'Très beau parcours, cap sur le contrôle de gestion.' : null,
+      expertNotesInternal: 'NOTE-INTERNE-CONFIDENTIELLE',
+      executiveSummaryOverride: shared ? 'Profil rigoureux, orienté résultats.' : null,
+    }).create()
+    return {
+      advisor: account(advisor),
+      candidate: account(candidate.user, candidate.employee.id),
+    }
+  },
+
+  /**
+   * Conseiller qui suit `count` candidats (25 par page de liste) : « Candidat
+   * E2E 01 »… plus une candidate au nom repérable, « Zoé Lambert », pour la
+   * recherche. Fiches sans compte (« En attente » d'accompagnement), actives.
+   */
+  async 'advisor-with-candidates'(params) {
+    const count = Math.max(0, Number(params.count ?? 3))
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
+    const tag = randomUUID().slice(0, 8)
+    const rows = Array.from({ length: count }, (_, index) => {
+      const isZoe = index === 0
+      return {
+        organizationId: organization.id,
+        advisorId: advisor.id,
+        userId: null,
+        name: isZoe ? 'Zoé Lambert' : `Candidat E2E ${String(index + 1).padStart(2, '0')}`,
+        email: isZoe ? `zoe.${tag}@example.test` : `candidat${index + 1}.${tag}@example.test`,
+        status: EMPLOYEES_STATUS.ACTIVE,
+        onboarded: true,
+      }
+    })
+    if (count > 0) await EmployeeFactory.merge(rows).createMany(count)
+    return { advisor: account(advisor), zoeEmail: `zoe.${tag}@example.test` }
+  },
+
+  /**
+   * Candidat onboardé avec des résultats d'exercices complétés : Valeurs
+   * (analysées) et Personnalité (analyse IA en échec, relançable). Son plan ouvre
+   * ces deux exercices : après une réinitialisation, il peut les refaire.
+   */
+  async 'advisor-candidate-results'() {
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
+    const candidate = await createCandidate({ organization, advisor })
+    await ExerciseResultFactory.merge({
+      employeeId: candidate.employee.id,
+      type: EXERCICE_RESULTS_TYPES.VALUES,
+      data: {
+        selectedValues: ["L'autonomie", 'La bienveillance', 'La réalisation'],
+        peopleExercise: [{ name: 'Simone Veil', values: 'Courage et justice' }],
+      },
+    })
+      .apply('analyzed')
+      .create()
+    await ExerciseResultFactory.merge({
+      employeeId: candidate.employee.id,
+      type: EXERCICE_RESULTS_TYPES.PERSONALITY,
+      data: {
+        openness: 8,
+        conscientiousness: 7,
+        extraversion: 4,
+        agreeableness: 6,
+        neuroticism: 3,
+      },
+    })
+      .apply('analysisFailed')
+      .create()
+    const step = await SupportPlanStepFactory.merge({
+      employeeId: candidate.employee.id,
+      advisorId: advisor.id,
+      title: 'Bilan de départ',
+      isLocked: false,
+    }).create()
+    await SupportPlanStepExerciseFactory.merge([
+      { supportPlanStepId: step.id, exerciseType: EXERCICE_RESULTS_TYPES.VALUES, sortOrder: 0 },
+      {
+        supportPlanStepId: step.id,
+        exerciseType: EXERCICE_RESULTS_TYPES.PERSONALITY,
+        sortOrder: 1,
+      },
+    ]).createMany(2)
+    return { advisor: account(advisor), candidate: account(candidate.user, candidate.employee.id) }
+  },
+
+  /** Synthèse partagée dont le dernier export PDF a échoué (relançable / supprimable). */
+  async 'advisor-failed-pdf'() {
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
+    const candidate = await createCandidate({ organization, advisor })
+    await EmployeeSynthesisFactory.merge({
+      organizationId: organization.id,
+      employeeId: candidate.employee.id,
+      shareStatus: EMPLOYEE_SYNTHESIS_SHARE_STATUSES.SHARED,
+      sharedAt: DateTime.now(),
+      sharedByUserId: advisor.id,
+      expertNotesInternal: 'NOTE-INTERNE-CONFIDENTIELLE',
+    }).create()
+    await PdfExportFactory.merge({
+      userId: advisor.id,
+      organizationId: organization.id,
+      employeeId: candidate.employee.id,
+      advisorUserId: advisor.id,
+      status: PDF_EXPORT_STATUSES.FAILED,
+      errorMessage: PDF_EXPORT_FAILED_MESSAGE,
+      startedAt: DateTime.now().minus({ minutes: 2 }),
+      finishedAt: DateTime.now().minus({ minutes: 1 }),
+    }).create()
+    return { advisor: account(advisor), candidate: account(candidate.user, candidate.employee.id) }
+  },
+
+  /** Particulier B2C (`paid`, `emailVerified` en option) et un expert interne. */
+  async 'b2c-candidate'(params) {
+    const expert = await createInHouseExpert()
+    const candidate = await createB2cCandidate({
+      paid: params.paid === true,
+      emailVerified: params.emailVerified !== false,
+    })
+    return {
+      expert: account(expert),
+      candidate: account(candidate.user, candidate.employee.id),
+    }
+  },
+
+  async 'super-admin'() {
+    return { superAdmin: account(await createSuperAdmin()) }
+  },
+}
+
+export const SCENARIO_NAMES = Object.keys(SCENARIOS)
+
+/** Rôles acceptés par la connexion rapide, pour un message d'erreur lisible. */
+export const KNOWN_ROLES = Object.values(USERS_ROLES)
