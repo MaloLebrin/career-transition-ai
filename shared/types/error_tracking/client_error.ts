@@ -13,6 +13,4 @@ export interface ClientErrorPayload {
 export interface ClientErrorContext {
   /** Utilisateur de la session, réduit à son id. */
   userId: number | null
-  /** En-tête `Sec-Fetch-Site` (absent sur les navigateurs anciens). */
-  fetchSite?: string
 }

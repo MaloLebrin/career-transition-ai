@@ -4,6 +4,7 @@ import {
   type ErrorContext,
   type ErrorReporter,
 } from '#services/error_tracking_service'
+import { SENTRY_TAG_MAX_LENGTH } from '#shared/constants/error_tracking'
 import type { ClientErrorPayload } from '#shared/types/error_tracking/client_error'
 import { test } from '@japa/runner'
 
@@ -36,12 +37,8 @@ test.group('ClientErrorsService.report', (group) => {
     const { reporter, captured } = fakeReporter()
     setErrorReporter(reporter)
 
-    const sent = new ClientErrorsService().report(payload(), {
-      userId: 12,
-      fetchSite: 'same-origin',
-    })
+    new ClientErrorsService().report(payload(), { userId: 12 })
 
-    assert.isTrue(sent)
     assert.lengthOf(captured, 1)
     const error = captured[0].error as Error
     assert.equal(error.name, 'TypeError')
@@ -51,7 +48,10 @@ test.group('ClientErrorsService.report', (group) => {
     assert.deepEqual(captured[0].context, {
       userId: 12,
       tags: { source: 'browser', url: 'https://app.example.com/auth/verify-email/:token' },
-      extra: { componentStack: '\n    at OnboardingFlow' },
+      extra: {
+        url: 'https://app.example.com/auth/verify-email/:token',
+        componentStack: '\n    at OnboardingFlow',
+      },
     })
     assert.notInclude(JSON.stringify([error.message, error.stack, captured[0].context]), TOKEN)
     assert.notInclude(error.stack ?? '', 'a@b.c')
@@ -64,7 +64,7 @@ test.group('ClientErrorsService.report', (group) => {
     new ClientErrorsService().report(payload({ componentStack: undefined }), { userId: null })
 
     assert.isNull(captured[0].context.userId)
-    assert.isUndefined(captured[0].context.extra)
+    assert.notProperty(captured[0].context.extra, 'componentStack')
   })
 
   // Revue #199 : `new Error()` (message vide → null au bodyparser) n'était jamais remontée.
@@ -77,13 +77,15 @@ test.group('ClientErrorsService.report', (group) => {
     assert.equal((captured[0].error as Error).message, 'TypeError')
   })
 
-  test("ignore une requête venue d'un autre site (route exemptée de CSRF)", ({ assert }) => {
+  // 3ᵉ revue #199 : Sentry perd un tag de plus de 200 caractères.
+  test("tronque le tag url à 200 caractères, l'URL complète va dans extra", ({ assert }) => {
     const { reporter, captured } = fakeReporter()
     setErrorReporter(reporter)
+    const longUrl = `https://app.example.com/${'page/'.repeat(100)}fin`
 
-    const sent = new ClientErrorsService().report(payload(), { userId: 3, fetchSite: 'cross-site' })
+    new ClientErrorsService().report(payload({ url: longUrl }), { userId: null })
 
-    assert.isFalse(sent)
-    assert.lengthOf(captured, 0)
+    assert.lengthOf(captured[0].context.tags!.url, SENTRY_TAG_MAX_LENGTH)
+    assert.equal(captured[0].context.extra!.url, longUrl)
   })
 })

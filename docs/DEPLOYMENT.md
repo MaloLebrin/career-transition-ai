@@ -552,15 +552,34 @@ query string, fragment et identifiants d'URL (`postgres://user:motdepasse@…`).
 `tests/unit/hygiene/token_routes.spec.ts` échoue sinon.
 
 Côté navigateur, une erreur de rendu React affiche un écran de secours
-(`ErrorBoundary`) au lieu d'une page blanche : carte dans le layout (en-tête et
-menu restent utilisables) ou écran plein en dernier recours, avec
-« Réessayer », remise à zéro à chaque navigation Inertia. L'erreur part par
-`navigator.sendBeacon` vers `POST /client-errors` (aucun SDK ni DSN dans le
-bundle), qui la transmet à `reportError` : route exemptée de CSRF (la balise ne
-porte pas l'en-tête XSRF), requêtes d'un autre site ignorées
-(`Sec-Fetch-Site`), 10 rapports/min par compte ou IP et 60/min au total
-(`throttleClientErrorsGlobal`, pour préserver le quota Sentry), même erreur dédoublonnée
-côté navigateur.
+(`ErrorBoundary`) au lieu d'une page blanche :
+
+- dans un layout (`DashboardLayout`, `PublicLayout`), une carte remplace la
+  page ; en-tête et menu restent utilisables. « Réessayer » rerend la zone, et
+  une navigation vers un **autre chemin** la remet à zéro. Un rechargement
+  partiel ou un changement de query ne la remet pas à zéro, pour ne pas
+  recasser la même page en boucle ;
+- en dernier recours, autour de toute l'app, un écran plein ne propose que
+  « Recharger la page » et le retour à l'accueil. Rerendre l'app côté client
+  ramènerait la première page de la session (Inertia n'initialise son routeur
+  qu'une fois).
+
+L'erreur part par `navigator.sendBeacon` vers `POST /client-errors` (aucun SDK
+ni DSN dans le bundle), qui la transmet à `reportError` :
+
+- route exemptée de CSRF : la balise ne porte pas l'en-tête XSRF ;
+- `clientErrorBeacon`, avant tout comptage : une requête qui n'est pas
+  `Sec-Fetch-Site: same-origin` (autre site, curl…) reçoit un 204 et n'est ni
+  comptée ni remontée ; la réponse est forcée en JSON, pour qu'un rapport
+  invalide ne laisse pas d'erreurs dans la session de l'utilisateur ;
+- 10 rapports/min par compte ou IP, puis 60/min au total
+  (`throttleClientErrorsGlobal`, quota Sentry) ;
+- même erreur dédoublonnée côté navigateur ; tag `url` tronqué à 200
+  caractères (limite Sentry), URL complète dans `extra`.
+
+Risque résiduel : `Sec-Fetch-Site` se forge hors navigateur. Un attaquant qui
+fait tourner ses IP peut donc encore remplir le plafond global : le quota Sentry
+reste protégé, au prix de rapports perdus pendant l'attaque.
 
 Mise en place :
 

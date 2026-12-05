@@ -23,8 +23,11 @@ import {
  */
 const TOKEN_LIKE_SEGMENT = new RegExp(`^[A-Za-z0-9._~+=%-]{${TOKEN_LIKE_SEGMENT_MIN_LENGTH},}$`)
 
-/** Origine (`https://hôte:port`) d'une URL absolue, sinon chaîne vide. */
-const ORIGIN = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i
+/**
+ * Origine (`https://hôte:port`) d'une URL absolue ou relative au protocole
+ * (`//hôte`), sinon chaîne vide.
+ */
+const ORIGIN = /^(?:[a-z][a-z0-9+.-]*:)?\/\/[^/?#]*/i
 
 /** Partie `user:motdepasse@` d'une origine (`postgres://app:S3cret@db`). */
 const USERINFO = /\/\/[^/@]*@/
@@ -54,16 +57,16 @@ export function scrubUrl(url: string | undefined | null): string | undefined {
 }
 
 /**
- * URL présentes dans un texte libre : absolues, avec ou sans chemin
- * (`redis://:pw@host`), ou chemins relatifs à la racine (`/onboarding/…`).
+ * URL présentes dans un texte libre :
+ * - absolues, avec ou sans chemin (`redis://:pw@host`) ;
+ * - relatives au protocole (`//hôte/…`) ;
+ * - chemins `/…`, seulement en début de texte ou après un blanc, un guillemet,
+ *   `(`, `=`, `:` ou `,`.
  *
- * La seconde alternative attrape **tout** `/` suivi de non-blancs : dates
- * (`30/11/2026`), ratios (`1/2`), `et/ou`… C'est sans danger : `scrubUrl` ne
- * fait que retirer `?…` / `#…` et masquer un segment qui suit un préfixe à
- * jeton ou qui compte 32 caractères ou plus ; un texte ordinaire ressort
- * inchangé (test « laisse les dates et ratios intacts »).
+ * Un `/` au milieu d'un mot (`a/b?x=1`, `30/11/2026`, `et/ou`) n'est donc pas
+ * pris pour une URL : le texte reste intact, query comprise.
  */
-const URL_IN_TEXT = /[a-z][a-z0-9+.-]*:\/\/[^\s"'`)]*|\/[^\s"'`)]*/gi
+const URL_IN_TEXT = /[a-z][a-z0-9+.-]*:\/\/[^\s"'`)]*|(?<=^|[\s"'`(=:,])\/[^\s"'`)]*/gi
 
 /**
  * Nettoie les URL contenues dans un texte (message d'erreur, stack,

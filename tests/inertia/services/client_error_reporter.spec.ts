@@ -84,6 +84,17 @@ describe('client_error_reporter (#178)', () => {
     expect(buildClientErrorPayload(new TypeError(), null, '/x').message).toBe('TypeError')
   })
 
+  // 3ᵉ revue #199 : un nom fait de blancs était refusé par le validator, le rapport perdu.
+  test('normalise le nom et l’URL comme le validator du serveur', () => {
+    const error = new Error('x')
+    error.name = '  '
+
+    const payload = buildClientErrorPayload(error, null, '   ')
+
+    expect(payload.name).toBe('Error')
+    expect(payload.url).toBe('/')
+  })
+
   test('la même erreur sur la même page ne part qu’une fois', () => {
     reportClientError(new Error('boom'))
     reportClientError(new Error('boom'))

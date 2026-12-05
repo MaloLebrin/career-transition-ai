@@ -25,22 +25,17 @@ function makeCtx(user: { id: number } | null, headers: Record<string, string> = 
 
 /** `POST /client-errors` (#178) : contrôleur fin, id utilisateur lu dans la session. */
 test.group('ClientErrorsController.store', () => {
-  test("passe le payload validé, l'id de session et Sec-Fetch-Site, puis 204", async ({
-    assert,
-  }) => {
+  test("passe le payload validé et l'id de session, puis 204", async ({ assert }) => {
     const calls: unknown[][] = []
     const service = { report: (...args: unknown[]) => calls.push(args) && true }
     const controller = new ClientErrorsController(service as unknown as ClientErrorsService)
-    const { ctx, response } = makeCtx({ id: 9 }, { 'sec-fetch-site': 'same-origin' })
+    const { ctx, response } = makeCtx({ id: 9 })
 
     await controller.store(ctx)
 
     assert.equal(response.status, 204)
     assert.deepEqual(calls, [
-      [
-        { name: 'Error', message: 'boom', url: '/dashboard' },
-        { userId: 9, fetchSite: 'same-origin' },
-      ],
+      [{ name: 'Error', message: 'boom', url: '/dashboard' }, { userId: 9 }],
     ])
   })
 
@@ -52,6 +47,6 @@ test.group('ClientErrorsController.store', () => {
 
     await controller.store(ctx)
 
-    assert.deepEqual(calls[0][1], { userId: null, fetchSite: undefined })
+    assert.deepEqual(calls[0][1], { userId: null })
   })
 })

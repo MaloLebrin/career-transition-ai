@@ -104,6 +104,23 @@ describe('scrubUrlsInText (#178)', () => {
     )
   })
 
+  // 3ᵉ revue #199 : un « / » au milieu d'un mot faisait perdre la suite après « ? ».
+  test('ne prend pas un « / » au milieu d’un mot pour une URL', () => {
+    expect(scrubUrlsInText('Invalid route a/b?x=1 in config')).toBe(
+      'Invalid route a/b?x=1 in config'
+    )
+    expect(scrubUrlsInText('regex /^a\\/b$/ x/#ancre')).toBe('regex /^a\\/b$/ x/#ancre')
+  })
+
+  test('masque le jeton d’une URL relative au protocole', () => {
+    expect(scrubUrlsInText("fetch('//app.example/onboarding/court1?e=a@b.c')")).toBe(
+      "fetch('//app.example/onboarding/:token')"
+    )
+    expect(scrubUrl('//app.example/auth/verify-email/abc')).toBe(
+      '//app.example/auth/verify-email/:token'
+    )
+  })
+
   test('laisse le texte sans URL intact', () => {
     expect(scrubUrlsInText("Cannot read properties of undefined (reading 'x')")).toBe(
       "Cannot read properties of undefined (reading 'x')"

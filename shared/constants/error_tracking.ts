@@ -34,3 +34,6 @@ export const CLIENT_ERROR_LIMITS = {
   componentStack: 4000,
   url: 2000,
 } as const
+
+/** Longueur maximale d'une valeur de tag Sentry : au-delà, le tag est perdu. */
+export const SENTRY_TAG_MAX_LENGTH = 200

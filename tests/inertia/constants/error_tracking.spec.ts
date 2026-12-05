@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import {
   CLIENT_ERROR_LIMITS,
   CLIENT_ERRORS_PATH,
+  SENTRY_TAG_MAX_LENGTH,
   TOKEN_LIKE_SEGMENT_MIN_LENGTH,
   TOKEN_PATH_PREFIXES,
   TOKEN_PLACEHOLDER,
@@ -31,5 +32,9 @@ describe('shared/constants/error_tracking (#178)', () => {
       componentStack: 4000,
       url: 2000,
     })
+  })
+
+  test('longueur maximale d’un tag Sentry', () => {
+    expect(SENTRY_TAG_MAX_LENGTH).toBe(200)
   })
 })

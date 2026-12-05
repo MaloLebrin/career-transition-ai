@@ -5,8 +5,8 @@ import type { HttpContext } from '@adonisjs/core/http'
 
 /**
  * `POST /client-errors` (#178) : balise envoyée par `navigator.sendBeacon`
- * depuis l'`ErrorBoundary`, hors navigation Inertia. Répond toujours 204
- * (corps valide), que le rapport parte ou soit ignoré.
+ * depuis l'`ErrorBoundary`, hors navigation Inertia. Répond 204 ; les requêtes
+ * d'un autre site sont écartées avant par `clientErrorBeacon`.
  */
 @inject()
 export default class ClientErrorsController {
@@ -14,10 +14,7 @@ export default class ClientErrorsController {
 
   public async store({ request, response, auth }: HttpContext) {
     const payload = await request.validateUsing(clientErrorValidator)
-    this.clientErrors.report(payload, {
-      userId: auth.user?.id ?? null,
-      fetchSite: request.header('sec-fetch-site'),
-    })
+    this.clientErrors.report(payload, { userId: auth.user?.id ?? null })
     return response.noContent()
   }
 }

@@ -41,10 +41,11 @@ export function buildClientErrorPayload(
 ): ClientErrorPayload {
   const err = error instanceof Error ? error : new Error(String(error))
   return {
-    name: truncate(err.name || 'Error', CLIENT_ERROR_LIMITS.name)!,
+    // Normalisé comme le validator (`trim().minLength(1)`) : un rapport refusé serait perdu.
+    name: truncate(err.name?.trim() || 'Error', CLIENT_ERROR_LIMITS.name)!,
     // `new Error()` : message vide, refusé tel quel par le validator → le nom.
     message: truncate(
-      scrubUrlsInText(err.message || err.name || 'Error'),
+      scrubUrlsInText(err.message || err.name?.trim() || 'Error'),
       CLIENT_ERROR_LIMITS.message
     )!,
     stack: truncate(scrubUrlsInText(err.stack), CLIENT_ERROR_LIMITS.stack),
@@ -52,7 +53,7 @@ export function buildClientErrorPayload(
       scrubUrlsInText(componentStack ?? undefined),
       CLIENT_ERROR_LIMITS.componentStack
     ),
-    url: truncate(scrubUrl(url), CLIENT_ERROR_LIMITS.url)!,
+    url: truncate(scrubUrl(url.trim()) || '/', CLIENT_ERROR_LIMITS.url)!,
   }
 }
 
