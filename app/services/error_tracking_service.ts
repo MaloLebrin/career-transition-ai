@@ -1,5 +1,6 @@
+import { scrubUrl, scrubUrlsInText } from '#shared/helpers/error_tracking/scrub_url'
 import * as Sentry from '@sentry/node'
-import type { ErrorEvent } from '@sentry/node'
+import type { Breadcrumb, ErrorEvent } from '@sentry/node'
 import diagnostics_channel from 'node:diagnostics_channel'
 
 /**
@@ -12,7 +13,9 @@ import diagnostics_channel from 'node:diagnostics_channel'
  *
  * RGPD : l'utilisateur n'est identifié que par son id, jamais par son nom ni
  * son e-mail ; ni corps de requête, ni cookies, ni payload de job ne partent
- * chez Sentry (`scrubEvent`).
+ * chez Sentry (`scrubEvent`). Les jetons des liens envoyés par e-mail sont
+ * retirés des URL (`scrubUrl`, #178) et les breadcrumbs `console` écartés
+ * (`scrubBreadcrumb`).
  */
 
 export interface ErrorContext {
@@ -58,10 +61,47 @@ export function reportError(error: unknown, context: ErrorContext = {}): void {
   }
 }
 
+/** Champs d'URL d'un breadcrumb, nettoyés quelle que soit sa catégorie. */
+const BREADCRUMB_URL_FIELDS = ['url', 'from', 'to']
+
+/**
+ * Query string et fragment rangés à part par Sentry (`http.query`,
+ * `http.fragment` des requêtes sortantes) : retirés, comme dans l'URL.
+ */
+const QUERY_OR_FRAGMENT_KEY = /(^|\.)(query|fragment)$/
+
+/**
+ * Nettoie un breadcrumb avant envoi (#178) : les `console.*` sont écartés
+ * (ils peuvent contenir n'importe quelle donnée), les champs d'URL (`url`,
+ * `from`, `to`, toutes catégories) perdent leurs jetons et leur query string,
+ * et les champs `*.query` / `*.fragment` disparaissent.
+ */
+export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null {
+  if (breadcrumb.category === 'console') return null
+
+  const scrubbed: Breadcrumb = { ...breadcrumb }
+  if (scrubbed.message) scrubbed.message = scrubUrlsInText(scrubbed.message)
+  if (scrubbed.data) {
+    scrubbed.data = Object.fromEntries(
+      Object.entries(scrubbed.data)
+        .filter(([key]) => !QUERY_OR_FRAGMENT_KEY.test(key))
+        .map(([key, value]) => [
+          key,
+          BREADCRUMB_URL_FIELDS.includes(key) && typeof value === 'string'
+            ? scrubUrl(value)
+            : value,
+        ])
+    )
+  }
+  return scrubbed
+}
+
 /**
  * Retire d'un événement tout ce qui pourrait identifier une personne :
  * utilisateur réduit à son id, pas d'IP, de cookies, de corps de requête, de
- * query string, ni d'en-têtes hors liste blanche.
+ * query string, ni d'en-têtes hors liste blanche ; jetons retirés de l'URL, de
+ * la transaction, du message et des messages d'exception (#178), breadcrumbs
+ * nettoyés.
  */
 export function scrubEvent(event: ErrorEvent): ErrorEvent {
   if (event.user) {
@@ -71,7 +111,7 @@ export function scrubEvent(event: ErrorEvent): ErrorEvent {
     const headers = event.request.headers ?? {}
     event.request = {
       method: event.request.method,
-      url: event.request.url?.split('?')[0],
+      url: scrubUrl(event.request.url),
       headers: Object.fromEntries(
         Object.entries(headers).filter(([name]) =>
           SAFE_REQUEST_HEADERS.includes(name.toLowerCase())
@@ -79,7 +119,29 @@ export function scrubEvent(event: ErrorEvent): ErrorEvent {
       ),
     }
   }
+  // `GET /onboarding/abc` : le chemin est extrait du texte avant la règle de préfixe.
+  if (event.transaction) event.transaction = scrubUrlsInText(event.transaction)
+  if (event.message) event.message = scrubUrlsInText(event.message)
+  if (event.logentry?.message) event.logentry.message = scrubUrlsInText(event.logentry.message)
+  if (event.exception?.values) {
+    event.exception.values = event.exception.values.map((exception) =>
+      exception.value ? { ...exception, value: scrubUrlsInText(exception.value) } : exception
+    )
+  }
+  if (event.breadcrumbs) {
+    event.breadcrumbs = event.breadcrumbs
+      .map(scrubBreadcrumb)
+      .filter((breadcrumb): breadcrumb is Breadcrumb => breadcrumb !== null)
+  }
   return event
+}
+
+/**
+ * Intégrations Sentry par défaut, sans `Console` : les `console.*` ne doivent
+ * pas devenir des breadcrumbs (#178, `scrubBreadcrumb` les écarte aussi).
+ */
+export function withoutConsoleIntegration<T extends { name: string }>(integrations: T[]): T[] {
+  return integrations.filter((integration) => integration.name !== 'Console')
 }
 
 /** Rapporteur Sentry : un scope isolé par erreur. */
@@ -116,6 +178,8 @@ export function initErrorTracking(
     // Erreurs uniquement : pas de traces de performance (quota du plan gratuit).
     tracesSampleRate: 0,
     beforeSend: scrubEvent,
+    beforeBreadcrumb: scrubBreadcrumb,
+    integrations: withoutConsoleIntegration,
     ...overrides,
   })
   setErrorReporter(sentryReporter())

@@ -2,6 +2,7 @@ import { isConseillerDashboardRole, isSuperAdmin } from '#shared/helpers/roles'
 import { Transmit } from '@adonisjs/transmit-client'
 import React, { useEffect, useState } from 'react'
 import { useAuth } from '../../hooks/use_auth'
+import { ErrorBoundary } from '../errors/ErrorBoundary'
 import Layout from '../layout/Layout'
 import { AdvisorSidebar } from './AdvisorSidebar'
 import { CandidateSidebar } from './CandidateSidebar'
@@ -74,6 +75,9 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
     return null
   }
 
+  // Une page qui casse n'emporte ni l'en-tête ni le menu (#178).
+  const content = <ErrorBoundary variant="section">{children}</ErrorBoundary>
+
   return (
     <Layout userRole={userRole} onRoleChange={() => {}} onLogout={logout} userName={user.name}>
       <ImpersonationBanner />
@@ -87,15 +91,15 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 .length
             }
           />
-          <div className="min-w-0">{children}</div>
+          <div className="min-w-0">{content}</div>
         </div>
       ) : candidateSidebar && !isAdvisor && !superAdmin ? (
         <div className={sidebarGridClass}>
           <CandidateSidebar />
-          <div className="min-w-0">{children}</div>
+          <div className="min-w-0">{content}</div>
         </div>
       ) : (
-        <>{children}</>
+        content
       )}
     </Layout>
   )

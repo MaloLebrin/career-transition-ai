@@ -4,9 +4,11 @@ import {
   initErrorTracking,
   isErrorTrackingEnabled,
   reportError,
+  scrubBreadcrumb,
   scrubEvent,
   setErrorReporter,
   watchQueueFailures,
+  withoutConsoleIntegration,
   type ErrorContext,
   type ErrorReporter,
 } from '#services/error_tracking_service'
@@ -94,6 +96,154 @@ test.group('error_tracking_service | scrubEvent', () => {
     const event = scrubEvent({ type: undefined, user: { ip_address: '1.2.3.4' } } as ErrorEvent)
     assert.isUndefined(event.user)
   })
+
+  // Non-régression #178 : le jeton est dans le chemin, pas seulement dans la query string.
+  for (const prefix of ['/onboarding', '/auth/password-reset', '/auth/verify-email']) {
+    test(`retire le jeton de ${prefix}/:token dans l'URL et la transaction`, ({ assert }) => {
+      const token = 'a1'.repeat(32)
+      const event = scrubEvent({
+        type: undefined,
+        transaction: `GET ${prefix}/${token}`,
+        request: { method: 'GET', url: `https://app.example.com${prefix}/${token}?next=/x` },
+      } as ErrorEvent)
+
+      assert.equal(event.request?.url, `https://app.example.com${prefix}/:token`)
+      assert.equal(event.transaction, `GET ${prefix}/:token`)
+      assert.notInclude(JSON.stringify(event), token)
+    })
+  }
+
+  // Revue #199 : `GET /…` faisait échouer la règle de préfixe (jeton court non retiré).
+  test('retire un jeton court du chemin dans la transaction « MÉTHODE /chemin »', ({ assert }) => {
+    const event = scrubEvent({
+      type: undefined,
+      transaction: 'GET /auth/password-reset/abcd1234',
+    } as ErrorEvent)
+
+    assert.equal(event.transaction, 'GET /auth/password-reset/:token')
+  })
+
+  // Revue #199 : une URL répétée dans le message de l'erreur partait en clair.
+  test("nettoie les URL du message et des messages d'exception", ({ assert }) => {
+    const token = 'e'.repeat(64)
+    const event = scrubEvent({
+      type: undefined,
+      message: `échec de https://app.example.com/onboarding/${token}?email=jeanne@example.com`,
+      logentry: { message: `GET /auth/verify-email/${token}` },
+      exception: {
+        values: [
+          { type: 'Error', value: `redirect vers /onboarding/${token}?email=jeanne@example.com` },
+          { type: 'Error' },
+        ],
+      },
+    } as ErrorEvent)
+
+    assert.equal(event.message, 'échec de https://app.example.com/onboarding/:token')
+    assert.equal(event.logentry?.message, 'GET /auth/verify-email/:token')
+    assert.equal(event.exception?.values?.[0].value, 'redirect vers /onboarding/:token')
+    assert.deepEqual(event.exception?.values?.[1], { type: 'Error' })
+    assert.notInclude(JSON.stringify(event), token)
+    assert.notInclude(JSON.stringify(event), 'jeanne@example.com')
+  })
+
+  test('nettoie les breadcrumbs déjà attachés et écarte ceux de la console', ({ assert }) => {
+    const token = 'f'.repeat(64)
+    const event = scrubEvent({
+      type: undefined,
+      breadcrumbs: [
+        { category: 'console', message: 'jeanne@example.com' },
+        { category: 'http', data: { url: `https://api.example.com/onboarding/${token}?a=1` } },
+      ],
+    } as ErrorEvent)
+
+    assert.deepEqual(event.breadcrumbs, [
+      { category: 'http', data: { url: 'https://api.example.com/onboarding/:token' } },
+    ])
+  })
+})
+
+test.group('error_tracking_service | scrubBreadcrumb', () => {
+  const token = '0123456789abcdef'.repeat(4)
+
+  test('écarte les breadcrumbs console', ({ assert }) => {
+    assert.isNull(scrubBreadcrumb({ category: 'console', message: 'Jeanne Martin', level: 'log' }))
+  })
+
+  // Revue #199 : Sentry range la query string à part (`http.query`, `http.fragment`).
+  test("nettoie l'URL d'une requête sortante et retire query string et fragment", ({ assert }) => {
+    const breadcrumb = scrubBreadcrumb({
+      category: 'http',
+      type: 'http',
+      data: {
+        'url': `https://app.example.com/auth/password-reset/${token}?email=jeanne@example.com`,
+        'http.method': 'POST',
+        'status_code': 500,
+        'http.query': '?email=jeanne@example.com&signature=abc',
+        'http.fragment': '#jeton',
+      },
+    })
+
+    assert.deepEqual(breadcrumb, {
+      category: 'http',
+      type: 'http',
+      data: {
+        'url': 'https://app.example.com/auth/password-reset/:token',
+        'http.method': 'POST',
+        'status_code': 500,
+      },
+    })
+    assert.notInclude(JSON.stringify(breadcrumb), 'jeanne@example.com')
+  })
+
+  test('retire aussi query et fragment hors des catégories à URL', ({ assert }) => {
+    const breadcrumb = scrubBreadcrumb({
+      category: 'custom',
+      data: { 'query': 'email=a@b.c', 'http.query': '?x=1', 'statut': 'ok' },
+    })
+
+    assert.deepEqual(breadcrumb?.data, { statut: 'ok' })
+  })
+
+  test('nettoie les URL de navigation et le message', ({ assert }) => {
+    const breadcrumb = scrubBreadcrumb({
+      category: 'navigation',
+      message: `GET /auth/verify-email/${token}`,
+      data: { from: `/onboarding/${token}`, to: '/dashboard?tab=1' },
+    })
+
+    assert.deepEqual(breadcrumb, {
+      category: 'navigation',
+      message: 'GET /auth/verify-email/:token',
+      data: { from: '/onboarding/:token', to: '/dashboard' },
+    })
+  })
+
+  // 2ᵉ revue #199 : les champs d'URL n'étaient nettoyés que pour http/fetch/xhr/navigation.
+  test("nettoie les champs d'URL quelle que soit la catégorie", ({ assert }) => {
+    const breadcrumb = scrubBreadcrumb({
+      category: 'ui.click',
+      data: { url: `/onboarding/${token}?email=a@b.c`, to: `/auth/verify-email/${token}` },
+    })
+
+    assert.deepEqual(breadcrumb?.data, {
+      url: '/onboarding/:token',
+      to: '/auth/verify-email/:token',
+    })
+  })
+
+  test("ne modifie pas le breadcrumb d'origine", ({ assert }) => {
+    const original = { category: 'http', data: { url: `/onboarding/${token}` } }
+    scrubBreadcrumb(original)
+    assert.equal(original.data.url, `/onboarding/${token}`)
+  })
+
+  test("retire l'intégration Console des intégrations par défaut", ({ assert }) => {
+    const kept = withoutConsoleIntegration([{ name: 'Http' }, { name: 'Console' }, { name: 'Zod' }])
+    assert.deepEqual(
+      kept.map((integration) => integration.name),
+      ['Http', 'Zod']
+    )
+  })
 })
 
 test.group('error_tracking_service | Sentry', (group) => {
@@ -135,6 +285,15 @@ test.group('error_tracking_service | Sentry', (group) => {
     assert.equal(event.tags?.route, '/dashboard/employees/:id')
     assert.equal(event.environment, 'test')
     assert.equal(event.release, 'abc123')
+  })
+
+  test('branche le nettoyage des breadcrumbs et retire Console (#178)', ({ assert }) => {
+    const options = Sentry.getClient()?.getOptions()
+    assert.strictEqual(options?.beforeBreadcrumb, scrubBreadcrumb)
+    assert.notInclude(
+      (options?.integrations ?? []).map((integration) => integration.name),
+      'Console'
+    )
   })
 })
 
