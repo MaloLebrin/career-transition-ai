@@ -11,6 +11,7 @@ export const controllers = {
   CandidateData: () => import('#controllers/candidate_data_controller'),
   CandidateDocuments: () => import('#controllers/candidate_documents_controller'),
   Chat: () => import('#controllers/chat_controller'),
+  ClientErrors: () => import('#controllers/client_errors_controller'),
   ContactRequests: () => import('#controllers/contact_requests_controller'),
   Dashboard: () => import('#controllers/dashboard_controller'),
   Educations: () => import('#controllers/educations_controller'),

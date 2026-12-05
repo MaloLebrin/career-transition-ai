@@ -50,4 +50,24 @@ describe('PublicLayout', () => {
     expect(screen.queryByRole('link', { name: 'Se connecter' })).not.toBeInTheDocument()
     expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument()
   })
+
+  // #178 : une page qui casse n'emporte pas l'en-tête ni le pied de page.
+  test('une page qui casse garde en-tête et pied de page, avec une carte d’erreur', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    function Broken(): never {
+      throw new Error('rendu cassé')
+    }
+
+    render(
+      <PublicLayout>
+        <Broken />
+      </PublicLayout>
+    )
+
+    expect(screen.getByRole('main')).toContainElement(screen.getByRole('alert'))
+    expect(screen.getByRole('alert')).toHaveTextContent('Cette page n’a pas pu s’afficher')
+    expect(screen.getByRole('navigation', { name: 'Navigation principale' })).toBeInTheDocument()
+    expect(screen.getByRole('contentinfo')).toBeInTheDocument()
+    consoleError.mockRestore()
+  })
 })

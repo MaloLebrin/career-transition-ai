@@ -535,11 +535,51 @@ Actif dès que `SENTRY_DSN` est défini, sur le serveur **et** le worker
 | Erreurs HTTP **5xx** (`HttpExceptionHandler.report()`), avec méthode et route (`/dashboard/employees/:id`) | 4xx, erreurs métier (`ignoreCodes`), 404                                |
 | Jobs en **échec définitif** (retries épuisés), avec queue, nom du job, id et nombre de tentatives          | tentatives rejouées, **payload** du job                                 |
 | Utilisateur réduit à son **id**                                                                            | nom, e-mail, IP, cookies, corps de requête, query string (`scrubEvent`) |
+| Erreurs de **rendu React** (`POST /client-errors`, #178), avec l'URL nettoyée et la pile des composants    | props de la page, nom, e-mail ; id lu dans la session                   |
+| Breadcrumbs `http` / `navigation`, URL nettoyées (`scrubBreadcrumb`), sans `http.query` ni `http.fragment` | breadcrumbs `console` ; **jetons** des URL (`scrubUrl` → `:token`)      |
 
 Pas de traces de performance (`tracesSampleRate: 0`) : le quota gratuit
-(5 000 événements/mois) reste pour les erreurs. Côté navigateur, une erreur de
-rendu React affiche une page de secours (`ErrorBoundary`) au lieu d'une page
-blanche ; elle n'est pas envoyée à Sentry.
+(5 000 événements/mois) reste pour les erreurs.
+
+Jetons dans les URL (#178) : les liens envoyés par e-mail portent leur jeton
+dans le chemin (`/onboarding/:token`, `/auth/password-reset/:token`,
+`/auth/verify-email/:token`). `scrubUrl`
+(`#shared/helpers/error_tracking/scrub_url`) le remplace par `:token` dans
+l'URL, la transaction, les breadcrumbs, le message et la stack, ainsi que tout
+segment d'allure secrète (32 caractères ou plus, alphabet base64, base64url et JWT), et retire
+query string, fragment et identifiants d'URL (`postgres://user:motdepasse@…`). Une nouvelle route à jeton s'ajoute à
+`TOKEN_PATH_PREFIXES` (`#shared/constants/error_tracking`) : la garde
+`tests/unit/hygiene/token_routes.spec.ts` échoue sinon.
+
+Côté navigateur, une erreur de rendu React affiche un écran de secours
+(`ErrorBoundary`) au lieu d'une page blanche :
+
+- dans un layout (`DashboardLayout`, `PublicLayout`), une carte remplace la
+  page ; en-tête et menu restent utilisables. « Réessayer » rerend la zone, et
+  une navigation vers un **autre chemin** la remet à zéro. Un rechargement
+  partiel ou un changement de query ne la remet pas à zéro, pour ne pas
+  recasser la même page en boucle ;
+- en dernier recours, autour de toute l'app, un écran plein ne propose que
+  « Recharger la page » et le retour à l'accueil. Rerendre l'app côté client
+  ramènerait la première page de la session (Inertia n'initialise son routeur
+  qu'une fois).
+
+L'erreur part par `navigator.sendBeacon` vers `POST /client-errors` (aucun SDK
+ni DSN dans le bundle), qui la transmet à `reportError` :
+
+- route exemptée de CSRF : la balise ne porte pas l'en-tête XSRF ;
+- `clientErrorBeacon`, avant tout comptage : une requête qui n'est pas
+  `Sec-Fetch-Site: same-origin` (autre site, curl…) reçoit un 204 et n'est ni
+  comptée ni remontée ; la réponse est forcée en JSON, pour qu'un rapport
+  invalide ne laisse pas d'erreurs dans la session de l'utilisateur ;
+- 10 rapports/min par compte ou IP, puis 60/min au total
+  (`throttleClientErrorsGlobal`, quota Sentry) ;
+- même erreur dédoublonnée côté navigateur ; tag `url` tronqué à 200
+  caractères (limite Sentry), URL complète dans `extra`.
+
+Risque résiduel : `Sec-Fetch-Site` se forge hors navigateur. Un attaquant qui
+fait tourner ses IP peut donc encore remplir le plafond global : le quota Sentry
+reste protégé, au prix de rapports perdus pendant l'attaque.
 
 Mise en place :
 

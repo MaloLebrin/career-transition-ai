@@ -1,4 +1,5 @@
 import React from 'react'
+import { ErrorBoundary } from '../errors/ErrorBoundary'
 import { CompanionAssistant } from './assistant/CompanionAssistant'
 import PublicFooter from './PublicFooter'
 import PublicHeader, { type PublicHeaderProps } from './PublicHeader'
@@ -28,7 +29,10 @@ const PublicLayout: React.FC<PublicLayoutProps> = ({
   return (
     <div className={`min-h-screen flex flex-col bg-canvas text-ink-soft ${className ?? ''}`.trim()}>
       <PublicHeader {...header} />
-      <main className="flex-1">{children}</main>
+      <main className="flex-1">
+        {/* Une page qui casse garde l'en-tête et le pied de page (#178). */}
+        <ErrorBoundary variant="section">{children}</ErrorBoundary>
+      </main>
       {footer && <PublicFooter />}
       {assistant && <CompanionAssistant />}
     </div>

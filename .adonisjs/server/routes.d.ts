@@ -80,6 +80,7 @@ export type ScannedRoutes = {
     'passwords.reset': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'passwords.update': { paramsTuple?: []; params?: {} }
     'email_verification.verify': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
+    'client_errors.store': { paramsTuple?: []; params?: {} }
     'ai_assist.extract_cv': { paramsTuple?: []; params?: {} }
     'ai_assist.extract_skill_mapping': { paramsTuple?: []; params?: {} }
     'ai_assist.suggest_targets': { paramsTuple?: []; params?: {} }
@@ -325,6 +326,7 @@ export type ScannedRoutes = {
     'passwords.send_reset_link': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'passwords.send_forgot': { paramsTuple?: []; params?: {} }
     'passwords.reset': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
+    'client_errors.store': { paramsTuple?: []; params?: {} }
     'ai_assist.extract_cv': { paramsTuple?: []; params?: {} }
     'ai_assist.extract_skill_mapping': { paramsTuple?: []; params?: {} }
     'ai_assist.suggest_targets': { paramsTuple?: []; params?: {} }
