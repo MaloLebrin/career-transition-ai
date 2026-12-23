@@ -1,0 +1,143 @@
+name: Docker
+
+# Publie l'image de chaque commit de `main` testé, et met en production sur un
+# tag de version (`pnpm release`). Mise en place : docs/DEPLOYMENT.md §2.8.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  push:
+    tags: ['v*']
+  # Relance ou retour arrière : « Run workflow » en choisissant un tag `v*`
+  # comme ref (sur une branche, rien ne se passe).
+  workflow_dispatch:
+
+# Publications l'une après l'autre : `:latest` ne recule jamais. GitHub ne garde
+# qu'un run en attente par groupe : si plusieurs merges s'enchaînent, les images
+# intermédiaires peuvent manquer (relancer le run avant de taguer ce commit).
+concurrency:
+  group: docker-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # `event == 'push'` est indispensable sur un dépôt public : une PR ouverte
+    # depuis la branche `main` d'un fork passe aussi le filtre `branches`, et son
+    # code serait publié comme image de production.
+    if: >-
+      ${{ github.event_name == 'workflow_run' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' }}
+    permissions:
+      contents: read
+      packages: write
+    env:
+      # Le commit testé par ce run de CI. `github.sha` serait la tête de `main`
+      # au moment du déclenchement, peut-être un commit plus récent.
+      SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Les noms d'image sont en minuscules, `github.repository` garde la casse.
+      - run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ env.SHA }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # Le VPS n'expose pas SSH sur Internet : le runner rejoint le tailnet
+  # (`tag:ci`, port 22 seulement) et se connecte avec `deploy-cta`, dont la clé
+  # ne peut lancer que `deploy.sh <sha>` (ForceCommand + sudo limité).
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    if: >-
+      ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+        startsWith(github.ref, 'refs/tags/v') }}
+    environment: production
+    # Jamais deux déploiements à la fois, jamais d'annulation en pleine migration.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    permissions:
+      packages: read
+    steps:
+      - name: Image du commit tagué
+        run: |
+          if ! [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::SHA inattendu : $GITHUB_SHA"
+            exit 1
+          fi
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Seuls les commits de `main` qui ont passé la CI ont une image `:<sha>` :
+      # un tag posé ailleurs ne déploie rien. Taguer juste après un merge est
+      # permis, on attend la fin de la CI et de `build-push`.
+      - name: Attendre l'image
+        run: |
+          deadline=$((SECONDS + 1800))
+          until err="$(docker manifest inspect "$IMAGE:$GITHUB_SHA" 2>&1 > /dev/null)"; do
+            case "$err" in
+              *denied* | *unauthorized* | *forbidden*)
+                echo "::error::Accès refusé par ghcr.io : $err"
+                exit 1
+                ;;
+            esac
+            if (( SECONDS >= deadline )); then
+              echo "Dernière réponse du registre : $err"
+              echo "::error::Image $IMAGE:$GITHUB_SHA introuvable après 30 min : le tag pointe-t-il sur un commit de main dont la CI et build-push ont réussi ?"
+              exit 1
+            fi
+            echo "Image pas encore publiée, nouvel essai dans 30 s…"
+            sleep 30
+          done
+      - uses: tailscale/github-action@v3
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+      # Clé de l'hôte relevée à travers le tailnet : WireGuard authentifie déjà
+      # le nœud joint.
+      - name: Configurer SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          install -d -m 700 ~/.ssh
+          (umask 077 && printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key)
+          for _ in 1 2 3 4 5; do
+            ssh-keyscan -T 10 -t ed25519 "$DEPLOY_HOST" > ~/.ssh/known_hosts 2>/dev/null && [ -s ~/.ssh/known_hosts ] && break
+            sleep 5
+          done
+          [ -s ~/.ssh/known_hosts ] || { echo "::error::$DEPLOY_HOST injoignable sur le tailnet"; exit 1; }
+      # La commande envoyée n'est que le SHA : deploy.sh refuse tout le reste.
+      - name: Déployer
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER || 'deploy-cta' }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 \
+            "$DEPLOY_USER@$DEPLOY_HOST" "$GITHUB_SHA"

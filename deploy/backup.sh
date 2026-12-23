@@ -2,6 +2,8 @@
 # Sauvegarde Postgres du compose de production (docs/DEPLOYMENT.md §2.6).
 # Cron conseillé : 15 3 * * * /home/<user>/cta/backup.sh >> /home/<user>/cta/backups/backup.log 2>&1
 set -euo pipefail
+# Un dump contient des données personnelles : lisible par son propriétaire seul.
+umask 077
 cd "$(dirname "$0")"
 
 # Lecture ciblée plutôt que `source .env` : des valeurs contiennent des espaces.

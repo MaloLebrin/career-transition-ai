@@ -252,6 +252,8 @@ jobs:
           --health-retries 5
     steps:
       - uses: actions/checkout@v4
+      # deploy.sh tourne en root sur le VPS et ne se teste pour de vrai que là-bas.
+      - run: shellcheck deploy/*.sh scripts/smoke_compose_prod.sh
       - uses: docker/setup-buildx-action@v3
       - name: Build de l'image
         uses: docker/build-push-action@v6
