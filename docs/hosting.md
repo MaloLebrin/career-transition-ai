@@ -150,7 +150,7 @@ Rappels de cadrage :
 | Contabo / OVH VPS                                                                      | ≈ 4,5 €/mois (4 vCPU / 6 Go)                 | Aucun                    | Beaucoup de ressources, réputation réseau/support plus variable.                                                                                                                                           |
 | Fly.io (2 machines shared-cpu-1x + volume 1 Go)                                        | ≈ 4–5 $/mois                                 | Aucun si pas d'auto-stop | Postgres à héberger toi-même (Fly Postgres non managé) ou Neon. Plus cher qu'un VPS pour le même résultat.                                                                                                 |
 
-Stack VPS type : Caddy (TLS Let's Encrypt sur `IP.sslip.io`, `proxy_buffering` inutile — Caddy streame les SSE nativement) → `cta-app:8080` ; `worker` ; `postgres:16` avec volume ; fichiers sur Cloudinary (aucun volume dans `app` ni `worker`) ; `pg_dump` nocturne vers Cloudflare R2 / Backblaze B2 (10 Go gratuits).
+Stack VPS type : Caddy (TLS Let's Encrypt sur `IP.sslip.io`, `proxy_buffering` inutile — Caddy streame les SSE nativement) → `jumpujob-app:8080` ; `worker` ; `postgres:16` avec volume ; fichiers sur Cloudinary (aucun volume dans `app` ni `worker`) ; `pg_dump` nocturne vers Cloudflare R2 / Backblaze B2 (10 Go gratuits).
 
 ### D. Options loufoques mais fonctionnelles
 

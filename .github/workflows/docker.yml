@@ -64,7 +64,7 @@ jobs:
           cache-to: type=gha,mode=max
 
   # Le VPS n'expose pas SSH sur Internet : le runner rejoint le tailnet
-  # (`tag:ci`, port 22 seulement) et se connecte avec `deploy-cta`, dont la clé
+  # (`tag:ci`, port 22 seulement) et se connecte avec `deploy-jumpujob`, dont la clé
   # ne peut lancer que `deploy.sh <sha>` (ForceCommand + sudo limité).
   deploy:
     runs-on: ubuntu-latest
@@ -136,7 +136,7 @@ jobs:
       - name: Déployer
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ vars.DEPLOY_USER || 'deploy-cta' }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER || 'deploy-jumpujob' }}
         run: |
           ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes \
             -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 \

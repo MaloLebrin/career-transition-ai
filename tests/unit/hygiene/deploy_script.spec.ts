@@ -228,10 +228,10 @@ test.group('Hygiène — publication et déploiement par tag', () => {
   }) => {
     const override = read('deploy/compose.vps.example.yml')
     assert.match(override, /caddy:\n\s+profiles: \[standalone\]/)
-    assert.match(override, /cta-app:\n\s+networks: \[default, proxy\]/)
+    assert.match(override, /jumpujob-app:\n\s+networks: \[default, proxy\]/)
     assert.notMatch(override, /^ {2}(postgres|worker):/m)
     // `app` existe déjà dans d'autres stacks : ce nom DNS serait partagé.
     assert.notMatch(read('deploy/compose.yml'), /^ {2}app:/m)
-    assert.match(read('deploy/compose.yml'), /^name: cta$/m)
+    assert.match(read('deploy/compose.yml'), /^name: jumpujob$/m)
   })
 })
