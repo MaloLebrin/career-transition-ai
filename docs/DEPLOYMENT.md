@@ -326,10 +326,10 @@ Beta 100 % privée (≤ 3 utilisateurs) : `sudo tailscale serve --bg 8080` à la
 
 ### 2.8 VPS partagé et mise en production par tag
 
-La production tourne sur un VPS qui héberge aussi d'autres applications, derrière un proxy partagé. `pnpm release` (§3.0) pose un tag `vX.Y.Z` ; le job `deploy` de `.github/workflows/docker.yml` attend l'image du commit, rejoint le tailnet et lance `deploy.sh <sha>` en SSH.
+La production tourne sur un VPS qui héberge aussi d'autres applications, derrière un proxy partagé. `pnpm release` (§3.0) pose un tag `vX.Y.Z` ; le job `deploy` de `.github/workflows/docker.yml` attend l'image du commit, puis lance `deploy.sh <sha>` en SSH sur l'adresse publique du VPS.
 
 ```
-GitHub Actions ──(tailnet, tag:ci, tcp:22 seulement)──▶ VPS
+GitHub Actions ──(SSH, port 22, clé d'hôte connue d'avance)──▶ VPS
   ssh deploy-jumpujob@VPS <sha>  ──ForceCommand──▶  sudo /opt/stacks/jumpujob/deploy.sh <sha>
 ```
 
@@ -377,14 +377,16 @@ GitHub Actions ──(tailnet, tag:ci, tcp:22 seulement)──▶ VPS
    ```bash
    sudo adduser --disabled-password --gecos "" deploy-jumpujob
    sudo install -d -m 700 -o deploy-jumpujob -g deploy-jumpujob /home/deploy-jumpujob/.ssh
-   ssh-keygen -t ed25519 -N "" -C github-actions-deploy-jumpujob -f deploy_key_jumpujob   # sur votre poste
+   ssh-keygen -t ed25519 -N "" -C github-actions-deploy-jumpujob -f ~/.ssh/jumpujob_deploy   # sur votre poste
    ```
 
    `/home/deploy-jumpujob/.ssh/authorized_keys` (propriétaire `deploy-jumpujob`, mode 600) :
 
    ```
-   restrict,from="100.64.0.0/10,fd7a:115c:a1e0::/48" ssh-ed25519 AAAA… github-actions-deploy-jumpujob
+   restrict ssh-ed25519 AAAA… github-actions-deploy-jumpujob
    ```
+
+   Pas de filtre `from=` : les runners GitHub n'ont pas d'adresse fixe. La protection vient de la clé et du `ForceCommand` ci-dessous.
 
    `sudo visudo -f /etc/sudoers.d/jumpujob-deploy` :
 
@@ -406,29 +408,27 @@ GitHub Actions ──(tailnet, tag:ci, tcp:22 seulement)──▶ VPS
        X11Forwarding no
    ```
 
-   Vérification : `ssh deploy-jumpujob@<vps> id` doit répondre `[deploy] ERREUR : SHA attendu…`. Tailscale SSH doit rester désactivé sur le VPS (`tailscale set --ssh=false`), sinon `ForceCommand` ne s'applique pas.
+   Vérification depuis votre poste, par l'adresse publique : `ssh -i ~/.ssh/jumpujob_deploy -o IdentitiesOnly=yes deploy-jumpujob@<ip> id` doit répondre `[deploy] ERREUR : SHA attendu…`.
 
-4. **Tailscale** : si le VPS accepte déjà `tag:ci` sur le port 22 pour une autre application, il n'y a rien à changer dans la policy. Créer un client OAuth pour ce dépôt (scope _Auth Keys (write)_, tag `tag:ci`).
+4. **GitHub** → Settings → Environments → `production` : n'autoriser que les tags `v*`, puis ajouter les secrets.
 
-5. **GitHub** → Settings → Environments → `production` : n'autoriser que les tags `v*`, puis ajouter les secrets.
+   | Secret               | Valeur                                                                                                             |
+   | -------------------- | ------------------------------------------------------------------------------------------------------------------ |
+   | `DEPLOY_SSH_KEY`     | clé **privée** `~/.ssh/jumpujob_deploy` : `gh secret set DEPLOY_SSH_KEY --env production < ~/.ssh/jumpujob_deploy` |
+   | `DEPLOY_HOST`        | adresse IP publique du VPS                                                                                         |
+   | `DEPLOY_KNOWN_HOSTS` | `<ip> ssh-ed25519 AAAA…`, d'après `/etc/ssh/ssh_host_ed25519_key.pub` sur le VPS                                   |
 
-   | Secret                                  | Valeur                                   |
-   | --------------------------------------- | ---------------------------------------- |
-   | `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` | client OAuth Tailscale                   |
-   | `DEPLOY_SSH_KEY`                        | clé **privée** `deploy_key_jumpujob`     |
-   | `DEPLOY_HOST`                           | nom MagicDNS ou IP du VPS sur le tailnet |
+   Variable facultative `DEPLOY_USER` (défaut `deploy-jumpujob`). Si la clé d'hôte du VPS change (réinstallation), mettre `DEPLOY_KNOWN_HOSTS` à jour, sinon le déploiement est refusé.
 
-   Variable facultative `DEPLOY_USER` (défaut `deploy-jumpujob`).
+5. **Image** : après la première publication, vérifier dans _Packages_ que le paquet est public. S'il est privé, connecter root avec un token classic `read:packages` : `sudo docker login ghcr.io -u <compte>`.
 
-6. **Image** : après la première publication, vérifier dans _Packages_ que le paquet est public. S'il est privé, connecter root avec un token classic `read:packages` : `sudo docker login ghcr.io -u <compte>`.
-
-7. **Première version** : `pnpm release feat`, puis, une fois le déploiement vert, créer le super admin :
+6. **Première version** : `pnpm release feat`, puis, une fois le déploiement vert, créer le super admin :
 
    ```bash
    cd /opt/stacks/jumpujob && sudo docker compose run --rm seed
    ```
 
-8. **Sauvegarde quotidienne** : `sudo crontab -e`, puis `15 3 * * * /opt/stacks/jumpujob/backup.sh >> /opt/stacks/jumpujob/backup.log 2>&1`. La copie hors machine reste à configurer (§2.6).
+7. **Sauvegarde quotidienne** : `sudo crontab -e`, puis `15 3 * * * /opt/stacks/jumpujob/backup.sh >> /opt/stacks/jumpujob/backup.log 2>&1`. La copie hors machine reste à configurer (§2.6).
 
 #### Retour arrière
 

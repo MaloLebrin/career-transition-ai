@@ -223,6 +223,16 @@ test.group('Hygiène — publication et déploiement par tag', () => {
     assert.include(deployJob, 'cancel-in-progress: false')
   })
 
+  test('le déploiement ne se connecte qu’au serveur dont la clé est connue d’avance', ({
+    assert,
+  }) => {
+    const deployJob = read('.github/workflows/docker.yml').split('\n  deploy:\n')[1]
+    assert.include(deployJob, 'DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}')
+    assert.include(deployJob, 'StrictHostKeyChecking=yes')
+    // Relever la clé pendant le job reviendrait à faire confiance à n'importe quel serveur.
+    assert.notMatch(deployJob, /^\s*[^#\s].*ssh-keyscan/m)
+  })
+
   test('derrière un proxy partagé : pas de Caddy, base et worker hors de son réseau', ({
     assert,
   }) => {

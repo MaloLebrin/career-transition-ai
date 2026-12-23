@@ -63,9 +63,9 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  # Le VPS n'expose pas SSH sur Internet : le runner rejoint le tailnet
-  # (`tag:ci`, port 22 seulement) et se connecte avec `deploy-jumpujob`, dont la clé
-  # ne peut lancer que `deploy.sh <sha>` (ForceCommand + sudo limité).
+  # Le runner se connecte en SSH à l'adresse publique du VPS avec
+  # `deploy-jumpujob`, dont la clé ne peut lancer que `deploy.sh <sha>`
+  # (ForceCommand + sudo limité).
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 50
@@ -113,25 +113,23 @@ jobs:
             echo "Image pas encore publiée, nouvel essai dans 30 s…"
             sleep 30
           done
-      - uses: tailscale/github-action@v3
-        with:
-          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
-          tags: tag:ci
-      # Clé de l'hôte relevée à travers le tailnet : WireGuard authentifie déjà
-      # le nœud joint.
+      # Clé de l'hôte enregistrée d'avance : la relever ici (`ssh-keyscan`)
+      # accepterait n'importe quel serveur qui répond à cette adresse.
       - name: Configurer SSH
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
+          for name in DEPLOY_SSH_KEY DEPLOY_HOST DEPLOY_KNOWN_HOSTS; do
+            if [ -z "$(printenv "$name")" ]; then
+              echo "::error::Secret $name absent de l'environnement production (docs/DEPLOYMENT.md §2.8)"
+              exit 1
+            fi
+          done
           install -d -m 700 ~/.ssh
           (umask 077 && printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key)
-          for _ in 1 2 3 4 5; do
-            ssh-keyscan -T 10 -t ed25519 "$DEPLOY_HOST" > ~/.ssh/known_hosts 2>/dev/null && [ -s ~/.ssh/known_hosts ] && break
-            sleep 5
-          done
-          [ -s ~/.ssh/known_hosts ] || { echo "::error::$DEPLOY_HOST injoignable sur le tailnet"; exit 1; }
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
       # La commande envoyée n'est que le SHA : deploy.sh refuse tout le reste.
       - name: Déployer
         env:
@@ -139,5 +137,5 @@ jobs:
           DEPLOY_USER: ${{ vars.DEPLOY_USER || 'deploy-jumpujob' }}
         run: |
           ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes \
-            -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 \
+            -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 \
             "$DEPLOY_USER@$DEPLOY_HOST" "$GITHUB_SHA"
