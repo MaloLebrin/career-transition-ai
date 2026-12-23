@@ -33,6 +33,7 @@
     "knip:inertia:exports": "knip -c knip.json --tsConfig tsconfig.inertia.json --include exports,types,enumMembers",
     "knip:server:exports": "knip -c knip.server.json --tsConfig tsconfig.json --include exports,types,enumMembers",
     "knip:exports": "pnpm run knip:inertia:exports && pnpm run knip:server:exports",
+    "release": "node scripts/release.mjs",
     "prepare": "husky || true"
   },
   "imports": {

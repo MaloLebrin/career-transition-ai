@@ -366,6 +366,23 @@ Beta 100 % privée (≤ 3 utilisateurs) : `sudo tailscale serve --bg 8080` à la
 
 ## 3. Exploitation
 
+### 3.0 Publier une version
+
+```bash
+pnpm release fix               # v1.4.0 → v1.4.1 (ou patch)
+pnpm release feat              # v1.4.0 → v1.5.0 (ou minor)
+pnpm release major             # v1.4.0 → v2.0.0
+pnpm release 1.6.0             # un numéro précis
+pnpm release fix --commit <sha>  # un autre commit de main que le dernier
+pnpm release fix --dry-run     # affiche la version et les notes, ne crée rien
+```
+
+`scripts/release.mjs` pose le tag `vX.Y.Z` sur `origin/main`, depuis n'importe quelle branche, puis crée la Release GitHub (`gh` connecté requis) avec des notes tirées des commits et des fiches `docs/changelog/`. Il demande confirmation (`--yes` pour la sauter).
+
+**Le tag ne déploie rien** : aucun workflow ne l'écoute tant que la publication de l'image (§0.8) n'est pas en place. Mettre ensuite le serveur à jour à la main (§3.1).
+
+`release.mjs` et `release_notes.mjs` sont communs à plusieurs dépôts ; les réglages de celui-ci sont dans `scripts/release_config.mjs`.
+
 ### 3.1 Mettre à jour (scénario 2)
 
 ```bash
