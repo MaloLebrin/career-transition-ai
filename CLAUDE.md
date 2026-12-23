@@ -103,6 +103,7 @@ scripts/
   smoke_prod_build.mjs  # test de fumée du build de prod (job smoke-prod-build, CI)
   smoke_compose_prod.sh # test de fumée du compose de prod (job docker-image, CI)
   release.mjs         # pnpm release : tag vX.Y.Z + Release GitHub (commun à plusieurs dépôts ; réglages : release_config.mjs)
+
 deploy/           # compose de production (Caddy, migrate/seed, backup.sh, deploy.sh lancé par un tag `vX.Y.Z`) — fichiers sur Cloudinary, aucun volume app/worker
 start/
   routes/         # fichiers de routes par domaine

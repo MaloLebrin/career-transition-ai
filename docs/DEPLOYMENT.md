@@ -463,6 +463,12 @@ pnpm release fix --dry-run     # affiche la version et les notes, ne crée rien
 
 ### 3.1 Mettre à jour à la main (VM sans déploiement par tag)
 
+**Le tag ne déploie rien** : aucun workflow ne l'écoute tant que la publication de l'image (§0.8) n'est pas en place. Mettre ensuite le serveur à jour à la main (§3.1).
+
+`release.mjs` et `release_notes.mjs` sont communs à plusieurs dépôts ; les réglages de celui-ci sont dans `scripts/release_config.mjs`.
+
+### 3.1 Mettre à jour (scénario 2)
+
 ```bash
 cd ~/cta
 ./backup.sh                                  # toujours avant une migration
