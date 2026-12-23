@@ -6,8 +6,8 @@ import { access, constants, readFile } from 'node:fs/promises'
  * Garde du compose de production (`deploy/`, issue #16).
  *
  * Le job CI `docker-image` démarre la pile ; cette garde échoue plus tôt, en
- * local, si une modification retire un invariant : aucun volume dans `app` ni
- * `worker` (fichiers sur Cloudinary), healthcheck HTTP réservé à `app`, `migrate`/`seed`
+ * local, si une modification retire un invariant : aucun volume dans `cta-app` ni
+ * `worker` (fichiers sur Cloudinary), healthcheck HTTP réservé à `cta-app`, `migrate`/`seed`
  * en one-shot, redémarrage automatique, SSE non bufferisés par Caddy.
  */
 async function read(path: string) {
@@ -21,7 +21,7 @@ function serviceBlock(compose: string, name: string) {
   return match?.[1] ?? null
 }
 
-const SERVICES = ['postgres', 'migrate', 'seed', 'app', 'worker', 'caddy']
+const SERVICES = ['postgres', 'migrate', 'seed', 'cta-app', 'worker', 'caddy']
 
 test.group('Hygiène — compose de production', () => {
   test('déclare les services attendus', async ({ assert }) => {
@@ -35,16 +35,16 @@ test.group('Hygiène — compose de production', () => {
   test('aucun volume dans app ni worker : fichiers sur Cloudinary', async ({ assert }) => {
     const compose = await read('deploy/compose.yml')
 
-    for (const name of ['app', 'worker', 'migrate', 'seed']) {
+    for (const name of ['cta-app', 'worker', 'migrate', 'seed']) {
       assert.notMatch(serviceBlock(compose, name)!, /^\s+volumes:/m, `volume dans ${name}`)
     }
-    assert.notMatch(serviceBlock(compose, 'app')!, /build:/)
+    assert.notMatch(serviceBlock(compose, 'cta-app')!, /build:/)
   })
 
   test('healthcheck HTTP réservé à app', async ({ assert }) => {
     const compose = await read('deploy/compose.yml')
 
-    assert.match(serviceBlock(compose, 'app')!, /healthcheck:[\s\S]*\/health/)
+    assert.match(serviceBlock(compose, 'cta-app')!, /healthcheck:[\s\S]*\/health/)
     for (const name of ['worker', 'migrate', 'seed']) {
       assert.include(
         serviceBlock(compose, name)!,
@@ -69,7 +69,7 @@ test.group('Hygiène — compose de production', () => {
   test('les services longs redémarrent automatiquement', async ({ assert }) => {
     const compose = await read('deploy/compose.yml')
 
-    for (const name of ['postgres', 'app', 'worker', 'caddy']) {
+    for (const name of ['postgres', 'cta-app', 'worker', 'caddy']) {
       assert.include(serviceBlock(compose, name)!, 'restart: unless-stopped', name)
     }
   })
@@ -77,7 +77,7 @@ test.group('Hygiène — compose de production', () => {
   test('Caddy ne bufferise pas les SSE', async ({ assert }) => {
     const caddyfile = await read('deploy/Caddyfile')
 
-    assert.match(caddyfile, /reverse_proxy app:8080 \{[\s\S]*flush_interval -1/)
+    assert.match(caddyfile, /reverse_proxy cta-app:8080 \{[\s\S]*flush_interval -1/)
   })
 
   test('backup.sh est exécutable', async ({ assert }) => {

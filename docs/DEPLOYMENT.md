@@ -193,47 +193,9 @@ docker inspect -f '{{.State.Health.Status}}' cta                               #
 
 ### 0.8 CI : publier l'image sur GHCR (scénario 2)
 
-`.github/workflows/docker.yml` :
+Fait : `.github/workflows/docker.yml`, job `build-push`. Chaque push sur `main` dont la CI passe publie `ghcr.io/malolebrin/career-transition-ai:<sha>` et `:latest` (`linux/amd64`), **sans rien déployer**. Le job `deploy` du même workflow met en production sur un tag `v*` (§2.8).
 
-```yaml
-name: Docker image
-on:
-  push:
-    branches: [main]
-    tags: ['v*']
-permissions:
-  contents: read
-  packages: write
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/metadata-action@v5
-        id: meta
-        with:
-          images: ghcr.io/${{ github.repository }}
-          tags: |
-            type=sha
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=ref,event=tag
-      - uses: docker/build-push-action@v6
-        with:
-          push: true
-          platforms: linux/amd64,linux/arm64
-          tags: ${{ steps.meta.outputs.tags }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-```
-
-`linux/arm64` couvre Oracle A1 et Raspberry Pi. Sur un repo privé, GHCR offre 500 Mo de stockage : garder `latest` + les 2–3 derniers `sha` (paramétrer la rétention dans Settings → Packages).
+Si plusieurs merges s'enchaînent, seule l'image du plus récent est garantie : relancer le run manquant avant de taguer un commit intermédiaire.
 
 ### 0.9 Métadonnées de version
 
@@ -297,14 +259,14 @@ cd ~/cta && cp .env.example .env && chmod 600 .env
 # remplacer chaque change-me-… ; APP_DOMAIN=<ip-avec-tirets>.sslip.io
 ```
 
-| Fichier        | Rôle                                                                                                                                                                                                                      |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `compose.yml`  | `postgres` (volume `pgdata`, healthcheck), `migrate` et `seed` (profil `ops`, one-shot), `app` (healthcheck `/health`), `worker`, `caddy` (80/443). `restart: unless-stopped`, `mem_limit` et `NODE_OPTIONS` par service. |
-| `Caddyfile`    | TLS automatique sur `APP_DOMAIN` (Let's Encrypt, repli ZeroSSL), `reverse_proxy app:8080` avec `flush_interval -1` (SSE Transmit).                                                                                        |
-| `.env.example` | Variables du compose (`APP_IMAGE`, `APP_DOMAIN`) et de l'application (validées contre `start/env_schema.ts` par `tests/unit/config/env_schema.spec.ts`).                                                                  |
-| `backup.sh`    | `pg_dump` compressé dans `backups/`, rotation 14 jours (§2.6).                                                                                                                                                            |
+| Fichier        | Rôle                                                                                                                                                                                                                          |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `compose.yml`  | `postgres` (volume `pgdata`, healthcheck), `migrate` et `seed` (profil `ops`, one-shot), `cta-app` (healthcheck `/health`), `worker`, `caddy` (80/443). `restart: unless-stopped`, `mem_limit` et `NODE_OPTIONS` par service. |
+| `Caddyfile`    | TLS automatique sur `APP_DOMAIN` (Let's Encrypt, repli ZeroSSL), `reverse_proxy cta-app:8080` avec `flush_interval -1` (SSE Transmit).                                                                                        |
+| `.env.example` | Variables du compose (`APP_IMAGE`, `APP_DOMAIN`) et de l'application (validées contre `start/env_schema.ts` par `tests/unit/config/env_schema.spec.ts`).                                                                      |
+| `backup.sh`    | `pg_dump` compressé dans `backups/`, rotation 14 jours (§2.6).                                                                                                                                                                |
 
-**Aucun volume dans `app` ni `worker`** : les fichiers vont sur Cloudinary (`CLOUDINARY_*`, voir [Stockage des fichiers](#stockage-des-fichiers-cloudinary)). Web et worker n'ont pas de disque commun ; seuls Postgres et les certificats de Caddy sont persistés. Le HEALTHCHECK HTTP de l'image est désactivé sur `worker`, `migrate` et `seed`, qui ne servent pas de HTTP.
+**Aucun volume dans `cta-app` ni `worker`** : les fichiers vont sur Cloudinary (`CLOUDINARY_*`, voir [Stockage des fichiers](#stockage-des-fichiers-cloudinary)). Web et worker n'ont pas de disque commun ; seuls Postgres et les certificats de Caddy sont persistés. Le HEALTHCHECK HTTP de l'image est désactivé sur `worker`, `migrate` et `seed`, qui ne servent pas de HTTP.
 
 `APP_IMAGE` : l'image publiée sur GHCR (§0.8), ou en attendant une image construite sur l'hôte (`docker build -t cta:local .` depuis le repo, puis `APP_IMAGE=cta:local`). Si le repo GHCR est privé : `echo <PAT read:packages> | docker login ghcr.io -u malolebrin --password-stdin`.
 
@@ -316,9 +278,9 @@ docker compose pull
 docker compose up -d postgres
 docker compose run --rm migrate         # migrations (one-shot)
 docker compose run --rm seed            # super admin (idempotent)
-docker compose up -d                    # app, worker, caddy
+docker compose up -d                    # cta-app, worker, caddy
 docker compose ps                       # tous "healthy"/"running"
-docker compose logs -f app worker       # pas de "No jobs found for locations", pas de E_MISSING_ENV
+docker compose logs -f cta-app worker       # pas de "No jobs found for locations", pas de E_MISSING_ENV
 ```
 
 ### 2.5 Vérifier
@@ -330,7 +292,7 @@ curl -sI $H/ | grep -i strict-transport                    # HSTS présent
 curl -s $H/ | grep -o '<title[^<]*'                        # titre SSR
 ```
 
-Puis, dans le navigateur, le parcours complet : connexion super admin → organisation → conseiller → candidat → lien d'onboarding (`docker compose logs app | grep onboarding`) → exercice → vérifier dans `docker compose logs worker` le job `ai` → export PDF → `completed` → téléchargement (PDF écrit par le worker sur Cloudinary, relayé par le web). Dérouler la checklist de [hosting.md §3.3](hosting.md#33-checklist-post-déploiement).
+Puis, dans le navigateur, le parcours complet : connexion super admin → organisation → conseiller → candidat → lien d'onboarding (`docker compose logs cta-app | grep onboarding`) → exercice → vérifier dans `docker compose logs worker` le job `ai` → export PDF → `completed` → téléchargement (PDF écrit par le worker sur Cloudinary, relayé par le web). Dérouler la checklist de [hosting.md §3.3](hosting.md#33-checklist-post-déploiement).
 
 ### 2.6 Sauvegardes (obligatoire pour une beta)
 
@@ -353,7 +315,7 @@ Les PDF sont sur Cloudinary (purge nocturne à 30 jours) et régénérables : pa
 
 ### 2.7 Variante sans IP publique : Tailscale Funnel
 
-Sur la VM (ou une machine maison) : `curl -fsSL https://tailscale.com/install.sh | sh && sudo tailscale up`, activer **HTTPS certificates** et **Funnel** dans la console Tailscale (DNS → MagicDNS/HTTPS, puis Access controls → `nodeAttrs funnel`). Retirer le service `caddy` du compose, publier `app` sur `127.0.0.1:8080` (`ports: ['127.0.0.1:8080:8080']`) puis :
+Sur la VM (ou une machine maison) : `curl -fsSL https://tailscale.com/install.sh | sh && sudo tailscale up`, activer **HTTPS certificates** et **Funnel** dans la console Tailscale (DNS → MagicDNS/HTTPS, puis Access controls → `nodeAttrs funnel`). Retirer le service `caddy` du compose, publier `cta-app` sur `127.0.0.1:8080` (`ports: ['127.0.0.1:8080:8080']`) puis :
 
 ```bash
 sudo tailscale funnel --bg 8080
@@ -361,6 +323,122 @@ sudo tailscale funnel --bg 8080
 ```
 
 Beta 100 % privée (≤ 3 utilisateurs) : `sudo tailscale serve --bg 8080` à la place, et inviter les testeurs sur le tailnet.
+
+### 2.8 VPS partagé et mise en production par tag
+
+La production tourne sur un VPS qui héberge aussi d'autres applications, derrière un proxy partagé. `pnpm release` (§3.0) pose un tag `vX.Y.Z` ; le job `deploy` de `.github/workflows/docker.yml` attend l'image du commit, rejoint le tailnet et lance `deploy.sh <sha>` en SSH.
+
+```
+GitHub Actions ──(tailnet, tag:ci, tcp:22 seulement)──▶ VPS
+  ssh deploy-cta@VPS <sha>  ──ForceCommand──▶  sudo /opt/stacks/cta/deploy.sh <sha>
+```
+
+**Ce que fait [`deploy.sh`](../deploy/deploy.sh)** ; chaque étape en échec arrête tout et fait échouer le job :
+
+1. Valide le SHA et prend un verrou.
+2. Récupère `compose.yml`, `Caddyfile` et `backup.sh` au même SHA, puis tire l'image. Jusqu'ici rien n'a changé sur le serveur.
+3. Fait un dump de la base (`backup.sh`), arrête le worker et lance les migrations. En cas d'échec, les anciens fichiers reviennent, le worker redémarre et l'ancienne version reste en service.
+4. Relance la stack et attend que `/health` réponde et que le worker tourne (180 s).
+5. Écrit la version en service dans `.env` (`APP_IMAGE`) et `.image_tag`, la précédente dans `.image_tag.previous`.
+
+**Cohabitation.** Le projet Compose s'appelle `cta` et le service web `cta-app`. Ne pas le renommer en `app` ou `web` : sur le réseau du proxy, le nom du service est un nom DNS, et deux applications du même nom se partageraient les visiteurs. Les limites mémoire de la stack totalisent environ 1,7 Go : vérifier `free -h` avant l'installation.
+
+#### Mise en place (une fois)
+
+1. **Fichiers**, dans un dossier que seul root modifie :
+
+   ```bash
+   sudo install -d -o root -g root -m 755 /opt/stacks/cta
+   # depuis un clone du dépôt
+   sudo install -o root -g root -m 755 deploy/deploy.sh /opt/stacks/cta/deploy.sh
+   sudo install -o root -g root -m 600 deploy/.env.example /opt/stacks/cta/.env
+   sudo install -o root -g root -m 644 deploy/compose.vps.example.yml /opt/stacks/cta/compose.vps.yml
+   ```
+
+   Remplir `.env` (chaque `change-me-…`), avec `APP_DOMAIN` égal au domaine public. Décommenter `COMPOSE_FILE` et `PROXY_NETWORK` ; ce dernier est le nom du réseau Docker du proxy (`docker network ls`).
+
+   `deploy.sh` ne se met pas à jour tout seul : après une modification, le recopier à la main.
+
+2. **Proxy partagé** : faire pointer le DNS du domaine sur le VPS, puis ajouter une route vers `http://cta-app:8080`. Avec Caddy :
+
+   ```
+   transitioncarriere.fr {
+   	encode zstd gzip
+   	reverse_proxy cta-app:8080 {
+   		flush_interval -1
+   	}
+   }
+   ```
+
+   Avec un autre proxy : transmettre `Host`, `X-Forwarded-Proto` et l'IP du visiteur en dernière position de `X-Forwarded-For` (elle sert de clé au rate limiting, §0.6), et désactiver le buffering pour les SSE.
+
+3. **Utilisateur `deploy-cta`**, hors du groupe `docker`. Un utilisateur par application : la clé de l'une ne peut pas déployer l'autre.
+
+   ```bash
+   sudo adduser --disabled-password --gecos "" deploy-cta
+   sudo install -d -m 700 -o deploy-cta -g deploy-cta /home/deploy-cta/.ssh
+   ssh-keygen -t ed25519 -N "" -C github-actions-deploy-cta -f deploy_key_cta   # sur votre poste
+   ```
+
+   `/home/deploy-cta/.ssh/authorized_keys` (propriétaire `deploy-cta`, mode 600) :
+
+   ```
+   restrict,from="100.64.0.0/10,fd7a:115c:a1e0::/48" ssh-ed25519 AAAA… github-actions-deploy-cta
+   ```
+
+   `sudo visudo -f /etc/sudoers.d/cta-deploy` :
+
+   ```
+   deploy-cta ALL=(root) NOPASSWD: /opt/stacks/cta/deploy.sh
+   ```
+
+   `/etc/ssh/sshd_config.d/51-cta-deploy.conf`, puis `sudo sshd -t && sudo systemctl reload ssh` :
+
+   ```
+   Match User deploy-cta
+       ForceCommand sudo -n /opt/stacks/cta/deploy.sh "$SSH_ORIGINAL_COMMAND"
+       AuthenticationMethods publickey
+       PermitTTY no
+       AllowTcpForwarding no
+       AllowAgentForwarding no
+       AllowStreamLocalForwarding no
+       PermitTunnel no
+       X11Forwarding no
+   ```
+
+   Vérification : `ssh deploy-cta@<vps> id` doit répondre `[deploy] ERREUR : SHA attendu…`. Tailscale SSH doit rester désactivé sur le VPS (`tailscale set --ssh=false`), sinon `ForceCommand` ne s'applique pas.
+
+4. **Tailscale** : si le VPS accepte déjà `tag:ci` sur le port 22 pour une autre application, il n'y a rien à changer dans la policy. Créer un client OAuth pour ce dépôt (scope _Auth Keys (write)_, tag `tag:ci`).
+
+5. **GitHub** → Settings → Environments → `production` : n'autoriser que les tags `v*`, puis ajouter les secrets.
+
+   | Secret                                  | Valeur                                   |
+   | --------------------------------------- | ---------------------------------------- |
+   | `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` | client OAuth Tailscale                   |
+   | `DEPLOY_SSH_KEY`                        | clé **privée** `deploy_key_cta`          |
+   | `DEPLOY_HOST`                           | nom MagicDNS ou IP du VPS sur le tailnet |
+
+   Variable facultative `DEPLOY_USER` (défaut `deploy-cta`).
+
+6. **Image** : après la première publication, vérifier dans _Packages_ que le paquet est public. S'il est privé, connecter root avec un token classic `read:packages` : `sudo docker login ghcr.io -u <compte>`.
+
+7. **Première version** : `pnpm release feat`, puis, une fois le déploiement vert, créer le super admin :
+
+   ```bash
+   cd /opt/stacks/cta && sudo docker compose run --rm seed
+   ```
+
+8. **Sauvegarde quotidienne** : `sudo crontab -e`, puis `15 3 * * * /opt/stacks/cta/backup.sh >> /opt/stacks/cta/backup.log 2>&1`. La copie hors machine reste à configurer (§2.6).
+
+#### Retour arrière
+
+Actions → **Docker** → _Run workflow_ avec le tag précédent comme ref, ou sur le VPS :
+
+```bash
+sudo /opt/stacks/cta/deploy.sh "$(sudo cat /opt/stacks/cta/.image_tag.previous)"
+```
+
+Les migrations ne reculent pas : si la version fautive a supprimé ou renommé une colonne, restaurer le dump pris juste avant le déploiement (`backups/`, §2.6).
 
 ---
 
@@ -379,32 +457,34 @@ pnpm release fix --dry-run     # affiche la version et les notes, ne crée rien
 
 `scripts/release.mjs` pose le tag `vX.Y.Z` sur `origin/main`, depuis n'importe quelle branche, puis crée la Release GitHub (`gh` connecté requis) avec des notes tirées des commits et des fiches `docs/changelog/`. Il demande confirmation (`--yes` pour la sauter).
 
-**Le tag ne déploie rien** : aucun workflow ne l'écoute tant que la publication de l'image (§0.8) n'est pas en place. Mettre ensuite le serveur à jour à la main (§3.1).
+**Le tag met en production** sur le VPS (§2.8). Suivi : Actions → **Docker**.
 
 `release.mjs` et `release_notes.mjs` sont communs à plusieurs dépôts ; les réglages de celui-ci sont dans `scripts/release_config.mjs`.
 
-### 3.1 Mettre à jour (scénario 2)
+### 3.1 Mettre à jour à la main (VM sans déploiement par tag)
 
 ```bash
 cd ~/cta
 ./backup.sh                                  # toujours avant une migration
 docker compose pull
 docker compose run --rm migrate
-docker compose up -d app worker              # recrée uniquement ce qui a changé
+docker compose up -d cta-app worker              # recrée uniquement ce qui a changé
 docker compose ps && curl -s -o /dev/null -w "%{http_code}\n" https://<hôte>/health
 docker image prune -f
 ```
 
-Épingler une version plutôt que `latest` : `APP_IMAGE=ghcr.io/malolebrin/career-transition-ai:sha-<7 car.>` dans `.env`.
+Épingler une version plutôt que `latest` : `APP_IMAGE=ghcr.io/malolebrin/career-transition-ai:<sha complet>` dans `.env`.
 
-### 3.2 Rollback (scénario 2)
+### 3.2 Rollback à la main
+
+Sur le VPS partagé, passer par `deploy.sh` (§2.8, « Retour arrière »).
 
 ```bash
 # 1. revenir à l'image précédente
-sed -i 's#^APP_IMAGE=.*#APP_IMAGE=ghcr.io/malolebrin/career-transition-ai:sha-<précédent>#' .env
-docker compose up -d app worker
+sed -i 's#^APP_IMAGE=.*#APP_IMAGE=ghcr.io/malolebrin/career-transition-ai:<sha précédent>#' .env
+docker compose up -d cta-app worker
 # 2. si la migration livrée doit être annulée (et seulement si elle est réversible)
-docker compose run --rm --entrypoint node app ace.js migration:rollback --force --batch=<n-1>
+docker compose run --rm --entrypoint node cta-app ace.js migration:rollback --force --batch=<n-1>
 # 3. sinon : restaurer la sauvegarde faite en 3.1
 ```
 
@@ -412,11 +492,11 @@ docker compose run --rm --entrypoint node app ace.js migration:rollback --force 
 
 - `ADMIN_PASSWORD` : changer la valeur, puis `docker compose run --rm seed`.
 - `APP_KEY` : changer = **déconnecte tout le monde** (sessions et cookies signés). À faire hors heures d'usage.
-- `MISTRAL_API_KEY`, `RESEND_API_KEY` : changer la valeur puis `docker compose up -d app worker`.
+- `MISTRAL_API_KEY`, `RESEND_API_KEY` : changer la valeur puis `docker compose up -d cta-app worker`.
 
 ### 3.4 Logs et supervision
 
-- Scénario 2 : `docker compose logs -f --tail=200 app worker` ; limiter la taille dans `/etc/docker/daemon.json` : `{"log-driver":"json-file","log-opts":{"max-size":"20m","max-file":"5"}}` puis `sudo systemctl restart docker`.
+- Scénario 2 : `docker compose logs -f --tail=200 cta-app worker` ; limiter la taille dans `/etc/docker/daemon.json` : `{"log-driver":"json-file","log-opts":{"max-size":"20m","max-file":"5"}}` puis `sudo systemctl restart docker`.
 - Uptime : UptimeRobot ou cron-job.org (gratuits) sur `https://<hôte>/health`, alerte e-mail.
 - Espace disque : `df -h` ; `docker system df` ; les sauvegardes locales sont purgées à 14 jours.
 
@@ -611,7 +691,7 @@ Mise en place :
    ```bash
    node build/bin/console.js error-tracking:test
    # image Docker (scénario 2) :
-   docker compose run --rm --entrypoint node app ace.js error-tracking:test
+   docker compose run --rm --entrypoint node cta-app ace.js error-tracking:test
    ```
 
    L'erreur « Test du suivi des erreurs (error-tracking:test) » doit apparaître

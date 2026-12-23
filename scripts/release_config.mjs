@@ -5,10 +5,9 @@ export default {
   /** Langue des notes de la Release GitHub. */
   locale: 'fr',
   /** Ce que déclenche le tag, affiché avant la confirmation. */
-  effect:
-    'Ce tag ne déploie rien : aucun workflow ne l’écoute. Mise à jour du serveur à la main (docs/DEPLOYMENT.md, § 3.1).',
-  /** Workflow à suivre une fois le tag poussé (aucun pour l'instant). */
-  workflow: null,
+  effect: 'Pousser ce tag met ce commit en production sur le VPS (docs/DEPLOYMENT.md, § 2.8).',
+  /** Workflow à suivre une fois le tag poussé. */
+  workflow: 'docker.yml',
   /** La Release GitHub est créée par le script (`gh`), pas par un workflow. */
   publishRelease: true,
 }

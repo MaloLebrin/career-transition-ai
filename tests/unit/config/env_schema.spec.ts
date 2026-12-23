@@ -24,7 +24,7 @@ type Rule = (key: string, value?: string) => unknown
 const OUTSIDE_SCHEMA = ['TZ', 'NODE_OPTIONS', 'VITE_APP_NAME']
 /** Variables lues par docker compose (deploy/compose.yml), pas par l'application. */
 const COMPOSE_ONLY: Record<string, string[]> = {
-  'deploy/.env.example': ['APP_IMAGE', 'APP_DOMAIN'],
+  'deploy/.env.example': ['APP_IMAGE', 'APP_DOMAIN', 'COMPOSE_FILE', 'PROXY_NETWORK'],
 }
 async function parseEnvFile(name: string): Promise<Record<string, string>> {
   const contents = await readFile(app.makePath(name), 'utf-8')
