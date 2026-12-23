@@ -3,8 +3,8 @@
 # `compose.yml` : deploy.sh la prend en compte et ne la remplace jamais.
 #
 # - Le Caddy de cette stack ne démarre pas : le proxy partagé tient 80 et 443.
-# - `cta-app` rejoint le réseau de ce proxy, qui la joint sur
-#   `http://cta-app:8080`. Postgres et le worker restent sur le réseau interne.
+# - `jumpujob-app` rejoint le réseau de ce proxy, qui la joint sur
+#   `http://jumpujob-app:8080`. Postgres et le worker restent sur le réseau interne.
 #
 # Le proxy partagé doit poser (ou compléter) `X-Forwarded-For` et
 # `X-Forwarded-Proto`, et ne pas bufferiser les SSE (docs/DEPLOYMENT.md §2.8).
@@ -13,7 +13,7 @@ services:
   caddy:
     profiles: [standalone]
 
-  cta-app:
+  jumpujob-app:
     networks: [default, proxy]
 
 networks:

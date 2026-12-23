@@ -1,9 +1,9 @@
-# Reverse proxy TLS devant `cta-app` (deploy/compose.yml). APP_DOMAIN vient de
+# Reverse proxy TLS devant `jumpujob-app` (deploy/compose.yml). APP_DOMAIN vient de
 # `.env` : `<ip-avec-tirets>.sslip.io` (certificat Let's Encrypt, repli
 # ZeroSSL) ou un vrai domaine ; `localhost` utilise la CA interne de Caddy.
 {$APP_DOMAIN} {
 	encode zstd gzip
-	reverse_proxy cta-app:8080 {
+	reverse_proxy jumpujob-app:8080 {
 		# SSE (Transmit) : pas de buffering
 		flush_interval -1
 	}

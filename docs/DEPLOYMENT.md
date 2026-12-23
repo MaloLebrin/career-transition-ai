@@ -185,10 +185,10 @@ Vérification locale (Postgres accessible, fichier `.env` de prod) :
 docker build -t career-transition-ai .
 docker run --rm --network host --env-file .env career-transition-ai migrate
 docker run --rm --network host --env-file .env career-transition-ai seed
-docker run -d --name cta --network host --env-file .env career-transition-ai   # server
+docker run -d --name jumpujob --network host --env-file .env career-transition-ai   # server
 curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8080/health         # 200
-docker exec cta id -un                                                         # node
-docker inspect -f '{{.State.Health.Status}}' cta                               # healthy (~30 s)
+docker exec jumpujob id -un                                                         # node
+docker inspect -f '{{.State.Health.Status}}' jumpujob                               # healthy (~30 s)
 ```
 
 ### 0.8 CI : publier l'image sur GHCR (scénario 2)
@@ -242,45 +242,45 @@ sudo fallocate -l 1G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapf
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 # mises à jour de sécurité automatiques
 sudo apt -y install unattended-upgrades && sudo dpkg-reconfigure -plow unattended-upgrades
-mkdir -p ~/cta && cd ~/cta
+mkdir -p ~/jumpujob && cd ~/jumpujob
 ```
 
 Nom d'hôte sans domaine : `<IP avec des tirets>.sslip.io`, ex. `129-146-10-20.sslip.io` (résout vers `129.146.10.20`). Vérifier : `dig +short 129-146-10-20.sslip.io`.
 
-### 2.3 Fichiers de déploiement (`~/cta/`)
+### 2.3 Fichiers de déploiement (`~/jumpujob/`)
 
 > ✅ Versionnés dans [`deploy/`](../deploy/) (issue #16) et démarrés à chaque PR par le job CI `docker-image` (`scripts/smoke_compose_prod.sh` : migrate/seed, `/health` en HTTPS via Caddy, app sans volume, `backup.sh`).
 
 Copier le dossier sur l'hôte, puis remplir `.env` :
 
 ```bash
-scp -r deploy/ <user>@<hôte>:~/cta        # ou git clone + cp -r deploy ~/cta
-cd ~/cta && cp .env.example .env && chmod 600 .env
+scp -r deploy/ <user>@<hôte>:~/jumpujob        # ou git clone + cp -r deploy ~/jumpujob
+cd ~/jumpujob && cp .env.example .env && chmod 600 .env
 # remplacer chaque change-me-… ; APP_DOMAIN=<ip-avec-tirets>.sslip.io
 ```
 
-| Fichier        | Rôle                                                                                                                                                                                                                          |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `compose.yml`  | `postgres` (volume `pgdata`, healthcheck), `migrate` et `seed` (profil `ops`, one-shot), `cta-app` (healthcheck `/health`), `worker`, `caddy` (80/443). `restart: unless-stopped`, `mem_limit` et `NODE_OPTIONS` par service. |
-| `Caddyfile`    | TLS automatique sur `APP_DOMAIN` (Let's Encrypt, repli ZeroSSL), `reverse_proxy cta-app:8080` avec `flush_interval -1` (SSE Transmit).                                                                                        |
-| `.env.example` | Variables du compose (`APP_IMAGE`, `APP_DOMAIN`) et de l'application (validées contre `start/env_schema.ts` par `tests/unit/config/env_schema.spec.ts`).                                                                      |
-| `backup.sh`    | `pg_dump` compressé dans `backups/`, rotation 14 jours (§2.6).                                                                                                                                                                |
+| Fichier        | Rôle                                                                                                                                                                                                                               |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `compose.yml`  | `postgres` (volume `pgdata`, healthcheck), `migrate` et `seed` (profil `ops`, one-shot), `jumpujob-app` (healthcheck `/health`), `worker`, `caddy` (80/443). `restart: unless-stopped`, `mem_limit` et `NODE_OPTIONS` par service. |
+| `Caddyfile`    | TLS automatique sur `APP_DOMAIN` (Let's Encrypt, repli ZeroSSL), `reverse_proxy jumpujob-app:8080` avec `flush_interval -1` (SSE Transmit).                                                                                        |
+| `.env.example` | Variables du compose (`APP_IMAGE`, `APP_DOMAIN`) et de l'application (validées contre `start/env_schema.ts` par `tests/unit/config/env_schema.spec.ts`).                                                                           |
+| `backup.sh`    | `pg_dump` compressé dans `backups/`, rotation 14 jours (§2.6).                                                                                                                                                                     |
 
-**Aucun volume dans `cta-app` ni `worker`** : les fichiers vont sur Cloudinary (`CLOUDINARY_*`, voir [Stockage des fichiers](#stockage-des-fichiers-cloudinary)). Web et worker n'ont pas de disque commun ; seuls Postgres et les certificats de Caddy sont persistés. Le HEALTHCHECK HTTP de l'image est désactivé sur `worker`, `migrate` et `seed`, qui ne servent pas de HTTP.
+**Aucun volume dans `jumpujob-app` ni `worker`** : les fichiers vont sur Cloudinary (`CLOUDINARY_*`, voir [Stockage des fichiers](#stockage-des-fichiers-cloudinary)). Web et worker n'ont pas de disque commun ; seuls Postgres et les certificats de Caddy sont persistés. Le HEALTHCHECK HTTP de l'image est désactivé sur `worker`, `migrate` et `seed`, qui ne servent pas de HTTP.
 
-`APP_IMAGE` : l'image publiée sur GHCR (§0.8), ou en attendant une image construite sur l'hôte (`docker build -t cta:local .` depuis le repo, puis `APP_IMAGE=cta:local`). Si le repo GHCR est privé : `echo <PAT read:packages> | docker login ghcr.io -u malolebrin --password-stdin`.
+`APP_IMAGE` : l'image publiée sur GHCR (§0.8), ou en attendant une image construite sur l'hôte (`docker build -t jumpujob:local .` depuis le repo, puis `APP_IMAGE=jumpujob:local`). Si le repo GHCR est privé : `echo <PAT read:packages> | docker login ghcr.io -u malolebrin --password-stdin`.
 
 ### 2.4 Premier démarrage
 
 ```bash
-cd ~/cta
+cd ~/jumpujob
 docker compose pull
 docker compose up -d postgres
 docker compose run --rm migrate         # migrations (one-shot)
 docker compose run --rm seed            # super admin (idempotent)
-docker compose up -d                    # cta-app, worker, caddy
+docker compose up -d                    # jumpujob-app, worker, caddy
 docker compose ps                       # tous "healthy"/"running"
-docker compose logs -f cta-app worker       # pas de "No jobs found for locations", pas de E_MISSING_ENV
+docker compose logs -f jumpujob-app worker       # pas de "No jobs found for locations", pas de E_MISSING_ENV
 ```
 
 ### 2.5 Vérifier
@@ -292,30 +292,30 @@ curl -sI $H/ | grep -i strict-transport                    # HSTS présent
 curl -s $H/ | grep -o '<title[^<]*'                        # titre SSR
 ```
 
-Puis, dans le navigateur, le parcours complet : connexion super admin → organisation → conseiller → candidat → lien d'onboarding (`docker compose logs cta-app | grep onboarding`) → exercice → vérifier dans `docker compose logs worker` le job `ai` → export PDF → `completed` → téléchargement (PDF écrit par le worker sur Cloudinary, relayé par le web). Dérouler la checklist de [hosting.md §3.3](hosting.md#33-checklist-post-déploiement).
+Puis, dans le navigateur, le parcours complet : connexion super admin → organisation → conseiller → candidat → lien d'onboarding (`docker compose logs jumpujob-app | grep onboarding`) → exercice → vérifier dans `docker compose logs worker` le job `ai` → export PDF → `completed` → téléchargement (PDF écrit par le worker sur Cloudinary, relayé par le web). Dérouler la checklist de [hosting.md §3.3](hosting.md#33-checklist-post-déploiement).
 
 ### 2.6 Sauvegardes (obligatoire pour une beta)
 
-`~/cta/backup.sh` (versionné dans `deploy/`) : `pg_dump` via `docker compose exec`, gzip dans `backups/`, rotation 14 jours ; il affiche le chemin du dump et échoue si le fichier est vide. Copie hors machine : décommenter la ligne `rclone` (Cloudflare R2 ou Backblaze B2, 10 Go gratuits). Planifier :
+`~/jumpujob/backup.sh` (versionné dans `deploy/`) : `pg_dump` via `docker compose exec`, gzip dans `backups/`, rotation 14 jours ; il affiche le chemin du dump et échoue si le fichier est vide. Copie hors machine : décommenter la ligne `rclone` (Cloudflare R2 ou Backblaze B2, 10 Go gratuits). Planifier :
 
 ```bash
-(crontab -l 2>/dev/null; echo "15 3 * * * $HOME/cta/backup.sh >> $HOME/cta/backups/backup.log 2>&1") | crontab -
+(crontab -l 2>/dev/null; echo "15 3 * * * $HOME/jumpujob/backup.sh >> $HOME/jumpujob/backups/backup.log 2>&1") | crontab -
 ```
 
 Tester la **restauration** une fois :
 
 ```bash
-docker compose exec -T postgres createdb -U cta cta_restore
-gunzip -c backups/<fichier>.sql.gz | docker compose exec -T postgres psql -U cta cta_restore -q
-docker compose exec -T postgres psql -U cta cta_restore -c 'select count(*) from users;'
-docker compose exec -T postgres dropdb -U cta cta_restore
+docker compose exec -T postgres createdb -U jumpujob jumpujob_restore
+gunzip -c backups/<fichier>.sql.gz | docker compose exec -T postgres psql -U jumpujob jumpujob_restore -q
+docker compose exec -T postgres psql -U jumpujob jumpujob_restore -c 'select count(*) from users;'
+docker compose exec -T postgres dropdb -U jumpujob jumpujob_restore
 ```
 
 Les PDF sont sur Cloudinary (purge nocturne à 30 jours) et régénérables : pas sauvegardés.
 
 ### 2.7 Variante sans IP publique : Tailscale Funnel
 
-Sur la VM (ou une machine maison) : `curl -fsSL https://tailscale.com/install.sh | sh && sudo tailscale up`, activer **HTTPS certificates** et **Funnel** dans la console Tailscale (DNS → MagicDNS/HTTPS, puis Access controls → `nodeAttrs funnel`). Retirer le service `caddy` du compose, publier `cta-app` sur `127.0.0.1:8080` (`ports: ['127.0.0.1:8080:8080']`) puis :
+Sur la VM (ou une machine maison) : `curl -fsSL https://tailscale.com/install.sh | sh && sudo tailscale up`, activer **HTTPS certificates** et **Funnel** dans la console Tailscale (DNS → MagicDNS/HTTPS, puis Access controls → `nodeAttrs funnel`). Retirer le service `caddy` du compose, publier `jumpujob-app` sur `127.0.0.1:8080` (`ports: ['127.0.0.1:8080:8080']`) puis :
 
 ```bash
 sudo tailscale funnel --bg 8080
@@ -330,7 +330,7 @@ La production tourne sur un VPS qui héberge aussi d'autres applications, derri�
 
 ```
 GitHub Actions ──(tailnet, tag:ci, tcp:22 seulement)──▶ VPS
-  ssh deploy-cta@VPS <sha>  ──ForceCommand──▶  sudo /opt/stacks/cta/deploy.sh <sha>
+  ssh deploy-jumpujob@VPS <sha>  ──ForceCommand──▶  sudo /opt/stacks/jumpujob/deploy.sh <sha>
 ```
 
 **Ce que fait [`deploy.sh`](../deploy/deploy.sh)** ; chaque étape en échec arrête tout et fait échouer le job :
@@ -341,30 +341,30 @@ GitHub Actions ──(tailnet, tag:ci, tcp:22 seulement)──▶ VPS
 4. Relance la stack et attend que `/health` réponde et que le worker tourne (180 s).
 5. Écrit la version en service dans `.env` (`APP_IMAGE`) et `.image_tag`, la précédente dans `.image_tag.previous`.
 
-**Cohabitation.** Le projet Compose s'appelle `cta` et le service web `cta-app`. Ne pas le renommer en `app` ou `web` : sur le réseau du proxy, le nom du service est un nom DNS, et deux applications du même nom se partageraient les visiteurs. Les limites mémoire de la stack totalisent environ 1,7 Go : vérifier `free -h` avant l'installation.
+**Cohabitation.** Le projet Compose s'appelle `jumpujob` et le service web `jumpujob-app`. Ne pas le renommer en `app` ou `web` : sur le réseau du proxy, le nom du service est un nom DNS, et deux applications du même nom se partageraient les visiteurs. Les limites mémoire de la stack totalisent environ 1,7 Go : vérifier `free -h` avant l'installation.
 
 #### Mise en place (une fois)
 
 1. **Fichiers**, dans un dossier que seul root modifie :
 
    ```bash
-   sudo install -d -o root -g root -m 755 /opt/stacks/cta
+   sudo install -d -o root -g root -m 755 /opt/stacks/jumpujob
    # depuis un clone du dépôt
-   sudo install -o root -g root -m 755 deploy/deploy.sh /opt/stacks/cta/deploy.sh
-   sudo install -o root -g root -m 600 deploy/.env.example /opt/stacks/cta/.env
-   sudo install -o root -g root -m 644 deploy/compose.vps.example.yml /opt/stacks/cta/compose.vps.yml
+   sudo install -o root -g root -m 755 deploy/deploy.sh /opt/stacks/jumpujob/deploy.sh
+   sudo install -o root -g root -m 600 deploy/.env.example /opt/stacks/jumpujob/.env
+   sudo install -o root -g root -m 644 deploy/compose.vps.example.yml /opt/stacks/jumpujob/compose.vps.yml
    ```
 
    Remplir `.env` (chaque `change-me-…`), avec `APP_DOMAIN` égal au domaine public. Décommenter `COMPOSE_FILE` et `PROXY_NETWORK` ; ce dernier est le nom du réseau Docker du proxy (`docker network ls`).
 
    `deploy.sh` ne se met pas à jour tout seul : après une modification, le recopier à la main.
 
-2. **Proxy partagé** : faire pointer le DNS du domaine sur le VPS, puis ajouter une route vers `http://cta-app:8080`. Avec Caddy :
+2. **Proxy partagé** : faire pointer le DNS du domaine sur le VPS, puis ajouter une route vers `http://jumpujob-app:8080`. Avec Caddy :
 
    ```
    jumpujob.fr {
    	encode zstd gzip
-   	reverse_proxy cta-app:8080 {
+   	reverse_proxy jumpujob-app:8080 {
    		flush_interval -1
    	}
    }
@@ -372,31 +372,31 @@ GitHub Actions ──(tailnet, tag:ci, tcp:22 seulement)──▶ VPS
 
    Avec un autre proxy : transmettre `Host`, `X-Forwarded-Proto` et l'IP du visiteur en dernière position de `X-Forwarded-For` (elle sert de clé au rate limiting, §0.6), et désactiver le buffering pour les SSE.
 
-3. **Utilisateur `deploy-cta`**, hors du groupe `docker`. Un utilisateur par application : la clé de l'une ne peut pas déployer l'autre.
+3. **Utilisateur `deploy-jumpujob`**, hors du groupe `docker`. Un utilisateur par application : la clé de l'une ne peut pas déployer l'autre.
 
    ```bash
-   sudo adduser --disabled-password --gecos "" deploy-cta
-   sudo install -d -m 700 -o deploy-cta -g deploy-cta /home/deploy-cta/.ssh
-   ssh-keygen -t ed25519 -N "" -C github-actions-deploy-cta -f deploy_key_cta   # sur votre poste
+   sudo adduser --disabled-password --gecos "" deploy-jumpujob
+   sudo install -d -m 700 -o deploy-jumpujob -g deploy-jumpujob /home/deploy-jumpujob/.ssh
+   ssh-keygen -t ed25519 -N "" -C github-actions-deploy-jumpujob -f deploy_key_jumpujob   # sur votre poste
    ```
 
-   `/home/deploy-cta/.ssh/authorized_keys` (propriétaire `deploy-cta`, mode 600) :
+   `/home/deploy-jumpujob/.ssh/authorized_keys` (propriétaire `deploy-jumpujob`, mode 600) :
 
    ```
-   restrict,from="100.64.0.0/10,fd7a:115c:a1e0::/48" ssh-ed25519 AAAA… github-actions-deploy-cta
+   restrict,from="100.64.0.0/10,fd7a:115c:a1e0::/48" ssh-ed25519 AAAA… github-actions-deploy-jumpujob
    ```
 
-   `sudo visudo -f /etc/sudoers.d/cta-deploy` :
+   `sudo visudo -f /etc/sudoers.d/jumpujob-deploy` :
 
    ```
-   deploy-cta ALL=(root) NOPASSWD: /opt/stacks/cta/deploy.sh
+   deploy-jumpujob ALL=(root) NOPASSWD: /opt/stacks/jumpujob/deploy.sh
    ```
 
-   `/etc/ssh/sshd_config.d/51-cta-deploy.conf`, puis `sudo sshd -t && sudo systemctl reload ssh` :
+   `/etc/ssh/sshd_config.d/51-jumpujob-deploy.conf`, puis `sudo sshd -t && sudo systemctl reload ssh` :
 
    ```
-   Match User deploy-cta
-       ForceCommand sudo -n /opt/stacks/cta/deploy.sh "$SSH_ORIGINAL_COMMAND"
+   Match User deploy-jumpujob
+       ForceCommand sudo -n /opt/stacks/jumpujob/deploy.sh "$SSH_ORIGINAL_COMMAND"
        AuthenticationMethods publickey
        PermitTTY no
        AllowTcpForwarding no
@@ -406,7 +406,7 @@ GitHub Actions ──(tailnet, tag:ci, tcp:22 seulement)──▶ VPS
        X11Forwarding no
    ```
 
-   Vérification : `ssh deploy-cta@<vps> id` doit répondre `[deploy] ERREUR : SHA attendu…`. Tailscale SSH doit rester désactivé sur le VPS (`tailscale set --ssh=false`), sinon `ForceCommand` ne s'applique pas.
+   Vérification : `ssh deploy-jumpujob@<vps> id` doit répondre `[deploy] ERREUR : SHA attendu…`. Tailscale SSH doit rester désactivé sur le VPS (`tailscale set --ssh=false`), sinon `ForceCommand` ne s'applique pas.
 
 4. **Tailscale** : si le VPS accepte déjà `tag:ci` sur le port 22 pour une autre application, il n'y a rien à changer dans la policy. Créer un client OAuth pour ce dépôt (scope _Auth Keys (write)_, tag `tag:ci`).
 
@@ -415,27 +415,27 @@ GitHub Actions ──(tailnet, tag:ci, tcp:22 seulement)──▶ VPS
    | Secret                                  | Valeur                                   |
    | --------------------------------------- | ---------------------------------------- |
    | `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` | client OAuth Tailscale                   |
-   | `DEPLOY_SSH_KEY`                        | clé **privée** `deploy_key_cta`          |
+   | `DEPLOY_SSH_KEY`                        | clé **privée** `deploy_key_jumpujob`     |
    | `DEPLOY_HOST`                           | nom MagicDNS ou IP du VPS sur le tailnet |
 
-   Variable facultative `DEPLOY_USER` (défaut `deploy-cta`).
+   Variable facultative `DEPLOY_USER` (défaut `deploy-jumpujob`).
 
 6. **Image** : après la première publication, vérifier dans _Packages_ que le paquet est public. S'il est privé, connecter root avec un token classic `read:packages` : `sudo docker login ghcr.io -u <compte>`.
 
 7. **Première version** : `pnpm release feat`, puis, une fois le déploiement vert, créer le super admin :
 
    ```bash
-   cd /opt/stacks/cta && sudo docker compose run --rm seed
+   cd /opt/stacks/jumpujob && sudo docker compose run --rm seed
    ```
 
-8. **Sauvegarde quotidienne** : `sudo crontab -e`, puis `15 3 * * * /opt/stacks/cta/backup.sh >> /opt/stacks/cta/backup.log 2>&1`. La copie hors machine reste à configurer (§2.6).
+8. **Sauvegarde quotidienne** : `sudo crontab -e`, puis `15 3 * * * /opt/stacks/jumpujob/backup.sh >> /opt/stacks/jumpujob/backup.log 2>&1`. La copie hors machine reste à configurer (§2.6).
 
 #### Retour arrière
 
 Actions → **Docker** → _Run workflow_ avec le tag précédent comme ref, ou sur le VPS :
 
 ```bash
-sudo /opt/stacks/cta/deploy.sh "$(sudo cat /opt/stacks/cta/.image_tag.previous)"
+sudo /opt/stacks/jumpujob/deploy.sh "$(sudo cat /opt/stacks/jumpujob/.image_tag.previous)"
 ```
 
 Les migrations ne reculent pas : si la version fautive a supprimé ou renommé une colonne, restaurer le dump pris juste avant le déploiement (`backups/`, §2.6).
@@ -470,11 +470,11 @@ pnpm release fix --dry-run     # affiche la version et les notes, ne crée rien
 ### 3.1 Mettre à jour (scénario 2)
 
 ```bash
-cd ~/cta
+cd ~/jumpujob
 ./backup.sh                                  # toujours avant une migration
 docker compose pull
 docker compose run --rm migrate
-docker compose up -d cta-app worker              # recrée uniquement ce qui a changé
+docker compose up -d jumpujob-app worker              # recrée uniquement ce qui a changé
 docker compose ps && curl -s -o /dev/null -w "%{http_code}\n" https://<hôte>/health
 docker image prune -f
 ```
@@ -488,9 +488,9 @@ Sur le VPS partagé, passer par `deploy.sh` (§2.8, « Retour arrière »).
 ```bash
 # 1. revenir à l'image précédente
 sed -i 's#^APP_IMAGE=.*#APP_IMAGE=ghcr.io/malolebrin/career-transition-ai:<sha précédent>#' .env
-docker compose up -d cta-app worker
+docker compose up -d jumpujob-app worker
 # 2. si la migration livrée doit être annulée (et seulement si elle est réversible)
-docker compose run --rm --entrypoint node cta-app ace.js migration:rollback --force --batch=<n-1>
+docker compose run --rm --entrypoint node jumpujob-app ace.js migration:rollback --force --batch=<n-1>
 # 3. sinon : restaurer la sauvegarde faite en 3.1
 ```
 
@@ -498,11 +498,11 @@ docker compose run --rm --entrypoint node cta-app ace.js migration:rollback --fo
 
 - `ADMIN_PASSWORD` : changer la valeur, puis `docker compose run --rm seed`.
 - `APP_KEY` : changer = **déconnecte tout le monde** (sessions et cookies signés). À faire hors heures d'usage.
-- `MISTRAL_API_KEY`, `RESEND_API_KEY` : changer la valeur puis `docker compose up -d cta-app worker`.
+- `MISTRAL_API_KEY`, `RESEND_API_KEY` : changer la valeur puis `docker compose up -d jumpujob-app worker`.
 
 ### 3.4 Logs et supervision
 
-- Scénario 2 : `docker compose logs -f --tail=200 cta-app worker` ; limiter la taille dans `/etc/docker/daemon.json` : `{"log-driver":"json-file","log-opts":{"max-size":"20m","max-file":"5"}}` puis `sudo systemctl restart docker`.
+- Scénario 2 : `docker compose logs -f --tail=200 jumpujob-app worker` ; limiter la taille dans `/etc/docker/daemon.json` : `{"log-driver":"json-file","log-opts":{"max-size":"20m","max-file":"5"}}` puis `sudo systemctl restart docker`.
 - Uptime : UptimeRobot ou cron-job.org (gratuits) sur `https://<hôte>/health`, alerte e-mail.
 - Espace disque : `df -h` ; `docker system df` ; les sauvegardes locales sont purgées à 14 jours.
 
@@ -697,7 +697,7 @@ Mise en place :
    ```bash
    node build/bin/console.js error-tracking:test
    # image Docker (scénario 2) :
-   docker compose run --rm --entrypoint node cta-app ace.js error-tracking:test
+   docker compose run --rm --entrypoint node jumpujob-app ace.js error-tracking:test
    ```
 
    L'erreur « Test du suivi des erreurs (error-tracking:test) » doit apparaître

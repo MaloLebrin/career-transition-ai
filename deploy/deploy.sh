@@ -7,8 +7,8 @@
 # l'image a été publiée par `.github/workflows/docker.yml`. Redéployer un SHA
 # précédent = retour arrière (les migrations ne reculent pas).
 #
-# Installé dans `/opt/stacks/cta/deploy.sh`, propriété de root, et lancé par
-# l'utilisateur `deploy-cta` via `sudo` (ForceCommand SSH). Le script n'est PAS
+# Installé dans `/opt/stacks/jumpujob/deploy.sh`, propriété de root, et lancé par
+# l'utilisateur `deploy-jumpujob` via `sudo` (ForceCommand SSH). Le script n'est PAS
 # mis à jour par le déploiement : il tourne en root, il ne se réécrit pas depuis
 # Internet. Une nouvelle version se copie à la main.
 set -Eeuo pipefail
@@ -137,11 +137,11 @@ fi
 log "Attente de /health (${HEALTH_TIMEOUT_S} s max)"
 deadline=$((SECONDS + HEALTH_TIMEOUT_S))
 body=""
-until body="$(compose exec -T cta-app wget -qO- http://127.0.0.1:8080/health </dev/null 2>/dev/null)" &&
+until body="$(compose exec -T jumpujob-app wget -qO- http://127.0.0.1:8080/health </dev/null 2>/dev/null)" &&
   [[ "$body" == *'"isHealthy":true'* ]] && is_running worker; do
   if [ "$SECONDS" -ge "$deadline" ]; then
     compose ps -a >&2 || true
-    compose logs --no-color --tail 100 cta-app worker >&2 || true
+    compose logs --no-color --tail 100 jumpujob-app worker >&2 || true
     rollback_hint
     fail "/health ou le worker en échec après ${HEALTH_TIMEOUT_S} s (dernière réponse : ${body:-aucune})"
   fi

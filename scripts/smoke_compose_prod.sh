@@ -17,8 +17,8 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 WORK=$(mktemp -d)
 
-cp -R "$ROOT/deploy" "$WORK/cta"
-cd "$WORK/cta"
+cp -R "$ROOT/deploy" "$WORK/jumpujob"
+cd "$WORK/jumpujob"
 
 sed \
   -e "s#^APP_IMAGE=.*#APP_IMAGE=$APP_IMAGE#" \
@@ -61,7 +61,7 @@ compose run --rm seed
 step 'app, worker, caddy'
 # `--wait` seulement sur les services qui ont un healthcheck : sur le worker
 # (healthcheck désactivé), certaines versions de Compose échouent.
-compose up -d --wait cta-app caddy
+compose up -d --wait jumpujob-app caddy
 compose up -d worker
 
 step '/health en HTTPS via Caddy'
@@ -86,8 +86,8 @@ if grep -qE 'No jobs found for locations|"level":(50|60)' <<< "$worker_logs"; th
 fi
 
 step 'app en utilisateur node, sans volume'
-[ "$(compose exec -T cta-app id -un)" = node ] || { echo 'app ne tourne pas en node'; exit 1; }
-mounts=$(docker inspect -f '{{len .Mounts}}' "$(compose ps -q cta-app)")
+[ "$(compose exec -T jumpujob-app id -un)" = node ] || { echo 'app ne tourne pas en node'; exit 1; }
+mounts=$(docker inspect -f '{{len .Mounts}}' "$(compose ps -q jumpujob-app)")
 [ "$mounts" = 0 ] || { echo "app a $mounts montage(s)"; exit 1; }
 
 step 'backup.sh'
