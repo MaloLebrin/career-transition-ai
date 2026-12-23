@@ -50,9 +50,9 @@ quand même les migrations. Pour un service créé à la main, ajouter cette var
 
 ## Domaine personnalisé (optionnel)
 
-**Settings → Custom Domains** : ajouter `transitioncarriere.fr`, créer l'enregistrement CNAME
+**Settings → Custom Domains** : ajouter `jumpujob.fr`, créer l'enregistrement CNAME
 indiqué chez votre registrar, attendre le certificat TLS automatique, puis mettre
-`APP_URL=https://transitioncarriere.fr` et redéployer. Non nécessaire pour un test.
+`APP_URL=https://jumpujob.fr` et redéployer. Non nécessaire pour un test.
 
 ## Redéploiements
 
