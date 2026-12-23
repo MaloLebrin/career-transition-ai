@@ -362,7 +362,7 @@ GitHub Actions ──(tailnet, tag:ci, tcp:22 seulement)──▶ VPS
 2. **Proxy partagé** : faire pointer le DNS du domaine sur le VPS, puis ajouter une route vers `http://cta-app:8080`. Avec Caddy :
 
    ```
-   transitioncarriere.fr {
+   jumpujob.fr {
    	encode zstd gzip
    	reverse_proxy cta-app:8080 {
    		flush_interval -1

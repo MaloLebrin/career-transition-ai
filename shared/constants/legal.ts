@@ -6,7 +6,7 @@
 import { CONTACT_BLOCK_RETENTION_YEARS } from '#shared/constants/contact_request'
 
 /** Adresse pour exercer ses droits (accès, rectification, effacement…). */
-export const PRIVACY_CONTACT_EMAIL = 'contact@transitioncarriere.fr'
+export const PRIVACY_CONTACT_EMAIL = 'contact@jumpujob.fr'
 
 /** Délai légal de réponse à une demande d'exercice de droits (art. 12 RGPD). */
 export const PRIVACY_REQUEST_DELAY = 'un mois'
