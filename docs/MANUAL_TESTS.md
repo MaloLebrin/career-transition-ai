@@ -316,7 +316,7 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
     - Mot de passe faux : erreur sous le champ, rien n’est enregistré (nom compris) ; modifier le nom seul ne le demande pas.
     - Dès la demande, l’adresse actuelle reçoit un avis où la nouvelle est masquée.
     - Avant le clic : l’adresse du compte est inchangée, « Confirmation en attente pour … » s’affiche.
-    - Après le clic : la nouvelle adresse sert à la connexion, l’ancienne reçoit un avis de changement.
+    - Après le clic : la nouvelle adresse sert à la connexion, l’ancienne reçoit un second avis, nouvelle adresse masquée.
     - Le lien ne permet pas de définir un mot de passe via `/onboarding/:token`.
   - Côté candidat : même parcours depuis son profil, voir § 11.1.
 
@@ -531,7 +531,7 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
     - Mot de passe faux : erreur sous le champ, aucun e-mail ; annuler ne le demande pas.
     - Dès la demande, l'adresse actuelle reçoit un avis où la nouvelle est masquée.
     - Avant le clic : adresse inchangée, « Confirmation en attente pour … » ; après « Annuler la demande », le lien reçu est invalide.
-    - Après le clic : compte et fiche portent la nouvelle adresse, vérifiée (bandeau disparu) ; l'ancienne reçoit un second avis.
+    - Après le clic : compte et fiche portent la nouvelle adresse, vérifiée (bandeau disparu) ; l'ancienne reçoit un second avis, nouvelle adresse masquée.
     - Au plus 5 demandes (refusées comprises) ou renvois de lien par quart d'heure.
 
 ### 11.2. Exercices gratuits et verrouillage (#100, #101)

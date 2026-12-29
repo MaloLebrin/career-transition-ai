@@ -108,7 +108,8 @@ test.group('Conseiller — profil', (group) => {
     assert.isNotNull(fresh.emailVerifiedAt)
     // L'ancienne adresse est prévenue de nouveau, une fois le changement fait.
     assert.deepEqual(mails.recipients(), ['claire@example.com', previous, previous])
-    assert.include(mails.sent[2].text ?? '', 'claire@example.com')
+    assert.include(mails.sent[2].text ?? '', 'c***@example.com')
+    assert.notInclude(mails.sent[2].text ?? '', 'claire@example.com')
   })
 
   test('demande en cours : modifier son nom seul ne l’annule pas', async ({ client, assert }) => {

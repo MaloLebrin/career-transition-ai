@@ -118,7 +118,8 @@ Changement d'adresse (`EmailVerificationService.requestEmailChange`) :
 
 - le mot de passe actuel est contrôlé dans le service, avant la disponibilité de la nouvelle adresse ; refusé, ni jeton ni e-mail ;
 - si le lien ne part pas, la demande est annulée et personne n'est prévenu ;
-- l'avis à l'adresse actuelle (`sendEmailChangeRequestedNotice`) masque la nouvelle adresse (`redactAddress`) et indique comment annuler ; son échec est journalisé et remonté (`reportError`), sans bloquer la demande.
+- les deux avis masquent la nouvelle adresse (`redactAddress`) ;
+- l'avis de demande (`sendEmailChangeRequestedNotice`) indique comment annuler ; son échec est journalisé et remonté (`reportError`), sans bloquer la demande.
 
 ---
 

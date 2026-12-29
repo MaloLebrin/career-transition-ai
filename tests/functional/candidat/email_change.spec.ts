@@ -132,6 +132,7 @@ test.group('Candidat — changement d’adresse e-mail', (group) => {
       assert.isNotNull(after.verifiedAt)
       // L'ancienne adresse est prévenue de nouveau, une fois le changement fait.
       assert.deepEqual(mails.recipients(), [NEW_EMAIL, before.account, before.account])
+      assert.notInclude(mails.sent[2].text ?? '', NEW_EMAIL)
     })
   }
 

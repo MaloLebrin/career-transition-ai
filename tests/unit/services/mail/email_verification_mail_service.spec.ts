@@ -124,3 +124,19 @@ test.group('EmailVerificationMailService.sendEmailChangeRequestedNotice', () => 
     assert.deepEqual(mail.metadata, { kind: 'email_change_requested_notice', userId: 12 })
   })
 })
+
+test.group('EmailVerificationMailService.sendEmailChangedNotice', () => {
+  test('prévient l’ancienne adresse, la nouvelle masquée', async ({ assert }) => {
+    const { service, sent } = makeService()
+    const { user } = fixtures()
+
+    await withEnv(ENV, () =>
+      service.sendEmailChangedNotice({ user, previousEmail: 'ancienne@example.org' })
+    )
+
+    assert.lengthOf(sent, 1)
+    assert.deepEqual(sent[0].to, { email: 'ancienne@example.org', name: 'Camille Durand' })
+    assert.include(sent[0].text!, 'c***@example.com')
+    assert.notInclude(sent[0].text!, 'camille@example.com')
+  })
+})

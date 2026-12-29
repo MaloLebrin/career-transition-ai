@@ -115,7 +115,10 @@ export class EmailVerificationMailService {
     })
   }
 
-  /** Avis envoyé à l'ancienne adresse une fois la nouvelle confirmée (#143). */
+  /**
+   * Avis envoyé à l'ancienne adresse une fois la nouvelle confirmée (#143),
+   * masquée comme dans l'avis de demande.
+   */
   public async sendEmailChangedNotice({
     user,
     previousEmail,
@@ -130,7 +133,7 @@ export class EmailVerificationMailService {
       text: [
         `Bonjour ${user.name},`,
         '',
-        `L’adresse e-mail de votre compte est désormais ${user.email}.`,
+        `L’adresse e-mail de votre compte est désormais ${redactAddress({ email: user.email })}.`,
         'Vous ne recevrez plus nos e-mails à cette adresse.',
         '',
         'Si vous n’êtes pas à l’origine de ce changement, contactez-nous sans attendre.',
