@@ -18,8 +18,11 @@ import app from '@adonisjs/core/services/app'
  */
 export class RecordingMailProvider implements MailProvider {
   sent: MailMessage[] = []
+  /** Panne du fournisseur : les envois suivants échouent. */
+  failing = false
 
   async send(message: MailMessage): Promise<void> {
+    if (this.failing) throw new Error('provider down')
     this.sent.push(message)
   }
 

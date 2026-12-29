@@ -157,12 +157,17 @@ test.group('EmailVerificationController.requestChange', () => {
     assert.equal(calls.back, 1)
   })
 
-  test('adresse inchangée : flash erreur, aucun lien annoncé', async ({ assert }) => {
+  test('adresse inchangée : erreur en flash et sous le champ, aucun lien annoncé', async ({
+    assert,
+  }) => {
     const { controller, ctx, flashes, calls } = request(null)
 
     await controller.requestChange(ctx)
 
-    assert.deepEqual(flashes, [['error', EMAIL_CHANGE_UNCHANGED_MESSAGE]])
+    assert.deepEqual(flashes, [
+      ['error', EMAIL_CHANGE_UNCHANGED_MESSAGE],
+      ['inputErrorsBag', { email: [EMAIL_CHANGE_UNCHANGED_MESSAGE] }],
+    ])
     assert.equal(calls.back, 1)
   })
 })

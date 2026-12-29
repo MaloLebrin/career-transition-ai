@@ -179,7 +179,7 @@ test.group('Candidat — changement d’adresse e-mail', (group) => {
     assert.equal(after.account, before.account)
   })
 
-  test('adresse actuelle, invalide ou déjà prise : refus, aucun e-mail', async ({
+  test('adresse actuelle, invalide, déjà prise ou lien non envoyé : refus sur le champ, aucun e-mail', async ({
     client,
     assert,
   }) => {
@@ -195,13 +195,19 @@ test.group('Candidat — changement d’adresse e-mail', (group) => {
 
     const unchanged = await post(user.email.toUpperCase())
     assert.equal(unchanged.flashMessage('error'), EMAIL_CHANGE_UNCHANGED_MESSAGE)
+    assertFieldErrors(assert, unchanged, ['email'])
     assertFieldErrors(assert, await post('pas-un-email'), ['email'])
     const taken = await post(other.email.toUpperCase())
     assert.equal(
       taken.flashMessage('error'),
       'Cette adresse e-mail est déjà utilisée par un autre compte.'
     )
+    // Sans erreur de champ, `useForm` tiendrait l'envoi pour réussi et viderait la saisie.
+    assertFieldErrors(assert, taken, ['email'])
     assert.lengthOf(mails.sent, 0)
+
+    mails.failing = true
+    assertFieldErrors(assert, await post(NEW_EMAIL), ['email'])
   })
 
   test('5 envois par quart d’heure et par compte, renvoi du lien de vérification compris', async ({

@@ -16,22 +16,24 @@ export class EmailAlreadyVerifiedError extends DomainException {
 
 /**
  * Changement d'e-mail (#143) : la nouvelle adresse appartient déjà à un autre
- * compte (à la demande, ou prise entre l'envoi du lien et le clic) → 409.
+ * compte (à la demande, ou prise entre l'envoi du lien et le clic) → 409, erreur
+ * affichée sous le champ `email`.
  */
 export class EmailChangeConflictError extends DomainException {
   constructor(message: string = 'Cette adresse e-mail est déjà utilisée par un autre compte.') {
-    super(message, { status: 409, code: 'E_EMAIL_CHANGE_CONFLICT' })
+    super(message, { status: 409, code: 'E_EMAIL_CHANGE_CONFLICT', field: 'email' })
   }
 }
 
 /**
  * Changement d'e-mail (#143) : le lien n'a pas pu partir vers la nouvelle
- * adresse. La demande est annulée (jeton invalidé), rien n'est modifié → 503.
+ * adresse. La demande est annulée (jeton invalidé) → 503, erreur affichée sous le
+ * champ `email`.
  */
 export class EmailChangeLinkNotSentError extends DomainException {
   constructor(
     message: string = 'Le lien de confirmation n’a pas pu être envoyé. Réessayez dans quelques minutes.'
   ) {
-    super(message, { status: 503, code: 'E_EMAIL_CHANGE_LINK_NOT_SENT' })
+    super(message, { status: 503, code: 'E_EMAIL_CHANGE_LINK_NOT_SENT', field: 'email' })
   }
 }

@@ -70,8 +70,13 @@ export default class EmailVerificationController {
       currentPassword: payload.current_password,
     })
 
-    if (pendingEmail) session.flash('success', emailChangeRequestedMessage(pendingEmail))
-    else session.flash('error', EMAIL_CHANGE_UNCHANGED_MESSAGE)
+    if (pendingEmail) {
+      session.flash('success', emailChangeRequestedMessage(pendingEmail))
+    } else {
+      session.flash('error', EMAIL_CHANGE_UNCHANGED_MESSAGE)
+      // Sous le champ aussi : sans erreur de champ, `useForm` tient l'envoi pour réussi.
+      session.flash('inputErrorsBag', { email: [EMAIL_CHANGE_UNCHANGED_MESSAGE] })
+    }
     return response.redirect().back()
   }
 
