@@ -183,7 +183,7 @@ test.group('Candidat — changement d’adresse e-mail', (group) => {
     client,
     assert,
   }) => {
-    const { user } = await createCandidate()
+    const { user, employee } = await createCandidate()
     const other = await createAdvisor()
     const post = (email: string) =>
       client
@@ -206,8 +206,12 @@ test.group('Candidat — changement d’adresse e-mail', (group) => {
     assertFieldErrors(assert, taken, ['email'])
     assert.lengthOf(mails.sent, 0)
 
+    const before = await emailsOf({ user, employee })
     mails.failing = true
-    assertFieldErrors(assert, await post(NEW_EMAIL), ['email'])
+    const notSent = await post(NEW_EMAIL)
+    assertFieldErrors(assert, notSent, ['email'])
+    assert.isUndefined(notSent.flashMessage('success'))
+    assert.deepEqual(await emailsOf({ user, employee }), before)
   })
 
   test('5 envois par quart d’heure et par compte, renvoi du lien de vérification compris', async ({
