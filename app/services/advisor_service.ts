@@ -1,5 +1,5 @@
 import { AdvisorDto } from '#dtos/organization_dto'
-import OnboardingToken from '#models/onboarding_token'
+import OnboardingToken, { ONBOARDING_TOKEN_PURPOSES } from '#models/onboarding_token'
 import Organization from '#models/organization'
 import User from '#models/user'
 import { OnboardingMailService } from '#services/onboarding_mail_service'
@@ -43,7 +43,10 @@ export class AdvisorService {
           )
           return {
             user: created,
-            token: await OnboardingToken.createForUser(created.id, { client: trx }),
+            token: await OnboardingToken.createForUser(created.id, {
+              purpose: ONBOARDING_TOKEN_PURPOSES.ACTIVATION,
+              client: trx,
+            }),
             organization: await Organization.findOrFail(input.organizationId, { client: trx }),
           }
         }),

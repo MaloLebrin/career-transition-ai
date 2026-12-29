@@ -3,7 +3,7 @@ import {
   EmailChangeConflictError,
   EmailChangeLinkNotSentError,
 } from '#exceptions/email_verification_errors'
-import OnboardingToken from '#models/onboarding_token'
+import OnboardingToken, { ONBOARDING_TOKEN_PURPOSES } from '#models/onboarding_token'
 import User from '#models/user'
 import { EmailVerificationService } from '#services/email_verification_service'
 import {
@@ -70,7 +70,9 @@ test.group('EmailVerificationService.sendLink', (group) => {
 
   test('un seul lien actif par compte : les précédents sont invalidés', async ({ assert }) => {
     const { user } = await createB2cCandidate()
-    const previous = await OnboardingToken.createForUser(user.id)
+    const previous = await OnboardingToken.createForUser(user.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.EMAIL_VERIFICATION,
+    })
     const { service } = makeService()
 
     await service.sendLink(user)
@@ -78,6 +80,19 @@ test.group('EmailVerificationService.sendLink', (group) => {
     await previous.refresh()
     assert.isNotNull(previous.usedAt)
     assert.lengthOf(await activeTokens(user.id), 1)
+  })
+
+  test('une invitation en cours n’est pas invalidée', async ({ assert }) => {
+    const { user } = await createB2cCandidate()
+    const invitation = await OnboardingToken.createForUser(user.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.ACTIVATION,
+    })
+    const { service } = makeService()
+
+    await service.sendLink(user)
+
+    await invitation.refresh()
+    assert.isNull(invitation.usedAt)
   })
 
   test('un renvoi de vérification garde la demande de changement d’e-mail en cours', async ({
@@ -167,7 +182,9 @@ test.group('EmailVerificationService.verify', (group) => {
     assert,
   }) => {
     const { user } = await createB2cCandidate()
-    const token = await OnboardingToken.createForUser(user.id)
+    const token = await OnboardingToken.createForUser(user.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.EMAIL_VERIFICATION,
+    })
     const { service } = makeService()
 
     const result = await service.verify(token.plainToken!)
@@ -183,10 +200,14 @@ test.group('EmailVerificationService.verify', (group) => {
     assert,
   }) => {
     const { user } = await createB2cCandidate()
-    const expired = await OnboardingToken.createForUser(user.id)
+    const expired = await OnboardingToken.createForUser(user.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.EMAIL_VERIFICATION,
+    })
     expired.expiresAt = DateTime.now().minus({ minutes: 1 })
     await expired.save()
-    const used = await OnboardingToken.createForUser(user.id)
+    const used = await OnboardingToken.createForUser(user.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.EMAIL_VERIFICATION,
+    })
     used.usedAt = DateTime.now()
     await used.save()
     const { service } = makeService()
@@ -275,7 +296,9 @@ test.group('EmailVerificationService.requestEmailChange (#143)', (group) => {
     assert,
   }) => {
     const advisor = await createAdvisor()
-    const onboarding = await OnboardingToken.createForUser(advisor.id)
+    const onboarding = await OnboardingToken.createForUser(advisor.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.ACTIVATION,
+    })
     const { service, changeLinks } = makeService()
     await service.requestEmailChange(advisor, 'coquille@example.com')
 
@@ -305,7 +328,9 @@ test.group('EmailVerificationService.requestEmailChange (#143)', (group) => {
     assert,
   }) => {
     const advisor = await createAdvisor()
-    const onboarding = await OnboardingToken.createForUser(advisor.id)
+    const onboarding = await OnboardingToken.createForUser(advisor.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.ACTIVATION,
+    })
     const { service, changeLinks } = makeService()
 
     await service.requestEmailChange(advisor, 'premiere@example.com')

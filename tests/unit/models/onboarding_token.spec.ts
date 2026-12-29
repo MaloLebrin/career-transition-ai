@@ -1,4 +1,4 @@
-import OnboardingToken from '#models/onboarding_token'
+import OnboardingToken, { ONBOARDING_TOKEN_PURPOSES } from '#models/onboarding_token'
 import { createCandidate } from '#tests/support/actors'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { test } from '@japa/runner'
@@ -18,7 +18,9 @@ test.group('OnboardingToken', (group) => {
   }) => {
     const { user } = await createCandidate({ onboarded: false })
 
-    const token = await OnboardingToken.createForUser(user.id)
+    const token = await OnboardingToken.createForUser(user.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.ACTIVATION,
+    })
     const row = await OnboardingToken.findOrFail(token.id)
 
     assert.match(token.plainToken!, /^[0-9a-f]{64}$/)
@@ -33,7 +35,10 @@ test.group('OnboardingToken', (group) => {
   test('createForUser : durée de validité paramétrable', async ({ assert }) => {
     const { user } = await createCandidate({ onboarded: false })
 
-    const token = await OnboardingToken.createForUser(user.id, { expiresInDays: 1 })
+    const token = await OnboardingToken.createForUser(user.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.ACTIVATION,
+      expiresInDays: 1,
+    })
 
     const hours = token.expiresAt.diffNow('hours').hours
     assert.isAbove(hours, 23)

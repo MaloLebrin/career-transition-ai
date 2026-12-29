@@ -1,6 +1,9 @@
 import { EmailChangeConflictError } from '#exceptions/email_verification_errors'
 import Employee from '#models/employee'
-import OnboardingToken from '#models/onboarding_token'
+import OnboardingToken, {
+  ONBOARDING_TOKEN_PURPOSES,
+  type OnboardingTokenPurpose,
+} from '#models/onboarding_token'
 import User from '#models/user'
 import { UserEmailService } from '#services/user_email_service'
 import db from '@adonisjs/lucid/services/db'
@@ -13,34 +16,69 @@ import { DateTime } from 'luxon'
  * secret haché (#65), consommation différente. Le secret reçu dans l'URL est
  * haché avant la requête : la base ne contient que des empreintes.
  *
- * Un lien de changement d'e-mail (#143, `newEmail` renseigné) part vers une
- * adresse qui n'est pas encore celle du compte : il ne vaut jamais lien
- * d'onboarding (`findForOnboarding`), sans quoi son destinataire pourrait
- * choisir le mot de passe du compte.
+ * Chaque jeton porte un usage explicite (`purpose`), contrôlé à la lecture :
+ * seul un lien d'activation permet de choisir un mot de passe
+ * (`findForOnboarding`), seuls les liens de vérification et de changement
+ * d'e-mail (#143) confirment une adresse (`findForEmailVerification`).
  */
 export class OnboardingTokensService {
   constructor(private userEmails: UserEmailService = new UserEmailService()) {}
 
-  /** Jeton correspondant au secret du lien, avec son utilisateur, ou `null`. */
-  public async findByPlainToken(plainToken: string): Promise<OnboardingToken | null> {
+  /**
+   * Jeton correspondant au secret du lien, avec son utilisateur, ou `null`.
+   * Un jeton émis pour un autre usage que `purposes` est tenu pour inconnu.
+   */
+  private async findByPlainToken(
+    plainToken: string,
+    purposes: OnboardingTokenPurpose[]
+  ): Promise<OnboardingToken | null> {
     if (!plainToken) return null
     const record = await OnboardingToken.query()
       .where('token', OnboardingToken.hash(plainToken))
+      .whereIn('purpose', purposes)
       .preload('user')
       .first()
     return record?.user ? record : null
   }
 
-  /** Comme `findByPlainToken`, sans les liens de changement d'e-mail (#143). */
+  /** Lien d'activation (`/onboarding/:token`), ou `null`. */
   public async findForOnboarding(plainToken: string): Promise<OnboardingToken | null> {
-    const record = await this.findByPlainToken(plainToken)
-    return record && !record.newEmail ? record : null
+    return this.findByPlainToken(plainToken, [ONBOARDING_TOKEN_PURPOSES.ACTIVATION])
   }
 
   /**
-   * Enregistre le mot de passe choisi, marque l'onboarding terminé et consomme
-   * le jeton, en une transaction. Le lien prouve l'accès à la boîte mail : il
-   * vaut aussi vérification de l'adresse (#98).
+   * Lien de vérification ou de changement d'e-mail (`/auth/verify-email/:token`),
+   * ou `null`. Un lien d'activation n'en fait pas partie : le consommer ici
+   * priverait l'invité du choix de son mot de passe (qui vérifie déjà l'adresse).
+   */
+  public async findForEmailVerification(plainToken: string): Promise<OnboardingToken | null> {
+    return this.findByPlainToken(plainToken, [
+      ONBOARDING_TOKEN_PURPOSES.EMAIL_VERIFICATION,
+      ONBOARDING_TOKEN_PURPOSES.EMAIL_CHANGE,
+    ])
+  }
+
+  /**
+   * Invalide les liens d'activation encore actifs du compte : dès qu'un mot de
+   * passe est choisi, une ancienne invitation ne doit plus pouvoir le changer.
+   * Les liens de vérification et de changement d'e-mail sont conservés.
+   */
+  public async invalidateActivationLinks(
+    userId: number,
+    trx: TransactionClientContract
+  ): Promise<void> {
+    await OnboardingToken.query({ client: trx })
+      .where('userId', userId)
+      .where('purpose', ONBOARDING_TOKEN_PURPOSES.ACTIVATION)
+      .whereNull('usedAt')
+      .update({ usedAt: DateTime.now().toSQL() })
+  }
+
+  /**
+   * Enregistre le mot de passe choisi, marque l'onboarding terminé, consomme le
+   * jeton et invalide les autres invitations du compte, en une transaction. Le
+   * lien prouve l'accès à la boîte mail : il vaut aussi vérification de
+   * l'adresse (#98).
    */
   public async consume(record: OnboardingToken, password: string): Promise<User> {
     return db.transaction(async (trx) => {
@@ -54,6 +92,7 @@ export class OnboardingTokensService {
       await user.save()
 
       await this.markUsed(record, trx)
+      await this.invalidateActivationLinks(user.id, trx)
       return user
     })
   }

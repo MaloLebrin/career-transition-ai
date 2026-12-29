@@ -1,6 +1,7 @@
+import { OnboardingTokenFactory } from '#database/factories/onboarding_token_factory'
 import { EmailChangeConflictError } from '#exceptions/email_verification_errors'
 import Employee from '#models/employee'
-import OnboardingToken from '#models/onboarding_token'
+import OnboardingToken, { ONBOARDING_TOKEN_PURPOSES } from '#models/onboarding_token'
 import User from '#models/user'
 import { OnboardingTokensService } from '#services/onboarding_tokens_service'
 import { createAdvisor, createB2cCandidate, createCandidate } from '#tests/support/actors'
@@ -11,14 +12,16 @@ import { DateTime } from 'luxon'
 
 const service = new OnboardingTokensService()
 
-test.group('OnboardingTokensService.findByPlainToken', (group) => {
+test.group('OnboardingTokensService.findForOnboarding', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
 
   test('retrouve le jeton et son utilisateur depuis le secret du lien', async ({ assert }) => {
     const { user } = await createCandidate({ onboarded: false })
-    const token = await OnboardingToken.createForUser(user.id)
+    const token = await OnboardingToken.createForUser(user.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.ACTIVATION,
+    })
 
-    const found = await service.findByPlainToken(token.plainToken!)
+    const found = await service.findForOnboarding(token.plainToken!)
 
     assert.equal(found?.id, token.id)
     assert.equal(found?.user.id, user.id)
@@ -27,13 +30,15 @@ test.group('OnboardingTokensService.findByPlainToken', (group) => {
   /** Régression #65 : la valeur stockée ne sert plus de lien (fuite de base). */
   test('l’empreinte stockée ne retrouve rien, un secret inconnu non plus', async ({ assert }) => {
     const { user } = await createCandidate({ onboarded: false })
-    const token = await OnboardingToken.createForUser(user.id)
+    const token = await OnboardingToken.createForUser(user.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.ACTIVATION,
+    })
     const row = await OnboardingToken.findOrFail(token.id)
 
     assert.notEqual(row.token, token.plainToken)
-    assert.isNull(await service.findByPlainToken(row.token))
-    assert.isNull(await service.findByPlainToken('inconnu'))
-    assert.isNull(await service.findByPlainToken(''))
+    assert.isNull(await service.findForOnboarding(row.token))
+    assert.isNull(await service.findForOnboarding('inconnu'))
+    assert.isNull(await service.findForOnboarding(''))
   })
 })
 
@@ -44,8 +49,10 @@ test.group('OnboardingTokensService.consume', (group) => {
     assert,
   }) => {
     const { user } = await createCandidate({ onboarded: false })
-    const token = await OnboardingToken.createForUser(user.id)
-    const record = (await service.findByPlainToken(token.plainToken!))!
+    const token = await OnboardingToken.createForUser(user.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.ACTIVATION,
+    })
+    const record = (await service.findForOnboarding(token.plainToken!))!
 
     const returned = await service.consume(record, 'nouveau-mot-de-passe')
 
@@ -65,13 +72,70 @@ test.group('OnboardingTokensService.consume', (group) => {
     const verifiedAt = DateTime.now().minus({ days: 2 }).startOf('second')
     user.emailVerifiedAt = verifiedAt
     await user.save()
-    const token = await OnboardingToken.createForUser(user.id)
-    const record = (await service.findByPlainToken(token.plainToken!))!
+    const token = await OnboardingToken.createForUser(user.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.ACTIVATION,
+    })
+    const record = (await service.findForOnboarding(token.plainToken!))!
 
     await service.consume(record, 'nouveau-mot-de-passe')
 
     const fresh = await User.findOrFail(user.id)
     assert.equal(fresh.emailVerifiedAt?.toISO(), verifiedAt.toISO())
+  })
+})
+
+test.group('OnboardingTokensService — un usage par jeton', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  test('chaque lecture n’accepte que les usages prévus', async ({ assert }) => {
+    const { user } = await createCandidate()
+    const activation = await OnboardingTokenFactory.merge({ userId: user.id }).create()
+    const verification = await OnboardingTokenFactory.merge({ userId: user.id })
+      .apply('emailVerification')
+      .create()
+    const change = await OnboardingTokenFactory.merge({ userId: user.id })
+      .apply('emailChange')
+      .create()
+
+    const onboarding = await service.findForOnboarding(activation.plainToken!)
+    assert.equal(onboarding?.id, activation.id)
+    assert.isNull(await service.findForOnboarding(verification.plainToken!))
+    assert.isNull(await service.findForOnboarding(change.plainToken!))
+
+    assert.isNull(await service.findForEmailVerification(activation.plainToken!))
+    const verified = await service.findForEmailVerification(verification.plainToken!)
+    assert.equal(verified?.id, verification.id)
+    const changed = await service.findForEmailVerification(change.plainToken!)
+    assert.equal(changed?.id, change.id)
+  })
+
+  test('consume et invalidateActivationLinks n’invalident que les invitations du compte', async ({
+    assert,
+  }) => {
+    const { user } = await createCandidate()
+    const { user: stranger } = await createCandidate()
+    const used = await OnboardingTokenFactory.merge({ userId: user.id }).create()
+    const invitation = await OnboardingTokenFactory.merge({ userId: user.id }).create()
+    const verification = await OnboardingTokenFactory.merge({ userId: user.id })
+      .apply('emailVerification')
+      .create()
+    const change = await OnboardingTokenFactory.merge({ userId: user.id })
+      .apply('emailChange')
+      .create()
+    const foreign = await OnboardingTokenFactory.merge({ userId: stranger.id }).create()
+
+    const record = (await service.findForOnboarding(used.plainToken!))!
+    await service.consume(record, 'nouveau-mot-de-passe')
+
+    const active = await OnboardingToken.query()
+      .whereIn('userId', [user.id, stranger.id])
+      .whereNull('usedAt')
+    assert.sameMembers(
+      active.map((token) => token.id),
+      [verification.id, change.id, foreign.id]
+    )
+    await invitation.refresh()
+    assert.isNotNull(invitation.usedAt)
   })
 })
 
@@ -84,8 +148,10 @@ test.group('OnboardingTokensService.consumeForEmailVerification (#98)', (group) 
     const { user } = await createB2cCandidate({ onboarded: false })
     const before = await User.findOrFail(user.id)
     const passwordBefore = before.password
-    const token = await OnboardingToken.createForUser(user.id)
-    const record = (await service.findByPlainToken(token.plainToken!))!
+    const token = await OnboardingToken.createForUser(user.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.EMAIL_VERIFICATION,
+    })
+    const record = (await service.findForEmailVerification(token.plainToken!))!
 
     const returned = await service.consumeForEmailVerification(record)
 
@@ -108,8 +174,10 @@ test.group('OnboardingTokensService.consumeForEmailVerification (#98)', (group) 
     const { user } = await createB2cCandidate({ emailVerified: true })
     const before = await User.findOrFail(user.id)
     const verifiedAt = before.emailVerifiedAt!
-    const token = await OnboardingToken.createForUser(user.id)
-    const record = (await service.findByPlainToken(token.plainToken!))!
+    const token = await OnboardingToken.createForUser(user.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.EMAIL_VERIFICATION,
+    })
+    const record = (await service.findForEmailVerification(token.plainToken!))!
 
     await service.consumeForEmailVerification(record)
 
@@ -131,23 +199,31 @@ test.group('OnboardingTokensService — liens de changement d’e-mail (#143)', 
     assert,
   }) => {
     const { user } = await createCandidate({ onboarded: false })
-    const onboarding = await OnboardingToken.createForUser(user.id)
-    const change = await OnboardingToken.createForUser(user.id, { newEmail: 'autre@example.com' })
+    const onboarding = await OnboardingToken.createForUser(user.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.ACTIVATION,
+    })
+    const change = await OnboardingToken.createForUser(user.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.EMAIL_CHANGE,
+      newEmail: 'autre@example.com',
+    })
 
     const found = await service.findForOnboarding(onboarding.plainToken!)
     assert.equal(found?.id, onboarding.id)
     assert.isNull(await service.findForOnboarding(change.plainToken!))
     assert.isNull(await service.findForOnboarding('inconnu'))
-    const anyPurpose = await service.findByPlainToken(change.plainToken!)
-    assert.equal(anyPurpose?.id, change.id)
+    const forEmail = await service.findForEmailVerification(change.plainToken!)
+    assert.equal(forEmail?.id, change.id)
   })
 
   test('consumeForEmailVerification applique la nouvelle adresse au compte et à la fiche', async ({
     assert,
   }) => {
     const { user, employee } = await createCandidate()
-    const token = await OnboardingToken.createForUser(user.id, { newEmail: 'neuve@example.com' })
-    const record = (await service.findByPlainToken(token.plainToken!))!
+    const token = await OnboardingToken.createForUser(user.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.EMAIL_CHANGE,
+      newEmail: 'neuve@example.com',
+    })
+    const record = (await service.findForEmailVerification(token.plainToken!))!
 
     await service.consumeForEmailVerification(record)
 
@@ -164,9 +240,10 @@ test.group('OnboardingTokensService — liens de changement d’e-mail (#143)', 
     const advisor = await createAdvisor()
     const other = await createAdvisor()
     const token = await OnboardingToken.createForUser(advisor.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.EMAIL_CHANGE,
       newEmail: other.email.toUpperCase(),
     })
-    const record = (await service.findByPlainToken(token.plainToken!))!
+    const record = (await service.findForEmailVerification(token.plainToken!))!
 
     await assert.rejects(
       () => service.consumeForEmailVerification(record),

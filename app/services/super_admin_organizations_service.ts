@@ -5,7 +5,7 @@ import {
 } from '#exceptions/organization_errors'
 import OrganizationNameAlreadyUsedException from '#exceptions/organization_name_already_used_exception'
 import Employee from '#models/employee'
-import OnboardingToken from '#models/onboarding_token'
+import OnboardingToken, { ONBOARDING_TOKEN_PURPOSES } from '#models/onboarding_token'
 import Organization from '#models/organization'
 import User from '#models/user'
 import { OnboardingMailService } from '#services/onboarding_mail_service'
@@ -257,7 +257,10 @@ export class SuperAdminOrganizationsService {
         )
       )
 
-      token = await OnboardingToken.createForUser(owner.id, { client: trx })
+      token = await OnboardingToken.createForUser(owner.id, {
+        purpose: ONBOARDING_TOKEN_PURPOSES.ACTIVATION,
+        client: trx,
+      })
 
       await trx.commit()
     } catch (err) {

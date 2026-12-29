@@ -7,6 +7,7 @@ import PasswordResetToken from '#models/password_reset_token'
 import User from '#models/user'
 import { reportError } from '#services/error_tracking_service'
 import { PasswordMailService } from '#services/mail/password_mail_service'
+import { OnboardingTokensService } from '#services/onboarding_tokens_service'
 import { UserEmailService } from '#services/user_email_service'
 import type { ChangePasswordInput } from '#shared/types/auth/password'
 import { inject } from '@adonisjs/core'
@@ -22,13 +23,15 @@ import { DateTime } from 'luxon'
  *
  * Les liens ne portent qu'un secret dont la base stocke l'empreinte
  * (`PasswordResetToken`), valable 1 h et une seule fois. Aucun mot de passe
- * n'est jamais généré ni affiché.
+ * n'est jamais généré ni affiché. Choisir un mot de passe invalide aussi les
+ * liens d'activation (`OnboardingToken`) encore actifs du compte.
  */
 @inject()
 export class PasswordsService {
   constructor(
     private mails: PasswordMailService,
-    private userEmails: UserEmailService = new UserEmailService()
+    private userEmails: UserEmailService = new UserEmailService(),
+    private onboardingTokens: OnboardingTokensService = new OnboardingTokensService()
   ) {}
 
   /**
@@ -85,6 +88,7 @@ export class PasswordsService {
       account.onboardingCompletedAt ??= DateTime.now()
       await account.save()
       await this.invalidateTokens(account.id, trx)
+      await this.onboardingTokens.invalidateActivationLinks(account.id, trx)
       return account
     })
 
@@ -102,6 +106,7 @@ export class PasswordsService {
       user.password = input.password
       await user.save()
       await this.invalidateTokens(user.id, trx)
+      await this.onboardingTokens.invalidateActivationLinks(user.id, trx)
     })
 
     await this.notifyChanged(user)
