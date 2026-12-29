@@ -59,20 +59,7 @@ vi.mock('../../../../../inertia/components/dashboard/DashboardLayout', () => ({
 
 // ─── fixture ──────────────────────────────────────────────────────────────────
 
-const sharedEmployee = {
-  id: 1,
-  organizationId: 1,
-  name: 'Jean Dupont',
-  email: 'jean@example.com',
-  currentRole: 'Chef de projet',
-  skills: [],
-  experiences: [],
-  educations: [],
-  status: 'active' as const,
-  onboarded: true,
-  exercises: [],
-  plan: [],
-}
+const sharedEmployee = { name: 'Jean Dupont', currentRole: 'Chef de projet' }
 
 const sharedSynthesis = {
   shareStatus: 'shared' as const,
@@ -96,7 +83,6 @@ describe('CandidateSynthesisPage — bouton PDF', () => {
         employeeId="1"
         employee={sharedEmployee}
         synthesis={sharedSynthesis}
-        latestCompletedByType={{}}
         latestPdfJob={null}
       />
     )
@@ -112,7 +98,6 @@ describe('CandidateSynthesisPage — bouton PDF', () => {
         employeeId="1"
         employee={sharedEmployee}
         synthesis={sharedSynthesis}
-        latestCompletedByType={{}}
         latestPdfJob={{ id: 7, status: 'pending', downloadUrl: null }}
       />
     )
@@ -129,7 +114,6 @@ describe('CandidateSynthesisPage — bouton PDF', () => {
         employeeId="1"
         employee={sharedEmployee}
         synthesis={sharedSynthesis}
-        latestCompletedByType={{}}
         latestPdfJob={{ id: 7, status: 'failed', downloadUrl: null }}
       />
     )
@@ -145,7 +129,6 @@ describe('CandidateSynthesisPage — bouton PDF', () => {
         employeeId="1"
         employee={sharedEmployee}
         synthesis={sharedSynthesis}
-        latestCompletedByType={{}}
         latestPdfJob={{ id: 9, status: 'processing', downloadUrl: null }}
       />
     )
@@ -170,7 +153,6 @@ describe('CandidateSynthesisPage — bouton PDF', () => {
         employeeId="1"
         employee={sharedEmployee}
         synthesis={sharedSynthesis}
-        latestCompletedByType={{}}
         latestPdfJob={{
           id: 42,
           status: 'completed',
@@ -195,7 +177,6 @@ describe('CandidateSynthesisPage — bouton PDF', () => {
         employeeId="1"
         employee={sharedEmployee}
         synthesis={sharedSynthesis}
-        latestCompletedByType={{}}
         latestPdfJob={null}
       />
     )
@@ -218,7 +199,6 @@ describe('CandidateSynthesisPage — synthèse non partagée', () => {
         employeeId="1"
         employee={null}
         synthesis={null}
-        latestCompletedByType={{}}
         latestPdfJob={null}
       />
     )
@@ -238,7 +218,6 @@ describe('CandidateSynthesisPage — verrouillage forfait (#101)', () => {
         employeeId="1"
         employee={null}
         synthesis={null}
-        latestCompletedByType={{}}
         latestPdfJob={null}
       />
     )
@@ -259,7 +238,6 @@ describe('CandidateSynthesisPage — verrouillage forfait (#101)', () => {
         employeeId="1"
         employee={null}
         synthesis={null}
-        latestCompletedByType={{}}
         latestPdfJob={null}
       />
     )
@@ -275,7 +253,6 @@ describe('CandidateSynthesisPage — verrouillage forfait (#101)', () => {
         employeeId="1"
         employee={sharedEmployee}
         synthesis={{ ...sharedSynthesis, shareStatus: 'draft' as const }}
-        latestCompletedByType={{}}
         latestPdfJob={null}
       />
     )
@@ -293,7 +270,6 @@ describe('CandidateSynthesisPage — commentaires de l’expert', () => {
         employeeId="1"
         employee={sharedEmployee}
         synthesis={{ ...sharedSynthesis, expertCommentsShared: null }}
-        latestCompletedByType={{}}
         latestPdfJob={null}
       />
     )
@@ -307,7 +283,6 @@ describe('CandidateSynthesisPage — commentaires de l’expert', () => {
         employeeId="1"
         employee={sharedEmployee}
         synthesis={sharedSynthesis}
-        latestCompletedByType={{}}
         latestPdfJob={null}
       />
     )
@@ -325,7 +300,6 @@ describe('CandidateSynthesisPage — accompagnement par un expert (#103)', () =>
         employeeId="1"
         employee={sharedEmployee}
         synthesis={sharedSynthesis}
-        latestCompletedByType={{}}
         latestPdfJob={null}
       />
     )
@@ -342,7 +316,6 @@ describe('CandidateSynthesisPage — accompagnement par un expert (#103)', () =>
         employeeId="1"
         employee={sharedEmployee}
         synthesis={sharedSynthesis}
-        latestCompletedByType={{}}
         latestPdfJob={null}
       />
     )

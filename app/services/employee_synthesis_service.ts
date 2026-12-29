@@ -1,7 +1,8 @@
 import GenerateEmployeeSynthesisPdf from '#jobs/generate_employee_synthesis_pdf'
 import { PdfExportNotFailedError, PdfExportNotFoundError } from '#exceptions/pdf_export_errors'
-import { mapEmployee } from '#mappers/employee_mapper'
+import { mapEmployee, mapEmployeeForCandidate } from '#mappers/employee_mapper'
 import Employee from '#models/employee'
+import type { CandidateEmployeeDto } from '#dtos/employee_dto'
 import EmployeeSynthesis, { EMPLOYEE_SYNTHESIS_SHARE_STATUSES } from '#models/employee_synthesis'
 import ExerciseResult from '#models/exercise_result'
 import PdfExport from '#models/pdf_export'
@@ -27,6 +28,25 @@ export type EmployeeSynthesisPayload = {
     executiveSummaryOverride: string | null
   }
   latestCompletedByType: Partial<Record<ExerciseResult['type'], number>>
+}
+
+/**
+ * Synthèse destinée au candidat (page et PDF). Les champs réservés à l'équipe
+ * sont typés `never` : le payload conseiller n'est pas assignable à ce type.
+ */
+export type CandidateSynthesisPayload = {
+  employee: CandidateEmployeeDto
+  synthesis: Omit<EmployeeSynthesisPayload['synthesis'], 'expertNotesInternal'> & {
+    expertNotesInternal?: never
+  }
+  latestCompletedByType: EmployeeSynthesisPayload['latestCompletedByType']
+}
+
+type SynthesisScope = {
+  organizationId: number
+  employeeId: number
+  /** Membre d'équipe qui consulte : applique le cloisonnement de l'organisation plateforme. */
+  viewer?: Pick<User, 'id' | 'role' | 'organizationId'>
 }
 
 /** Index unique d'une synthèse par candidat (migration `create_employee_syntheses_table`). */
@@ -267,12 +287,8 @@ export class EmployeeSynthesisService {
     )
   }
 
-  public async buildForAdvisor(input: {
-    organizationId: number
-    employeeId: number
-    /** Membre d'équipe qui consulte : applique le cloisonnement de l'organisation plateforme. */
-    viewer?: Pick<User, 'id' | 'role' | 'organizationId'>
-  }): Promise<EmployeeSynthesisPayload> {
+  /** Fiche, ligne de synthèse et derniers résultats, avant toute sérialisation. */
+  private async load(input: SynthesisScope) {
     const employee = await Employee.query()
       .where('id', input.employeeId)
       .if(
@@ -303,33 +319,39 @@ export class EmployeeSynthesisService {
       }
     }
 
+    return { employee, synthesisRow, latestCompletedByType }
+  }
+
+  public async buildForAdvisor(input: SynthesisScope): Promise<EmployeeSynthesisPayload> {
+    const { employee, synthesisRow, latestCompletedByType } = await this.load(input)
     return {
       employee: mapEmployee(employee),
       synthesis: {
-        shareStatus: synthesisRow.shareStatus,
-        sharedAt: synthesisRow.sharedAt ? synthesisRow.sharedAt.toISO() : null,
-        expertCommentsShared: synthesisRow.expertCommentsShared,
+        ...sharedContent(synthesisRow),
         expertNotesInternal: synthesisRow.expertNotesInternal,
-        executiveSummaryOverride: synthesisRow.executiveSummaryOverride,
       },
       latestCompletedByType,
     }
   }
 
-  public async buildForCandidate(input: { organizationId: number; employeeId: number }): Promise<
-    Omit<EmployeeSynthesisPayload, 'synthesis'> & {
-      synthesis: Omit<EmployeeSynthesisPayload['synthesis'], 'expertNotesInternal'>
-    }
-  > {
-    const payload = await this.buildForAdvisor(input)
+  public async buildForCandidate(
+    input: Omit<SynthesisScope, 'viewer'>
+  ): Promise<CandidateSynthesisPayload> {
+    const { employee, synthesisRow, latestCompletedByType } = await this.load(input)
     return {
-      ...payload,
-      synthesis: {
-        shareStatus: payload.synthesis.shareStatus,
-        sharedAt: payload.synthesis.sharedAt,
-        expertCommentsShared: payload.synthesis.expertCommentsShared,
-        executiveSummaryOverride: payload.synthesis.executiveSummaryOverride,
-      },
+      employee: mapEmployeeForCandidate(employee),
+      synthesis: sharedContent(synthesisRow),
+      latestCompletedByType,
     }
+  }
+}
+
+/** Champs de la synthèse visibles du candidat comme de l'équipe. */
+function sharedContent(row: EmployeeSynthesis) {
+  return {
+    shareStatus: row.shareStatus,
+    sharedAt: row.sharedAt ? row.sharedAt.toISO() : null,
+    expertCommentsShared: row.expertCommentsShared,
+    executiveSummaryOverride: row.executiveSummaryOverride,
   }
 }

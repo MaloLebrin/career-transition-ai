@@ -1,6 +1,7 @@
 import { ACCOUNT_TYPES, type ExerciseLockReason } from '#shared/constants/b2c'
 import { EXPERT_REQUEST_PATHS } from '#shared/constants/expert_request'
 import { PDF_EXPORT_STATUSES } from '#shared/constants/pdf_export'
+import type { CandidateSynthesisEmployee } from '#shared/types/employee_synthesis/candidate_view'
 import { Head, router } from '@inertiajs/react'
 import DashboardLayout from '~/components/dashboard/DashboardLayout'
 import { ResultsLockedCard } from '~/components/dashboard/b2c/ResultsLockedCard'
@@ -10,7 +11,6 @@ import Button from '~/components/ui/Button'
 import { useAuth } from '~/hooks/use_auth'
 import { useLivePdfExport, type LivePdfExport } from '~/hooks/use_live_pdf_export'
 import AppLink from '~/components/ui/AppLink'
-import type { Employee } from '~/types/employee'
 
 type CandidateSynthesisProps =
   | {
@@ -20,21 +20,19 @@ type CandidateSynthesisProps =
       employeeId: string
       employee: null
       synthesis: null
-      latestCompletedByType: Record<string, number>
       latestPdfJob: null
     }
   | {
       shared: true
       lockedReason?: null
       employeeId: string
-      employee: Employee
+      employee: CandidateSynthesisEmployee
       synthesis: {
         shareStatus: 'draft' | 'shared'
         sharedAt: string | null
         expertCommentsShared: string | null
         executiveSummaryOverride: string | null
       }
-      latestCompletedByType: Record<string, number>
       latestPdfJob: LivePdfExport
     }
 

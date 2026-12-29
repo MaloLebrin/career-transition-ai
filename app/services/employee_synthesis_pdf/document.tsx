@@ -1,5 +1,5 @@
 import { Document, Page, Text, View } from '@react-pdf/renderer'
-import type { EmployeeSynthesisPayload } from '#services/employee_synthesis_service'
+import type { CandidateSynthesisPayload } from '#services/employee_synthesis_service'
 import {
   Footer,
   SectionTitle,
@@ -12,9 +12,7 @@ import { ExerciseChart } from './exercise_charts.js'
 import { formatDurationSeconds } from '#shared/helpers/date'
 import { s } from './styles.js'
 
-export type SynthesisPdfProps = Omit<EmployeeSynthesisPayload, 'synthesis'> & {
-  synthesis: Omit<EmployeeSynthesisPayload['synthesis'], 'expertNotesInternal'>
-}
+export type SynthesisPdfProps = CandidateSynthesisPayload
 
 // ─── exercise labels ──────────────────────────────────────────────────────────
 

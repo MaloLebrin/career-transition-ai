@@ -6,7 +6,10 @@ import Organization from '#models/organization'
 import PdfExport from '#models/pdf_export'
 import { EmployeeSynthesisFactory } from '#database/factories/employee_synthesis_factory'
 import { PdfExportFactory } from '#database/factories/pdf_export_factory'
-import { EmployeeSynthesisService } from '#services/employee_synthesis_service'
+import {
+  EmployeeSynthesisService,
+  type CandidateSynthesisPayload,
+} from '#services/employee_synthesis_service'
 import { EntitlementsService } from '#services/entitlements_service'
 import { PDF_EXPORT_STATUSES } from '#shared/constants/pdf_export'
 import { PdfExportNotFailedError, PdfExportNotFoundError } from '#exceptions/pdf_export_errors'
@@ -40,7 +43,7 @@ test.group('EmployeeSynthesisService', (group) => {
       currentRole: 'Dev',
       targetRole: 'Lead',
       summary: null,
-      advisorNotes: null,
+      advisorNotes: 'NOTES EQUIPE',
       status: 'active',
       onboarded: true,
     })
@@ -62,7 +65,22 @@ test.group('EmployeeSynthesisService', (group) => {
     })
 
     assert.equal(payload.synthesis.expertCommentsShared, 'Visible')
-    assert.isUndefined((payload.synthesis as any).expertNotesInternal)
+    assert.notProperty(payload.synthesis, 'expertNotesInternal')
+    assert.notProperty(payload.employee, 'advisorNotes')
+
+    // Garde de type : le payload d'équipe est refusé là où celui du candidat est attendu.
+    const advisorPayload = await service.buildForAdvisor({
+      organizationId: org.id,
+      employeeId: employee.id,
+    })
+    assert.equal(advisorPayload.employee.advisorNotes, 'NOTES EQUIPE')
+    assert.equal(advisorPayload.synthesis.expertNotesInternal, 'SECRET')
+    // @ts-expect-error — `advisorNotes` est réservé à l'équipe
+    const candidateEmployee: CandidateSynthesisPayload['employee'] = advisorPayload.employee
+    // @ts-expect-error — `expertNotesInternal` est réservé à l'équipe
+    const candidateSynthesis: CandidateSynthesisPayload['synthesis'] = advisorPayload.synthesis
+    assert.exists(candidateEmployee)
+    assert.exists(candidateSynthesis)
   })
 })
 

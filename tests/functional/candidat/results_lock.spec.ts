@@ -266,7 +266,8 @@ test.group('Verrouillage des résultats (#101) — synthèse et PDF', (group) =>
     const synthesis = props.synthesis as Record<string, unknown>
     assert.equal(synthesis.shareStatus, EMPLOYEE_SYNTHESIS_SHARE_STATUSES.DRAFT)
     assert.notProperty(synthesis, 'expertNotesInternal')
-    assert.include(JSON.stringify(props), SECRET_ANSWER)
+    // La page n'affiche pas les résultats bruts : ils n'y sont pas envoyés.
+    assert.notInclude(JSON.stringify(props), SECRET_ANSWER)
   })
 
   test('B2B non partagée : toujours « non partagée », sans motif de paiement', async ({
