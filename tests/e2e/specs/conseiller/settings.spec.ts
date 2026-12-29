@@ -59,6 +59,38 @@ test.describe('réglages du conseiller', () => {
     await expect(field(profileForm(page), 'Email professionnel')).toHaveValue(advisor.email)
   })
 
+  // Mise en page réelle : jsdom ne la calcule pas, d'où un test E2E.
+  for (const width of [390, 320]) {
+    test(`mobile ${width} px : les messages du profil tiennent dans l’écran`, async ({
+      page,
+      harness,
+      loginAs,
+    }) => {
+      await page.setViewportSize({ width, height: 844 })
+      const { advisor } = await harness.scenario('advisor')
+      await loginAs(advisor, SETTINGS)
+      const form = profileForm(page)
+      const save = form.getByRole('button', { name: 'Mettre à jour mon profil' })
+      const success = page.getByText('Action effectuée avec succès !')
+      const pageWidth = () => page.evaluate(() => document.documentElement.scrollWidth)
+
+      await save.click()
+      await expect(success).toBeVisible()
+      expect(await pageWidth()).toBe(width)
+
+      // Adresse longue : l'avis « Confirmation en attente » la coupe au lieu d'élargir la page.
+      await field(form, 'Email professionnel').fill(
+        uniqueEmail('adresseparticulierementlonguesurmobile')
+      )
+      await field(form, 'Mot de passe actuel').fill(advisor.password)
+      await save.click()
+      await expect(
+        page.getByRole('status').filter({ hasText: 'Confirmation en attente' })
+      ).toBeVisible()
+      expect(await pageWidth()).toBe(width)
+    })
+  }
+
   test('changement d’e-mail : en attente, annulable, puis confirmé par le lien', async ({
     page,
     harness,

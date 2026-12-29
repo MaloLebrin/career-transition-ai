@@ -38,7 +38,7 @@ export default function FlashBanner() {
       }
     >
       <div className="max-w-7xl 2xl:max-w-[var(--width-app-container)] mx-auto px-6 py-3 flex items-center justify-between gap-4">
-        <p className="text-sm font-medium">{message}</p>
+        <p className="min-w-0 text-sm font-medium wrap-anywhere">{message}</p>
         <button
           type="button"
           onClick={() => setDismissed(true)}
