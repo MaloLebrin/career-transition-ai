@@ -1,6 +1,8 @@
 import { expect, test } from '../../fixtures.js'
+import { expectFlash } from '../../pages/flash.js'
 import { field } from '../../pages/forms.js'
 import { visit } from '../../pages/hydration.js'
+import { uniqueEmail } from '../../support/data.js'
 import type { Page } from '@playwright/test'
 
 const PROFILE = '/dashboard/candidat/profile'
@@ -114,5 +116,39 @@ test.describe('profil du candidat', () => {
 
     await expect(page.getByText('Analyse budgétaire')).toBeVisible()
     await expect(page.getByText('4/5')).toBeVisible()
+  })
+
+  test('un particulier corrige son adresse depuis le bandeau, puis la confirme par le lien', async ({
+    page,
+    harness,
+    loginAs,
+  }) => {
+    const { candidate } = await harness.scenario('b2c-candidate', { emailVerified: false })
+    await loginAs(candidate, '/dashboard/candidat')
+    await page.getByRole('link', { name: 'Modifier mon adresse' }).click()
+    await expect(page).toHaveURL(`${PROFILE}#adresse-e-mail`)
+    const form = page.getByRole('form', { name: 'Changer mon adresse e-mail' })
+    await expect(form).toBeInViewport()
+
+    // Première demande, annulée : l'adresse actuelle est conservée.
+    await field(form, 'Nouvelle adresse e-mail').fill(uniqueEmail('abandon'))
+    await form.getByRole('button', { name: 'Envoyer le lien de confirmation' }).click()
+    await expectFlash(page, /Un lien de confirmation a été envoyé/)
+    await page.getByRole('button', { name: 'Annuler la demande' }).click()
+    await expectFlash(page, 'Demande de changement d’adresse annulée')
+
+    // Seconde demande : le clic remplace l'adresse et la vérifie.
+    const newEmail = uniqueEmail('corrigee')
+    await field(form, 'Nouvelle adresse e-mail').fill(newEmail)
+    await form.getByRole('button', { name: 'Envoyer le lien de confirmation' }).click()
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Confirmation en attente' })
+    ).toContainText(newEmail)
+    await visit(page, await harness.linkPath(newEmail, '/auth/verify-email/'))
+    await expectFlash(page, 'Votre nouvelle adresse e-mail est confirmée.')
+    await expect(page.getByText('Confirmez votre adresse e-mail')).toBeHidden()
+
+    await visit(page, PROFILE)
+    await expect(page.getByRole('link', { name: newEmail })).toBeVisible()
   })
 })

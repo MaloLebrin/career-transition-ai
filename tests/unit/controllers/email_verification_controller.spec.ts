@@ -1,10 +1,12 @@
 import EmailVerificationController, {
   EMAIL_CHANGE_CANCELED_MESSAGE,
   EMAIL_CHANGE_TAKEN_MESSAGE,
+  EMAIL_CHANGE_UNCHANGED_MESSAGE,
   EMAIL_CHANGED_MESSAGE,
   EMAIL_VERIFICATION_INVALID_MESSAGE,
   EMAIL_VERIFICATION_SENT_MESSAGE,
   EMAIL_VERIFIED_MESSAGE,
+  emailChangeRequestedMessage,
 } from '#controllers/email_verification_controller'
 import type { EmailVerificationService } from '#services/email_verification_service'
 import { test } from '@japa/runner'
@@ -122,6 +124,42 @@ test.group('EmailVerificationController.resend', () => {
 
     assert.deepEqual(resent, [3])
     assert.deepEqual(flashes, [['success', EMAIL_VERIFICATION_SENT_MESSAGE]])
+    assert.equal(calls.back, 1)
+  })
+})
+
+test.group('EmailVerificationController.requestChange', () => {
+  function request(result: string | null) {
+    const received: Array<[number, string]> = []
+    const controller = makeController({
+      requestEmailChange: async (user: { id: number }, email: string) => {
+        received.push([user.id, email])
+        return result
+      },
+    })
+    const context = makeCtx({ id: 3, role: 'employee' })
+    context.ctx.request = { validateUsing: async () => ({ email: 'Neuve@example.com' }) }
+    return { controller, received, ...context }
+  }
+
+  test('délègue au service, annonce l’adresse en attente et revient en arrière', async ({
+    assert,
+  }) => {
+    const { controller, received, ctx, flashes, calls } = request('neuve@example.com')
+
+    await controller.requestChange(ctx)
+
+    assert.deepEqual(received, [[3, 'Neuve@example.com']])
+    assert.deepEqual(flashes, [['success', emailChangeRequestedMessage('neuve@example.com')]])
+    assert.equal(calls.back, 1)
+  })
+
+  test('adresse inchangée : flash erreur, aucun lien annoncé', async ({ assert }) => {
+    const { controller, ctx, flashes, calls } = request(null)
+
+    await controller.requestChange(ctx)
+
+    assert.deepEqual(flashes, [['error', EMAIL_CHANGE_UNCHANGED_MESSAGE]])
     assert.equal(calls.back, 1)
   })
 })

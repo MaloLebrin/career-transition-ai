@@ -43,14 +43,14 @@ function toSkillPayload(skill: Partial<Skill>): SkillPayload {
 }
 
 /**
- * Payload for PUT /dashboard/candidat/profile (AuthController.updateProfileCandidat).
- * Includes onboarding-related data (experiences, educations, skills) and omits IDs.
+ * Payload for PUT /dashboard/candidat/onboarding (CandidatOnboardingController.complete).
+ * Includes onboarding-related data (experiences, educations, skills) and omits IDs
+ * and the e-mail address (changed only through its own confirmed request).
  */
 export function candidatProfileUpdatePayload(employee: Partial<Employee>): Record<string, unknown> {
   const payload: Record<string, unknown> = {}
 
   if (employee.name !== undefined) payload.name = employee.name
-  if (employee.email !== undefined) payload.email = employee.email
   if (employee.currentRole !== undefined) payload.currentRole = employee.currentRole
   if (employee.targetRole !== undefined) payload.targetRole = employee.targetRole
   if (employee.summary !== undefined) payload.summary = employee.summary

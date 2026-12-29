@@ -102,6 +102,8 @@ export type ScannedRoutes = {
     'candidat.data.export': { paramsTuple?: []; params?: {} }
     'candidat.data.erasureRequest': { paramsTuple?: []; params?: {} }
     'candidat.emailVerification.resend': { paramsTuple?: []; params?: {} }
+    'candidat.emailChange.store': { paramsTuple?: []; params?: {} }
+    'candidat.emailChange.destroy': { paramsTuple?: []; params?: {} }
     'candidat.billing.offer': { paramsTuple?: []; params?: {} }
     'candidat.billing.checkout': { paramsTuple?: []; params?: {} }
     'candidat.billing.success': { paramsTuple?: []; params?: {} }
@@ -336,6 +338,7 @@ export type ScannedRoutes = {
     'exercise_results.store_from_dashboard_candidat': { paramsTuple: [ParamValue]; params: {'type': ParamValue} }
     'candidat.data.erasureRequest': { paramsTuple?: []; params?: {} }
     'candidat.emailVerification.resend': { paramsTuple?: []; params?: {} }
+    'candidat.emailChange.store': { paramsTuple?: []; params?: {} }
     'candidat.billing.checkout': { paramsTuple?: []; params?: {} }
     'candidat.chat.store': { paramsTuple?: []; params?: {} }
     'candidat.chat.read': { paramsTuple?: []; params?: {} }
@@ -400,6 +403,7 @@ export type ScannedRoutes = {
     'experiences.delete': { paramsTuple?: []; params?: {} }
     'organization_logos.destroy': { paramsTuple?: []; params?: {} }
     'candidat.documents.destroy': { paramsTuple: [ParamValue]; params: {'mediaId': ParamValue} }
+    'candidat.emailChange.destroy': { paramsTuple?: []; params?: {} }
     'email_verification.cancel_change': { paramsTuple?: []; params?: {} }
     'notes.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'employee_syntheses.destroy_pdf_advisor': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'exportId': ParamValue} }

@@ -7,6 +7,10 @@ import NotesSection from '~/components/dashboard/NotesSection'
 import { CandidateDocuments } from '~/components/dashboard/employee/profile/documents/CandidateDocuments'
 import { Skills } from '~/components/dashboard/employee/profile/Skills'
 import { DataRights } from '~/components/dashboard/employee/profile/data_rights/DataRights'
+import {
+  CANDIDATE_EMAIL_CHANGE_ANCHOR,
+  EmailChangeForm,
+} from '~/components/dashboard/employee/profile/identity/EmailChangeForm'
 import { IdentityForm } from '~/components/dashboard/employee/profile/identity/IdentityForm'
 import { EducationsCard } from '~/components/dashboard/employee/profile/educations/EducationsCard'
 import { ExperiencesCard } from '~/components/dashboard/employee/profile/experiences/experience_card/ExperiencesCard'
@@ -34,6 +38,8 @@ interface EmployeeProfileProps {
   documentsBaseUrl?: string
   /** Droits RGPD (#70) : fourni seulement sur le profil du candidat connecté. */
   dataRights?: CandidateDataRights | null
+  /** Nouvelle adresse en attente de confirmation : seulement sur son propre profil. */
+  pendingEmail?: string | null
 }
 
 export default function EmployeeProfile({
@@ -44,6 +50,7 @@ export default function EmployeeProfile({
   documents = [],
   documentsBaseUrl,
   dataRights = null,
+  pendingEmail = null,
 }: EmployeeProfileProps) {
   const { url } = usePage()
   const { user } = useAuth()
@@ -153,6 +160,13 @@ export default function EmployeeProfile({
               Mon identité
             </h2>
             <IdentityForm employee={employee} />
+          </Card>
+        )}
+
+        {isOwnProfile && user && (
+          <Card id={CANDIDATE_EMAIL_CHANGE_ANCHOR} className="scroll-mt-28 space-y-6 p-10">
+            <h2 className="text-title-md text-ink">Adresse e-mail</h2>
+            <EmailChangeForm currentEmail={user.email} pendingEmail={pendingEmail} />
           </Card>
         )}
 

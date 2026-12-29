@@ -1,5 +1,4 @@
 import { SkillFactory } from '#database/factories/skill_factory'
-import EmailAlreadyUsedException from '#exceptions/email_already_used_exception'
 import Education from '#models/education'
 import Employee from '#models/employee'
 import EmployeeSkill from '#models/employee_skill'
@@ -7,7 +6,6 @@ import Experience from '#models/experience'
 import Skill from '#models/skill'
 import User from '#models/user'
 import { CandidatProfileService } from '#services/candidat_profile_service'
-import type { EmailVerificationService } from '#services/email_verification_service'
 import { EmployeesService } from '#services/employees_service'
 import type { OnboardingMailService } from '#services/onboarding_mail_service'
 import { EMPLOYEES_STATUS } from '#shared/constants/employee'
@@ -22,17 +20,8 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import { test } from '@japa/runner'
 import { DateTime } from 'luxon'
 
-const sentLinks: number[] = []
-
 function makeService() {
-  sentLinks.length = 0
-  const employees = new EmployeesService({} as unknown as OnboardingMailService)
-  const verification = {
-    sendLinkSafely: async (user: User) => {
-      sentLinks.push(user.id)
-    },
-  } as unknown as EmailVerificationService
-  return new CandidatProfileService(employees, verification)
+  return new CandidatProfileService(new EmployeesService({} as unknown as OnboardingMailService))
 }
 
 test.group('CandidatProfileService.updateForUser — profil', (group) => {
@@ -43,7 +32,6 @@ test.group('CandidatProfileService.updateForUser — profil', (group) => {
 
     const result = await makeService().updateForUser(user, {
       name: 'Nouveau Nom',
-      email: 'nouveau@example.com',
       currentRole: 'Comptable',
       targetRole: 'Contrôleur de gestion',
       summary: 'Reconversion',
@@ -52,7 +40,6 @@ test.group('CandidatProfileService.updateForUser — profil', (group) => {
     assert.equal(result.employee.id, employee.id)
     const freshUser = await User.findOrFail(user.id)
     assert.equal(freshUser.name, 'Nouveau Nom')
-    assert.equal(freshUser.email, 'nouveau@example.com')
     const fresh = await Employee.findOrFail(employee.id)
     assert.equal(fresh.name, 'Nouveau Nom')
     assert.equal(fresh.currentRole, 'Comptable')
@@ -97,54 +84,28 @@ test.group('CandidatProfileService.updateForUser — profil', (group) => {
     assert.equal(fresh.status, EMPLOYEES_STATUS.ACTIVE)
   })
 
-  test('refuse un e-mail déjà pris (sans tableaux)', async ({ assert }) => {
-    const { user } = await createCandidate()
-    const other = await createAdvisor()
-
-    const error = await makeService()
-      .updateForUser(user, { email: other.email })
-      .catch((e) => e)
-
-    assert.instanceOf(error, EmailAlreadyUsedException)
-    assert.equal(error.status, 409)
-    const reloaded = await User.findOrFail(user.id)
-    assert.equal(reloaded.email, user.email)
-  })
-
-  test('refuse un e-mail déjà pris (avec tableaux) et annule toute la transaction', async ({
+  test('l’adresse e-mail ne fait pas partie du profil : compte et fiche la conservent', async ({
     assert,
   }) => {
-    const { user, employee } = await createCandidate()
-    const other = await createAdvisor()
-    await Experience.create({
-      employeeId: employee.id,
-      title: 'Existant',
-      company: 'ACME',
-      type: EXPERIENCES_TYPES.CDI,
-      startDate: DateTime.fromISO('2020-01-01'),
-      endDate: null,
-      isCurrent: true,
-      description: null,
-      sortOrder: null,
-    })
+    const b2b = await createCandidate()
+    const b2c = await createB2cCandidate({ emailVerified: true })
+    const payload = { name: 'Nouveau Nom', email: 'nouvelle@example.com' }
 
-    const error = await makeService()
-      .updateForUser(user, { name: 'Changé', email: other.email, experiences: [] })
-      .catch((e) => e)
+    await makeService().updateForUser(b2b.user, payload)
+    await makeService().updateForUser(b2c.user, payload, { forceOnboarded: true })
 
-    assert.instanceOf(error, EmailAlreadyUsedException)
-    assert.lengthOf(await Experience.query().where('employeeId', employee.id), 1)
-    const freshUser = await User.findOrFail(user.id)
-    assert.equal(freshUser.name, user.name)
-  })
-
-  test("conserver son propre e-mail n'est pas un conflit", async ({ assert }) => {
-    const { user } = await createCandidate()
-
-    await makeService().updateForUser(user, { email: user.email, name: 'Même mail' })
-
-    const reloaded = await User.findOrFail(user.id)
-    assert.equal(reloaded.name, 'Même mail')
+    const users = await User.findMany([b2b.user.id, b2c.user.id])
+    assert.sameMembers(
+      users.map((user) => user.email),
+      [b2b.user.email, b2c.user.email]
+    )
+    const sheets = await Employee.findMany([b2b.employee.id, b2c.employee.id])
+    assert.sameMembers(
+      sheets.map((sheet) => sheet.email),
+      [b2b.employee.email, b2c.employee.email]
+    )
+    const verified = await User.findOrFail(b2c.user.id)
+    assert.isNotNull(verified.emailVerifiedAt)
   })
 
   test('un utilisateur sans fiche candidat dans son organisation est rejeté', async ({
@@ -374,65 +335,6 @@ test.group('CandidatProfileService.updateForUser — compétences', (group) => {
   })
 })
 
-test.group('CandidatProfileService.updateForUser — changement d’e-mail (M6)', (group) => {
-  group.each.setup(() => testUtils.db().withGlobalTransaction())
-
-  test('B2C : e-mail non vérifié, aligné sur la fiche, lien renvoyé', async ({ assert }) => {
-    const { user, employee } = await createB2cCandidate({ emailVerified: true })
-    user.emailVerifiedAt = DateTime.now()
-    await user.save()
-
-    await makeService().updateForUser(user, { email: 'nouvelle@example.com' })
-
-    const freshUser = await User.findOrFail(user.id)
-    assert.isNull(freshUser.emailVerifiedAt)
-    const freshEmployee = await Employee.findOrFail(employee.id)
-    assert.equal(freshEmployee.email, 'nouvelle@example.com')
-    assert.deepEqual(sentLinks, [user.id])
-  })
-
-  test('avec tableaux (transaction) : même comportement', async ({ assert }) => {
-    const { user } = await createB2cCandidate({ emailVerified: true })
-    user.emailVerifiedAt = DateTime.now()
-    await user.save()
-
-    await makeService().updateForUser(user, { email: 'autre@example.com', experiences: [] })
-
-    const reloaded = await User.findOrFail(user.id)
-    assert.isNull(reloaded.emailVerifiedAt)
-    assert.deepEqual(sentLinks, [user.id])
-  })
-
-  test('e-mail inchangé : vérification conservée, aucun lien', async ({ assert }) => {
-    const { user } = await createB2cCandidate({ emailVerified: true })
-    user.emailVerifiedAt = DateTime.now()
-    await user.save()
-
-    await makeService().updateForUser(user, { email: user.email, name: 'Même mail' })
-
-    const reloaded = await User.findOrFail(user.id)
-    assert.isNotNull(reloaded.emailVerifiedAt)
-    assert.lengthOf(sentLinks, 0)
-  })
-
-  test('B2B : comportement inchangé (vérification conservée, e-mail de fiche, aucun lien)', async ({
-    assert,
-  }) => {
-    const { user, employee } = await createCandidate()
-    user.emailVerifiedAt = DateTime.now()
-    await user.save()
-
-    await makeService().updateForUser(user, { email: 'b2b-nouveau@example.com' })
-    await makeService().updateForUser(user, { email: 'b2b-tableaux@example.com', skills: [] })
-
-    const reloaded = await User.findOrFail(user.id)
-    assert.isNotNull(reloaded.emailVerifiedAt)
-    const freshEmployee = await Employee.findOrFail(employee.id)
-    assert.equal(freshEmployee.email, employee.email)
-    assert.lengthOf(sentLinks, 0)
-  })
-})
-
 test.group('CandidatProfileService.updateForUser — transaction (#173)', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
 
@@ -443,9 +345,7 @@ test.group('CandidatProfileService.updateForUser — transaction (#173)', (group
     employees.applyUpdate = () => {
       throw new Error('fiche en échec')
     }
-    const service = new CandidatProfileService(employees, {
-      sendLinkSafely: async () => {},
-    } as unknown as EmailVerificationService)
+    const service = new CandidatProfileService(employees)
 
     await assert.rejects(
       () => service.updateForUser(user, { name: 'Nouveau nom' }),

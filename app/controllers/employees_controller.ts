@@ -18,6 +18,7 @@ import {
 } from '#services/candidate_documents_service'
 import { buildDossierArchive, dossierZipFilename } from '#services/dossier_export_service'
 import type { CandidateDataRights } from '#shared/types/candidate_data/requests'
+import { EmailVerificationService } from '#services/email_verification_service'
 import { EmployeesService } from '#services/employees_service'
 import { ExerciseAccessService } from '#services/exercise_access_service'
 import { parseEmployeeListParams } from '#shared/helpers/employee/list_params'
@@ -33,7 +34,8 @@ export default class EmployeesController {
   constructor(
     private employeesService: EmployeesService,
     private candidateDocuments: CandidateDocumentsService,
-    private exerciseAccess: ExerciseAccessService
+    private exerciseAccess: ExerciseAccessService,
+    private emailVerification: EmailVerificationService
   ) {}
 
   /**
@@ -216,6 +218,9 @@ export default class EmployeesController {
               erasureRequestedAt: employee.erasureRequestedAt?.toISO() ?? null,
             } satisfies CandidateDataRights)
           : null,
+      // Changement d'adresse en attente de confirmation : seulement sur son propre profil.
+      pendingEmail:
+        employeeIdFromParam === null ? await this.emailVerification.pendingEmailFor(user) : null,
       notes: sharedNotes.map((note) => ({
         id: note.id,
         content: note.content,

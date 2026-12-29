@@ -18,7 +18,7 @@ import { DateTime } from 'luxon'
  * - `GET /dashboard/candidat/profile` (`EmployeesController.showProfileDashboard`),
  *   derrière `checkOnboarding()` ;
  * - `PUT /dashboard/candidat/profile` (`AuthController.updateProfileCandidat`),
- *   hors `checkOnboarding()`.
+ *   hors `checkOnboarding()`. L'adresse e-mail : `email_change.spec.ts`.
  */
 
 const URL = '/dashboard/candidat/profile'
@@ -167,7 +167,6 @@ test.group('Candidat — profil : mise à jour (PUT)', (group) => {
       .loginAs(user)
       .json({
         name: 'Camille Martin',
-        email: 'camille.martin@example.com',
         currentRole: 'Comptable',
         targetRole: 'Contrôleuse de gestion',
         summary: 'Reconversion vers le contrôle de gestion',
@@ -182,7 +181,6 @@ test.group('Candidat — profil : mise à jour (PUT)', (group) => {
 
     await user.refresh()
     assert.equal(user.name, 'Camille Martin')
-    assert.equal(user.email, 'camille.martin@example.com')
 
     await employee.refresh()
     assert.equal(employee.name, 'Camille Martin')
@@ -229,34 +227,19 @@ test.group('Candidat — profil : mise à jour (PUT)', (group) => {
     assert.equal(educations[0].endDate?.toISODate(), '2012-06-01')
   })
 
-  test('refuse un email invalide sans rien modifier', async ({ client, assert }) => {
+  test('refuse un champ invalide sans rien modifier', async ({ client, assert }) => {
     const { user } = await createCandidate()
-    const email = user.email
+    const name = user.name
 
     const response = await client
       .put(URL)
       .loginAs(user)
-      .json({ email: 'pas-un-email', name: 'Nouveau nom' })
+      .json({ name: 'Nouveau nom', skills: 'pas-un-tableau' })
       .redirects(0)
 
-    assertFieldErrors(assert, response, ['email'])
+    assertFieldErrors(assert, response, ['skills'])
     await user.refresh()
-    assert.equal(user.email, email)
-  })
-
-  test('refuse un email déjà utilisé par un autre compte (409)', async ({ client, assert }) => {
-    const { user } = await createCandidate()
-    const other = await createCandidate()
-
-    const response = await client
-      .put(URL)
-      .loginAs(user)
-      .json({ email: other.user.email })
-      .redirects(0)
-
-    response.assertStatus(409)
-    const reloaded = await User.findOrFail(user.id)
-    assert.notEqual(reloaded.email, other.user.email)
+    assert.equal(user.name, name)
   })
 
   test("reste accessible avant la fin de l'onboarding", async ({ client, assert }) => {
