@@ -15,7 +15,7 @@ export class SuperAdminUserNotFoundError extends DomainException {
   }
 }
 
-/** Son propre compte ou celui d’un autre super admin : rôle non modifiable → 422. */
+/** Son propre compte, celui d’un autre super admin ou d’un candidat : rôle non modifiable → 422. */
 export class SuperAdminRoleLockedError extends DomainException {
   constructor(message: string = 'Le rôle d’un super administrateur ne peut pas être modifié ici.') {
     super(message, { status: 422, code: 'E_SUPER_ADMIN_ROLE_LOCKED' })

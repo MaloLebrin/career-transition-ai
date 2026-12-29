@@ -5,6 +5,7 @@ import {
   SuperAdminUserLockedError,
   SuperAdminUserNotFoundError,
 } from '#exceptions/super_admin_user_errors'
+import Employee from '#models/employee'
 import OnboardingToken, { ONBOARDING_TOKEN_PURPOSES } from '#models/onboarding_token'
 import User from '#models/user'
 import { OnboardingMailService } from '#services/onboarding_mail_service'
@@ -168,7 +169,7 @@ export class SuperAdminUsersService {
    * Change le rôle d’un utilisateur d’une organisation cliente.
    *
    * Hors périmètre (inexistant ou compte de l’organisation plateforme, #92) → 404 ;
-   * son propre compte ou un autre super admin → 422.
+   * son propre compte, un autre super admin ou un candidat (#215) → 422.
    * `super_admin` n’est jamais attribuable (`updateUserRoleValidator`).
    */
   public async updateRole(
@@ -186,6 +187,13 @@ export class SuperAdminUsersService {
     }
     if (user.id === actor.id || user.role === USERS_ROLES.SUPER_ADMIN) {
       throw new SuperAdminRoleLockedError()
+    }
+    // Candidat = rôle `employee` ou fiche liée (`employees.user_id`), même si le rôle a déjà changé.
+    if (
+      user.role === USERS_ROLES.EMPLOYEE ||
+      (await Employee.query().where('userId', user.id).first())
+    ) {
+      throw new SuperAdminRoleLockedError('Le rôle d’un compte candidat ne peut pas être modifié.')
     }
 
     user.role = role
