@@ -370,8 +370,9 @@
   rattaché à l'organisation plateforme, fiche `account_type = 'b2c'` sans conseiller.
 - Vérification de l'adresse e-mail par lien (#98) : bandeau de rappel sur l'accueil,
   prérequis au paiement seulement.
-- Changement d'adresse depuis le profil (tout candidat, B2B comme B2C) : la nouvelle adresse
-  est confirmée par lien avant de remplacer l'ancienne, qui reçoit un avis ; demande annulable.
+- Changement d'adresse depuis le profil (tout candidat, B2B comme B2C) : le mot de passe
+  actuel est demandé, la nouvelle adresse est confirmée par lien avant de remplacer l'ancienne,
+  prévenue à la demande puis après confirmation ; demande annulable.
   Le bandeau y mène pour corriger une adresse mal saisie.
 
 ### 11.2 Exercices gratuits et forfait (#100)

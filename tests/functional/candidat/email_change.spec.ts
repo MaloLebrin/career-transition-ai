@@ -6,6 +6,7 @@ import {
   emailChangeRequestedMessage,
 } from '#controllers/email_verification_controller'
 import Employee from '#models/employee'
+import OnboardingToken from '#models/onboarding_token'
 import User from '#models/user'
 import {
   fakeMail,
@@ -19,7 +20,7 @@ import {
   createOrganization,
   type CandidateActor,
 } from '#tests/support/actors'
-import { assertFieldErrors } from '#tests/support/validation'
+import { assertFieldErrors, inertiaErrors } from '#tests/support/validation'
 import { truncateDb } from '#tests/utils/db'
 import { test } from '@japa/runner'
 
@@ -34,6 +35,8 @@ const CHANGE = '/dashboard/candidat/profile/email-change'
 const RESEND = '/dashboard/candidat/email-verification/resend'
 const VERIFY = (secret: string) => `/auth/verify-email/${secret}`
 const NEW_EMAIL = 'nouvelle@example.com'
+/** Mot de passe des comptes de `UserFactory`. */
+const PASSWORD = 'password'
 
 const ACCOUNTS: Array<{ label: string; create: () => Promise<CandidateActor> }> = [
   { label: 'B2B', create: () => createCandidate() },
@@ -101,12 +104,14 @@ test.group('Candidat — changement d’adresse e-mail', (group) => {
         .loginAs(actor.user)
         .withInertia()
         .header('referer', PROFILE)
-        .json({ email: ' Nouvelle@Example.com ' })
+        .json({ email: ' Nouvelle@Example.com ', current_password: PASSWORD })
         .redirects(0)
 
       request.assertHeader('location', PROFILE)
       assert.equal(request.flashMessage('success'), emailChangeRequestedMessage(NEW_EMAIL))
-      assert.deepEqual(mails.recipients(), [NEW_EMAIL])
+      // L'adresse actuelle est prévenue dès la demande, sans la nouvelle en entier.
+      assert.deepEqual(mails.recipients(), [NEW_EMAIL, before.account])
+      assert.notInclude(mails.sent[1].text ?? '', NEW_EMAIL)
       const waiting = await emailsOf(actor)
       assert.equal(waiting.account, before.account)
       assert.equal(waiting.record, before.record)
@@ -125,17 +130,22 @@ test.group('Candidat — changement d’adresse e-mail', (group) => {
       assert.equal(after.record, NEW_EMAIL)
       // Prérequis au paiement d'un particulier (#98) : la nouvelle adresse est vérifiée.
       assert.isNotNull(after.verifiedAt)
-      // L'ancienne adresse est prévenue.
-      assert.deepEqual(mails.recipients(), [NEW_EMAIL, before.account])
+      // L'ancienne adresse est prévenue de nouveau, une fois le changement fait.
+      assert.deepEqual(mails.recipients(), [NEW_EMAIL, before.account, before.account])
     })
   }
 
   test('possible avant la fin de l’onboarding', async ({ client, assert }) => {
     const { user } = await createB2cCandidate({ onboarded: false })
 
-    await client.post(CHANGE).loginAs(user).withInertia().json({ email: NEW_EMAIL }).redirects(0)
+    await client
+      .post(CHANGE)
+      .loginAs(user)
+      .withInertia()
+      .json({ email: NEW_EMAIL, current_password: PASSWORD })
+      .redirects(0)
 
-    assert.deepEqual(mails.recipients(), [NEW_EMAIL])
+    assert.deepEqual(mails.recipients(), [NEW_EMAIL, user.email])
   })
 
   test('annuler : le lien devient invalide, l’adresse est conservée', async ({
@@ -144,7 +154,11 @@ test.group('Candidat — changement d’adresse e-mail', (group) => {
   }) => {
     const actor = await createB2cCandidate()
     const before = await emailsOf(actor)
-    await client.post(CHANGE).loginAs(actor.user).withInertia().json({ email: NEW_EMAIL })
+    await client
+      .post(CHANGE)
+      .loginAs(actor.user)
+      .withInertia()
+      .json({ email: NEW_EMAIL, current_password: PASSWORD })
 
     const cancel = await client
       .delete(CHANGE)
@@ -171,7 +185,12 @@ test.group('Candidat — changement d’adresse e-mail', (group) => {
     const { user } = await createCandidate()
     const other = await createAdvisor()
     const post = (email: string) =>
-      client.post(CHANGE).loginAs(user).withInertia().json({ email }).redirects(0)
+      client
+        .post(CHANGE)
+        .loginAs(user)
+        .withInertia()
+        .json({ email, current_password: PASSWORD })
+        .redirects(0)
 
     const unchanged = await post(user.email.toUpperCase())
     assert.equal(unchanged.flashMessage('error'), EMAIL_CHANGE_UNCHANGED_MESSAGE)
@@ -195,7 +214,7 @@ test.group('Candidat — changement d’adresse e-mail', (group) => {
         .post(CHANGE)
         .loginAs(user)
         .withInertia()
-        .json({ email: `essai-${i}@example.com` })
+        .json({ email: `essai-${i}@example.com`, current_password: PASSWORD })
         .redirects(0)
     }
 
@@ -203,11 +222,85 @@ test.group('Candidat — changement d’adresse e-mail', (group) => {
       .post(CHANGE)
       .loginAs(user)
       .header('Accept', 'application/json')
-      .json({ email: 'encore@example.com' })
+      .json({ email: 'encore@example.com', current_password: PASSWORD })
       .redirects(0)
 
     refused.assertStatus(429)
-    assert.lengthOf(mails.sent, 5)
+    // Un renvoi, puis quatre demandes : le lien et l'avis à l'adresse actuelle.
+    assert.lengthOf(mails.sent, 9)
+  })
+
+  test('mot de passe actuel faux ou absent : erreur sur le champ, ni jeton ni e-mail', async ({
+    client,
+    assert,
+  }) => {
+    for (const { create } of ACCOUNTS) {
+      const { user } = await create()
+      const other = await createAdvisor()
+      const post = (payload: Record<string, unknown>) =>
+        client
+          .post(CHANGE)
+          .loginAs(user)
+          .withInertia()
+          .header('referer', PROFILE)
+          .json(payload)
+          .redirects(0)
+
+      // Même réponse que l'adresse soit libre ou déjà prise.
+      for (const email of [NEW_EMAIL, other.email]) {
+        const wrong = await post({ email, current_password: 'pas-le-bon' })
+        wrong.assertHeader('location', PROFILE)
+        assert.equal(wrong.flashMessage('error'), 'Le mot de passe actuel est incorrect.')
+        assert.deepEqual(inertiaErrors(wrong), {
+          current_password: ['Le mot de passe actuel est incorrect.'],
+        })
+        assert.notInclude(JSON.stringify(wrong.flashMessages()), 'pas-le-bon')
+      }
+      assertFieldErrors(assert, await post({ email: NEW_EMAIL }), ['current_password'])
+    }
+    assert.lengthOf(mails.sent, 0)
+    assert.lengthOf(await OnboardingToken.all(), 0)
+  })
+
+  test('formulaire HTML refusé : le mot de passe actuel n’est pas gardé avec la saisie', async ({
+    client,
+    assert,
+  }) => {
+    const { user } = await createCandidate()
+
+    const response = await client
+      .post(CHANGE)
+      .loginAs(user)
+      .header('Accept', 'text/html')
+      .form({ email: 'pas-un-email', current_password: 'secret-saisi' })
+      .redirects(0)
+
+    assertFieldErrors(assert, response, ['email'])
+    assert.equal(response.flashMessage('email'), 'pas-un-email')
+    assert.notInclude(JSON.stringify(response.flashMessages()), 'secret-saisi')
+  })
+
+  test('les essais de mot de passe sont bornés à 5 par quart d’heure, le bon compris', async ({
+    client,
+    assert,
+  }) => {
+    const { user } = await createCandidate()
+    const post = (password: string) =>
+      client
+        .post(CHANGE)
+        .loginAs(user)
+        .header('Accept', 'application/json')
+        .json({ email: NEW_EMAIL, current_password: password })
+        .redirects(0)
+
+    for (let i = 0; i < 5; i++) {
+      const wrong = await post(`faux-${i}`)
+      wrong.assertStatus(422)
+    }
+
+    const refused = await post(PASSWORD)
+    refused.assertStatus(429)
+    assert.lengthOf(mails.sent, 0)
   })
 
   test('le conseiller qui consulte la fiche ne voit pas la demande en cours', async ({
@@ -216,7 +309,11 @@ test.group('Candidat — changement d’adresse e-mail', (group) => {
     const organization = await createOrganization()
     const advisor = await createAdvisor(organization)
     const { user, employee } = await createCandidate({ organization, advisor })
-    await client.post(CHANGE).loginAs(user).withInertia().json({ email: NEW_EMAIL })
+    await client
+      .post(CHANGE)
+      .loginAs(user)
+      .withInertia()
+      .json({ email: NEW_EMAIL, current_password: PASSWORD })
 
     const page = await client
       .get(`/dashboard/conseiller/employees/${employee.id}/profile`)
@@ -233,11 +330,14 @@ test.group('Candidat — changement d’adresse e-mail', (group) => {
     const forbidden = await client
       .post(CHANGE)
       .loginAs(advisor)
-      .json({ email: NEW_EMAIL })
+      .json({ email: NEW_EMAIL, current_password: PASSWORD })
       .redirects(0)
     forbidden.assertStatus(403)
 
-    const guest = await client.post(CHANGE).json({ email: NEW_EMAIL }).redirects(0)
+    const guest = await client
+      .post(CHANGE)
+      .json({ email: NEW_EMAIL, current_password: PASSWORD })
+      .redirects(0)
     guest.assertHeader('location', '/auth/login')
   })
 })

@@ -310,9 +310,11 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
 
 - **Changement d’e-mail (conseiller / admin, #143)**
   - **Étapes**
-    1. Réglages → « Mon profil personnel » : saisir une nouvelle adresse, enregistrer.
+    1. Réglages → « Mon profil personnel » : saisir une nouvelle adresse et le mot de passe actuel, enregistrer.
     2. Ouvrir le lien reçu à la nouvelle adresse.
   - **Vérifications**
+    - Mot de passe faux : erreur sous le champ, rien n’est enregistré (nom compris) ; modifier le nom seul ne le demande pas.
+    - Dès la demande, l’adresse actuelle reçoit un avis où la nouvelle est masquée.
     - Avant le clic : l’adresse du compte est inchangée, « Confirmation en attente pour … » s’affiche.
     - Après le clic : la nouvelle adresse sert à la connexion, l’ancienne reçoit un avis de changement.
     - Le lien ne permet pas de définir un mot de passe via `/onboarding/:token`.
@@ -523,12 +525,14 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
 - **Changement d'adresse e-mail (tout candidat, B2B comme B2C)**
   - **Étapes**
     1. Particulier non vérifié : bandeau de l'accueil → « Modifier mon adresse » ; sinon « Mon profil » → carte « Adresse e-mail ».
-    2. Saisir une nouvelle adresse, envoyer ; annuler la demande ; recommencer.
+    2. Saisir une nouvelle adresse et le mot de passe actuel, envoyer ; annuler la demande ; recommencer.
     3. Ouvrir le lien reçu à la nouvelle adresse.
   - **Vérifications**
+    - Mot de passe faux : erreur sous le champ, aucun e-mail ; annuler ne le demande pas.
+    - Dès la demande, l'adresse actuelle reçoit un avis où la nouvelle est masquée.
     - Avant le clic : adresse inchangée, « Confirmation en attente pour … » ; après « Annuler la demande », le lien reçu est invalide.
-    - Après le clic : compte et fiche portent la nouvelle adresse, vérifiée (bandeau disparu) ; l'ancienne reçoit un avis.
-    - Au plus 5 demandes ou renvois de lien par quart d'heure.
+    - Après le clic : compte et fiche portent la nouvelle adresse, vérifiée (bandeau disparu) ; l'ancienne reçoit un second avis.
+    - Au plus 5 demandes (refusées comprises) ou renvois de lien par quart d'heure.
 
 ### 11.2. Exercices gratuits et verrouillage (#100, #101)
 

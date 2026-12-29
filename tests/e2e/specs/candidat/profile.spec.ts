@@ -132,6 +132,10 @@ test.describe('profil du candidat', () => {
 
     // Première demande, annulée : l'adresse actuelle est conservée.
     await field(form, 'Nouvelle adresse e-mail').fill(uniqueEmail('abandon'))
+    await field(form, 'Mot de passe actuel').fill('pas-le-bon')
+    await form.getByRole('button', { name: 'Envoyer le lien de confirmation' }).click()
+    await expect(form.getByText('Le mot de passe actuel est incorrect.')).toBeVisible()
+    await field(form, 'Mot de passe actuel').fill(candidate.password)
     await form.getByRole('button', { name: 'Envoyer le lien de confirmation' }).click()
     await expectFlash(page, /Un lien de confirmation a été envoyé/)
     await page.getByRole('button', { name: 'Annuler la demande' }).click()
@@ -140,10 +144,17 @@ test.describe('profil du candidat', () => {
     // Seconde demande : le clic remplace l'adresse et la vérifie.
     const newEmail = uniqueEmail('corrigee')
     await field(form, 'Nouvelle adresse e-mail').fill(newEmail)
+    await field(form, 'Mot de passe actuel').fill(candidate.password)
     await form.getByRole('button', { name: 'Envoyer le lien de confirmation' }).click()
     await expect(
       page.getByRole('status').filter({ hasText: 'Confirmation en attente' })
     ).toContainText(newEmail)
+    // L'adresse actuelle est prévenue de chaque demande.
+    const mails = await harness.mails(candidate.email)
+    const notices = mails.filter(
+      ({ subject }) => subject === 'Demande de changement de votre adresse e-mail'
+    )
+    expect(notices).toHaveLength(2)
     await visit(page, await harness.linkPath(newEmail, '/auth/verify-email/'))
     await expectFlash(page, 'Votre nouvelle adresse e-mail est confirmée.')
     await expect(page.getByText('Confirmez votre adresse e-mail')).toBeHidden()

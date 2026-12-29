@@ -99,3 +99,28 @@ test.group('EmailVerificationMailService.sendVerificationLink (#98)', () => {
     assert.lengthOf(sent, 0)
   })
 })
+
+test.group('EmailVerificationMailService.sendEmailChangeRequestedNotice', () => {
+  test('prévient l’adresse actuelle, la nouvelle masquée, avec la marche à suivre', async ({
+    assert,
+  }) => {
+    const { service, sent } = makeService()
+    const { user } = fixtures()
+
+    await withEnv(ENV, () =>
+      service.sendEmailChangeRequestedNotice({ user, newEmail: 'nouvelle@example.org' })
+    )
+
+    assert.lengthOf(sent, 1)
+    const [mail] = sent
+    assert.deepEqual(mail.to, { email: 'camille@example.com', name: 'Camille Durand' })
+    assert.equal(mail.subject, 'Demande de changement de votre adresse e-mail')
+    assert.include(mail.text!, 'n***@example.org')
+    assert.notInclude(mail.text!, 'nouvelle@example.org')
+    assert.include(mail.text!, 'annulez la demande depuis votre profil')
+    assert.include(mail.text!, 'changez votre mot de passe')
+    assert.include(mail.text!, 'contactez-nous')
+    assert.notInclude(mail.text!, '/auth/verify-email/')
+    assert.deepEqual(mail.metadata, { kind: 'email_change_requested_notice', userId: 12 })
+  })
+})

@@ -2,6 +2,7 @@ import type OnboardingToken from '#models/onboarding_token'
 import type User from '#models/user'
 import { MailService } from '#services/mail/mail_service'
 import { resolveFromAddress } from '#services/mail/from_address'
+import { redactAddress } from '#services/mail/providers/console_mail_provider'
 import type { MailAddress } from '#services/mail/types'
 import { appUrl } from '#utils/app_url'
 import { inject } from '@adonisjs/core'
@@ -82,6 +83,35 @@ export class EmailVerificationMailService {
       ].join('\n'),
       tags: ['email_change'],
       metadata: { kind: 'email_change', userId: user.id },
+    })
+  }
+
+  /**
+   * Avis envoyé à l'adresse actuelle dès la demande de changement. La nouvelle
+   * adresse n'y figure que masquée (`n***@example.com`).
+   */
+  public async sendEmailChangeRequestedNotice({
+    user,
+    newEmail,
+  }: {
+    user: User
+    newEmail: string
+  }): Promise<void> {
+    await this.mail.send({
+      from: resolveFromAddress(FROM_FALLBACK),
+      to: { email: user.email, name: user.name },
+      subject: 'Demande de changement de votre adresse e-mail',
+      text: [
+        `Bonjour ${user.name},`,
+        '',
+        `Un changement d’adresse e-mail vient d’être demandé pour votre compte, vers ${redactAddress({ email: newEmail })}.`,
+        'Votre adresse actuelle reste active tant que la nouvelle n’est pas confirmée.',
+        '',
+        'Si vous êtes à l’origine de cette demande, vous n’avez rien à faire avec cet e-mail.',
+        'Sinon, connectez-vous, annulez la demande depuis votre profil et changez votre mot de passe, puis contactez-nous sans attendre.',
+      ].join('\n'),
+      tags: ['email_change_requested_notice'],
+      metadata: { kind: 'email_change_requested_notice', userId: user.id },
     })
   }
 

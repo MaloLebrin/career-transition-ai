@@ -19,6 +19,7 @@ vi.mock('@inertiajs/react', async () => {
 })
 
 const input = () => screen.getByLabelText(/^Nouvelle adresse e-mail/, { selector: 'input' })
+const password = () => screen.getByLabelText(/^Mot de passe actuel/, { selector: 'input' })
 const submit = () => screen.getByRole('button', { name: /Envoyer le lien de confirmation/ })
 
 describe('EmailChangeForm', () => {
@@ -38,15 +39,19 @@ describe('EmailChangeForm', () => {
     const { user } = renderWithUser(<EmailChangeForm currentEmail="camille@example.com" />)
 
     await user.type(input(), 'neuve@example.com')
+    expect(submit()).toBeDisabled()
+    expect(password()).toHaveAttribute('autocomplete', 'current-password')
+    await user.type(password(), 'actuel')
     await user.click(submit())
 
     expect(formSubmissions.at(-1)).toMatchObject({
       method: 'post',
       url: CANDIDATE_EMAIL_CHANGE_URL,
-      data: { email: 'neuve@example.com' },
+      data: { email: 'neuve@example.com', current_password: 'actuel' },
       options: { preserveScroll: true },
     })
     await waitFor(() => expect(input()).toHaveValue(''))
+    expect(password()).toHaveValue('')
   })
 
   test('montre la demande en cours et l’annule sur la route du candidat', async () => {
@@ -68,13 +73,28 @@ describe('EmailChangeForm', () => {
     setInertiaOutcome({ errors: { email: 'Cette adresse est déjà utilisée.' } })
     const { user } = renderWithUser(<EmailChangeForm currentEmail="camille@example.com" />)
     await user.type(input(), 'prise@example.com')
+    await user.type(password(), 'actuel')
     await user.click(submit())
 
     expect(screen.getByText('Cette adresse est déjà utilisée.')).toBeInTheDocument()
     expect(input()).toHaveValue('prise@example.com')
 
     setInertiaOutcome({ errors: { rateLimit: 'Trop de tentatives.' } })
+    await user.type(password(), 'actuel')
     await user.click(submit())
     expect(screen.getByRole('alert')).toHaveTextContent('Trop de tentatives.')
+  })
+
+  test('mot de passe refusé : erreur sous le champ, vidé, l’adresse saisie reste', async () => {
+    setInertiaOutcome({ errors: { current_password: 'Le mot de passe actuel est incorrect.' } })
+    const { user } = renderWithUser(<EmailChangeForm currentEmail="camille@example.com" />)
+
+    await user.type(input(), 'neuve@example.com')
+    await user.type(password(), 'pas-le-bon')
+    await user.click(submit())
+
+    expect(password()).toHaveAccessibleDescription('Le mot de passe actuel est incorrect.')
+    expect(password()).toHaveValue('')
+    expect(input()).toHaveValue('neuve@example.com')
   })
 })

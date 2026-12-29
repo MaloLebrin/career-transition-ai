@@ -7,10 +7,13 @@ import DomainException from '#exceptions/domain_exception'
  * redirect back sur une requête Inertia, en `{ message }` + statut sinon.
  */
 
-/** Changement de mot de passe : le mot de passe actuel saisi est faux → 422. */
+/**
+ * Changement de mot de passe ou d'adresse e-mail : le mot de passe actuel est
+ * faux ou absent → 422, erreur affichée sous le champ `current_password`.
+ */
 export class InvalidCurrentPasswordError extends DomainException {
   constructor(message: string = 'Le mot de passe actuel est incorrect.') {
-    super(message, { status: 422, code: 'E_INVALID_CURRENT_PASSWORD' })
+    super(message, { status: 422, code: 'E_INVALID_CURRENT_PASSWORD', field: 'current_password' })
   }
 }
 

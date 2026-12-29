@@ -39,6 +39,10 @@ test.describe('réglages du conseiller', () => {
 
     // Première demande, annulée : l'adresse actuelle est conservée.
     await field(form, 'Email professionnel').fill(uniqueEmail('abandon'))
+    await field(form, 'Mot de passe actuel').fill('pas-le-bon')
+    await form.getByRole('button', { name: 'Mettre à jour mon profil' }).click()
+    await expect(form.getByText('Le mot de passe actuel est incorrect.')).toBeVisible()
+    await field(form, 'Mot de passe actuel').fill(advisor.password)
     await form.getByRole('button', { name: 'Mettre à jour mon profil' }).click()
     await expectFlash(page, /Un lien de confirmation a été envoyé/)
     await expect(
@@ -50,6 +54,7 @@ test.describe('réglages du conseiller', () => {
     // Seconde demande, confirmée depuis la nouvelle boîte.
     const newEmail = uniqueEmail('nouvelle')
     await field(profileForm(page), 'Email professionnel').fill(newEmail)
+    await field(profileForm(page), 'Mot de passe actuel').fill(advisor.password)
     await profileForm(page).getByRole('button', { name: 'Mettre à jour mon profil' }).click()
     await expectFlash(page, /Un lien de confirmation a été envoyé/)
     await visit(page, await harness.linkPath(newEmail, '/auth/verify-email/'))

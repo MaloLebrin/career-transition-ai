@@ -60,14 +60,15 @@ export default class EmailVerificationController {
 
   /**
    * POST /dashboard/candidat/profile/email-change — candidat connecté.
-   * L'adresse ne change qu'au clic sur le lien envoyé à la nouvelle.
+   * L'adresse ne change qu'au clic sur le lien envoyé à la nouvelle ; la
+   * demande exige le mot de passe actuel.
    */
   public async requestChange({ auth, request, response, session }: HttpContext) {
-    const { email } = await request.validateUsing(candidatEmailChangeValidator)
-    const pendingEmail = await this.emailVerification.requestEmailChange(
-      auth.getUserOrFail(),
-      email
-    )
+    const payload = await request.validateUsing(candidatEmailChangeValidator)
+    const pendingEmail = await this.emailVerification.requestEmailChange(auth.getUserOrFail(), {
+      email: payload.email,
+      currentPassword: payload.current_password,
+    })
 
     if (pendingEmail) session.flash('success', emailChangeRequestedMessage(pendingEmail))
     else session.flash('error', EMAIL_CHANGE_UNCHANGED_MESSAGE)

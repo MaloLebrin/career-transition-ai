@@ -98,8 +98,7 @@ export class PasswordsService {
 
   /** Changement de mot de passe d'un utilisateur connecté, sur preuve de l'actuel. */
   public async change(user: User, input: ChangePasswordInput): Promise<void> {
-    const matches = await hash.verify(user.password, input.currentPassword)
-    if (!matches) throw new InvalidCurrentPasswordError()
+    await this.assertCurrentPassword(user, input.currentPassword)
 
     await db.transaction(async (trx) => {
       user.useTransaction(trx)
@@ -110,6 +109,19 @@ export class PasswordsService {
     })
 
     await this.notifyChanged(user)
+  }
+
+  /**
+   * Preuve du mot de passe actuel, exigée avant toute action sensible du compte
+   * (changement de mot de passe ou d'adresse e-mail). Absent ou faux :
+   * `InvalidCurrentPasswordError`.
+   */
+  public async assertCurrentPassword(user: User, currentPassword?: string): Promise<void> {
+    if (!currentPassword) {
+      throw new InvalidCurrentPasswordError('Saisissez votre mot de passe actuel.')
+    }
+    const matches = await hash.verify(user.password, currentPassword)
+    if (!matches) throw new InvalidCurrentPasswordError()
   }
 
   private async sendResetLink(user: User): Promise<void> {

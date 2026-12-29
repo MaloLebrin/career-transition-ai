@@ -23,6 +23,8 @@ import { test } from '@japa/runner'
  * le clic sur le lien envoyé à cette adresse (#143).
  */
 const PROFILE = '/dashboard/conseiller/profile'
+/** Mot de passe des comptes de `UserFactory`. */
+const PASSWORD = 'password'
 const SETTINGS = '/dashboard/conseiller/settings'
 const VERIFY = (secret: string) => `/auth/verify-email/${secret}`
 
@@ -74,7 +76,7 @@ test.group('Conseiller — profil', (group) => {
 
     const response = await client
       .put(PROFILE)
-      .json({ name: 'Claire Conseil', email: 'claire@example.com' })
+      .json({ name: 'Claire Conseil', email: 'claire@example.com', current_password: PASSWORD })
       .loginAs(advisor)
       .withInertia()
       .redirects(0)
@@ -88,7 +90,9 @@ test.group('Conseiller — profil', (group) => {
     await advisor.refresh()
     assert.equal(advisor.name, 'Claire Conseil')
     assert.equal(advisor.email, previous)
-    assert.deepEqual(mails.recipients(), ['claire@example.com'])
+    // L'adresse actuelle est prévenue dès la demande, sans la nouvelle en entier.
+    assert.deepEqual(mails.recipients(), ['claire@example.com', previous])
+    assert.notInclude(mails.sent[1].text ?? '', 'claire@example.com')
 
     // La page des réglages annonce l'adresse en attente.
     const settings = await client.get(SETTINGS).loginAs(advisor).withInertia()
@@ -102,16 +106,16 @@ test.group('Conseiller — profil', (group) => {
     const fresh = await User.findOrFail(advisor.id)
     assert.equal(fresh.email, 'claire@example.com')
     assert.isNotNull(fresh.emailVerifiedAt)
-    // L'ancienne adresse est prévenue du changement.
-    assert.deepEqual(mails.recipients(), ['claire@example.com', previous])
-    assert.include(mails.sent[1].text ?? '', 'claire@example.com')
+    // L'ancienne adresse est prévenue de nouveau, une fois le changement fait.
+    assert.deepEqual(mails.recipients(), ['claire@example.com', previous, previous])
+    assert.include(mails.sent[2].text ?? '', 'claire@example.com')
   })
 
   test('demande en cours : modifier son nom seul ne l’annule pas', async ({ client, assert }) => {
     const advisor = await createAdvisor()
     await client
       .put(PROFILE)
-      .json({ name: 'Claire Conseil', email: 'claire@example.com' })
+      .json({ name: 'Claire Conseil', email: 'claire@example.com', current_password: PASSWORD })
       .loginAs(advisor)
       .withInertia()
 
@@ -138,7 +142,7 @@ test.group('Conseiller — profil', (group) => {
     const previous = advisor.email
     await client
       .put(PROFILE)
-      .json({ name: advisor.name, email: 'coquille@example.com' })
+      .json({ name: advisor.name, email: 'coquille@example.com', current_password: PASSWORD })
       .loginAs(advisor)
       .withInertia()
 
@@ -168,7 +172,7 @@ test.group('Conseiller — profil', (group) => {
     const advisor = await createAdvisor()
     await client
       .put(PROFILE)
-      .json({ name: advisor.name, email: 'tiers@example.com' })
+      .json({ name: advisor.name, email: 'tiers@example.com', current_password: PASSWORD })
       .loginAs(advisor)
       .withInertia()
       .redirects(0)
@@ -196,7 +200,7 @@ test.group('Conseiller — profil', (group) => {
 
     await client
       .put(PROFILE)
-      .json({ name: expert.name, email: 'expert.nouveau@example.com' })
+      .json({ name: expert.name, email: 'expert.nouveau@example.com', current_password: PASSWORD })
       .loginAs(expert)
       .withInertia()
       .redirects(0)
@@ -221,7 +225,7 @@ test.group('Conseiller — profil', (group) => {
     const previous = advisor.email
     await client
       .put(PROFILE)
-      .json({ name: advisor.name, email: 'convoitee@example.com' })
+      .json({ name: advisor.name, email: 'convoitee@example.com', current_password: PASSWORD })
       .loginAs(advisor)
       .withInertia()
       .redirects(0)
@@ -251,7 +255,7 @@ test.group('Conseiller — profil', (group) => {
     const response = await client
       .put(PROFILE)
       .header('referer', PROFILE)
-      .json({ name: 'X', email: other.email.toUpperCase() })
+      .json({ name: 'X', email: other.email.toUpperCase(), current_password: PASSWORD })
       .loginAs(advisor)
       .withInertia()
       .redirects(0)
@@ -268,6 +272,68 @@ test.group('Conseiller — profil', (group) => {
     assert.lengthOf(mails.sent, 0)
   })
 
+  test('nouvelle adresse, mot de passe actuel faux ou absent : erreur sur le champ, rien n’est enregistré', async ({
+    client,
+    assert,
+  }) => {
+    const advisor = await createAdvisor()
+    const other = await createAdvisor()
+    const { name, email } = advisor
+    const put = (payload: Record<string, unknown>) =>
+      client
+        .put(PROFILE)
+        .header('referer', SETTINGS)
+        .json({ name: 'Autre Nom', ...payload })
+        .loginAs(advisor)
+        .withInertia()
+        .redirects(0)
+
+    const WRONG = 'Le mot de passe actuel est incorrect.'
+    // Même réponse que l'adresse soit libre ou déjà prise.
+    for (const [payload, message] of [
+      [{ email: 'claire@example.com', current_password: 'pas-le-bon' }, WRONG],
+      [{ email: other.email, current_password: 'pas-le-bon' }, WRONG],
+      [{ email: 'claire@example.com' }, 'Saisissez votre mot de passe actuel.'],
+      [{ email: other.email, current_password: '' }, 'Saisissez votre mot de passe actuel.'],
+    ] as const) {
+      const response = await put(payload)
+      response.assertStatus(303)
+      response.assertHeader('location', SETTINGS)
+      assert.equal(response.flashMessage('error'), message)
+      assert.deepEqual(inertiaErrors(response), { current_password: [message] })
+      assert.notInclude(JSON.stringify(response.flashMessages()), 'pas-le-bon')
+    }
+
+    const unchanged = await User.findOrFail(advisor.id)
+    assert.equal(unchanged.name, name)
+    assert.equal(unchanged.email, email)
+    assert.lengthOf(mails.sent, 0)
+    assert.lengthOf(await OnboardingToken.all(), 0)
+  })
+
+  test('essais de mot de passe bornés à 5 par quart d’heure, le bon compris', async ({
+    client,
+    assert,
+  }) => {
+    const advisor = await createAdvisor()
+    const put = (password: string) =>
+      client
+        .put(PROFILE)
+        .json({ name: advisor.name, email: 'claire@example.com', current_password: password })
+        .loginAs(advisor)
+        .header('Accept', 'application/json')
+        .redirects(0)
+
+    for (let i = 0; i < 5; i++) {
+      const wrong = await put(`faux-${i}`)
+      wrong.assertStatus(422)
+    }
+
+    const refused = await put(PASSWORD)
+    refused.assertStatus(429)
+    assert.lengthOf(mails.sent, 0)
+  })
+
   test('5 mises à jour par quart d’heure et par compte, puis refus sans e-mail (#143)', async ({
     client,
     assert,
@@ -277,7 +343,7 @@ test.group('Conseiller — profil', (group) => {
     for (let i = 0; i < 5; i++) {
       const ok = await client
         .put(PROFILE)
-        .json({ name: advisor.name, email: `essai-${i}@example.com` })
+        .json({ name: advisor.name, email: `essai-${i}@example.com`, current_password: PASSWORD })
         .loginAs(advisor)
         .withInertia()
         .redirects(0)
@@ -286,7 +352,7 @@ test.group('Conseiller — profil', (group) => {
     // Inertia : flash d'erreur + retour arrière ; hors Inertia : 429 brut.
     const inertia = await client
       .put(PROFILE)
-      .json({ name: advisor.name, email: 'encore@example.com' })
+      .json({ name: advisor.name, email: 'encore@example.com', current_password: PASSWORD })
       .loginAs(advisor)
       .withInertia()
       .header('Referer', SETTINGS)
@@ -296,12 +362,13 @@ test.group('Conseiller — profil', (group) => {
 
     const json = await client
       .put(PROFILE)
-      .json({ name: advisor.name, email: 'encore@example.com' })
+      .json({ name: advisor.name, email: 'encore@example.com', current_password: PASSWORD })
       .loginAs(advisor)
       .header('Accept', 'application/json')
       .redirects(0)
     json.assertStatus(429)
-    assert.lengthOf(mails.sent, 5)
+    // Cinq demandes : le lien et l'avis à l'adresse actuelle.
+    assert.lengthOf(mails.sent, 10)
   })
 
   test('rejette un nom vide et un email invalide', async ({ client, assert }) => {

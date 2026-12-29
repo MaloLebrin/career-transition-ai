@@ -117,7 +117,11 @@ export default class AuthController {
       return response.unauthorized()
     }
     const payload = await request.validateUsing(userProfileUpdateValidator)
-    const { pendingEmail } = await this.authService.updateProfile(user, payload)
+    const { pendingEmail } = await this.authService.updateProfile(user, {
+      name: payload.name,
+      email: payload.email,
+      currentPassword: payload.current_password,
+    })
     session.flash(
       'success',
       pendingEmail

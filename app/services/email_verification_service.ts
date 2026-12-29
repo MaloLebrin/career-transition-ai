@@ -11,8 +11,9 @@ import {
   EmailVerificationMailService,
 } from '#services/mail/email_verification_mail_service'
 import { OnboardingTokensService } from '#services/onboarding_tokens_service'
+import { PasswordsService } from '#services/passwords_service'
 import { UserEmailService } from '#services/user_email_service'
-import type { EmailVerificationResult } from '#shared/types/auth/email_change'
+import type { EmailChangeInput, EmailVerificationResult } from '#shared/types/auth/email_change'
 import { inject } from '@adonisjs/core'
 import logger from '@adonisjs/core/services/logger'
 import db from '@adonisjs/lucid/services/db'
@@ -27,13 +28,15 @@ import { DateTime } from 'luxon'
  *
  * Changement d'e-mail (#143) : même mécanisme, mais le lien part vers la
  * nouvelle adresse (`OnboardingToken.newEmail`) et ne la substitue à
- * l'ancienne qu'au clic. L'ancienne adresse est ensuite prévenue.
+ * l'ancienne qu'au clic. La demande exige le mot de passe actuel ; l'ancienne
+ * adresse est prévenue à la demande, puis après la confirmation.
  */
 @inject()
 export class EmailVerificationService {
   constructor(
     private mails: EmailVerificationMailService,
     private tokens: OnboardingTokensService,
+    private passwords: PasswordsService,
     private userEmails: UserEmailService = new UserEmailService()
   ) {}
 
@@ -83,11 +86,15 @@ export class EmailVerificationService {
    * l'adresse en attente, ou `null` si elle ne diffère pas de l'actuelle : le
    * formulaire de profil renvoie toujours l'adresse, une demande en cours n'est
    * donc pas touchée (seul `cancelEmailChange` l'annule).
+   *
+   * Le mot de passe actuel est contrôlé avant la disponibilité de l'adresse :
+   * sans lui, la réponse ne dit pas si un autre compte la porte.
    */
-  public async requestEmailChange(user: User, newEmail: string): Promise<string | null> {
+  public async requestEmailChange(user: User, input: EmailChangeInput): Promise<string | null> {
     // En minuscules : la connexion compare l'adresse saisie à celle du compte.
-    const email = newEmail.trim().toLowerCase()
+    const email = input.email.trim().toLowerCase()
     if (email === user.email.toLowerCase()) return null
+    await this.passwords.assertCurrentPassword(user, input.currentPassword)
     if (await this.isTakenByAnother(user, email)) throw new EmailChangeConflictError()
 
     const token = await db.transaction(async (trx) => {
@@ -110,6 +117,7 @@ export class EmailVerificationService {
       reportError(error, { userId: user.id, tags: { kind: 'email_change' } })
       throw new EmailChangeLinkNotSentError()
     }
+    await this.notifyChangeRequested(user, email)
     return email
   }
 
@@ -171,6 +179,16 @@ export class EmailVerificationService {
 
   private async isTakenByAnother(user: User, email: string): Promise<boolean> {
     return this.userEmails.isTaken(email, { exceptUserId: user.id })
+  }
+
+  /** Le lien est déjà parti : un échec d'envoi de l'avis ne bloque pas la demande. */
+  private async notifyChangeRequested(user: User, newEmail: string): Promise<void> {
+    try {
+      await this.mails.sendEmailChangeRequestedNotice({ user, newEmail })
+    } catch (error) {
+      logger.error({ err: error, userId: user.id }, 'email change requested notice failed')
+      reportError(error, { userId: user.id, tags: { kind: 'email_change_requested_notice' } })
+    }
   }
 
   /** L'adresse a déjà changé : un échec d'envoi de l'avis ne doit pas l'annuler. */
