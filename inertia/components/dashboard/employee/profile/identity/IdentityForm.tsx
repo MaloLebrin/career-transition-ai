@@ -10,8 +10,8 @@ interface IdentityFormProps {
 
 /**
  * Identité du candidat après l'onboarding (#70) : nom, poste actuel, poste
- * visé et résumé (`PUT /dashboard/candidat/profile`). L'e-mail n'est pas
- * modifiable ici : il attend la vérification d'adresse (#68).
+ * visé et résumé (`PUT /dashboard/candidat/profile`). L'e-mail a son propre
+ * formulaire, confirmé par lien (`EmailChangeForm`).
  */
 export function IdentityForm({ employee }: IdentityFormProps) {
   const form = useForm({

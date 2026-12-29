@@ -183,10 +183,10 @@ test.group('Candidat — onboarding : finalisation (PUT)', (group) => {
     const response = await client
       .put(URL)
       .loginAs(user)
-      .json({ email: 'invalide', skills: 'pas-un-tableau' })
+      .json({ name: 'a'.repeat(256), skills: 'pas-un-tableau' })
       .redirects(0)
 
-    assertFieldErrors(assert, response, ['email', 'skills'])
+    assertFieldErrors(assert, response, ['name', 'skills'])
     const reloaded = await Employee.findOrFail(employee.id)
     assert.isFalse(reloaded.onboarded)
   })

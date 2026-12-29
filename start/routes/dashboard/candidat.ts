@@ -80,6 +80,14 @@ router
       .post('/email-verification/resend', [EmailVerificationController, 'resend'])
       .use(throttleEmailVerification)
       .as('candidat.emailVerification.resend')
+    // Nouvelle adresse : confirmée par lien (#143), même compteur que le renvoi.
+    router
+      .post('/profile/email-change', [EmailVerificationController, 'requestChange'])
+      .use(throttleEmailVerification)
+      .as('candidat.emailChange.store')
+    router
+      .delete('/profile/email-change', [EmailVerificationController, 'cancelChange'])
+      .as('candidat.emailChange.destroy')
     router.post('/skills', [() => import('#controllers/employee_skills_controller'), 'store'])
     router.put('/skills', [() => import('#controllers/employee_skills_controller'), 'update'])
   })

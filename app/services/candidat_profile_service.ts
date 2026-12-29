@@ -5,10 +5,7 @@ import EmployeeSkill from '#models/employee_skill'
 import Experience from '#models/experience'
 import Skill from '#models/skill'
 import User from '#models/user'
-import { EmailVerificationService } from '#services/email_verification_service'
 import { EmployeesService } from '#services/employees_service'
-import { UserEmailService } from '#services/user_email_service'
-import { ACCOUNT_TYPES } from '#shared/constants/b2c'
 import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 import { EXPERIENCES_TYPES } from '#shared/constants/experience'
 import { inject } from '@adonisjs/core'
@@ -17,7 +14,6 @@ import { DateTime } from 'luxon'
 
 type Payload = {
   name?: string
-  email?: string
   currentRole?: string
   targetRole?: string
   summary?: string
@@ -54,11 +50,7 @@ type UpdateOptions = {
 
 @inject()
 export class CandidatProfileService {
-  constructor(
-    private employeesService: EmployeesService,
-    private emailVerification: EmailVerificationService,
-    private userEmails: UserEmailService = new UserEmailService()
-  ) {}
+  constructor(private employeesService: EmployeesService) {}
 
   private parseLenientDate(raw?: string | null): DateTime | null {
     const value = (raw ?? '').trim()
@@ -109,6 +101,7 @@ export class CandidatProfileService {
   /**
    * Updates the authenticated candidate's User + Employee, and optionally syncs arrays.
    * Arrays are synced "exactly" only when provided (delete + recreate).
+   * L'adresse e-mail n'en fait pas partie : `EmailVerificationService.requestEmailChange`.
    */
   public async updateForUser(user: User, payload: Payload, options?: UpdateOptions) {
     const forceOnboarded = options?.forceOnboarded === true
@@ -122,39 +115,18 @@ export class CandidatProfileService {
 
     // Compte, fiche et listes en une transaction, que des listes soient envoyées
     // ou non (#173) : jamais un nom enregistré sur le compte et pas sur la fiche.
-    // Le lien de vérification part après le commit.
-    const {
-      employee: saved,
-      emailChanged,
-      isB2c,
-    } = await db.transaction(async (trx) => {
-      let changed = false
+    const saved = await db.transaction(async (trx) => {
       const employee = await Employee.query({ client: trx })
         .where('userId', user.id)
         .where('organizationId', user.organizationId)
         .first()
       if (!employee) throw new CandidateProfileNotFoundError()
 
-      // Réinitialisation de la vérification et lien : particuliers (B2C) seulement (#98).
-      const b2c = employee.accountType === ACCOUNT_TYPES.B2C
-
       // Update user
-      if (effectivePayload.name !== undefined || effectivePayload.email !== undefined) {
-        const nextName = effectivePayload.name ?? user.name
-        const nextEmail = effectivePayload.email ?? user.email
-        changed = nextEmail !== user.email
-
-        if (changed) {
-          await this.userEmails.assertAvailable(nextEmail, { exceptUserId: user.id }, trx)
-        }
-        user.merge({ name: nextName, email: nextEmail })
-        // Nouvelle adresse = non vérifiée (#98) : le lien précédent ne vaut plus.
-        if (changed && b2c) user.emailVerifiedAt = null
-        await this.userEmails.guardWrite(() => user.useTransaction(trx).save())
+      if (effectivePayload.name !== undefined) {
+        user.merge({ name: effectivePayload.name })
+        await user.useTransaction(trx).save()
       }
-
-      // Même donnée que `users.email` : les deux fiches restent alignées.
-      if (changed && b2c) employee.email = user.email
 
       this.employeesService.applyUpdate(employee, {
         name: effectivePayload.name ?? employee.name,
@@ -254,12 +226,8 @@ export class CandidatProfileService {
         }
       }
 
-      return { employee, emailChanged: changed, isB2c: b2c }
+      return employee
     })
-
-    if (emailChanged && isB2c) {
-      await this.emailVerification.sendLinkSafely(user)
-    }
 
     return { user, employee: saved }
   }

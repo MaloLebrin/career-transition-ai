@@ -18,6 +18,16 @@ vi.mock('../../../inertia/components/profile/PasswordForm', () => ({
 vi.mock('../../../inertia/components/dashboard/employee/profile/identity/IdentityForm', () => ({
   IdentityForm: () => <form aria-label="Modifier mon identité" />,
 }))
+vi.mock('../../../inertia/components/dashboard/employee/profile/identity/EmailChangeForm', () => ({
+  CANDIDATE_EMAIL_CHANGE_ANCHOR: 'adresse-e-mail',
+  EmailChangeForm: (props: { currentEmail: string; pendingEmail: string | null }) => (
+    <div
+      data-testid="email-change"
+      data-current={props.currentEmail}
+      data-pending={props.pendingEmail ?? ''}
+    />
+  ),
+}))
 vi.mock('../../../inertia/components/dashboard/employee/profile/data_rights/DataRights', () => ({
   DataRights: ({ rights }: { rights: { erasureRequestedAt: string | null } }) => (
     <div data-testid="data-rights" data-requested={rights.erasureRequestedAt ?? ''} />
@@ -124,6 +134,27 @@ describe('Profil candidat (dashboard/employee/profile/Home)', () => {
       'data-requested',
       '2026-09-01T10:00:00.000Z'
     )
+  })
+
+  test('le candidat change son adresse depuis son profil, à l’ancre visée par le bandeau', () => {
+    pageProps.current = {
+      user: { id: 9, role: 'employee', name: 'Élodie', email: 'compte@example.com' },
+    }
+    const { container } = render(
+      <EmployeeProfile employeeId="3" employee={employee} pendingEmail="neuve@example.com" />
+    )
+
+    const form = screen.getByTestId('email-change')
+    expect(form).toHaveAttribute('data-current', 'compte@example.com')
+    expect(form).toHaveAttribute('data-pending', 'neuve@example.com')
+    expect(container.querySelector('#adresse-e-mail')).toContainElement(form)
+  })
+
+  test('le conseiller ne voit pas le changement d’adresse du candidat', () => {
+    pageProps.current = { user: { id: 2, role: 'advisor', name: 'Paul', email: 'p@example.com' } }
+    render(<EmployeeProfile employeeId="3" employee={employee} />)
+
+    expect(screen.queryByTestId('email-change')).not.toBeInTheDocument()
   })
 
   test('le conseiller ne voit ni l’identité modifiable ni les droits du candidat', () => {
