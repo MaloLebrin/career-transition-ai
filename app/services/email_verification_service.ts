@@ -17,7 +17,6 @@ import type { EmailChangeInput, EmailVerificationResult } from '#shared/types/au
 import { inject } from '@adonisjs/core'
 import logger from '@adonisjs/core/services/logger'
 import db from '@adonisjs/lucid/services/db'
-import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { DateTime } from 'luxon'
 
 /**
@@ -29,7 +28,9 @@ import { DateTime } from 'luxon'
  * Changement d'e-mail (#143) : même mécanisme, mais le lien part vers la
  * nouvelle adresse (`OnboardingToken.newEmail`) et ne la substitue à
  * l'ancienne qu'au clic. La demande exige le mot de passe actuel ; l'ancienne
- * adresse est prévenue à la demande, puis après la confirmation.
+ * adresse est prévenue à la demande, puis après la confirmation. Choisir un
+ * nouveau mot de passe annule la demande en cours
+ * (`OnboardingTokensService.invalidateOnPasswordChange`).
  */
 @inject()
 export class EmailVerificationService {
@@ -99,7 +100,7 @@ export class EmailVerificationService {
 
     const token = await db.transaction(async (trx) => {
       // Une seule demande en cours : la dernière adresse saisie l'emporte.
-      await this.cancelPendingEmailChanges(user, trx)
+      await this.tokens.cancelEmailChanges(user.id, trx)
       return OnboardingToken.createForUser(user.id, {
         expiresInDays: EMAIL_VERIFICATION_TOKEN_TTL_DAYS,
         purpose: ONBOARDING_TOKEN_PURPOSES.EMAIL_CHANGE,
@@ -126,7 +127,7 @@ export class EmailVerificationService {
    * profil) : le lien envoyé à la nouvelle adresse devient invalide.
    */
   public async cancelEmailChange(user: User): Promise<void> {
-    await this.cancelPendingEmailChanges(user)
+    await this.tokens.cancelEmailChanges(user.id)
   }
 
   /** Nouvelle adresse en attente de confirmation (#143), ou `null`. */
@@ -163,18 +164,6 @@ export class EmailVerificationService {
       if (error instanceof EmailChangeConflictError) return { outcome: 'email_taken' }
       throw error
     }
-  }
-
-  /** Invalide les liens de changement d'e-mail non consommés de `user`. */
-  private async cancelPendingEmailChanges(
-    user: User,
-    client?: TransactionClientContract
-  ): Promise<void> {
-    await OnboardingToken.query(client ? { client } : {})
-      .where('userId', user.id)
-      .where('purpose', ONBOARDING_TOKEN_PURPOSES.EMAIL_CHANGE)
-      .whereNull('usedAt')
-      .update({ usedAt: DateTime.now().toSQL() })
   }
 
   private async isTakenByAnother(user: User, email: string): Promise<boolean> {

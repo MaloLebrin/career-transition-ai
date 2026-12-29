@@ -24,7 +24,8 @@ import { DateTime } from 'luxon'
  * Les liens ne portent qu'un secret dont la base stocke l'empreinte
  * (`PasswordResetToken`), valable 1 h et une seule fois. Aucun mot de passe
  * n'est jamais généré ni affiché. Choisir un mot de passe invalide aussi les
- * liens d'activation (`OnboardingToken`) encore actifs du compte.
+ * liens d'activation encore actifs du compte et annule sa demande de changement
+ * d'adresse e-mail en cours (`OnboardingToken`).
  */
 @inject()
 export class PasswordsService {
@@ -88,7 +89,7 @@ export class PasswordsService {
       account.onboardingCompletedAt ??= DateTime.now()
       await account.save()
       await this.invalidateTokens(account.id, trx)
-      await this.onboardingTokens.invalidateActivationLinks(account.id, trx)
+      await this.onboardingTokens.invalidateOnPasswordChange(account.id, trx)
       return account
     })
 
@@ -105,7 +106,7 @@ export class PasswordsService {
       user.password = input.password
       await user.save()
       await this.invalidateTokens(user.id, trx)
-      await this.onboardingTokens.invalidateActivationLinks(user.id, trx)
+      await this.onboardingTokens.invalidateOnPasswordChange(user.id, trx)
     })
 
     await this.notifyChanged(user)

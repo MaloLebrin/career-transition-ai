@@ -69,6 +69,34 @@ test.describe('réglages du conseiller', () => {
     await expect(page).toHaveURL(/\/dashboard\/conseiller$/)
   })
 
+  test('changer de mot de passe annule le changement d’e-mail en attente', async ({
+    page,
+    harness,
+    loginAs,
+  }) => {
+    const { advisor } = await harness.scenario('advisor')
+    await loginAs(advisor, SETTINGS)
+    const newEmail = uniqueEmail('en-attente')
+    const pending = page.getByRole('status').filter({ hasText: 'Confirmation en attente' })
+    await field(profileForm(page), 'Email professionnel').fill(newEmail)
+    await field(profileForm(page), 'Mot de passe actuel').fill(advisor.password)
+    await profileForm(page).getByRole('button', { name: 'Mettre à jour mon profil' }).click()
+    await expect(pending).toBeVisible()
+
+    const form = page.getByRole('form', { name: 'Changer mon mot de passe' })
+    await field(form, 'Mot de passe actuel').fill(advisor.password)
+    await field(form, 'Nouveau mot de passe').fill('nouveau-secret-2026')
+    await field(form, 'Confirmer le nouveau mot de passe').fill('nouveau-secret-2026')
+    await form.getByRole('button', { name: 'Changer mon mot de passe' }).click()
+    await expectFlash(page, 'Mot de passe modifié.')
+    await expect(pending).toBeHidden()
+
+    await visit(page, await harness.linkPath(newEmail, '/auth/verify-email/'))
+    await expectFlash(page, /lien.*(invalide|expiré)/i)
+    await visit(page, SETTINGS)
+    await expect(field(profileForm(page), 'Email professionnel')).toHaveValue(advisor.email)
+  })
+
   test('changement de mot de passe', async ({ page, harness, loginAs, signOutBrowser }) => {
     const { advisor } = await harness.scenario('advisor')
     await loginAs(advisor, SETTINGS)

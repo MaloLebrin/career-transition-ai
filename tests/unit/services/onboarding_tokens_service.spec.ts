@@ -109,7 +109,7 @@ test.group('OnboardingTokensService — un usage par jeton', (group) => {
     assert.equal(changed?.id, change.id)
   })
 
-  test('consume et invalidateActivationLinks n’invalident que les invitations du compte', async ({
+  test('consume invalide les invitations et le changement d’e-mail du compte, rien d’autre', async ({
     assert,
   }) => {
     const { user } = await createCandidate()
@@ -123,6 +123,9 @@ test.group('OnboardingTokensService — un usage par jeton', (group) => {
       .apply('emailChange')
       .create()
     const foreign = await OnboardingTokenFactory.merge({ userId: stranger.id }).create()
+    const foreignChange = await OnboardingTokenFactory.merge({ userId: stranger.id })
+      .apply('emailChange')
+      .create()
 
     const record = (await service.findForOnboarding(used.plainToken!))!
     await service.consume(record, 'nouveau-mot-de-passe')
@@ -132,10 +135,36 @@ test.group('OnboardingTokensService — un usage par jeton', (group) => {
       .whereNull('usedAt')
     assert.sameMembers(
       active.map((token) => token.id),
-      [verification.id, change.id, foreign.id]
+      [verification.id, foreign.id, foreignChange.id]
     )
-    await invitation.refresh()
+    await Promise.all([invitation.refresh(), change.refresh()])
     assert.isNotNull(invitation.usedAt)
+    assert.isNotNull(change.usedAt)
+  })
+
+  test('cancelEmailChanges n’annule que la demande de changement d’e-mail du compte', async ({
+    assert,
+  }) => {
+    const { user } = await createCandidate()
+    const { user: stranger } = await createCandidate()
+    const invitation = await OnboardingTokenFactory.merge({ userId: user.id }).create()
+    const verification = await OnboardingTokenFactory.merge({ userId: user.id })
+      .apply('emailVerification')
+      .create()
+    await OnboardingTokenFactory.merge({ userId: user.id }).apply('emailChange').create()
+    const foreignChange = await OnboardingTokenFactory.merge({ userId: stranger.id })
+      .apply('emailChange')
+      .create()
+
+    await service.cancelEmailChanges(user.id)
+
+    const active = await OnboardingToken.query()
+      .whereIn('userId', [user.id, stranger.id])
+      .whereNull('usedAt')
+    assert.sameMembers(
+      active.map((token) => token.id),
+      [invitation.id, verification.id, foreignChange.id]
+    )
   })
 })
 
