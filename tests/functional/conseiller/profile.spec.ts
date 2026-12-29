@@ -245,7 +245,7 @@ test.group('Conseiller — profil', (group) => {
     assert.equal(unchanged.email, previous)
   })
 
-  test('refuse un email déjà utilisé, casse comprise (flash error, rien ne change)', async ({
+  test('refuse un email déjà utilisé, casse comprise : erreur sur le champ, rien ne change', async ({
     client,
     assert,
   }) => {
@@ -267,10 +267,42 @@ test.group('Conseiller — profil', (group) => {
       response.flashMessage('error'),
       'Cette adresse e-mail est déjà utilisée par un autre compte.'
     )
+    // Sans erreur de champ, `useForm` tiendrait l'envoi pour réussi.
+    assert.deepEqual(inertiaErrors(response), {
+      email: ['Cette adresse e-mail est déjà utilisée par un autre compte.'],
+    })
+    assert.isUndefined(response.flashMessage('success'))
     const reloaded = await User.findOrFail(advisor.id)
     assert.equal(reloaded.email, originalEmail)
     assert.notEqual(reloaded.name, 'X')
     assert.lengthOf(mails.sent, 0)
+  })
+
+  test('lien non envoyé : erreur sur le champ, adresse inchangée, pas de demande en attente', async ({
+    client,
+    assert,
+  }) => {
+    const advisor = await createAdvisor()
+    const { email } = advisor
+    mails.failing = true
+
+    const response = await client
+      .put(PROFILE)
+      .header('referer', SETTINGS)
+      .json({ name: advisor.name, email: 'claire@example.com', current_password: PASSWORD })
+      .loginAs(advisor)
+      .withInertia()
+      .redirects(0)
+
+    response.assertHeader('location', SETTINGS)
+    assert.deepEqual(inertiaErrors(response), {
+      email: ['Le lien de confirmation n’a pas pu être envoyé. Réessayez dans quelques minutes.'],
+    })
+    assert.isUndefined(response.flashMessage('success'))
+    const unchanged = await User.findOrFail(advisor.id)
+    assert.equal(unchanged.email, email)
+    const settings = await client.get(SETTINGS).loginAs(advisor).withInertia()
+    settings.assertInertiaPropsContains({ pendingEmail: null })
   })
 
   test('nouvelle adresse, mot de passe actuel faux ou absent : erreur sur le champ, rien n’est enregistré', async ({

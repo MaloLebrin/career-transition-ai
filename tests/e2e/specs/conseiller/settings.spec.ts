@@ -69,6 +69,38 @@ test.describe('réglages du conseiller', () => {
     await expect(page).toHaveURL(/\/dashboard\/conseiller$/)
   })
 
+  test('adresse déjà prise : erreur sous le champ, sans message de succès', async ({
+    page,
+    harness,
+    loginAs,
+  }) => {
+    const { advisor } = await harness.scenario('advisor')
+    const { advisor: other } = await harness.scenario('advisor')
+    await loginAs(advisor, SETTINGS)
+    const form = profileForm(page)
+    const save = form.getByRole('button', { name: 'Mettre à jour mon profil' })
+    const success = page.getByText('Action effectuée avec succès !')
+
+    // Un premier envoi réussi : son message ne doit pas survivre au refus du suivant.
+    await save.click()
+    await expect(success).toBeVisible()
+    await field(form, 'Nom complet').fill('Nom Refusé')
+    await field(form, 'Email professionnel').fill(other.email)
+    await field(form, 'Mot de passe actuel').fill(advisor.password)
+    await save.click()
+
+    await expect(form.getByText('Cette adresse e-mail est déjà utilisée')).toBeVisible()
+    // Lecture immédiate : le message disparaît seul au bout de 3 s.
+    expect(await success.count()).toBe(0)
+    await expect(field(form, 'Email professionnel')).toHaveValue(other.email)
+    await expect(field(form, 'Mot de passe actuel')).toHaveValue('')
+
+    // Refus entier : le nom n'est pas enregistré non plus.
+    await visit(page, SETTINGS)
+    await expect(field(profileForm(page), 'Nom complet')).not.toHaveValue('Nom Refusé')
+    await expect(field(profileForm(page), 'Email professionnel')).toHaveValue(advisor.email)
+  })
+
   test('changement de mot de passe', async ({ page, harness, loginAs, signOutBrowser }) => {
     const { advisor } = await harness.scenario('advisor')
     await loginAs(advisor, SETTINGS)

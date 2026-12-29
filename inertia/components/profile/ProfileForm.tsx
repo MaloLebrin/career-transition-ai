@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { PendingEmailNotice } from '~/components/profile/PendingEmailNotice'
 import Button from '~/components/ui/Button'
 import Input from '~/components/ui/Input'
@@ -16,6 +16,7 @@ const EMAIL_CHANGE_CANCEL_URL = '/dashboard/conseiller/profile/email-change'
 
 export const ProfileForm = ({ user, setSuccess, pendingEmail = null }: ProfileFormProps) => {
   const profileForm = useForm({ name: '', email: '', current_password: '' })
+  const successTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const isNewEmail = (email: string) =>
     email.trim().toLowerCase() !== user.email.trim().toLowerCase()
   const emailChanged = profileForm.data.email !== '' && isNewEmail(profileForm.data.email)
@@ -30,12 +31,15 @@ export const ProfileForm = ({ user, setSuccess, pendingEmail = null }: ProfileFo
     <form
       onSubmit={(e) => {
         e.preventDefault()
+        // Le succès d'un envoi précédent ne doit pas rester à côté du résultat de celui-ci.
+        clearTimeout(successTimer.current)
+        setSuccess(false)
         profileForm.put('/dashboard/conseiller/profile', {
           onSuccess: () => {
             // L'adresse ne change qu'après le clic sur le lien (#143) : le champ revient à l'actuelle.
             profileForm.setData((data) => ({ ...data, email: user.email, current_password: '' }))
             setSuccess(true)
-            setTimeout(() => setSuccess(false), 3000)
+            successTimer.current = setTimeout(() => setSuccess(false), 3000)
           },
           onError: () => profileForm.reset('current_password'),
         })

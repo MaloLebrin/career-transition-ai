@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { useState } from 'react'
 
 import { ProfileForm } from '~/components/profile/ProfileForm'
 import type { UserSession } from '~/types/auth'
@@ -106,7 +107,53 @@ describe('ProfileForm (#143)', () => {
     expect(passwordInput()).toHaveAccessibleDescription('Le mot de passe actuel est incorrect.')
     expect(passwordInput()).toHaveValue('')
     expect(emailInput()).toHaveValue('claire@example.comx')
-    expect(setSuccess).not.toHaveBeenCalled()
+    expect(setSuccess).not.toHaveBeenCalledWith(true)
+  })
+
+  test('un ancien succès disparaît dès l’envoi suivant, refusé ou non', async () => {
+    const Harness = () => {
+      const [success, setSuccess] = useState(false)
+      return (
+        <>
+          {success && <p>Succès</p>}
+          <ProfileForm user={advisor} setSuccess={setSuccess} />
+        </>
+      )
+    }
+    const { user } = renderWithUser(<Harness />)
+
+    setInertiaOutcome('success')
+    await user.click(save())
+    expect(await screen.findByText('Succès')).toBeInTheDocument()
+
+    setInertiaOutcome({ errors: { email: 'Cette adresse est déjà utilisée.' } })
+    await user.type(emailInput(), 'x')
+    await user.type(passwordInput()!, 'actuel')
+    await user.click(save())
+
+    expect(screen.queryByText('Succès')).not.toBeInTheDocument()
+    expect(emailInput()).toHaveAccessibleDescription(/Cette adresse est déjà utilisée\./)
+    expect(emailInput()).toHaveValue('claire@example.comx')
+  })
+
+  test('deux succès de suite : le second reste affiché sa durée entière', () => {
+    vi.useFakeTimers()
+    try {
+      setInertiaOutcome('success')
+      const setSuccess = vi.fn()
+      render(<ProfileForm user={advisor} setSuccess={setSuccess} />)
+
+      fireEvent.click(save())
+      act(() => vi.advanceTimersByTime(2000))
+      fireEvent.click(save())
+      act(() => vi.advanceTimersByTime(2000))
+      expect(setSuccess).toHaveBeenLastCalledWith(true)
+
+      act(() => vi.advanceTimersByTime(1000))
+      expect(setSuccess).toHaveBeenLastCalledWith(false)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   test('annule la demande en cours, sans soumettre le formulaire', async () => {
