@@ -119,7 +119,7 @@ describe('UsersAdmin page', () => {
         id: 2,
         name: 'Bob',
         email: 'bob@example.com',
-        role: 'employee' as const,
+        role: 'advisor' as const,
         organization: { id: 11, name: 'Cabinet Beta' },
         createdAt: '2025-02-01T00:00:00.000Z',
         onboardingCompleted: true,
@@ -135,7 +135,9 @@ describe('UsersAdmin page', () => {
     const dialog = screen.getByRole('dialog', { name: /Modifier le rôle/i })
     expect(dialog).toBeInTheDocument()
     expect(
-      within(dialog).getByText(/Vous allez passer Bob du rôle « Talent » au rôle « Admin orga »/)
+      within(dialog).getByText(
+        /Vous allez passer Bob du rôle « Consultant Accompagnateur » au rôle « Admin orga »/
+      )
     ).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /Confirmer le changement/i }))
@@ -241,5 +243,26 @@ describe('UsersAdmin page', () => {
 
     const eveRow = screen.getByText('Eve').closest('tr') as HTMLElement
     expect(within(eveRow).queryByRole('combobox')).not.toBeInTheDocument()
+  })
+
+  /** #215 : un candidat ne change pas de rôle, la ligne l’affiche seulement. */
+  test('affiche le rôle d’un candidat sans sélecteur', () => {
+    const users = [
+      {
+        id: 6,
+        name: 'Fanny',
+        email: 'fanny@example.com',
+        role: 'employee' as const,
+        organization: { id: 12, name: 'Cabinet Gamma' },
+        createdAt: '2025-03-01T00:00:00.000Z',
+        onboardingCompleted: true,
+      },
+    ]
+
+    render(<UsersAdmin users={users} organizations={defaultOrgs} {...PAGE} />)
+
+    const row = screen.getByText('Fanny').closest('tr') as HTMLElement
+    expect(within(row).queryByRole('combobox')).not.toBeInTheDocument()
+    expect(within(row).getByText('Talent')).toBeInTheDocument()
   })
 })

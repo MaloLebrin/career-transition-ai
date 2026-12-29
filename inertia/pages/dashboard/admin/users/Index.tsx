@@ -114,6 +114,9 @@ export default function UsersAdmin({ users, organizations, pagination, filters }
     []
   )
 
+  // Rôle affiché sans sélecteur : super admin (#66) et candidat (#215), refusés côté serveur.
+  const isRoleLocked = (r: UserRole) => r === USERS_ROLES.SUPER_ADMIN || r === USERS_ROLES.EMPLOYEE
+
   // Ni `super_admin` (#66) ni `employee` (#96) ne s'attribuent depuis l'interface (refusés côté serveur).
   const roleRowSelectOptions = useMemo<SelectFieldOption<UserRole>[]>(
     () =>
@@ -270,7 +273,7 @@ export default function UsersAdmin({ users, organizations, pagination, filters }
                         {u.organization ? u.organization.name : '—'}
                       </td>
                       <td className="px-6 py-4 align-top">
-                        {u.role === USERS_ROLES.SUPER_ADMIN ? (
+                        {isRoleLocked(u.role) ? (
                           <span className="text-xs font-semibold text-brand-navy/70">
                             {ROLE_LABELS[u.role]}
                           </span>
