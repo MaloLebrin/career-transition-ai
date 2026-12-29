@@ -278,28 +278,31 @@ test.group('Conseiller — profil', (group) => {
     assert.lengthOf(mails.sent, 0)
   })
 
-  test('lien non envoyé : erreur sur le champ, adresse inchangée, pas de demande en attente', async ({
+  test('nom et adresse modifiés, lien non envoyé : erreur sur le champ, rien n’est enregistré', async ({
     client,
     assert,
   }) => {
     const advisor = await createAdvisor()
-    const { email } = advisor
+    const { name, email } = advisor
     mails.failing = true
 
     const response = await client
       .put(PROFILE)
       .header('referer', SETTINGS)
-      .json({ name: advisor.name, email: 'claire@example.com', current_password: PASSWORD })
+      .json({ name: 'Autre Nom', email: 'claire@example.com', current_password: PASSWORD })
       .loginAs(advisor)
       .withInertia()
       .redirects(0)
 
     response.assertHeader('location', SETTINGS)
     assert.deepEqual(inertiaErrors(response), {
-      email: ['Le lien de confirmation n’a pas pu être envoyé. Réessayez dans quelques minutes.'],
+      email: [
+        'Le lien de confirmation n’a pas pu être envoyé : vos modifications ne sont pas enregistrées. Réessayez dans quelques minutes.',
+      ],
     })
     assert.isUndefined(response.flashMessage('success'))
     const unchanged = await User.findOrFail(advisor.id)
+    assert.equal(unchanged.name, name)
     assert.equal(unchanged.email, email)
     const settings = await client.get(SETTINGS).loginAs(advisor).withInertia()
     settings.assertInertiaPropsContains({ pendingEmail: null })

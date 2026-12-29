@@ -315,6 +315,7 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
   - **Vérifications**
     - Mot de passe faux : erreur sous le champ, rien n’est enregistré (nom compris) ; modifier le nom seul ne le demande pas.
     - Adresse déjà utilisée : erreur sous le champ, saisie conservée, aucun message de succès, rien n’est enregistré (nom compris).
+    - Lien de confirmation non envoyé (prestataire d’e-mail en panne), nom modifié en même temps : erreur sous le champ, saisie conservée, rien n’est enregistré (nom compris).
     - Dès la demande, l’adresse actuelle reçoit un avis où la nouvelle est masquée.
     - Avant le clic : l’adresse du compte est inchangée, « Confirmation en attente pour … » s’affiche.
     - Après le clic : la nouvelle adresse sert à la connexion, l’ancienne reçoit un second avis, nouvelle adresse masquée.

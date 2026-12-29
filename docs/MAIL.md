@@ -117,7 +117,7 @@ Un échec d'envoi du lien de vérification **n'annule pas l'inscription** (`Emai
 Changement d'adresse (`EmailVerificationService.requestEmailChange`) :
 
 - le mot de passe actuel est contrôlé dans le service, avant la disponibilité de la nouvelle adresse ; refusé, ni jeton ni e-mail ;
-- si le lien ne part pas, la demande est annulée et personne n'est prévenu ;
+- si le lien ne part pas, la demande est annulée et personne n'est prévenu ; côté conseiller, le nom modifié dans le même envoi n'est pas enregistré non plus (`AuthService.updateProfile`), et la saisie reste dans le formulaire ;
 - changer ou réinitialiser le mot de passe du compte annule la demande en cours : le lien déjà envoyé devient invalide ;
 - les deux avis masquent la nouvelle adresse (`redactAddress`) ;
 - l'avis de demande (`sendEmailChangeRequestedNotice`) indique comment annuler ; son échec est journalisé et remonté (`reportError`), sans bloquer la demande.

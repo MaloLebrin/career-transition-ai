@@ -27,12 +27,12 @@ export class EmailChangeConflictError extends DomainException {
 
 /**
  * Changement d'e-mail (#143) : le lien n'a pas pu partir vers la nouvelle
- * adresse. La demande est annulée (jeton invalidé) → 503, erreur affichée sous le
- * champ `email`.
+ * adresse. La demande est annulée (jeton invalidé) et rien n'est enregistré → 503,
+ * erreur affichée sous le champ `email`.
  */
 export class EmailChangeLinkNotSentError extends DomainException {
   constructor(
-    message: string = 'Le lien de confirmation n’a pas pu être envoyé. Réessayez dans quelques minutes.'
+    message: string = 'Le lien de confirmation n’a pas pu être envoyé : vos modifications ne sont pas enregistrées. Réessayez dans quelques minutes.'
   ) {
     super(message, { status: 503, code: 'E_EMAIL_CHANGE_LINK_NOT_SENT', field: 'email' })
   }

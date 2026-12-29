@@ -236,11 +236,11 @@ test.group('AuthService', (group) => {
     assert.equal(user.email, oldEmail)
   })
 
-  test('updateProfile : lien de changement d’adresse non envoyé, le nom est tout de même enregistré', async ({
+  test('updateProfile : lien de changement d’adresse non envoyé, rien n’est enregistré, nom compris', async ({
     assert,
   }) => {
     const user = await createAdvisor()
-    const oldEmail = user.email
+    const { name: oldName, email: oldEmail } = user
     const emailVerification = {
       requestEmailChange: async () => {
         throw new EmailChangeLinkNotSentError()
@@ -253,7 +253,7 @@ test.group('AuthService', (group) => {
       EmailChangeLinkNotSentError
     )
     await user.refresh()
-    assert.equal(user.name, 'Claire Dupont')
+    assert.equal(user.name, oldName)
     assert.equal(user.email, oldEmail)
   })
 })
