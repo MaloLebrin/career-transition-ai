@@ -89,3 +89,9 @@ export type EmployeeDto = {
   exercises: ExerciseResultDto[]
   plan: SupportPlanStepDto[]
 }
+
+/**
+ * Fiche destinée au candidat. `never` (et pas seulement `Omit`) : une fiche
+ * d'équipe (`EmployeeDto`) n'est pas assignable à ce type, le typecheck la refuse.
+ */
+export type CandidateEmployeeDto = Omit<EmployeeDto, 'advisorNotes'> & { advisorNotes?: never }

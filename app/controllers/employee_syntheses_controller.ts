@@ -4,6 +4,7 @@ import { CandidateNotificationsService } from '#services/candidate_notifications
 import { EmployeeSynthesisService } from '#services/employee_synthesis_service'
 import { EntitlementsService } from '#services/entitlements_service'
 import { ACCOUNT_TYPES, EXERCISE_LOCK_REASONS } from '#shared/constants/b2c'
+import type { CandidateSynthesisEmployee } from '#shared/types/employee_synthesis/candidate_view'
 import type { HttpContext } from '@adonisjs/core/http'
 import { updateSynthesisValidator } from '#validators/employee_synthesis/update_synthesis_validator'
 import { inject } from '@adonisjs/core'
@@ -111,20 +112,23 @@ export default class EmployeeSynthesesController {
         employeeId: String(employee.id),
         employee: null,
         synthesis: null,
-        latestCompletedByType: {},
         latestPdfJob: null,
       })
     }
 
-    const payload = await this.synthesisService.buildForCandidate(scope)
+    const { employee: profile, synthesis: content } =
+      await this.synthesisService.buildForCandidate(scope)
+    const identity: CandidateSynthesisEmployee = {
+      name: profile.name,
+      currentRole: profile.currentRole,
+    }
 
     return (ctx.inertia as any).render('dashboard/candidat/Synthesis', {
       shared: true,
       lockedReason: null,
       employeeId: String(employee.id),
-      employee: payload.employee,
-      synthesis: payload.synthesis,
-      latestCompletedByType: payload.latestCompletedByType,
+      employee: identity,
+      synthesis: content,
       latestPdfJob: await this.synthesisService.findLatestPdfExport(
         { userId: user.id },
         employee.id

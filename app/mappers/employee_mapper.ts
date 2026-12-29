@@ -5,6 +5,7 @@ import type Education from '#models/education'
 import type SupportPlanStep from '#models/support_plan_step'
 import type ExerciseResult from '#models/exercise_result'
 import type {
+  CandidateEmployeeDto,
   EducationDto,
   EmployeeDto,
   ExperienceDto,
@@ -171,8 +172,7 @@ export const mapEmployee = (employee: Employee): EmployeeDto => {
  * Fiche candidat destinée au candidat lui-même : sans les notes du conseiller
  * (`advisorNotes`), qui restent réservées à l'équipe.
  */
-export const mapEmployeeForCandidate = (employee: Employee): EmployeeDto => {
-  const candidateView = mapEmployee(employee)
-  delete candidateView.advisorNotes
+export const mapEmployeeForCandidate = (employee: Employee): CandidateEmployeeDto => {
+  const { advisorNotes, ...candidateView } = mapEmployee(employee)
   return candidateView
 }

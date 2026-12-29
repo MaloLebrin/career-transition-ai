@@ -54,7 +54,6 @@ test.group('Candidat — synthèse : page (GET)', (group) => {
       'employeeId',
       'employee',
       'synthesis',
-      'latestCompletedByType',
       'latestPdfJob',
     ])
     assert.isFalse(props.shared)
