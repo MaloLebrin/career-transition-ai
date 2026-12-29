@@ -24,6 +24,7 @@ export interface ScenarioResults {
   'advisor-candidate-results': { advisor: E2eAccount; candidate: E2eAccount }
   'advisor-failed-pdf': { advisor: E2eAccount; candidate: E2eAccount }
   'b2b-synthesis': { advisor: E2eAccount; candidate: E2eAccount }
+  'b2b-long-profile': { advisor: E2eAccount; candidate: E2eAccount }
   'b2b-with-plan': { advisor: E2eAccount; candidate: E2eAccount }
   'b2b-invited': {
     advisor: E2eAccount

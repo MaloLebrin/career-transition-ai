@@ -55,7 +55,7 @@ export const CandidateDocuments = ({ documents, baseUrl }: CandidateDocumentsPro
   }
 
   return (
-    <Card className="p-10 rounded-[40px]">
+    <Card className="sm:p-10 rounded-[40px]">
       <h2 className="text-sm font-bold text-brand-navy/40 uppercase tracking-[0.2em] mb-8">
         Documents
       </h2>
@@ -65,9 +65,12 @@ export const CandidateDocuments = ({ documents, baseUrl }: CandidateDocumentsPro
       ) : (
         <ul className="divide-y divide-brand-navy/5 mb-8">
           {documents.map((document) => (
-            <li key={document.id} className="flex items-center justify-between gap-4 py-4">
+            <li
+              key={document.id}
+              className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+            >
               <div className="min-w-0">
-                <p className="font-semibold text-brand-navy truncate">
+                <p className="font-semibold text-brand-navy sm:truncate">
                   {document.originalFilename}
                 </p>
                 <p className="text-xs text-brand-navy/50">

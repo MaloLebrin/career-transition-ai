@@ -34,6 +34,8 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   variant?: ButtonVariant
   size?: ButtonSize
   isLoading?: boolean
+  /** Libellé long : passe à la ligne sous `sm` au lieu d'élargir la page. */
+  wrapOnMobile?: boolean
   icon?: React.ReactNode
 }
 
@@ -51,6 +53,13 @@ const SIZES: Record<Exclude<ButtonSize, 'xs'>, string> = {
   sm: 'h-9 px-3.5 text-sm',
   md: 'h-10 px-4 text-sm',
   lg: 'h-12 px-6 text-base',
+}
+
+/** Hauteur libre sous `sm`, jamais plus basse que celle de la taille. */
+const WRAP_ON_MOBILE: Record<Exclude<ButtonSize, 'xs'>, string> = {
+  sm: 'max-sm:h-auto max-sm:min-h-9 max-sm:py-1.5 max-sm:whitespace-normal',
+  md: 'max-sm:h-auto max-sm:min-h-10 max-sm:py-1.5 max-sm:whitespace-normal',
+  lg: 'max-sm:h-auto max-sm:min-h-12 max-sm:py-1.5 max-sm:whitespace-normal',
 }
 
 const BASE_STYLES =
@@ -71,13 +80,24 @@ function resolveSize(size: ButtonSize): Exclude<ButtonSize, 'xs'> {
 export function buttonClassName({
   variant = 'primary',
   size = 'md',
+  wrapOnMobile = false,
   className = '',
 }: {
   variant?: ButtonVariant
   size?: ButtonSize
+  wrapOnMobile?: boolean
   className?: string
 } = {}): string {
-  return `${BASE_STYLES} ${VARIANTS[resolveVariant(variant)]} ${SIZES[resolveSize(size)]} ${className}`.trim()
+  const resolvedSize = resolveSize(size)
+  return [
+    BASE_STYLES,
+    VARIANTS[resolveVariant(variant)],
+    SIZES[resolvedSize],
+    wrapOnMobile ? WRAP_ON_MOBILE[resolvedSize] : '',
+    className,
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
 const Button = forwardRef<HTMLButtonElement, ButtonProps>(
@@ -87,6 +107,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       variant = 'primary',
       size = 'md',
       isLoading,
+      wrapOnMobile,
       icon,
       className = '',
       disabled,
@@ -103,7 +124,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       <button
         ref={ref}
         type={type}
-        className={buttonClassName({ variant, size, className })}
+        className={buttonClassName({ variant, size, wrapOnMobile, className })}
         disabled={isDisabled}
         aria-busy={ariaBusy ?? isLoading}
         aria-disabled={ariaDisabled ?? isDisabled}

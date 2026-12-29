@@ -79,6 +79,7 @@ export function IdentityForm({ employee }: IdentityFormProps) {
       <Button
         type="submit"
         variant="secondary"
+        wrapOnMobile
         className="w-full"
         isLoading={form.processing}
         disabled={form.processing || !form.isDirty}

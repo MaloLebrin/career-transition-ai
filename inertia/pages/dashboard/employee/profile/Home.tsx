@@ -75,7 +75,7 @@ export default function EmployeeProfile({
   return (
     <DashboardLayout selectedEmployeeId={employeeId}>
       <Head title={`Profil - ${employee.name}`} />
-      <div className="animate-fadeIn mx-auto space-y-10">
+      <div className="animate-fadeIn mx-auto max-w-full space-y-10 break-words">
         <AppLink
           href={backHref}
           className="inline-flex items-center gap-2 text-brand-navy/70 hover:text-brand-navy text-sm font-medium transition-colors"
@@ -85,14 +85,16 @@ export default function EmployeeProfile({
         </AppLink>
 
         {/* Hero candidat */}
-        <div className="bg-brand-navy p-10 md:p-14 rounded-[48px] text-white shadow-2xl relative overflow-hidden">
+        <div className="bg-brand-navy p-6 sm:p-10 md:p-14 rounded-[48px] text-white shadow-2xl relative overflow-hidden">
           <div className="absolute top-0 right-0 w-80 h-80 bg-brand-sage/10 rounded-full -mr-20 -mt-20 blur-3xl" />
           <div className="relative z-10 flex flex-col sm:flex-row sm:items-center gap-8">
             <div className="w-24 h-24 rounded-3xl bg-white/10 flex items-center justify-center text-4xl font-bold text-brand-sage shrink-0">
               {employee.name[0]}
             </div>
-            <div>
-              <h1 className="text-3xl md:text-4xl font-bold tracking-tight">{employee.name}</h1>
+            <div className="min-w-0">
+              <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-on-ink">
+                {employee.name}
+              </h1>
               <p className="text-white/80 mt-2 text-lg">
                 {employee.currentRole}
                 {employee.targetRole && (
@@ -109,7 +111,7 @@ export default function EmployeeProfile({
         </div>
 
         {/* Profil (coordonnées) */}
-        <Card className="p-10 rounded-[40px]">
+        <Card className="sm:p-10 rounded-[40px]">
           <h2 className="text-sm font-bold text-brand-navy/40 uppercase tracking-[0.2em] mb-8">
             Profil
           </h2>
@@ -155,7 +157,7 @@ export default function EmployeeProfile({
         </Card>
 
         {isOwnProfile && (
-          <Card className="p-10 space-y-6">
+          <Card className="sm:p-10 space-y-6">
             <h2 className="text-sm font-bold text-brand-navy uppercase tracking-[0.2em]">
               Mon identité
             </h2>
@@ -164,14 +166,14 @@ export default function EmployeeProfile({
         )}
 
         {isOwnProfile && user && (
-          <Card id={CANDIDATE_EMAIL_CHANGE_ANCHOR} className="scroll-mt-28 space-y-6 p-10">
+          <Card id={CANDIDATE_EMAIL_CHANGE_ANCHOR} className="scroll-mt-28 space-y-6 sm:p-10">
             <h2 className="text-title-md text-ink">Adresse e-mail</h2>
             <EmailChangeForm currentEmail={user.email} pendingEmail={pendingEmail} />
           </Card>
         )}
 
         {employee.summary && (
-          <div className="bg-brand-sage/5 p-10 rounded-[40px] border border-brand-sage/10">
+          <div className="bg-brand-sage/5 p-6 sm:p-10 rounded-[40px] border border-brand-sage/10">
             <h2 className="text-sm font-bold text-brand-sage uppercase tracking-[0.2em] mb-6">
               Bref / Résumé
             </h2>
@@ -190,7 +192,7 @@ export default function EmployeeProfile({
         )}
 
         {isOwnProfile && (
-          <Card className="p-10 space-y-6">
+          <Card className="sm:p-10 space-y-6">
             <h2 className="text-sm font-bold text-brand-navy uppercase tracking-[0.2em]">
               Mot de passe
             </h2>
@@ -199,7 +201,7 @@ export default function EmployeeProfile({
         )}
 
         {isOwnProfile && dataRights && (
-          <Card className="p-10 space-y-6">
+          <Card className="sm:p-10 space-y-6">
             <h2 className="text-sm font-bold text-brand-navy uppercase tracking-[0.2em]">
               Mes données
             </h2>

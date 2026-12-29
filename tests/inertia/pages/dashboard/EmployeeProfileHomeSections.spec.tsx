@@ -78,6 +78,14 @@ describe('EmployeeProfile page', () => {
     )
   })
 
+  test('le nom porte sa propre couleur claire, sinon la règle globale des titres le noircit', () => {
+    render(<EmployeeProfile employeeId="1" employee={mockEmployee} />)
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Marie Martin' })).toHaveClass(
+      'text-on-ink'
+    )
+  })
+
   test('renders Profil section with email and current role', () => {
     render(<EmployeeProfile employeeId="1" employee={mockEmployee} />)
 
