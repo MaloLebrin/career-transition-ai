@@ -22,7 +22,7 @@ export function PendingEmailNotice({ pendingEmail, cancelUrl }: PendingEmailNoti
 
   return (
     <div className="flex flex-col gap-3 rounded-lg bg-info-soft px-4 py-3 text-sm text-ink-soft sm:flex-row sm:items-center sm:justify-between">
-      <p role="status" className="min-w-0 break-words">
+      <p role="status" className="min-w-0 wrap-anywhere">
         Confirmation en attente pour <span className="font-medium text-ink">{pendingEmail}</span> :
         cliquez sur le lien reçu à cette adresse pour l’utiliser.
       </p>
