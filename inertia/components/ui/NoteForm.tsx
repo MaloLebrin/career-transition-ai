@@ -2,6 +2,7 @@ import { AlertTriangle, Lock, Users } from 'lucide-react'
 import { memo, useCallback, useState } from 'react'
 import type { NoteVisibility } from '~/types/note'
 import Button from './Button'
+import { RefusalAlert } from './RefusalAlert'
 
 interface NoteFormProps {
   initialContent?: string
@@ -9,6 +10,8 @@ interface NoteFormProps {
   onSubmit: (data: { content: string; visibility: NoteVisibility }) => void
   onCancel: () => void
   isLoading?: boolean
+  /** Motif du dernier refus du serveur, affiché dans le formulaire. */
+  refusal?: string | null
   submitLabel?: string
 }
 
@@ -18,6 +21,7 @@ const NoteForm = memo(function NoteForm({
   onSubmit,
   onCancel,
   isLoading = false,
+  refusal = null,
   submitLabel = 'Enregistrer',
 }: NoteFormProps) {
   const [content, setContent] = useState(initialContent)
@@ -133,6 +137,8 @@ const NoteForm = memo(function NoteForm({
           disabled={isLoading}
         />
       </div>
+
+      <RefusalAlert message={refusal} />
 
       {/* Actions */}
       <div className="flex justify-end gap-3 pt-2">

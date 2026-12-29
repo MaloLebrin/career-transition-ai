@@ -3,6 +3,7 @@ import { memo, useCallback, useId, useState } from 'react'
 import type { Note, NoteVisibility } from '~/types/note'
 import Button from './Button'
 import { Modal } from './Modal'
+import { RefusalAlert } from './RefusalAlert'
 
 interface NoteModalProps {
   isOpen: boolean
@@ -10,6 +11,8 @@ interface NoteModalProps {
   onSubmit: (data: { content: string; visibility: NoteVisibility }) => void
   onCancel: () => void
   isLoading?: boolean
+  /** Motif du dernier refus du serveur, affiché dans le formulaire. */
+  refusal?: string | null
 }
 
 export const NoteModal = memo(function NoteModal({
@@ -18,6 +21,7 @@ export const NoteModal = memo(function NoteModal({
   onSubmit,
   onCancel,
   isLoading = false,
+  refusal = null,
 }: NoteModalProps) {
   const [content, setContent] = useState(note?.content ?? '')
   const [visibility, setVisibility] = useState<NoteVisibility>(note?.visibility ?? 'private')
@@ -157,6 +161,8 @@ export const NoteModal = memo(function NoteModal({
             disabled={isLoading}
           />
         </div>
+
+        <RefusalAlert message={refusal} />
 
         {/* Actions */}
         <div className="flex justify-end gap-3 pt-2">

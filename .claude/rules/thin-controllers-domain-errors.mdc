@@ -41,11 +41,13 @@ appeler le service → flash + redirection (ou `inertia.render`).
 - Une classe par cas, **jamais définie inline** dans un contrôleur ou un service.
 - Elles étendent `DomainException` (`#exceptions/domain_exception`) avec `status` et un `code` `E_*` :
   `handler.ts` les rend en flash + redirect back (Inertia) ou `{ message }` + statut (JSON).
+- Erreur liée à une saisie : option `field` (nom du champ du formulaire), pour qu'elle s'affiche sous
+  ce champ et que `useForm` traite l'envoi comme refusé.
 - Ajouter le `code` à `ignoreCodes` de `handler.ts` (erreur attendue, pas d'alerte monitoring).
 
 ```ts
 export class NoteNotFoundError extends DomainException {
-  constructor(message: string = 'Note not found') {
+  constructor(message: string = 'Note introuvable.') {
     super(message, { status: 404, code: 'E_NOTE_NOT_FOUND' })
   }
 }

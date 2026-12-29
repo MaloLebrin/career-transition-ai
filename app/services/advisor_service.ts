@@ -50,7 +50,7 @@ export class AdvisorService {
             organization: await Organization.findOrFail(input.organizationId, { client: trx }),
           }
         }),
-      emailTaken
+      { message: emailTaken }
     )
 
     await this.onboardingMailService.sendInviteAdvisorLink({

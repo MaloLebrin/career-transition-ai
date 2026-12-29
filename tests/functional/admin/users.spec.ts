@@ -16,7 +16,7 @@ import {
   createUser,
 } from '#tests/support/actors'
 import { assertPage } from '#tests/support/inertia_page'
-import { assertFieldErrors } from '#tests/support/validation'
+import { assertFieldErrors, inertiaErrors } from '#tests/support/validation'
 import { truncateDb } from '#tests/utils/db'
 import { test } from '@japa/runner'
 
@@ -150,6 +150,7 @@ test.group('Super admin — utilisateurs : création et relance', (group) => {
 
     response.assertStatus(302)
     assert.equal(response.flashMessage('error'), 'Cet email est déjà utilisé.')
+    assert.deepEqual(inertiaErrors(response), { email: ['Cet email est déjà utilisé.'] })
     assert.deepEqual(mails.sent, [])
   })
 

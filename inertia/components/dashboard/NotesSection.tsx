@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/react'
 import { MessageSquarePlus, StickyNote } from 'lucide-react'
 import { memo, useCallback, useEffect, useState } from 'react'
+import { useRefusal } from '~/hooks/use_refusal'
 import type { Note, NoteVisibility } from '~/types/note'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
@@ -38,6 +39,7 @@ const NotesSection = memo(function NotesSection({
   const [editingNote, setEditingNote] = useState<Note | null>(null)
   const [deletingNote, setDeletingNote] = useState<Note | null>(null)
   const [deleteState, setDeleteState] = useState<'idle' | 'loading' | 'error'>('idle')
+  const { refusal, clearRefusal, whenAccepted } = useRefusal()
 
   useEffect(() => {
     setNotes(initialNotes)
@@ -55,15 +57,15 @@ const NotesSection = memo(function NotesSection({
         },
         {
           preserveScroll: true,
-          onSuccess: () => {
+          ...whenAccepted(() => {
             setIsAddOpen(false)
             router.reload({ preserveScroll: true })
-          },
+          }),
           onFinish: () => setIsLoading(false),
         }
       )
     },
-    [employeeId, context, supportPlanStepId, exerciseResultId]
+    [employeeId, context, supportPlanStepId, exerciseResultId, whenAccepted]
   )
 
   const handleUpdate = useCallback(
@@ -72,15 +74,21 @@ const NotesSection = memo(function NotesSection({
       setIsLoading(true)
       router.put(`/dashboard/conseiller/notes/${editingNote.id}`, data, {
         preserveScroll: true,
-        onSuccess: () => {
+        ...whenAccepted(() => {
           setEditingNote(null)
           router.reload({ preserveScroll: true })
-        },
+        }),
         onFinish: () => setIsLoading(false),
       })
     },
-    [editingNote]
+    [editingNote, whenAccepted]
   )
+
+  const closeForm = useCallback(() => {
+    setIsAddOpen(false)
+    setEditingNote(null)
+    clearRefusal()
+  }, [clearRefusal])
 
   const handleDelete = useCallback(() => {
     if (!deletingNote) return
@@ -126,8 +134,9 @@ const NotesSection = memo(function NotesSection({
             <NoteModal
               isOpen
               onSubmit={handleCreate}
-              onCancel={() => setIsAddOpen(false)}
+              onCancel={closeForm}
               isLoading={isLoading}
+              refusal={refusal}
             />
           )}
           {editingNote && (
@@ -136,8 +145,9 @@ const NotesSection = memo(function NotesSection({
               isOpen
               note={editingNote}
               onSubmit={handleUpdate}
-              onCancel={() => setEditingNote(null)}
+              onCancel={closeForm}
               isLoading={isLoading}
+              refusal={refusal}
             />
           )}
         </>
@@ -148,8 +158,9 @@ const NotesSection = memo(function NotesSection({
         <div className="mb-6 p-4 bg-brand-ivory/50 rounded-2xl">
           <NoteForm
             onSubmit={handleCreate}
-            onCancel={() => setIsAddOpen(false)}
+            onCancel={closeForm}
             isLoading={isLoading}
+            refusal={refusal}
             submitLabel="Ajouter"
           />
         </div>
@@ -161,8 +172,9 @@ const NotesSection = memo(function NotesSection({
             initialContent={editingNote.content}
             initialVisibility={editingNote.visibility}
             onSubmit={handleUpdate}
-            onCancel={() => setEditingNote(null)}
+            onCancel={closeForm}
             isLoading={isLoading}
+            refusal={refusal}
             submitLabel="Mettre à jour"
           />
         </div>

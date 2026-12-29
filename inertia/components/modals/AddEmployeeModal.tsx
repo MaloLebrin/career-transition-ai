@@ -1,8 +1,10 @@
 import React from 'react'
 import { useForm } from '@inertiajs/react'
+import { useRefusal } from '~/hooks/use_refusal'
 import Button from '../ui/Button'
 import Input from '../ui/Input'
 import { Modal } from '../ui/Modal'
+import { RefusalAlert } from '../ui/RefusalAlert'
 
 interface Props {
   onClose: () => void
@@ -16,14 +18,15 @@ export const AddEmployeeModal: React.FC<Props> = ({ onClose }) => {
     targetRole: '',
     summary: '',
   })
+  const { refusal, whenAccepted } = useRefusal()
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     post('/dashboard/conseiller/employees', {
-      onSuccess: () => {
+      ...whenAccepted(() => {
         reset()
         onClose()
-      },
+      }),
     })
   }
 
@@ -56,6 +59,8 @@ export const AddEmployeeModal: React.FC<Props> = ({ onClose }) => {
             error={errors.email}
           />
         </div>
+
+        <RefusalAlert message={refusal} />
 
         <Button type="submit" className="w-full" size="lg" disabled={processing}>
           {processing ? 'Envoi...' : "Envoyer l'invitation"}

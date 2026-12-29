@@ -26,7 +26,7 @@ Repris de boat-management.
 | Formulaire | `useForm` (`@inertiajs/react`) + `form.post/put/…` | VineJS + `response.redirect(...)` |
 | Action ponctuelle (toggle, suppression, réordonnancement…) | `router.post/put/patch/delete` + `preserveScroll: true` | `response.redirect().back()` |
 | Seule une prop change | `only: ['nomDeProp']` sur la visite | Redirection vers la page concernée |
-| Erreur métier | rien à faire | lever une erreur de `app/exceptions/<domaine>_errors.ts` : `handler.ts` flashe et redirige |
+| Erreur métier | `onSuccess` qui ferme, vide ou annonce : le passer par `whenAccepted` (`~/hooks/use_refusal`) et afficher `RefusalAlert` — sans `field`, un refus arrive en flash et Inertia appelle quand même `onSuccess` | lever une erreur de `app/exceptions/<domaine>_errors.ts` : `handler.ts` flashe et redirige |
 
 ## Exceptions
 

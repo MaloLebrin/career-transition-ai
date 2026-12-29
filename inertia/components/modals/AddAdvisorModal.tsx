@@ -1,9 +1,11 @@
 import type { OrganizationTeamRole } from '#shared/constants/organisation'
 import { useForm } from '@inertiajs/react'
 import React, { useCallback, useEffect } from 'react'
+import { useRefusal } from '~/hooks/use_refusal'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
 import Input from '../ui/Input'
+import { RefusalAlert } from '../ui/RefusalAlert'
 
 interface Props {
   onClose: () => void
@@ -20,18 +22,19 @@ export const AddAdvisorModal: React.FC<Props> = ({ onClose }) => {
     email: '',
     role: 'advisor' as OrganizationTeamRole,
   })
+  const { refusal, whenAccepted } = useRefusal()
 
   const handleSubmit = useCallback(
     (e: React.FormEvent) => {
       e.preventDefault()
       post('/dashboard/conseiller/settings/organization/advisors', {
-        onSuccess: () => {
+        ...whenAccepted(() => {
           reset()
           onClose()
-        },
+        }),
       })
     },
-    [post, reset, onClose]
+    [post, reset, onClose, whenAccepted]
   )
 
   useEffect(() => {
@@ -164,6 +167,8 @@ export const AddAdvisorModal: React.FC<Props> = ({ onClose }) => {
               <p className="text-[9px] font-bold text-rose-500 px-2">{errors.role}</p>
             )}
           </div>
+
+          <RefusalAlert message={refusal} />
 
           <div className="pt-4 flex flex-col gap-3">
             <Button

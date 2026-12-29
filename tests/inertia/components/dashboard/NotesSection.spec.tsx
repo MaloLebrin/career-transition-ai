@@ -3,7 +3,12 @@ import { screen, within } from '@testing-library/react'
 
 import NotesSection from '~/components/dashboard/NotesSection'
 import type { Note } from '~/types/note'
-import { resetInertiaMock, routerSpies, setInertiaOutcome } from '../../support/inertia_mock'
+import {
+  resetInertiaMock,
+  routerSpies,
+  setInertiaOutcome,
+  setPageProps,
+} from '../../support/inertia_mock'
 import { makeNote } from '../../support/factories'
 import { renderWithUser } from '../../support/render'
 
@@ -202,5 +207,46 @@ describe('NotesSection', () => {
     expect(screen.getByText('Aucune note')).toBeInTheDocument()
     rerender(<NotesSection employeeId={4} initialNotes={notes} />)
     expect(screen.getByText('Note partagée')).toBeInTheDocument()
+  })
+
+  test.each([
+    { mode: 'modale', useModal: true },
+    { mode: 'inline', useModal: false },
+  ])('conseiller ($mode) : modification refusée, la saisie et le motif restent', async (c) => {
+    setInertiaOutcome('success')
+    setPageProps({ flash: { error: 'Note introuvable.' } })
+    const { user } = renderWithUser(
+      <NotesSection employeeId={4} isAdvisor useModal={c.useModal} initialNotes={notes} />
+    )
+
+    await user.click(screen.getAllByTitle('Modifier')[0])
+    await user.type(screen.getByPlaceholderText('Écris ta note ici...'), ' complétée')
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+
+    expect(screen.getByPlaceholderText('Écris ta note ici...')).toHaveValue(
+      'Note privée du conseiller complétée'
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent('Note introuvable.')
+    // Un rechargement effacerait le message flash.
+    expect(routerSpies.reload).not.toHaveBeenCalled()
+
+    // Le motif ne suit pas l'utilisateur sur la note suivante.
+    await user.click(screen.getByRole('button', { name: 'Annuler' }))
+    await user.click(screen.getByRole('button', { name: 'Ajouter' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  test('conseiller : ajout refusé, la saisie et le motif restent', async () => {
+    setInertiaOutcome('success')
+    setPageProps({ flash: { error: 'Étape introuvable.' } })
+    const { user } = renderWithUser(<NotesSection employeeId={4} isAdvisor initialNotes={notes} />)
+
+    await user.click(screen.getByRole('button', { name: 'Ajouter' }))
+    await user.type(screen.getByPlaceholderText('Écris ta note ici...'), 'À revoir')
+    await user.click(screen.getByRole('button', { name: 'Ajouter la note' }))
+
+    expect(screen.getByPlaceholderText('Écris ta note ici...')).toHaveValue('À revoir')
+    expect(screen.getByRole('alert')).toHaveTextContent('Étape introuvable.')
+    expect(routerSpies.reload).not.toHaveBeenCalled()
   })
 })

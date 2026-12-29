@@ -241,6 +241,9 @@ test.group('Conseiller — paramètres : invitation de collaborateurs', (group) 
       response.flashMessage('error'),
       'Cet email est déjà utilisé par un compte existant.'
     )
+    assert.deepEqual(inertiaErrors(response), {
+      email: ['Cet email est déjà utilisé par un compte existant.'],
+    })
     const count = await User.query().whereRaw('LOWER(email) = ?', [existing.email]).count('* as n')
     assert.equal(Number(count[0].$extras.n), 1)
     assert.deepEqual(mails.sent, [])

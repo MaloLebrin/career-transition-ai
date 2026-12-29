@@ -15,7 +15,7 @@ export class SkillNotFoundError extends DomainException {
 /** Une compétence du catalogue porte déjà ce nom → 422. */
 export class SkillAlreadyExistsError extends DomainException {
   constructor(message: string = 'Une compétence du catalogue porte déjà ce nom.') {
-    super(message, { status: 422, code: 'E_SKILL_ALREADY_EXISTS' })
+    super(message, { status: 422, code: 'E_SKILL_ALREADY_EXISTS', field: 'name' })
   }
 }
 

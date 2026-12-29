@@ -1,7 +1,12 @@
 import { screen } from '@testing-library/react'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { ChatComposer } from '../../../../inertia/components/chat/ChatComposer'
-import { formSubmissions, resetInertiaMock, setInertiaOutcome } from '../../support/inertia_mock'
+import {
+  formSubmissions,
+  resetInertiaMock,
+  setInertiaOutcome,
+  setPageProps,
+} from '../../support/inertia_mock'
 import { renderWithUser } from '../../support/render'
 
 vi.mock('@inertiajs/react', async () => {
@@ -49,5 +54,21 @@ describe('ChatComposer', () => {
     const { user } = renderWithUser(<ChatComposer postUrl="/x" />)
     await user.type(screen.getByLabelText('Votre message'), 'Salut{Enter}')
     expect(await screen.findByText('Message trop long')).toBeInTheDocument()
+  })
+
+  test('envoi refusé (conversation reprise par un autre expert) : le message reste saisi', async () => {
+    setInertiaOutcome('success')
+    setPageProps({ flash: { error: 'Conversation introuvable.' } })
+    const { user } = renderWithUser(<ChatComposer postUrl="/x" />)
+    const field = screen.getByLabelText('Votre message')
+
+    await user.type(field, 'Bonjour{Enter}')
+    expect(field).toHaveValue('Bonjour')
+    expect(screen.getByRole('alert')).toHaveTextContent('Conversation introuvable.')
+
+    // L'envoi suivant, accepté, vide bien le champ.
+    setPageProps({ flash: {} })
+    await user.type(field, '{Enter}')
+    expect(field).toHaveValue('')
   })
 })

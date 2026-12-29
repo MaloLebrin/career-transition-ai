@@ -120,7 +120,7 @@ test.group('Conseiller — notes : création', (group) => {
       .redirects(0)
 
     response.assertStatus(400)
-    response.assertBodyContains({ message: 'Support plan step not found' })
+    response.assertBodyContains({ message: 'Étape introuvable.' })
     await db.assertEmpty('notes')
   })
 
@@ -145,7 +145,7 @@ test.group('Conseiller — notes : création', (group) => {
       .redirects(0)
 
     response.assertStatus(400)
-    response.assertBodyContains({ message: 'Exercise result not found' })
+    response.assertBodyContains({ message: 'Résultat introuvable.' })
     await db.assertEmpty('notes')
   })
 
@@ -355,7 +355,7 @@ test.group('Conseiller — notes : modification et suppression', (group) => {
 
     response.assertStatus(303)
     response.assertHeader('location', referer(employee.id))
-    assert.equal(response.flashMessage('error'), 'Note not found')
+    assert.equal(response.flashMessage('error'), 'Note introuvable.')
     await note.refresh()
     assert.equal(note.content, 'Original')
   })

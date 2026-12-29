@@ -55,6 +55,18 @@ test.group('UserEmailService.isTaken / assertAvailable', (group) => {
     )
   })
 
+  test('l’erreur désigne le champ e-mail du formulaire, `email` par défaut', async ({ assert }) => {
+    await advisorWithEmail('pris@example.test')
+
+    const byDefault = await service.assertAvailable('pris@example.test').catch((e) => e)
+    const named = await service
+      .assertAvailable('pris@example.test', { field: 'ownerEmail' })
+      .catch((e) => e)
+
+    assert.equal(byDefault.field, 'email')
+    assert.equal(named.field, 'ownerEmail')
+  })
+
   test('le compte lui-même ne se compte pas comme doublon (changement de casse)', async ({
     assert,
   }) => {
@@ -148,7 +160,7 @@ test.group('UserEmailService.guardWrite', (group) => {
               password: 'x',
               role: 'advisor',
             }),
-          'Déjà pris.'
+          { message: 'Déjà pris.' }
         ),
       'Déjà pris.'
     )

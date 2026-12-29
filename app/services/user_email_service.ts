@@ -53,11 +53,15 @@ export class UserEmailService {
    * `EmailAlreadyUsedException` (409) au lieu d'une 500. Dans une
    * transaction, l'erreur remonte et l'annule comme toute autre.
    */
-  public async guardWrite<T>(write: () => Promise<T>, message?: string): Promise<T> {
+  public async guardWrite<T>(
+    write: () => Promise<T>,
+    options: Pick<UserEmailCheckOptions, 'message' | 'field'> = {}
+  ): Promise<T> {
     try {
       return await write()
     } catch (error) {
-      if (UserEmailService.isUniqueViolation(error)) throw new EmailAlreadyUsedException(message)
+      if (UserEmailService.isUniqueViolation(error))
+        throw new EmailAlreadyUsedException(options.message, options.field)
       throw error
     }
   }
@@ -69,7 +73,7 @@ export class UserEmailService {
     trx?: TransactionClientContract
   ): Promise<void> {
     if (await this.isTaken(email, options, trx)) {
-      throw new EmailAlreadyUsedException(options.message)
+      throw new EmailAlreadyUsedException(options.message, options.field)
     }
   }
 }

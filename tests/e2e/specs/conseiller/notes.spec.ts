@@ -81,4 +81,31 @@ test.describe('notes du conseiller', () => {
     await visit(otherBrowser.page, '/dashboard/candidat/profile')
     await expect(otherBrowser.page.getByText('Note corrigée après le RDV.')).toBeHidden()
   })
+
+  test('modifier une note supprimée dans un autre onglet : refus expliqué, saisie conservée', async ({
+    page,
+    harness,
+    loginAs,
+  }) => {
+    const { advisor, candidate } = await harness.scenario('b2b-candidate')
+    const record = AdvisorRecord.path(candidate.employeeId!)
+    await loginAs(advisor, record)
+    await addNote(page, SHARED_NOTE, 'Partagée')
+    await noteCard(page, SHARED_NOTE).getByTitle('Modifier').click()
+    const content = page.getByPlaceholder('Écris ta note ici...')
+    await content.fill('Une longue correction à ne pas perdre.')
+
+    const otherTab = await page.context().newPage()
+    await visit(otherTab, record)
+    await noteCard(otherTab, SHARED_NOTE).getByTitle('Supprimer').click()
+    await otherTab
+      .getByRole('dialog', { name: 'Supprimer la note' })
+      .getByRole('button', { name: 'Supprimer' })
+      .click()
+    await expect(otherTab.getByText('Aucune note', { exact: true })).toBeVisible()
+
+    await page.getByRole('button', { name: 'Mettre à jour' }).click()
+    await expect(page.getByRole('dialog').getByRole('alert')).toHaveText('Note introuvable.')
+    await expect(content).toHaveValue('Une longue correction à ne pas perdre.')
+  })
 })

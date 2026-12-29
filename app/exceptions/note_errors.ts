@@ -9,7 +9,7 @@ import DomainException from '#exceptions/domain_exception'
 
 /** Note (ou candidat) absente, supprimée ou hors de l'organisation → 404. */
 export class NoteNotFoundError extends DomainException {
-  constructor(message: string = 'Note not found') {
+  constructor(message: string = 'Note introuvable.') {
     super(message, { status: 404, code: 'E_NOTE_NOT_FOUND' })
   }
 }

@@ -155,6 +155,21 @@ test.group('Auth — inscription (functional)', (group) => {
     response.assertFlashMessage('error', 'Cet email est déjà utilisé.')
   })
 
+  test('POST /auth/register (Inertia) avec un nom d’organisation déjà pris : erreur sous ce champ', async ({
+    assert,
+    client,
+  }) => {
+    const organization = await createOrganization()
+
+    const response = await client
+      .post('/auth/register')
+      .withInertia()
+      .form(validPayload({ organizationName: organization.name }))
+      .redirects(0)
+
+    assertFieldErrors(assert, response, ['organizationName'])
+  })
+
   test('POST /auth/register (JSON) avec un nom d’organisation déjà pris renvoie 409', async ({
     assert,
     client,

@@ -83,7 +83,7 @@ export class AuthService {
 
     const existingOrg = await Organization.findBy('name', input.organizationName.trim())
     if (existingOrg) {
-      throw new OrganizationNameAlreadyUsedException()
+      throw new OrganizationNameAlreadyUsedException({ field: 'organizationName' })
     }
 
     const trx = await db.transaction()

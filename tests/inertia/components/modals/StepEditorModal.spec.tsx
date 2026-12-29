@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import StepEditorModal from '../../../../inertia/components/modals/StepEditorModal'
 
@@ -118,6 +118,28 @@ describe('StepEditorModal', () => {
         onSuccess: expect.any(Function),
       })
     )
+  })
+
+  test('RDV supprimé entre-temps : la fenêtre reste ouverte avec le motif du refus', () => {
+    const onClose = vi.fn()
+    render(
+      <StepEditorModal
+        employeeId={12}
+        step={{ id: 4, sortOrder: 0, instructions: 'Préparer', isLocked: true } as never}
+        onClose={onClose}
+      />
+    )
+    const submit = screen.getByRole('button', { name: 'Mettre à jour' })
+    fireEvent.submit(submit.closest('form') as HTMLFormElement)
+
+    const options = mockPut.mock.calls[0][1] as { onSuccess: (page: unknown) => void }
+    act(() => options.onSuccess({ props: { flash: { error: 'Étape introuvable.' } } }))
+    expect(onClose).not.toHaveBeenCalled()
+    expect(mockReset).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent('Étape introuvable.')
+
+    act(() => options.onSuccess({ props: { flash: { success: 'Étape modifiée.' } } }))
+    expect(onClose).toHaveBeenCalledOnce()
   })
 
   test('boîte de dialogue nommée par son titre, champs et exercices étiquetés', () => {
