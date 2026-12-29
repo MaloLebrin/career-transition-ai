@@ -576,6 +576,17 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
   - Après assignation : « Votre expert : X » sur l'accueil du particulier ; l'expert voit le particulier dans `/dashboard/conseiller` ; après refus : motif affiché, nouvelle demande possible.
   - Candidat non payé : carte « réservé au forfait », dépôt refusé.
 
+### 11.5 bis. Textes de l'expert dans la synthèse
+
+- **Étapes**
+  1. Expert assigné à un particulier au forfait réglé : saisir commentaires partageables et résumé dans la synthèse, sans partager.
+  2. Particulier : ouvrir la synthèse, générer et télécharger le PDF.
+  3. Expert : « Partager au talent » ; particulier : recharger, générer un nouveau PDF. Puis « Désactiver le partage ».
+- **Vérifications**
+  - Brouillon : synthèse ouverte, « Aucun commentaire partagé pour le moment. », ni résumé ni commentaires dans la page, les props Inertia (`null`) ou le PDF.
+  - Partagée : les deux textes dans la page et dans le nouveau PDF.
+  - Partage désactivé : textes de nouveau absents, « Générer le PDF » proposé, l'ancien PDF renvoie 404 au particulier et reste accessible à l'expert.
+
 ### 11.6. Droits RGPD (#106, #97)
 
 - **Étapes**

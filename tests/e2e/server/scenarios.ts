@@ -329,6 +329,28 @@ export const SCENARIOS: Record<string, Scenario> = {
     }
   },
 
+  /**
+   * Particulier au forfait réglé, suivi par un expert qui a rédigé sa synthèse
+   * (partagée, ou brouillon : `{ shared: false }`).
+   */
+  async 'b2c-synthesis'(params) {
+    const expert = await createInHouseExpert()
+    const { user, employee } = await createB2cCandidate({ paid: true, expert })
+    const shared = params.shared !== false
+    await EmployeeSynthesisFactory.merge({
+      organizationId: employee.organizationId,
+      employeeId: employee.id,
+      shareStatus: shared
+        ? EMPLOYEE_SYNTHESIS_SHARE_STATUSES.SHARED
+        : EMPLOYEE_SYNTHESIS_SHARE_STATUSES.DRAFT,
+      sharedAt: shared ? DateTime.now() : null,
+      sharedByUserId: shared ? expert.id : null,
+      expertCommentsShared: 'Très beau parcours, cap sur le contrôle de gestion.',
+      executiveSummaryOverride: 'Profil rigoureux, orienté résultats.',
+    }).create()
+    return { expert: account(expert), candidate: account(user, employee.id) }
+  },
+
   async 'super-admin'() {
     return { superAdmin: account(await createSuperAdmin()) }
   },

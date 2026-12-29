@@ -339,6 +339,25 @@ test.group('GenerateEmployeeSynthesisPdf job — droit disparu (#101)', (group) 
     assert.equal(pdfExport.status, PDF_EXPORT_STATUSES.COMPLETED)
     assert.isNotNull(pdfExport.filePath)
   })
+
+  test('contains_expert_texts suit le contenu du PDF, brouillon puis partagée', async ({
+    assert,
+  }) => {
+    const { user, employee } = await createB2cCandidate({ paid: true })
+    const scope = { organizationId: employee.organizationId, employeeId: employee.id }
+    const synthesis = await new EmployeeSynthesisService().getOrCreateRow(scope)
+    const generate = async () => {
+      const pdfExport = await createPendingExport(user.id, employee.organizationId, employee.id)
+      await GenerateEmployeeSynthesisPdf.dispatch({ pdfExportId: pdfExport.id }).toQueue('pdfs')
+      await pdfExport.refresh()
+      return pdfExport.containsExpertTexts
+    }
+
+    await synthesis.merge({ expertCommentsShared: 'Commentaire' }).save()
+    assert.isFalse(await generate())
+    await synthesis.merge({ shareStatus: EMPLOYEE_SYNTHESIS_SHARE_STATUSES.SHARED }).save()
+    assert.isTrue(await generate())
+  })
 })
 
 // ─── relais worker → web (#172) ───────────────────────────────────────────────

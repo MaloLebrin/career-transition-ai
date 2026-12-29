@@ -1,7 +1,10 @@
 import app from '@adonisjs/core/services/app'
+import { EmployeeSynthesisFactory } from '#database/factories/employee_synthesis_factory'
 import { PdfExportFactory } from '#database/factories/pdf_export_factory'
 import { PdfExportNotFoundError, PdfExportNotReadyError } from '#exceptions/pdf_export_errors'
 import type Employee from '#models/employee'
+import { EMPLOYEE_SYNTHESIS_SHARE_STATUSES } from '#models/employee_synthesis'
+import PdfExport from '#models/pdf_export'
 import type User from '#models/user'
 import { PdfExportDownloadsService } from '#services/pdf_export_downloads_service'
 import { pdfExportKey, storePdf } from '#services/pdf_storage_service'
@@ -214,6 +217,29 @@ test.group('PdfExportDownloadsService — forfait des particuliers (#101)', (gro
     assert.equal(found.id, pdfExport.id)
     const download = await service.open(user, pdfExport.id)
     assert.equal(await drain(download.stream), '%PDF-1.4 fake')
+  })
+
+  test('B2C payé, brouillon : un export au contenu inconnu (valeur par défaut) est introuvable', async ({
+    assert,
+  }) => {
+    const { user, employee } = await createB2cCandidate({ paid: true })
+    const created = await PdfExport.create({
+      userId: user.id,
+      organizationId: employee.organizationId,
+      employeeId: employee.id,
+      status: PDF_EXPORT_STATUSES.COMPLETED,
+    })
+    await created.refresh()
+    assert.isTrue(created.containsExpertTexts)
+    await assert.rejects(() => service.findFor(user, created.id), PdfExportNotFoundError)
+
+    await EmployeeSynthesisFactory.merge({
+      organizationId: employee.organizationId,
+      employeeId: employee.id,
+      shareStatus: EMPLOYEE_SYNTHESIS_SHARE_STATUSES.SHARED,
+    }).create()
+    const found = await service.findFor(user, created.id)
+    assert.equal(found.id, created.id)
   })
 
   test('B2B : inchangé, lisible sans paiement', async ({ assert }) => {

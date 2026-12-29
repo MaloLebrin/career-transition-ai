@@ -122,6 +122,78 @@ test.group('EmployeeSynthesisService — visibilité candidat et exports (#101)'
     )
   })
 
+  test('buildForCandidate : textes de l’expert masqués au particulier en brouillon, pas à l’équipe', async ({
+    assert,
+  }) => {
+    const { employee } = await createB2cCandidate({ paid: true })
+    const scope = { organizationId: employee.organizationId, employeeId: employee.id }
+    const row = await EmployeeSynthesisFactory.merge({
+      ...scope,
+      shareStatus: EMPLOYEE_SYNTHESIS_SHARE_STATUSES.DRAFT,
+      expertCommentsShared: 'Commentaire',
+      executiveSummaryOverride: 'Résumé',
+    }).create()
+
+    const draft = await service.buildForCandidate(scope)
+    assert.isNull(draft.synthesis.expertCommentsShared)
+    assert.isNull(draft.synthesis.executiveSummaryOverride)
+    const team = await service.buildForAdvisor(scope)
+    assert.equal(team.synthesis.expertCommentsShared, 'Commentaire')
+    assert.equal(team.synthesis.executiveSummaryOverride, 'Résumé')
+
+    await row.merge({ shareStatus: EMPLOYEE_SYNTHESIS_SHARE_STATUSES.SHARED }).save()
+    const shared = await service.buildForCandidate(scope)
+    assert.equal(shared.synthesis.expertCommentsShared, 'Commentaire')
+    assert.equal(shared.synthesis.executiveSummaryOverride, 'Résumé')
+  })
+
+  test('findLatestPdfExportForCandidate : écarte un PDF terminé qui ne suit plus le partage', async ({
+    assert,
+  }) => {
+    const { DRAFT, SHARED } = EMPLOYEE_SYNTHESIS_SHARE_STATUSES
+    const { COMPLETED, PENDING } = PDF_EXPORT_STATUSES
+    const b2c = await createB2cCandidate({ paid: true })
+    const b2b = await createCandidate()
+    const cases = [
+      { actor: b2c, shareStatus: DRAFT, contains: true, status: COMPLETED, offered: false },
+      { actor: b2c, shareStatus: DRAFT, contains: false, status: COMPLETED, offered: true },
+      { actor: b2c, shareStatus: DRAFT, contains: true, status: PENDING, offered: true },
+      { actor: b2c, shareStatus: SHARED, contains: true, status: COMPLETED, offered: true },
+      { actor: b2c, shareStatus: SHARED, contains: false, status: COMPLETED, offered: false },
+      {
+        actor: b2c,
+        shareStatus: SHARED,
+        contains: false,
+        status: COMPLETED,
+        comment: null,
+        offered: true,
+      },
+      { actor: b2b, shareStatus: SHARED, contains: false, status: COMPLETED, offered: true },
+    ]
+    for (const { actor, shareStatus, contains, status, offered, comment = 'Texte' } of cases) {
+      const scope = {
+        organizationId: actor.employee.organizationId,
+        employeeId: actor.employee.id,
+      }
+      const row = await service.getOrCreateRow(scope)
+      await row.merge({ shareStatus, expertCommentsShared: comment }).save()
+      const pdfExport = await PdfExportFactory.merge({
+        ...scope,
+        userId: actor.user.id,
+        status,
+        containsExpertTexts: contains,
+        filePath: 'exports/1/2.pdf',
+      }).create()
+
+      const latest = await service.findLatestPdfExportForCandidate(actor.user, actor.employee, row)
+      assert.equal(
+        latest?.id ?? null,
+        offered ? pdfExport.id : null,
+        JSON.stringify({ accountType: actor.employee.accountType, shareStatus, contains, status })
+      )
+    }
+  })
+
   test('findTeamEmployee : fiche de l’équipe, 404 hors organisation (#174)', async ({ assert }) => {
     const advisor = await createAdvisor()
     const employee = await createEmployeeFor(advisor)

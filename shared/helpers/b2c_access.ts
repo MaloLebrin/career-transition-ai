@@ -5,6 +5,7 @@ import {
 } from '#shared/constants/b2c'
 import type { ExerciceResultType, ExerciseListEntry } from '#shared/constants/exercises'
 import type { ResultsEntitlement } from '#shared/types/billing/entitlement'
+import type { SynthesisExpertTexts } from '#shared/types/employee_synthesis/candidate_view'
 
 /**
  * Règles d'accès du parcours B2C (épic #90), pures et partagées serveur / front.
@@ -60,6 +61,20 @@ export function shouldRunAiAnalysisB2c(
   if (entitlement.hasPaidAccess) return true
   if (!canSeeAiAnalysisB2c(type, entitlement)) return false
   return !hasExistingAnalysis
+}
+
+/**
+ * Le candidat peut-il lire les textes de l'expert (commentaires, résumé) ? Un
+ * particulier ouvre sa synthèse dès le forfait réglé, mais ces textes attendent
+ * le partage. En B2B, c'est toute la synthèse qui attend : rien à filtrer ici.
+ */
+export function canSeeExpertTexts(accountType: AccountType, isSynthesisShared: boolean): boolean {
+  return !isB2cAccount(accountType) || isSynthesisShared
+}
+
+/** Au moins un texte de l'expert est-il renseigné (même règle que le PDF : hors blancs) ? */
+export function hasExpertTexts(texts: SynthesisExpertTexts | null): boolean {
+  return Boolean(texts?.expertCommentsShared?.trim() || texts?.executiveSummaryOverride?.trim())
 }
 
 /** Exercices gratuits d'abord, puis les autres ; l'ordre de `EXERCISE_LIST` est conservé dans chaque groupe. */

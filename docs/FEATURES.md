@@ -391,6 +391,11 @@
   tant que le forfait n'est pas réglé ; synthèse, export PDF, téléchargement et IA
   assistée (cartographie, ciblage) sont refusés de même. Carte « réservé au forfait »
   avec le prix TTC.
+- Synthèse d'un particulier au forfait réglé : ouverte sans attendre un partage, sauf les
+  commentaires et le résumé rédigés par l'expert, visibles (page et PDF) une fois la
+  synthèse partagée. Si le partage change, la page propose de générer un nouveau PDF ;
+  un PDF qui contient ces textes n'est pas téléchargeable par le particulier tant que la
+  synthèse est en brouillon.
 
 ### 11.3 Paiement du forfait (#102)
 

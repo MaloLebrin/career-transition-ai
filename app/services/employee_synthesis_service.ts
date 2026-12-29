@@ -9,6 +9,7 @@ import PdfExport from '#models/pdf_export'
 import type User from '#models/user'
 import { teamEmployeeScope } from '#services/team_employee_scope_service'
 import { ACCOUNT_TYPES } from '#shared/constants/b2c'
+import { canSeeExpertTexts, hasExpertTexts, isB2cAccount } from '#shared/helpers/b2c_access'
 import { PDF_EXPORT_STATUSES } from '#shared/constants/pdf_export'
 import { QUEUE_NAMES } from '#utils/queues/queue_names'
 import type { ResultsEntitlement } from '#shared/types/billing/entitlement'
@@ -83,7 +84,8 @@ export class EmployeeSynthesisService {
   /**
    * Le candidat peut-il voir sa synthèse (#101) ?
    * - B2B : seulement une fois **partagée** par son conseiller ;
-   * - B2C : dès que le forfait est réglé — il n'a pas de conseiller pour partager.
+   * - B2C : dès que le forfait est réglé, sans attendre un partage. Les textes de
+   *   l'expert restent masqués jusque-là (`expertTextsVisible`).
    */
   public candidateCanView(
     employee: Employee,
@@ -96,6 +98,36 @@ export class EmployeeSynthesisService {
     return synthesis?.shareStatus === EMPLOYEE_SYNTHESIS_SHARE_STATUSES.SHARED
   }
 
+  /** Commentaires et résumé de l'expert : un particulier attend le partage, même forfait réglé. */
+  public expertTextsVisible(employee: Employee, synthesis: EmployeeSynthesis | null): boolean {
+    return canSeeExpertTexts(
+      employee.accountType,
+      synthesis?.shareStatus === EMPLOYEE_SYNTHESIS_SHARE_STATUSES.SHARED
+    )
+  }
+
+  /**
+   * Dernier export demandé par le candidat. Pour un particulier, un PDF terminé
+   * qui ne correspond plus au partage n'est pas proposé, la page offre d'en
+   * générer un nouveau : il contient les textes de l'expert alors que la
+   * synthèse est en brouillon, ou il ne les a pas alors qu'elle est partagée.
+   */
+  public async findLatestPdfExportForCandidate(
+    user: User,
+    employee: Employee,
+    synthesis: EmployeeSynthesis | null
+  ): Promise<LatestPdfJob | null> {
+    const latest = await this.latestPdfExport({ userId: user.id }, employee.id)
+    if (!latest) return null
+    if (isB2cAccount(employee.accountType) && latest.status === PDF_EXPORT_STATUSES.COMPLETED) {
+      const upToDate = this.expertTextsVisible(employee, synthesis)
+        ? latest.containsExpertTexts || !hasExpertTexts(synthesis)
+        : !latest.containsExpertTexts
+      if (!upToDate) return null
+    }
+    return toLatestPdfJob(latest)
+  }
+
   /**
    * Dernier export PDF d'un candidat, dans la portée du lecteur : par
    * organisation (conseiller) ou par demandeur (candidat).
@@ -104,6 +136,14 @@ export class EmployeeSynthesisService {
     scope: { organizationId: number } | { userId: number },
     employeeId: number
   ): Promise<LatestPdfJob | null> {
+    const latest = await this.latestPdfExport(scope, employeeId)
+    return latest ? toLatestPdfJob(latest) : null
+  }
+
+  private async latestPdfExport(
+    scope: { organizationId: number } | { userId: number },
+    employeeId: number
+  ): Promise<PdfExport | null> {
     // Départage par id : deux exports créés à la même milliseconde ont le même createdAt.
     const query = PdfExport.query()
       .where('employeeId', employeeId)
@@ -114,16 +154,7 @@ export class EmployeeSynthesisService {
     } else {
       query.where('userId', scope.userId)
     }
-    const latest = await query.first()
-    if (!latest) return null
-    return {
-      id: latest.id,
-      status: latest.status,
-      downloadUrl:
-        latest.status === PDF_EXPORT_STATUSES.COMPLETED && latest.filePath
-          ? `/dashboard/pdf-exports/${latest.id}/download`
-          : null,
-    }
+    return query.first()
   }
 
   /**
@@ -340,13 +371,31 @@ export class EmployeeSynthesisService {
     const { employee, synthesisRow, latestCompletedByType } = await this.load(input)
     return {
       employee: mapEmployeeForCandidate(employee),
-      synthesis: sharedContent(synthesisRow),
+      synthesis: {
+        ...sharedContent(synthesisRow),
+        // Particulier, synthèse en brouillon : les textes ne quittent pas le serveur.
+        ...(!this.expertTextsVisible(employee, synthesisRow) && {
+          expertCommentsShared: null,
+          executiveSummaryOverride: null,
+        }),
+      },
       latestCompletedByType,
     }
   }
 }
 
-/** Champs de la synthèse visibles du candidat comme de l'équipe. */
+function toLatestPdfJob(pdfExport: PdfExport): LatestPdfJob {
+  return {
+    id: pdfExport.id,
+    status: pdfExport.status,
+    downloadUrl:
+      pdfExport.status === PDF_EXPORT_STATUSES.COMPLETED && pdfExport.filePath
+        ? `/dashboard/pdf-exports/${pdfExport.id}/download`
+        : null,
+  }
+}
+
+/** Champs de la synthèse communs au candidat (une fois partagés) et à l'équipe. */
 function sharedContent(row: EmployeeSynthesis) {
   return {
     shareStatus: row.shareStatus,

@@ -50,4 +50,32 @@ test.describe('synthèse du candidat', () => {
     // Le PDF non plus ne contient pas les notes internes (texte non compressé ou non).
     expect(bytes.toString('latin1')).not.toContain('NOTE-INTERNE-CONFIDENTIELLE')
   })
+
+  test('particulier au forfait réglé : les textes de l’expert attendent le partage', async ({
+    page,
+    harness,
+    loginAs,
+    signOutBrowser,
+  }) => {
+    const { candidate, expert } = await harness.scenario('b2c-synthesis', { shared: false })
+    await loginAs(candidate, SYNTHESIS)
+
+    await expect(page.getByText('Votre synthèse', { exact: true })).toBeVisible()
+    await expect(page.getByText('Aucun commentaire partagé pour le moment.')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Générer le PDF' })).toBeVisible()
+    expect(await page.content()).not.toContain('cap sur le contrôle de gestion')
+    expect(await page.content()).not.toContain('orienté résultats')
+
+    await signOutBrowser()
+    await loginAs(expert, `/dashboard/conseiller/employees/${candidate.employeeId}/synthesis`)
+    await page.getByRole('button', { name: 'Partager au talent' }).click()
+    await expect(page.getByRole('button', { name: 'Désactiver le partage' })).toBeVisible()
+
+    await signOutBrowser()
+    await loginAs(candidate, SYNTHESIS)
+    await expect(page.getByText('Profil rigoureux, orienté résultats.')).toBeVisible()
+    await expect(
+      page.getByText('Très beau parcours, cap sur le contrôle de gestion.')
+    ).toBeVisible()
+  })
 })

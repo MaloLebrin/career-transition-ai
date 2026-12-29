@@ -15,6 +15,7 @@ export const PdfExportFactory = factory
       fileName: null,
       mimeType: null,
       size: null,
+      containsExpertTexts: false,
       startedAt: null,
       finishedAt: null,
     }

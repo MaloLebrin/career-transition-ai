@@ -38,6 +38,10 @@ export default class PdfExport extends BaseModel {
   @column()
   declare size: number | null
 
+  /** Le PDF contient les textes de l'expert ; `true` par défaut en base (contenu inconnu). */
+  @column()
+  declare containsExpertTexts: boolean
+
   @column.dateTime()
   declare startedAt: DateTime | null
 
