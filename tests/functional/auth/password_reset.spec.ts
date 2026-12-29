@@ -1,3 +1,4 @@
+import { EMAIL_VERIFICATION_INVALID_MESSAGE } from '#controllers/email_verification_controller'
 import { FORGOT_PASSWORD_SENT_MESSAGE } from '#controllers/passwords_controller'
 import { PasswordResetTokenFactory } from '#database/factories/password_reset_token_factory'
 import PasswordResetToken from '#models/password_reset_token'
@@ -14,6 +15,7 @@ import { assertPage } from '#tests/support/inertia_page'
 import { assertFieldErrors, inertiaErrors } from '#tests/support/validation'
 import { truncateDb } from '#tests/utils/db'
 import hash from '@adonisjs/core/services/hash'
+import type { ApiClient } from '@japa/api-client'
 import { test } from '@japa/runner'
 
 /**
@@ -320,4 +322,109 @@ test.group('Changement de mot de passe — PUT /dashboard/password (functional)'
     }
     assert.isTrue(await passwordOf(advisor, PASSWORD))
   })
+})
+
+/** La demande de changement d'adresse ne survit pas au mot de passe qui l'autorisait. */
+test.group('Mot de passe choisi — changement d’adresse en attente (functional)', (group) => {
+  const PENDING = 'nouvelle@example.com'
+  let mails: RecordingMailProvider
+
+  group.each.setup(() => truncateDb())
+  group.each.setup(() => {
+    mails = fakeMail()
+    return () => restoreMail()
+  })
+
+  const ACCOUNTS = [
+    {
+      label: 'conseiller',
+      create: () => createAdvisor(),
+      page: '/dashboard/conseiller/settings',
+      request: { method: 'put', url: '/dashboard/conseiller/profile' },
+    },
+    {
+      label: 'candidat',
+      create: async () => {
+        const { user } = await createCandidate()
+        return user
+      },
+      page: '/dashboard/candidat/profile',
+      request: { method: 'post', url: '/dashboard/candidat/profile/email-change' },
+    },
+  ] as const
+
+  /** Demande un changement d'adresse ; rend le secret du lien envoyé à la nouvelle. */
+  async function requestEmailChange(
+    client: ApiClient,
+    user: User,
+    { method, url }: (typeof ACCOUNTS)[number]['request']
+  ) {
+    await client[method](url)
+      .loginAs(user)
+      .withInertia()
+      .json({ name: user.name, email: PENDING, current_password: PASSWORD })
+      .redirects(0)
+    return mails.emailVerificationSecret(0)
+  }
+
+  for (const { label, create, page, request } of ACCOUNTS) {
+    const changePassword = (client: ApiClient, user: User, current: string) =>
+      client
+        .put('/dashboard/password')
+        .loginAs(user)
+        .withInertia()
+        .json({
+          current_password: current,
+          password: NEW_PASSWORD,
+          password_confirmation: NEW_PASSWORD,
+        })
+        .redirects(0)
+
+    test(`${label} : changer son mot de passe annule la demande, un mot de passe faux non`, async ({
+      assert,
+      client,
+    }) => {
+      const user = await withPassword(await create())
+      const { email } = user
+      const secret = await requestEmailChange(client, user, request)
+
+      await changePassword(client, user, 'faux')
+      const waiting = await client.get(page).loginAs(user).withInertia()
+      waiting.assertInertiaPropsContains({ pendingEmail: PENDING })
+
+      const changed = await changePassword(client, user, PASSWORD)
+      changed.assertFlashMessage('success', 'Mot de passe modifié.')
+      const after = await client.get(page).loginAs(user).withInertia()
+      after.assertInertiaPropsContains({ pendingEmail: null })
+
+      const verify = await client.get(`/auth/verify-email/${secret}`).redirects(0)
+      assert.equal(verify.flashMessage('error'), EMAIL_VERIFICATION_INVALID_MESSAGE)
+      const unchanged = await User.findOrFail(user.id)
+      assert.equal(unchanged.email, email)
+    })
+
+    test(`${label} : réinitialiser son mot de passe par lien annule la demande`, async ({
+      assert,
+      client,
+    }) => {
+      const user = await withPassword(await create())
+      const { email } = user
+      const secret = await requestEmailChange(client, user, request)
+      const token = await PasswordResetToken.createForUser(user.id)
+
+      const reset = await client
+        .post(`/auth/password-reset/${token.plainToken}`)
+        .withInertia()
+        .form({ password: NEW_PASSWORD, password_confirmation: NEW_PASSWORD })
+        .redirects(0)
+      reset.assertHeader('location', '/auth/login')
+
+      const verify = await client.get(`/auth/verify-email/${secret}`).redirects(0)
+      assert.equal(verify.flashMessage('error'), EMAIL_VERIFICATION_INVALID_MESSAGE)
+      const unchanged = await User.findOrFail(user.id)
+      assert.equal(unchanged.email, email)
+      const after = await client.get(page).loginAs(user).withInertia()
+      after.assertInertiaPropsContains({ pendingEmail: null })
+    })
+  }
 })

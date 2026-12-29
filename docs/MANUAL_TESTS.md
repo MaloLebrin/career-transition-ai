@@ -318,6 +318,7 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
     - Avant le clic : l’adresse du compte est inchangée, « Confirmation en attente pour … » s’affiche.
     - Après le clic : la nouvelle adresse sert à la connexion, l’ancienne reçoit un second avis, nouvelle adresse masquée.
     - Le lien ne permet pas de définir un mot de passe via `/onboarding/:token`.
+    - Changer ou réinitialiser le mot de passe pendant l’attente : « Confirmation en attente pour … » disparaît, le lien reçu est invalide, l’adresse est inchangée.
   - Côté candidat : même parcours depuis son profil, voir § 11.1.
 
 ### 7.2. Utilisateurs
@@ -531,6 +532,7 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
     - Mot de passe faux : erreur sous le champ, aucun e-mail ; annuler ne le demande pas.
     - Dès la demande, l'adresse actuelle reçoit un avis où la nouvelle est masquée.
     - Avant le clic : adresse inchangée, « Confirmation en attente pour … » ; après « Annuler la demande », le lien reçu est invalide.
+    - Changer ou réinitialiser le mot de passe pendant l'attente annule aussi la demande.
     - Après le clic : compte et fiche portent la nouvelle adresse, vérifiée (bandeau disparu) ; l'ancienne reçoit un second avis, nouvelle adresse masquée.
     - Au plus 5 demandes (refusées comprises) ou renvois de lien par quart d'heure.
 

@@ -155,7 +155,7 @@ L'usage est fixé à la création (`OnboardingToken.createForUser(userId, { purp
 | `email_change`       | Changement d'adresse (#143)                               | `/auth/verify-email/:token` (`findForEmailVerification`) | Nouvelle adresse appliquée et vérifiée               |
 
 - Un lien d'activation n'est pas accepté sur `/auth/verify-email` : l'y consommer priverait l'invité du choix de son mot de passe, qui vérifie déjà l'adresse.
-- Dès qu'un mot de passe est choisi (activation, réinitialisation, changement une fois connecté), les liens d'activation encore actifs du compte sont invalidés (`invalidateActivationLinks`). Les liens de vérification et de changement d'e-mail sont conservés.
+- Dès qu'un mot de passe est choisi (activation, réinitialisation, changement une fois connecté), les liens d'activation encore actifs du compte sont invalidés et sa demande de changement d'e-mail en cours est annulée, dans la même transaction (`invalidateOnPasswordChange`). Les liens de simple vérification d'adresse sont conservés.
 - Jetons antérieurs à la colonne (migration `1791000001770`) : `new_email` renseigné → `email_change` ; compte pas encore activé → `activation` ; compte déjà activé → `email_verification`. Le titulaire d'un compte activé qui voulait changer de mot de passe passe par « Mot de passe oublié ».
 
 ### Règles métier

@@ -9,6 +9,7 @@ import OnboardingToken, { ONBOARDING_TOKEN_PURPOSES } from '#models/onboarding_t
 import PasswordResetToken, { PASSWORD_RESET_TOKEN_TTL_MINUTES } from '#models/password_reset_token'
 import User from '#models/user'
 import type { PasswordMailService } from '#services/mail/password_mail_service'
+import { OnboardingTokensService } from '#services/onboarding_tokens_service'
 import { PasswordsService } from '#services/passwords_service'
 import { PASSWORD, withPassword } from '#tests/functional/auth/helpers'
 import { createAdvisor, createCandidate } from '#tests/support/actors'
@@ -223,8 +224,11 @@ test.group('PasswordsService.change', (group) => {
   })
 })
 
-/** Choisir un mot de passe périme les invitations, pas les liens d'adresse. */
-test.group('PasswordsService — liens d’activation du compte', (group) => {
+/**
+ * Choisir un mot de passe périme les invitations et la demande de changement
+ * d'e-mail du compte, pas la simple vérification d'adresse.
+ */
+test.group('PasswordsService — autres liens du compte', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
 
   async function createLinks(userId: number) {
@@ -238,42 +242,78 @@ test.group('PasswordsService — liens d’activation du compte', (group) => {
     return tokens.map((token) => token.purpose)
   }
 
-  const KEPT = [
-    ONBOARDING_TOKEN_PURPOSES.EMAIL_VERIFICATION,
-    ONBOARDING_TOKEN_PURPOSES.EMAIL_CHANGE,
-  ]
+  const ALL = Object.values(ONBOARDING_TOKEN_PURPOSES)
+  const KEPT = [ONBOARDING_TOKEN_PURPOSES.EMAIL_VERIFICATION]
 
-  test('une réinitialisation invalide les invitations et garde le changement d’e-mail en cours', async ({
+  test('une réinitialisation ne garde que la vérification d’adresse, les autres comptes sont intacts', async ({
     assert,
   }) => {
     const advisor = await createAdvisor()
+    const other = await createAdvisor()
     await createLinks(advisor.id)
+    await createLinks(other.id)
     const token = await PasswordResetToken.createForUser(advisor.id)
     const { service } = makeService()
 
     await service.resetWithToken(token.plainToken!, NEW_PASSWORD)
 
     assert.sameMembers(await activePurposes(advisor.id), KEPT)
+    assert.sameMembers(await activePurposes(other.id), ALL)
   })
 
   test('un changement de mot de passe fait de même', async ({ assert }) => {
     const advisor = await withPassword(await createAdvisor())
+    const other = await createAdvisor()
     await createLinks(advisor.id)
+    await createLinks(other.id)
     const { service } = makeService()
 
     await service.change(advisor, { currentPassword: PASSWORD, password: NEW_PASSWORD })
 
     assert.sameMembers(await activePurposes(advisor.id), KEPT)
+    assert.sameMembers(await activePurposes(other.id), ALL)
   })
 
-  test('une simple demande de réinitialisation laisse l’invitation valable', async ({ assert }) => {
+  test('mot de passe actuel faux ou écriture en échec : aucun lien n’est annulé', async ({
+    assert,
+  }) => {
+    const advisor = await withPassword(await createAdvisor())
+    await createLinks(advisor.id)
+    const { service } = makeService()
+
+    await assert.rejects(
+      () => service.change(advisor, { currentPassword: 'faux', password: NEW_PASSWORD }),
+      InvalidCurrentPasswordError
+    )
+    assert.sameMembers(await activePurposes(advisor.id), ALL)
+
+    // Dernière écriture de la transaction en échec : mot de passe et liens restent ensemble.
+    class FailingTokens extends OnboardingTokensService {
+      public async invalidateOnPasswordChange(
+        ...args: Parameters<OnboardingTokensService['invalidateOnPasswordChange']>
+      ) {
+        await super.invalidateOnPasswordChange(...args)
+        throw new Error('write failed')
+      }
+    }
+    const failing = new PasswordsService({} as PasswordMailService, undefined, new FailingTokens())
+    await assert.rejects(
+      () => failing.change(advisor, { currentPassword: PASSWORD, password: NEW_PASSWORD }),
+      'write failed'
+    )
+    assert.sameMembers(await activePurposes(advisor.id), ALL)
+    const reloaded = await User.findOrFail(advisor.id)
+    assert.isTrue(await hash.verify(reloaded.password, PASSWORD))
+  })
+
+  test('une simple demande de réinitialisation n’annule rien', async ({ assert }) => {
     const advisor = await createAdvisor()
     await createLinks(advisor.id)
     const { service } = makeService()
 
     await service.requestReset(advisor.email)
 
-    assert.include(await activePurposes(advisor.id), ONBOARDING_TOKEN_PURPOSES.ACTIVATION)
+    assert.sameMembers(await activePurposes(advisor.id), ALL)
   })
 })
 

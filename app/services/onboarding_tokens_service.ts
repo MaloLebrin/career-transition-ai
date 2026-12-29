@@ -59,26 +59,32 @@ export class OnboardingTokensService {
   }
 
   /**
-   * Invalide les liens d'activation encore actifs du compte : dès qu'un mot de
-   * passe est choisi, une ancienne invitation ne doit plus pouvoir le changer.
-   * Les liens de vérification et de changement d'e-mail sont conservés.
+   * À appeler dans la transaction qui enregistre un mot de passe choisi : une
+   * ancienne invitation ne doit plus pouvoir le changer, et une demande de
+   * changement d'e-mail faite avant lui est annulée. Les liens de simple
+   * vérification d'adresse restent valables.
    */
-  public async invalidateActivationLinks(
+  public async invalidateOnPasswordChange(
     userId: number,
     trx: TransactionClientContract
   ): Promise<void> {
-    await OnboardingToken.query({ client: trx })
-      .where('userId', userId)
-      .where('purpose', ONBOARDING_TOKEN_PURPOSES.ACTIVATION)
-      .whereNull('usedAt')
-      .update({ usedAt: DateTime.now().toSQL() })
+    await this.invalidateActive(
+      userId,
+      [ONBOARDING_TOKEN_PURPOSES.ACTIVATION, ONBOARDING_TOKEN_PURPOSES.EMAIL_CHANGE],
+      trx
+    )
+  }
+
+  /** Annule la demande de changement d'e-mail en cours du compte (#143). */
+  public async cancelEmailChanges(userId: number, trx?: TransactionClientContract): Promise<void> {
+    await this.invalidateActive(userId, [ONBOARDING_TOKEN_PURPOSES.EMAIL_CHANGE], trx)
   }
 
   /**
    * Enregistre le mot de passe choisi, marque l'onboarding terminé, consomme le
-   * jeton et invalide les autres invitations du compte, en une transaction. Le
-   * lien prouve l'accès à la boîte mail : il vaut aussi vérification de
-   * l'adresse (#98).
+   * jeton et invalide les liens que ce choix périme (`invalidateOnPasswordChange`),
+   * en une transaction. Le lien prouve l'accès à la boîte mail : il vaut aussi
+   * vérification de l'adresse (#98).
    */
   public async consume(record: OnboardingToken, password: string): Promise<User> {
     return db.transaction(async (trx) => {
@@ -92,7 +98,7 @@ export class OnboardingTokensService {
       await user.save()
 
       await this.markUsed(record, trx)
-      await this.invalidateActivationLinks(user.id, trx)
+      await this.invalidateOnPasswordChange(user.id, trx)
       return user
     })
   }
@@ -155,6 +161,18 @@ export class OnboardingTokensService {
 
     user.email = newEmail
     await Employee.query({ client: trx }).where('userId', user.id).update({ email: newEmail })
+  }
+
+  private async invalidateActive(
+    userId: number,
+    purposes: OnboardingTokenPurpose[],
+    trx?: TransactionClientContract
+  ): Promise<void> {
+    await OnboardingToken.query(trx ? { client: trx } : {})
+      .where('userId', userId)
+      .whereIn('purpose', purposes)
+      .whereNull('usedAt')
+      .update({ usedAt: DateTime.now().toSQL() })
   }
 
   private async markUsed(record: OnboardingToken, trx: TransactionClientContract): Promise<void> {
