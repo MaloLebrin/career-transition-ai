@@ -3,7 +3,7 @@ import { expectFlash } from '../../pages/flash.js'
 import { field } from '../../pages/forms.js'
 import { visit } from '../../pages/hydration.js'
 import { uniqueEmail } from '../../support/data.js'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 const PROFILE = '/dashboard/candidat/profile'
 
@@ -11,6 +11,34 @@ const PROFILE = '/dashboard/candidat/profile'
 async function fillMonth(page: Page, label: string, value: string) {
   await field(page, label).fill(value)
   await field(page, label).press('Escape')
+}
+
+/** Largeur réelle du document : au-delà de l'écran, la page défile de côté. */
+function pageWidth(page: Page) {
+  return page.evaluate(() => document.documentElement.scrollWidth)
+}
+
+/** Contraste WCAG entre la couleur d'un texte et le premier fond opaque derrière lui. */
+function contrastRatio(text: Locator) {
+  return text.evaluate((element) => {
+    const channels = (color: string) => (color.match(/[\d.]+/g) ?? []).map(Number)
+    const luminance = (color: string) => {
+      const [r, g, b] = channels(color)
+        .slice(0, 3)
+        .map((value) => value / 255)
+        .map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    const backgroundBehind = (node: Element | null): string => {
+      if (!node) return 'rgb(255, 255, 255)'
+      const color = getComputedStyle(node).backgroundColor
+      return (channels(color)[3] ?? 1) === 1 ? color : backgroundBehind(node.parentElement)
+    }
+    const [dark, light] = [getComputedStyle(element).color, backgroundBehind(element)]
+      .map(luminance)
+      .sort((a, b) => a - b)
+    return (light + 0.05) / (dark + 0.05)
+  })
 }
 
 async function openProfile(
@@ -116,6 +144,65 @@ test.describe('profil du candidat', () => {
 
     await expect(page.getByText('Analyse budgétaire')).toBeVisible()
     await expect(page.getByText('4/5')).toBeVisible()
+  })
+
+  // Mise en page réelle : jsdom ne la calcule pas, d'où des tests E2E.
+  for (const width of [390, 320]) {
+    test(`mobile ${width} px : le profil rempli et ses formulaires tiennent dans l’écran`, async ({
+      page,
+      harness,
+      loginAs,
+    }) => {
+      await page.setViewportSize({ width, height: 844 })
+      const { candidate } = await harness.scenario('b2b-long-profile')
+      await loginAs(candidate, PROFILE)
+      const name = page.getByRole('heading', { level: 1, name: candidate.name! })
+      await expect(name).toBeVisible()
+      expect(await pageWidth(page)).toBe(width)
+      // Le bandeau est en `overflow-hidden` : un nom trop large y serait coupé sans défilement.
+      expect(await name.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+
+      // Édition : « Enregistrer les modifications », le plus long des boutons de formulaire.
+      await page.getByTitle('Modifier').first().click()
+      await page.getByRole('button', { name: 'Ajouter une expérience' }).click()
+      await page.getByRole('button', { name: 'Ajouter une formation' }).click()
+      await expect(page.getByRole('button', { name: 'Annuler' })).toHaveCount(3)
+      expect(await pageWidth(page)).toBe(width)
+
+      await page.getByRole('button', { name: 'Ajouter', exact: true }).first().click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByRole('combobox', { name: /Compétence/ }).fill('Analyse budgétaire')
+      await page.getByRole('option', { name: 'Créer « Analyse budgétaire »' }).click()
+      await expect(dialog.getByRole('button', { name: 'Ajouter', exact: true })).toBeInViewport({
+        ratio: 1,
+      })
+      expect(await pageWidth(page)).toBe(width)
+    })
+
+    test(`mobile ${width} px : la fiche profil vue par le conseiller tient dans l’écran`, async ({
+      page,
+      harness,
+      loginAs,
+    }) => {
+      await page.setViewportSize({ width, height: 844 })
+      const { advisor, candidate } = await harness.scenario('b2b-long-profile')
+      await loginAs(advisor, `/dashboard/conseiller/employees/${candidate.employeeId}/profile`)
+      await expect(page.getByRole('heading', { level: 1, name: candidate.name! })).toBeVisible()
+      expect(await pageWidth(page)).toBe(width)
+    })
+  }
+
+  // Non-régression : la couleur globale des titres l'emportait sur le blanc hérité du bandeau.
+  test('son nom est lisible sur le bandeau sombre (contraste AA)', async ({
+    page,
+    harness,
+    loginAs,
+  }) => {
+    const { candidate } = await harness.scenario('b2b-candidate')
+    await loginAs(candidate, PROFILE)
+    const name = page.getByRole('heading', { level: 1, name: candidate.name! })
+    await expect(name).toHaveCSS('color', 'rgb(255, 255, 255)')
+    expect(await contrastRatio(name)).toBeGreaterThanOrEqual(4.5)
   })
 
   test('un particulier corrige son adresse depuis le bandeau, puis la confirme par le lien', async ({

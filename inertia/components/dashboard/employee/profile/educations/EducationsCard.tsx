@@ -21,9 +21,9 @@ export const EducationsCard = ({ employee }: EducationsCardProps) => {
   }, [employee.educations])
 
   return (
-    <Card className="p-10 rounded-[40px]">
-      <div className="flex justify-between items-start gap-6">
-        <h2 className="text-sm font-bold text-brand-navy/40 uppercase tracking-[0.2em] mb-8">
+    <Card className="sm:p-10 rounded-[40px]">
+      <div className="flex flex-col items-start gap-4 mb-8 sm:mb-0 sm:flex-row sm:justify-between sm:gap-6">
+        <h2 className="text-sm font-bold text-brand-navy/40 uppercase tracking-[0.2em] sm:mb-8">
           Formations
         </h2>
         <Button size="xs" onClick={() => setIsAdding(true)} disabled={isAdding}>

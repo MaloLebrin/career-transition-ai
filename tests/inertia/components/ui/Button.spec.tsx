@@ -24,6 +24,18 @@ describe('Button', () => {
     expect(btn).toBeDisabled()
   })
 
+  test('wrapOnMobile laisse le libellé passer à la ligne sous sm seulement', () => {
+    render(<Button wrapOnMobile>Demander l’effacement de mes données</Button>)
+    expect(screen.getByRole('button')).toHaveClass(
+      'whitespace-nowrap',
+      'h-10',
+      'max-sm:whitespace-normal',
+      'max-sm:h-auto',
+      'max-sm:min-h-10'
+    )
+    expect(buttonClassName()).not.toContain('max-sm:')
+  })
+
   test('is disabled when disabled prop is true', () => {
     render(<Button disabled>Désactivé</Button>)
     expect(screen.getByRole('button')).toBeDisabled()

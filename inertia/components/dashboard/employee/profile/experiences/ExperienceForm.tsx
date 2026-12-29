@@ -1,14 +1,14 @@
-import { experiencesTypesValues } from '#shared/constants/experience';
-import { useForm } from '@inertiajs/react';
-import Button from '~/components/ui/Button';
-import DatePicker from '~/components/ui/DatePicker';
-import Input from '~/components/ui/Input';
-import type { EmployeeData } from '~/types/employee';
+import { experiencesTypesValues } from '#shared/constants/experience'
+import { useForm } from '@inertiajs/react'
+import Button from '~/components/ui/Button'
+import DatePicker from '~/components/ui/DatePicker'
+import Input from '~/components/ui/Input'
+import type { EmployeeData } from '~/types/employee'
 
 interface ExperienceFormProps {
-  experience: Omit<EmployeeData['experiences'][0], 'id'> & { id?: number };
-  onCancel?: () => void;
-  onSuccess?: () => void;
+  experience: Omit<EmployeeData['experiences'][0], 'id'> & { id?: number }
+  onCancel?: () => void
+  onSuccess?: () => void
 }
 
 export const ExperienceForm = ({ experience, onCancel, onSuccess }: ExperienceFormProps) => {
@@ -21,23 +21,23 @@ export const ExperienceForm = ({ experience, onCancel, onSuccess }: ExperienceFo
     endDate: experience.endDate ? experience.endDate.split('T')[0] : '',
     description: experience.description || '',
     isCurrent: experience.isCurrent || false,
-  });
+  })
 
   const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+    e.preventDefault()
     if (experience.id) {
       put('/dashboard/candidat/experiences', {
         onSuccess: () => onSuccess?.(),
-      });
+      })
     } else {
       post('/dashboard/candidat/experiences', {
         onSuccess: () => onSuccess?.(),
-      });
+      })
     }
-  };
+  }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 bg-brand-navy/5 p-8 rounded-[32px]">
+    <form onSubmit={handleSubmit} className="space-y-6 bg-brand-navy/5 p-4 sm:p-8 rounded-[32px]">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <Input
           name="title"
@@ -75,7 +75,7 @@ export const ExperienceForm = ({ experience, onCancel, onSuccess }: ExperienceFo
           required
         />
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <DatePicker
             label="Date de début"
             value={data.startDate}
@@ -86,7 +86,7 @@ export const ExperienceForm = ({ experience, onCancel, onSuccess }: ExperienceFo
             onChange={(val) => setData('startDate', val)}
           />
 
-          {(!data.isCurrent) && (
+          {!data.isCurrent && (
             <DatePicker
               label="Date de fin"
               value={data.endDate || ''}
@@ -113,13 +113,19 @@ export const ExperienceForm = ({ experience, onCancel, onSuccess }: ExperienceFo
           }}
           className="w-4 h-4 rounded text-brand-sage focus:ring-brand-sage"
         />
-        <label htmlFor="isCurrent" className="ml-2 text-xs font-bold text-brand-navy/60 cursor-pointer">
+        <label
+          htmlFor="isCurrent"
+          className="ml-2 text-xs font-bold text-brand-navy/60 cursor-pointer"
+        >
           Poste actuel
         </label>
       </div>
 
       <div className="space-y-1.5 w-full">
-        <label htmlFor="description" className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 block">
+        <label
+          htmlFor="description"
+          className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 block"
+        >
           Description
         </label>
         <textarea
@@ -129,19 +135,21 @@ export const ExperienceForm = ({ experience, onCancel, onSuccess }: ExperienceFo
           onChange={(e) => setData('description', e.target.value)}
           placeholder="Décrivez vos missions et réalisations..."
         />
-        {errors.description && <p className="text-[9px] font-bold text-rose-500 px-2">{errors.description}</p>}
+        {errors.description && (
+          <p className="text-[9px] font-bold text-rose-500 px-2">{errors.description}</p>
+        )}
       </div>
 
-      <div className="flex justify-end gap-4 pt-4">
+      <div className="flex flex-wrap justify-end gap-4 pt-4">
         {onCancel && (
           <Button variant="outline" type="button" onClick={onCancel}>
             Annuler
           </Button>
         )}
-        <Button type="submit" disabled={processing || !isDirty}>
-          {experience.id ? 'Enregistrer les modifications' : 'Ajouter l\'expérience'}
+        <Button type="submit" wrapOnMobile disabled={processing || !isDirty}>
+          {experience.id ? 'Enregistrer les modifications' : "Ajouter l'expérience"}
         </Button>
       </div>
     </form>
-  );
-};
+  )
+}

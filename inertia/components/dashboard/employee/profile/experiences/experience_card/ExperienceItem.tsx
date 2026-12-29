@@ -17,7 +17,9 @@ export const ExperienceItem = ({ experience, isEditing, setIsEditing }: Experien
   const [deleteState, setDeleteState] = useState<ConfirmModalState>('idle')
 
   return (
-    <li className={`relative pb-10 last:pb-0 border-b border-brand-navy/5 last:border-0 ${!isEditing ? 'flex gap-6 group' : ''}`}>
+    <li
+      className={`relative pb-10 last:pb-0 border-b border-brand-navy/5 last:border-0 ${!isEditing ? 'flex flex-col gap-4 sm:flex-row sm:gap-6 group' : ''}`}
+    >
       {isEditing ? (
         <div className="flex-1">
           <ExperienceForm
@@ -43,12 +45,11 @@ export const ExperienceItem = ({ experience, isEditing, setIsEditing }: Experien
             <p className="text-brand-sage font-semibold mt-1">{experience.company}</p>
             <p className="text-brand-navy/50 text-sm mt-1">
               {formatDate(experience.startDate)}
-              {experience.endDate && ` – ${experience.isCurrent ? "aujourd'hui" : formatDate(experience.endDate)}`}
+              {experience.endDate &&
+                ` – ${experience.isCurrent ? "aujourd'hui" : formatDate(experience.endDate)}`}
             </p>
             {experience.description && (
-              <p className="text-brand-navy/70 mt-4 leading-relaxed">
-                {experience.description}
-              </p>
+              <p className="text-brand-navy/70 mt-4 leading-relaxed">{experience.description}</p>
             )}
           </div>
 
@@ -107,5 +108,5 @@ export const ExperienceItem = ({ experience, isEditing, setIsEditing }: Experien
         </>
       )}
     </li>
-  );
-};
+  )
+}

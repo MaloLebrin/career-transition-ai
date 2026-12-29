@@ -74,6 +74,7 @@ export function EmailChangeForm({ currentEmail, pendingEmail = null }: EmailChan
         <Button
           type="submit"
           variant="secondary"
+          wrapOnMobile
           className="w-full"
           isLoading={form.processing}
           disabled={form.processing || !form.data.email.trim() || !form.data.current_password}

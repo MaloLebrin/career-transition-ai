@@ -7,12 +7,18 @@ import { EMPLOYEE_SYNTHESIS_SHARE_STATUSES } from '#models/employee_synthesis'
 import { EXERCICE_RESULTS_TYPES } from '#shared/constants/exercises'
 import { PDF_EXPORT_FAILED_MESSAGE, PDF_EXPORT_STATUSES } from '#shared/constants/pdf_export'
 import { ExperienceFactory } from '#database/factories/experience_factory'
+import { EmployeeSkillFactory } from '#database/factories/employee_skill_factory'
+import { MediaFactory } from '#database/factories/media_factory'
+import { NoteFactory } from '#database/factories/note_factory'
+import { SkillFactory } from '#database/factories/skill_factory'
 import { SupportPlanStepExerciseFactory } from '#database/factories/support_plan_step_exercise_factory'
 import { SupportPlanStepFactory } from '#database/factories/support_plan_step_factory'
 import BlockedContactEmail from '#models/blocked_contact_email'
 import { EmployeesService } from '#services/employees_service'
 import type User from '#models/user'
 import { EMPLOYEES_STATUS } from '#shared/constants/employee'
+import { EXPERIENCES_TYPES } from '#shared/constants/experience'
+import { NOTE_VISIBILITY } from '#shared/constants/note'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import {
   createAdmin,
@@ -125,6 +131,67 @@ export const SCENARIOS: Record<string, Scenario> = {
       advisor: account(advisor),
       candidate: account(candidate.user, candidate.employee.id),
     }
+  },
+
+  /**
+   * Candidat B2B au profil rempli de textes longs (nom, adresse, parcours,
+   * compétence, document, note partagée) : vérifie la mise en page sur mobile.
+   */
+  async 'b2b-long-profile'() {
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
+    const { user, employee } = await createCandidate({ organization, advisor })
+    const name = 'Marie-Antoinette Vandenbroucke-Montgolfière'
+    const email = `marie-antoinette.vandenbroucke-montgolfiere.${randomUUID().slice(0, 12)}@example.test`
+    await user.merge({ name, email }).save()
+    await employee
+      .merge({
+        name,
+        email,
+        currentRole: 'Responsable administrative et financière',
+        targetRole: 'Directrice du développement international',
+        summary:
+          'Portfolio : https://example.test/portfolio/realisations-professionnelles-internationales',
+      })
+      .save()
+    await ExperienceFactory.merge({
+      employeeId: employee.id,
+      title: 'Électromécanicienne-automaticienne de maintenance',
+      company: 'Établissements Vandenbroucke',
+      type: EXPERIENCES_TYPES.CDI,
+      description:
+        'Détails : https://example.test/projets/modernisation-des-lignes-de-production-automatisees',
+    }).create()
+    await EducationFactory.merge({
+      employeeId: employee.id,
+      degree: 'Licence professionnelle Électrotechnique-automatismes',
+      school: 'Institut universitaire de technologie',
+      description:
+        'Mémoire : https://example.test/memoires/optimisation-energetique-des-sites-industriels',
+    }).create()
+    const skill = await SkillFactory.merge({
+      organizationId: organization.id,
+      name: 'Accompagnement interprofessionnel et interculturel',
+    }).create()
+    await EmployeeSkillFactory.merge({
+      employeeId: employee.id,
+      skillId: skill.id,
+      level: 4,
+    }).create()
+    await MediaFactory.merge({
+      entityId: employee.id,
+      organizationId: organization.id,
+      originalFilename: 'curriculum-vitae-responsable-administrative-et-financiere-2026.pdf',
+      uploadedById: user.id,
+    }).create()
+    await NoteFactory.merge({
+      organizationId: organization.id,
+      employeeId: employee.id,
+      authorId: advisor.id,
+      visibility: NOTE_VISIBILITY.SHARED,
+      content: 'À lire : https://example.test/ressources/preparer-son-entretien-professionnel',
+    }).create()
+    return { advisor: account(advisor), candidate: account(user, employee.id) }
   },
 
   /**

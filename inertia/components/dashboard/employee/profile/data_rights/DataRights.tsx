@@ -64,7 +64,13 @@ export function DataRights({ rights }: DataRightsProps) {
               Vous pouvez demander l’effacement de votre compte et de toutes vos données. La
               suppression est définitive ; votre demande est traitée sous un mois.
             </p>
-            <Button type="button" variant="danger" size="sm" onClick={() => setConfirmOpen(true)}>
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              wrapOnMobile
+              onClick={() => setConfirmOpen(true)}
+            >
               Demander l’effacement de mes données
             </Button>
           </>
