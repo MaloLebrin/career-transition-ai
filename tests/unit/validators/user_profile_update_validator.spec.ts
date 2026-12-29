@@ -12,6 +12,21 @@ test.group('userProfileUpdateValidator', () => {
     assert.equal(result.email, 'jean@example.com')
   })
 
+  test('mot de passe actuel facultatif : contrôlé par le service si l’adresse change', async ({
+    assert,
+  }) => {
+    const profile = { name: 'Jean Dupont', email: 'jean@example.com' }
+
+    const withPassword = await userProfileUpdateValidator.validate({
+      ...profile,
+      current_password: 'actuel',
+    })
+    const empty = await userProfileUpdateValidator.validate({ ...profile, current_password: null })
+
+    assert.equal(withPassword.current_password, 'actuel')
+    assert.notExists(empty.current_password)
+  })
+
   test('rejects invalid email', async ({ assert }) => {
     await assert.rejects(() =>
       userProfileUpdateValidator.validate({

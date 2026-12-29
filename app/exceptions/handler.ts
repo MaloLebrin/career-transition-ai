@@ -16,6 +16,15 @@ const DOMAIN_EXCEPTIONS = [
   InvalidCredentialsException,
 ]
 
+/** Champs jamais renvoyés en flash avec les anciennes valeurs d'un formulaire. */
+const UNFLASHED_INPUTS = [
+  '_csrf',
+  '_method',
+  'password',
+  'password_confirmation',
+  'current_password',
+]
+
 function isDomainException(
   error: unknown
 ): error is InstanceType<(typeof DOMAIN_EXCEPTIONS)[number]> {
@@ -119,7 +128,8 @@ export default class HttpExceptionHandler extends ExceptionHandler {
 
   /**
    * Domain exceptions (auth, validation métier) : en requête Inertia on fait
-   * flash + redirect back ; en JSON on renvoie status + message.
+   * flash + redirect back, plus l'erreur sous le champ si l'exception en
+   * désigne un (`field`) ; en JSON on renvoie status + message.
    */
   async handle(error: unknown, ctx: HttpContext) {
     if (isDomainException(error)) {
@@ -127,6 +137,8 @@ export default class HttpExceptionHandler extends ExceptionHandler {
       const status = (error as { status?: number }).status ?? 400
       if (ctx.request.header('x-inertia') === 'true') {
         ctx.session.flash('error', message)
+        const field = error instanceof DomainException ? error.field : undefined
+        if (field) ctx.session.flash('inputErrorsBag', { [field]: [message] })
         return ctx.response.redirect().back()
       }
       return ctx.response.status(status).json({ message })
@@ -138,6 +150,18 @@ export default class HttpExceptionHandler extends ExceptionHandler {
       return this.handleInertiaThrottle(error, ctx)
     }
     return super.handle(error, ctx)
+  }
+
+  /**
+   * Erreur de validation d'un formulaire HTML classique : le module session
+   * garde la saisie en flash, hors `password`. `current_password` en est exclu
+   * lui aussi. Une requête Inertia ne garde aucune saisie.
+   */
+  async renderValidationErrorAsHTML(error: any, ctx: HttpContext) {
+    await super.renderValidationErrorAsHTML(error, ctx)
+    if (ctx.session && ctx.request.header('x-inertia') !== 'true') {
+      ctx.session.flashExcept(UNFLASHED_INPUTS)
+    }
   }
 
   /**

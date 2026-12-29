@@ -3,6 +3,8 @@ import Organization from '#models/organization'
 import User from '#models/user'
 import { AccountDisabledError } from '#exceptions/auth_errors'
 import { EmailChangeLinkNotSentError } from '#exceptions/email_verification_errors'
+import { InvalidCurrentPasswordError } from '#exceptions/password_errors'
+import type { EmailChangeInput } from '#shared/types/auth/email_change'
 import { PlatformOrganizationMissingError } from '#exceptions/platform_errors'
 import { AuthService } from '#services/auth_service'
 import type { EmailVerificationService } from '#services/email_verification_service'
@@ -167,11 +169,11 @@ test.group('AuthService', (group) => {
   }) => {
     const user = await createAdvisor()
     const oldEmail = user.email
-    const requested: Array<[number, string]> = []
+    const requested: Array<[number, string, string | undefined]> = []
     const emailVerification = {
-      requestEmailChange: async (u: User, email: string) => {
-        requested.push([u.id, email])
-        return email
+      requestEmailChange: async (u: User, input: EmailChangeInput) => {
+        requested.push([u.id, input.email, input.currentPassword])
+        return input.email
       },
     } as unknown as EmailVerificationService
     const service = new AuthService(undefined, emailVerification)
@@ -179,10 +181,11 @@ test.group('AuthService', (group) => {
     const result = await service.updateProfile(user, {
       name: 'New Name',
       email: 'new@example.com',
+      currentPassword: 'actuel',
     })
 
     assert.deepEqual(result, { pendingEmail: 'new@example.com' })
-    assert.deepEqual(requested, [[user.id, 'new@example.com']])
+    assert.deepEqual(requested, [[user.id, 'new@example.com', 'actuel']])
     await user.refresh()
     assert.equal(user.name, 'New Name')
     assert.equal(user.email, oldEmail)
@@ -203,6 +206,34 @@ test.group('AuthService', (group) => {
     )
     await user.refresh()
     assert.notEqual(user.name, 'Autre')
+  })
+
+  test('updateProfile : mot de passe faux ou absent, le nom ne change pas ; nom seul, sans mot de passe', async ({
+    assert,
+  }) => {
+    const user = await createAdvisor()
+    const { name: oldName, email: oldEmail } = user
+    const service = new AuthService()
+
+    for (const currentPassword of ['faux', undefined]) {
+      await assert.rejects(
+        () =>
+          service.updateProfile(user, {
+            name: 'Autre',
+            email: 'neuve@example.com',
+            currentPassword,
+          }),
+        InvalidCurrentPasswordError
+      )
+      await user.refresh()
+      assert.equal(user.name, oldName)
+    }
+
+    const result = await service.updateProfile(user, { name: 'Claire Dupont', email: oldEmail })
+    assert.deepEqual(result, { pendingEmail: null })
+    await user.refresh()
+    assert.equal(user.name, 'Claire Dupont')
+    assert.equal(user.email, oldEmail)
   })
 
   test('updateProfile : lien de changement d’adresse non envoyé, le nom est tout de même enregistré', async ({

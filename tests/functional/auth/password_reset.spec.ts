@@ -294,6 +294,9 @@ test.group('Changement de mot de passe — PUT /dashboard/password (functional)'
 
     response.assertStatus(303)
     response.assertFlashMessage('error', 'Le mot de passe actuel est incorrect.')
+    assert.deepEqual(inertiaErrors(response), {
+      current_password: ['Le mot de passe actuel est incorrect.'],
+    })
     assert.isTrue(await passwordOf(advisor, PASSWORD))
     assert.lengthOf(mails.sent, 0)
   })

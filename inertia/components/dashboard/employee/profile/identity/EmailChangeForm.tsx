@@ -18,10 +18,11 @@ interface EmailChangeFormProps {
 
 /**
  * Changement d'adresse e-mail du candidat : la nouvelle adresse ne remplace
- * l'actuelle qu'après un clic sur le lien qui lui est envoyé (#143).
+ * l'actuelle qu'après un clic sur le lien qui lui est envoyé (#143). La demande
+ * exige le mot de passe actuel, son annulation non.
  */
 export function EmailChangeForm({ currentEmail, pendingEmail = null }: EmailChangeFormProps) {
-  const form = useForm({ email: '' })
+  const form = useForm({ email: '', current_password: '' })
   const throttled = rateLimitError(form.errors)
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -29,6 +30,7 @@ export function EmailChangeForm({ currentEmail, pendingEmail = null }: EmailChan
     form.post(CANDIDATE_EMAIL_CHANGE_URL, {
       preserveScroll: true,
       onSuccess: () => form.reset(),
+      onError: () => form.reset('current_password'),
     })
   }
 
@@ -59,12 +61,22 @@ export function EmailChangeForm({ currentEmail, pendingEmail = null }: EmailChan
           error={form.errors.email}
           hint="Elle ne remplace l’actuelle qu’après un clic sur le lien de confirmation que nous lui envoyons."
         />
+        <Input
+          label="Mot de passe actuel"
+          type="password"
+          autoComplete="current-password"
+          required
+          maxLength={255}
+          value={form.data.current_password}
+          onChange={(e) => form.setData('current_password', e.target.value)}
+          error={form.errors.current_password}
+        />
         <Button
           type="submit"
           variant="secondary"
           className="w-full"
           isLoading={form.processing}
-          disabled={form.processing || !form.data.email.trim()}
+          disabled={form.processing || !form.data.email.trim() || !form.data.current_password}
         >
           Envoyer le lien de confirmation
         </Button>

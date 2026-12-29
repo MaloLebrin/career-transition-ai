@@ -62,3 +62,26 @@ test.group('HttpExceptionHandler | suivi des erreurs', (group) => {
     assert.lengthOf(captured, 0)
   })
 })
+
+test.group('HttpExceptionHandler | erreur métier sur un champ', () => {
+  async function flashFor(error: DomainException) {
+    const flashed: Record<string, unknown> = {}
+    const ctx = await testUtils.createHttpContext()
+    ctx.request.request.headers['x-inertia'] = 'true'
+    Object.defineProperty(ctx, 'session', {
+      value: { flash: (key: string, value: unknown) => (flashed[key] = value) },
+    })
+    await new HttpExceptionHandler().handle(error, ctx)
+    return flashed
+  }
+
+  test('requête Inertia : message en flash, et sous le champ désigné s’il y en a un', async ({
+    assert,
+  }) => {
+    assert.deepEqual(await flashFor(new DomainException('Refusé', { field: 'current_password' })), {
+      error: 'Refusé',
+      inputErrorsBag: { current_password: ['Refusé'] },
+    })
+    assert.deepEqual(await flashFor(new DomainException('Refusé')), { error: 'Refusé' })
+  })
+})

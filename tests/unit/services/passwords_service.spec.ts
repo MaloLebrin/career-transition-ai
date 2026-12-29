@@ -276,3 +276,30 @@ test.group('PasswordsService — liens d’activation du compte', (group) => {
     assert.include(await activePurposes(advisor.id), ONBOARDING_TOKEN_PURPOSES.ACTIVATION)
   })
 })
+
+test.group('PasswordsService.assertCurrentPassword', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  test('accepte le mot de passe actuel, refuse un faux ou une absence sur le champ', async ({
+    assert,
+  }) => {
+    const advisor = await withPassword(await createAdvisor())
+    const { service } = makeService()
+
+    await service.assertCurrentPassword(advisor, PASSWORD)
+
+    for (const [value, message] of [
+      ['faux', 'Le mot de passe actuel est incorrect.'],
+      ['', 'Saisissez votre mot de passe actuel.'],
+      [undefined, 'Saisissez votre mot de passe actuel.'],
+    ] as const) {
+      const error = await service.assertCurrentPassword(advisor, value).then(
+        () => null,
+        (e: unknown) => e
+      )
+      assert.instanceOf(error, InvalidCurrentPasswordError)
+      assert.equal((error as InvalidCurrentPasswordError).message, message)
+      assert.equal((error as InvalidCurrentPasswordError).field, 'current_password')
+    }
+  })
+})

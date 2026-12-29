@@ -9,7 +9,9 @@ import User from '#models/user'
 import { EmailVerificationService } from '#services/email_verification_service'
 import { EmailVerificationMailService } from '#services/mail/email_verification_mail_service'
 import { MailService } from '#services/mail/mail_service'
+import { PasswordMailService } from '#services/mail/password_mail_service'
 import { OnboardingTokensService } from '#services/onboarding_tokens_service'
+import { PasswordsService } from '#services/passwords_service'
 import { PlatformOrganizationService } from '#services/platform_organization_service'
 import { UserEmailService } from '#services/user_email_service'
 import { ACCOUNT_TYPES } from '#shared/constants/b2c'
@@ -38,7 +40,8 @@ export class AuthService {
     private platformOrganizationService: PlatformOrganizationService = new PlatformOrganizationService(),
     private emailVerification: EmailVerificationService = new EmailVerificationService(
       new EmailVerificationMailService(new MailService()),
-      new OnboardingTokensService()
+      new OnboardingTokensService(),
+      new PasswordsService(new PasswordMailService(new MailService()))
     ),
     private userEmails: UserEmailService = new UserEmailService()
   ) {}
@@ -170,14 +173,15 @@ export class AuthService {
   /**
    * Profil conseiller / admin : le nom change tout de suite ; une nouvelle
    * adresse reçoit un lien de confirmation et ne remplace l'actuelle qu'au
-   * clic (#143). Adresse déjà prise → `EmailChangeConflictError`, rien n'est modifié.
+   * clic (#143). Une nouvelle adresse exige le mot de passe actuel. Mot de passe
+   * refusé ou adresse déjà prise (`EmailChangeConflictError`) : rien n'est modifié.
    * Lien non envoyé (`EmailChangeLinkNotSentError`) : l'adresse est refusée mais
    * le nom, valide, est tout de même enregistré.
    */
   public async updateProfile(user: User, input: UpdateProfileInput): Promise<UpdateProfileResult> {
     let pendingEmail: string | null
     try {
-      pendingEmail = await this.emailVerification.requestEmailChange(user, input.email)
+      pendingEmail = await this.emailVerification.requestEmailChange(user, input)
     } catch (error) {
       if (error instanceof EmailChangeLinkNotSentError) await this.saveName(user, input.name)
       throw error

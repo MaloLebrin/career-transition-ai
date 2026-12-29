@@ -143,7 +143,9 @@ export const throttleChangePassword = limiter.define(
  * Renvoi du lien de vérification d'e-mail (#98), mise à jour du profil
  * conseiller et demande de changement d'adresse du candidat, qui envoient un
  * lien à une nouvelle adresse (#143) : chaque demande peut envoyer un e-mail
- * (quota Resend). 5 / 15 min par compte, compteur partagé.
+ * (quota Resend). Un changement d'adresse exige le mot de passe actuel : le
+ * quota borne aussi ses essais, réussis ou non. 5 / 15 min par compte,
+ * compteur partagé.
  */
 export const throttleEmailVerification = limiter.define(
   'email_verification',

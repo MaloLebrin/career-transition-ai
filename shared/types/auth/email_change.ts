@@ -1,7 +1,13 @@
-/** Mise à jour du profil conseiller / admin (payload de `userProfileUpdateValidator`, #143). */
-export interface UpdateProfileInput {
-  name: string
+/** Demande de changement d'adresse e-mail d'un utilisateur connecté. */
+export interface EmailChangeInput {
   email: string
+  /** Exigé dès que l'adresse diffère de l'actuelle. */
+  currentPassword?: string
+}
+
+/** Mise à jour du profil conseiller / admin (payload de `userProfileUpdateValidator`, #143). */
+export interface UpdateProfileInput extends EmailChangeInput {
+  name: string
 }
 
 /**

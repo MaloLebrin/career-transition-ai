@@ -26,6 +26,10 @@ const advisor: UserSession = {
   emailVerified: true,
 }
 
+const emailInput = () => screen.getByLabelText(/^Email professionnel/, { selector: 'input' })
+const passwordInput = () => screen.queryByLabelText(/^Mot de passe actuel/, { selector: 'input' })
+const save = () => screen.getByRole('button', { name: 'Mettre à jour mon profil' })
+
 describe('ProfileForm (#143)', () => {
   beforeEach(() => resetInertiaMock())
 
@@ -52,15 +56,57 @@ describe('ProfileForm (#143)', () => {
 
     await user.clear(email)
     await user.type(email, 'neuve@example.com')
+    await user.type(passwordInput()!, 'actuel')
     await user.click(screen.getByRole('button', { name: 'Mettre à jour mon profil' }))
 
     expect(formSubmissions.at(-1)).toMatchObject({
       method: 'put',
       url: '/dashboard/conseiller/profile',
-      data: { name: 'Claire Conseil', email: 'neuve@example.com' },
+      data: { name: 'Claire Conseil', email: 'neuve@example.com', current_password: 'actuel' },
     })
     await waitFor(() => expect(setSuccess).toHaveBeenCalledWith(true))
     expect(email).toHaveValue('claire@example.com')
+    expect(passwordInput()).not.toBeInTheDocument()
+  })
+
+  test('nom seul modifié : le mot de passe n’est pas demandé', async () => {
+    const { user } = renderWithUser(<ProfileForm user={advisor} setSuccess={() => {}} />)
+
+    await user.type(screen.getByLabelText(/^Nom complet/, { selector: 'input' }), '-Martin')
+    expect(passwordInput()).not.toBeInTheDocument()
+    await user.click(save())
+
+    expect(formSubmissions.at(-1)).toMatchObject({
+      data: { name: 'Claire Conseil-Martin', email: 'claire@example.com', current_password: '' },
+    })
+  })
+
+  test('adresse remise à l’actuelle, casse ignorée : le mot de passe saisi est oublié', async () => {
+    const { user } = renderWithUser(<ProfileForm user={advisor} setSuccess={() => {}} />)
+    await user.type(emailInput(), 'x')
+    expect(passwordInput()).toBeRequired()
+    await user.type(passwordInput()!, 'actuel')
+
+    await user.clear(emailInput())
+    await user.type(emailInput(), 'Claire@example.com')
+    expect(passwordInput()).not.toBeInTheDocument()
+    await user.click(save())
+
+    expect(formSubmissions.at(-1)?.data).toMatchObject({ current_password: '' })
+  })
+
+  test('mot de passe refusé : erreur sous le champ, vidé, sans message de succès', async () => {
+    setInertiaOutcome({ errors: { current_password: 'Le mot de passe actuel est incorrect.' } })
+    const setSuccess = vi.fn()
+    const { user } = renderWithUser(<ProfileForm user={advisor} setSuccess={setSuccess} />)
+    await user.type(emailInput(), 'x')
+    await user.type(passwordInput()!, 'pas-le-bon')
+    await user.click(save())
+
+    expect(passwordInput()).toHaveAccessibleDescription('Le mot de passe actuel est incorrect.')
+    expect(passwordInput()).toHaveValue('')
+    expect(emailInput()).toHaveValue('claire@example.comx')
+    expect(setSuccess).not.toHaveBeenCalled()
   })
 
   test('annule la demande en cours, sans soumettre le formulaire', async () => {

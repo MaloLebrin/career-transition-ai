@@ -127,13 +127,20 @@ test.group('AuthController.updateFromDashboard', (group) => {
     await controller.updateFromDashboard({
       auth: { user },
       request: {
-        validateUsing: () => Promise.resolve({ name: 'New', email: 'nouvelle@example.com' }),
+        validateUsing: () =>
+          Promise.resolve({
+            name: 'New',
+            email: 'nouvelle@example.com',
+            current_password: 'actuel',
+          }),
       },
       response: response as any,
       session: session as any,
     })
 
-    assert.deepEqual(calls, [{ name: 'New', email: 'nouvelle@example.com' }])
+    assert.deepEqual(calls, [
+      { name: 'New', email: 'nouvelle@example.com', currentPassword: 'actuel' },
+    ])
     assert.deepEqual(session.flashes, [
       [
         'success',

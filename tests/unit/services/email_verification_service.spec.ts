@@ -3,6 +3,7 @@ import {
   EmailChangeConflictError,
   EmailChangeLinkNotSentError,
 } from '#exceptions/email_verification_errors'
+import { InvalidCurrentPasswordError } from '#exceptions/password_errors'
 import OnboardingToken, { ONBOARDING_TOKEN_PURPOSES } from '#models/onboarding_token'
 import User from '#models/user'
 import { EmailVerificationService } from '#services/email_verification_service'
@@ -10,20 +11,41 @@ import {
   EMAIL_VERIFICATION_TOKEN_TTL_DAYS,
   type EmailVerificationMailService,
 } from '#services/mail/email_verification_mail_service'
+import { setErrorReporter, type ErrorContext } from '#services/error_tracking_service'
+import type { PasswordMailService } from '#services/mail/password_mail_service'
 import { OnboardingTokensService } from '#services/onboarding_tokens_service'
+import { PasswordsService } from '#services/passwords_service'
 import { createAdvisor, createB2cCandidate } from '#tests/support/actors'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { test } from '@japa/runner'
 import { DateTime } from 'luxon'
 
+/** Mot de passe des comptes de `UserFactory`. */
+const PASSWORD = 'password'
+
+const change = (email: string, currentPassword: string | undefined = PASSWORD) => ({
+  email,
+  currentPassword,
+})
+
 /** Double de `EmailVerificationMailService` : garde les envois, peut simuler une panne. */
 function makeService(
-  options: { failing?: boolean; failingNotice?: boolean; failingChangeLink?: boolean } = {}
+  options: {
+    failing?: boolean
+    failingNotice?: boolean
+    failingChangeLink?: boolean
+    failingRequestNotice?: boolean
+  } = {}
 ) {
   const links: Array<{ userId: number; plainToken?: string }> = []
   const changeLinks: Array<{ userId: number; to: string | null; plainToken?: string }> = []
   const notices: Array<{ userId: number; to: string; newEmail: string }> = []
+  const requestNotices: Array<{ userId: number; to: string; newEmail: string }> = []
   const mails = {
+    async sendEmailChangeRequestedNotice({ user, newEmail }: { user: User; newEmail: string }) {
+      if (options.failingRequestNotice) throw new Error('provider down')
+      requestNotices.push({ userId: user.id, to: user.email, newEmail })
+    },
     async sendVerificationLink({ user, token }: { user: User; token: OnboardingToken }) {
       if (options.failing) throw new Error('provider down')
       links.push({ userId: user.id, plainToken: token.plainToken })
@@ -38,10 +60,15 @@ function makeService(
     },
   } as unknown as EmailVerificationMailService
   return {
-    service: new EmailVerificationService(mails, new OnboardingTokensService()),
+    service: new EmailVerificationService(
+      mails,
+      new OnboardingTokensService(),
+      new PasswordsService({} as PasswordMailService)
+    ),
     links,
     changeLinks,
     notices,
+    requestNotices,
   }
 }
 
@@ -100,7 +127,7 @@ test.group('EmailVerificationService.sendLink', (group) => {
   }) => {
     const { user } = await createB2cCandidate()
     const { service } = makeService()
-    await service.requestEmailChange(user, 'nouvelle@example.com')
+    await service.requestEmailChange(user, change('nouvelle@example.com'))
 
     await service.sendLink(user)
 
@@ -232,7 +259,7 @@ test.group('EmailVerificationService.requestEmailChange (#143)', (group) => {
     const before = advisor.email
     const { service, changeLinks } = makeService()
 
-    const pending = await service.requestEmailChange(advisor, '  nouvelle@example.com ')
+    const pending = await service.requestEmailChange(advisor, change('  nouvelle@example.com '))
 
     assert.equal(pending, 'nouvelle@example.com')
     assert.deepEqual(
@@ -247,12 +274,94 @@ test.group('EmailVerificationService.requestEmailChange (#143)', (group) => {
     assert.equal(await service.pendingEmailFor(advisor), 'nouvelle@example.com')
   })
 
+  test('prévient l’adresse actuelle dès la demande', async ({ assert }) => {
+    const advisor = await createAdvisor()
+    const { service, requestNotices, notices } = makeService()
+
+    await service.requestEmailChange(advisor, change('Nouvelle@example.com'))
+
+    assert.deepEqual(requestNotices, [
+      { userId: advisor.id, to: advisor.email, newEmail: 'nouvelle@example.com' },
+    ])
+    assert.lengthOf(notices, 0)
+  })
+
+  test('mot de passe actuel faux ou absent : refus, ni jeton ni e-mail, demande en cours intacte', async ({
+    assert,
+  }) => {
+    const advisor = await createAdvisor()
+    const { service, changeLinks, requestNotices } = makeService()
+    await service.requestEmailChange(advisor, change('premiere@example.com'))
+
+    for (const input of [
+      change('seconde@example.com', 'faux'),
+      change('seconde@example.com', ''),
+      { email: 'seconde@example.com' },
+    ]) {
+      await assert.rejects(
+        () => service.requestEmailChange(advisor, input),
+        InvalidCurrentPasswordError
+      )
+    }
+
+    assert.lengthOf(changeLinks, 1)
+    assert.lengthOf(requestNotices, 1)
+    assert.lengthOf(await activeTokens(advisor.id), 1)
+    assert.equal(await service.pendingEmailFor(advisor), 'premiere@example.com')
+  })
+
+  test('mot de passe faux : même refus que l’adresse soit libre ou prise', async ({ assert }) => {
+    const advisor = await createAdvisor()
+    const other = await createAdvisor()
+    const { service } = makeService()
+
+    for (const email of ['libre@example.com', other.email]) {
+      await assert.rejects(
+        () => service.requestEmailChange(advisor, change(email, 'faux')),
+        InvalidCurrentPasswordError
+      )
+    }
+  })
+
+  test('adresse inchangée et annulation : sans mot de passe', async ({ assert }) => {
+    const advisor = await createAdvisor()
+    const { service } = makeService()
+    await service.requestEmailChange(advisor, change('neuve@example.com'))
+
+    assert.isNull(await service.requestEmailChange(advisor, { email: advisor.email }))
+    await service.cancelEmailChange(advisor)
+
+    assert.isNull(await service.pendingEmailFor(advisor))
+  })
+
+  test('échec de l’avis à l’adresse actuelle : demande maintenue, erreur remontée', async ({
+    assert,
+    cleanup,
+  }) => {
+    const reported: ErrorContext[] = []
+    const previous = setErrorReporter({ capture: (_error, context) => reported.push(context) })
+    cleanup(() => {
+      setErrorReporter(previous)
+    })
+    const advisor = await createAdvisor()
+    const { service, changeLinks } = makeService({ failingRequestNotice: true })
+
+    const pending = await service.requestEmailChange(advisor, change('nouvelle@example.com'))
+
+    assert.equal(pending, 'nouvelle@example.com')
+    assert.lengthOf(changeLinks, 1)
+    assert.equal(await service.pendingEmailFor(advisor), 'nouvelle@example.com')
+    assert.deepEqual(reported, [
+      { userId: advisor.id, tags: { kind: 'email_change_requested_notice' } },
+    ])
+  })
+
   test('enregistre la nouvelle adresse en minuscules', async ({ assert }) => {
     const advisor = await createAdvisor()
     const { service, changeLinks } = makeService()
 
     assert.equal(
-      await service.requestEmailChange(advisor, 'Claire.Conseil@Example.com'),
+      await service.requestEmailChange(advisor, change('Claire.Conseil@Example.com')),
       'claire.conseil@example.com'
     )
     assert.equal(changeLinks[0].to, 'claire.conseil@example.com')
@@ -261,21 +370,22 @@ test.group('EmailVerificationService.requestEmailChange (#143)', (group) => {
   /** Revue de #143 : pas de « confirmation en attente » pour un lien jamais parti. */
   test('échec d’envoi du lien : erreur dédiée, demande annulée', async ({ assert }) => {
     const advisor = await createAdvisor()
-    const { service } = makeService({ failingChangeLink: true })
+    const { service, requestNotices } = makeService({ failingChangeLink: true })
 
     await assert.rejects(
-      () => service.requestEmailChange(advisor, 'nouvelle@example.com'),
+      () => service.requestEmailChange(advisor, change('nouvelle@example.com')),
       EmailChangeLinkNotSentError
     )
     assert.isNull(await service.pendingEmailFor(advisor))
     assert.lengthOf(await activeTokens(advisor.id), 0)
+    assert.lengthOf(requestNotices, 0, 'pas d’avis si le lien n’est pas parti')
   })
 
   test('même adresse (casse comprise) : rien n’est envoyé', async ({ assert }) => {
     const advisor = await createAdvisor()
     const { service, changeLinks } = makeService()
 
-    assert.isNull(await service.requestEmailChange(advisor, advisor.email.toUpperCase()))
+    assert.isNull(await service.requestEmailChange(advisor, change(advisor.email.toUpperCase())))
     assert.lengthOf(changeLinks, 0)
     assert.isNull(await service.pendingEmailFor(advisor))
   })
@@ -286,8 +396,8 @@ test.group('EmailVerificationService.requestEmailChange (#143)', (group) => {
     const advisor = await createAdvisor()
     const { service } = makeService()
 
-    await service.requestEmailChange(advisor, 'neuve@example.com')
-    assert.isNull(await service.requestEmailChange(advisor, advisor.email))
+    await service.requestEmailChange(advisor, change('neuve@example.com'))
+    assert.isNull(await service.requestEmailChange(advisor, change(advisor.email)))
 
     assert.equal(await service.pendingEmailFor(advisor), 'neuve@example.com')
   })
@@ -300,7 +410,7 @@ test.group('EmailVerificationService.requestEmailChange (#143)', (group) => {
       purpose: ONBOARDING_TOKEN_PURPOSES.ACTIVATION,
     })
     const { service, changeLinks } = makeService()
-    await service.requestEmailChange(advisor, 'coquille@example.com')
+    await service.requestEmailChange(advisor, change('coquille@example.com'))
 
     await service.cancelEmailChange(advisor)
 
@@ -318,7 +428,7 @@ test.group('EmailVerificationService.requestEmailChange (#143)', (group) => {
     const { service, changeLinks } = makeService()
 
     await assert.rejects(
-      () => service.requestEmailChange(advisor, other.email.toUpperCase()),
+      () => service.requestEmailChange(advisor, change(other.email.toUpperCase())),
       EmailChangeConflictError
     )
     assert.lengthOf(changeLinks, 0)
@@ -333,8 +443,8 @@ test.group('EmailVerificationService.requestEmailChange (#143)', (group) => {
     })
     const { service, changeLinks } = makeService()
 
-    await service.requestEmailChange(advisor, 'premiere@example.com')
-    await service.requestEmailChange(advisor, 'seconde@example.com')
+    await service.requestEmailChange(advisor, change('premiere@example.com'))
+    await service.requestEmailChange(advisor, change('seconde@example.com'))
 
     const active = await activeTokens(advisor.id)
     assert.sameMembers(
@@ -359,7 +469,7 @@ test.group('EmailVerificationService.verify — changement d’e-mail (#143)', (
     const advisor = await createAdvisor()
     const previous = advisor.email
     const { service, changeLinks, notices } = makeService()
-    await service.requestEmailChange(advisor, 'nouvelle@example.com')
+    await service.requestEmailChange(advisor, change('nouvelle@example.com'))
 
     const result = await service.verify(changeLinks[0].plainToken!)
 
@@ -379,7 +489,7 @@ test.group('EmailVerificationService.verify — changement d’e-mail (#143)', (
     const { user } = await createB2cCandidate()
     const { service, links, changeLinks } = makeService()
     await service.sendLink(user)
-    await service.requestEmailChange(user, 'nouvelle@example.com')
+    await service.requestEmailChange(user, change('nouvelle@example.com'))
 
     assert.deepEqual(await service.verify(changeLinks[0].plainToken!), {
       outcome: 'email_changed',
@@ -395,7 +505,7 @@ test.group('EmailVerificationService.verify — changement d’e-mail (#143)', (
   test('un échec de l’avis à l’ancienne adresse n’annule pas le changement', async ({ assert }) => {
     const advisor = await createAdvisor()
     const { service, changeLinks } = makeService({ failingNotice: true })
-    await service.requestEmailChange(advisor, 'nouvelle@example.com')
+    await service.requestEmailChange(advisor, change('nouvelle@example.com'))
 
     const result = await service.verify(changeLinks[0].plainToken!)
 
@@ -410,7 +520,7 @@ test.group('EmailVerificationService.verify — changement d’e-mail (#143)', (
     const advisor = await createAdvisor()
     const previous = advisor.email
     const { service, changeLinks, notices } = makeService()
-    await service.requestEmailChange(advisor, 'convoitee@example.com')
+    await service.requestEmailChange(advisor, change('convoitee@example.com'))
     const other = await createAdvisor()
     other.email = 'Convoitee@example.com'
     await other.save()

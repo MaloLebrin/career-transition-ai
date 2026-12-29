@@ -9,6 +9,7 @@ import EmailVerificationController, {
   emailChangeRequestedMessage,
 } from '#controllers/email_verification_controller'
 import type { EmailVerificationService } from '#services/email_verification_service'
+import type { EmailChangeInput } from '#shared/types/auth/email_change'
 import { test } from '@japa/runner'
 
 /**
@@ -130,15 +131,17 @@ test.group('EmailVerificationController.resend', () => {
 
 test.group('EmailVerificationController.requestChange', () => {
   function request(result: string | null) {
-    const received: Array<[number, string]> = []
+    const received: Array<[number, EmailChangeInput]> = []
     const controller = makeController({
-      requestEmailChange: async (user: { id: number }, email: string) => {
-        received.push([user.id, email])
+      requestEmailChange: async (user: { id: number }, input: EmailChangeInput) => {
+        received.push([user.id, input])
         return result
       },
     })
     const context = makeCtx({ id: 3, role: 'employee' })
-    context.ctx.request = { validateUsing: async () => ({ email: 'Neuve@example.com' }) }
+    context.ctx.request = {
+      validateUsing: async () => ({ email: 'Neuve@example.com', current_password: 'actuel' }),
+    }
     return { controller, received, ...context }
   }
 
@@ -149,7 +152,7 @@ test.group('EmailVerificationController.requestChange', () => {
 
     await controller.requestChange(ctx)
 
-    assert.deepEqual(received, [[3, 'Neuve@example.com']])
+    assert.deepEqual(received, [[3, { email: 'Neuve@example.com', currentPassword: 'actuel' }]])
     assert.deepEqual(flashes, [['success', emailChangeRequestedMessage('neuve@example.com')]])
     assert.equal(calls.back, 1)
   })
