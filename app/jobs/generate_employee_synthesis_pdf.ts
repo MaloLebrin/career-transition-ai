@@ -23,6 +23,7 @@ import {
   PDF_EXPORT_STATUSES,
   type PdfExportStatus,
 } from '#shared/constants/pdf_export'
+import { hasExpertTexts } from '#shared/helpers/b2c_access'
 import { NOTIFICATION_TYPES } from '#shared/constants/notifications'
 import { QUEUE_NAMES } from '#utils/queues/queue_names'
 import logger from '@adonisjs/core/services/logger'
@@ -231,6 +232,7 @@ export default class GenerateEmployeeSynthesisPdf extends Job<GenerateEmployeeSy
       file_name: fileName,
       mime_type: PDF_MIME_TYPE,
       size,
+      contains_expert_texts: hasExpertTexts(payload.synthesis),
       error_message: null,
       finished_at: DateTime.now().toSQL(),
     })

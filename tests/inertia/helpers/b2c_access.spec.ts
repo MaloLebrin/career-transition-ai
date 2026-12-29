@@ -4,7 +4,9 @@ import { EXERCICE_RESULTS_TYPES, EXERCISE_LIST } from '#shared/constants/exercis
 import {
   canAccessExerciseB2c,
   canSeeAiAnalysisB2c,
+  canSeeExpertTexts,
   canSeeResultsB2c,
+  hasExpertTexts,
   isB2cAccount,
   orderExercisesForB2c,
   redactLockedExercise,
@@ -69,6 +71,24 @@ describe('shared/helpers/b2c_access (épic #90)', () => {
     test('analyse IA relancée même si une analyse existe', () => {
       expect(shouldRunAiAnalysisB2c(PAID, paid, true)).toBe(true)
       expect(shouldRunAiAnalysisB2c(FREE, paid, true)).toBe(true)
+    })
+  })
+
+  describe('textes de l’expert', () => {
+    test('canSeeExpertTexts : un particulier attend le partage, le B2B n’est pas filtré ici', () => {
+      expect(canSeeExpertTexts(ACCOUNT_TYPES.B2C, false)).toBe(false)
+      expect(canSeeExpertTexts(ACCOUNT_TYPES.B2C, true)).toBe(true)
+      expect(canSeeExpertTexts(ACCOUNT_TYPES.B2B, false)).toBe(true)
+      expect(canSeeExpertTexts(ACCOUNT_TYPES.B2B, true)).toBe(true)
+    })
+
+    test('hasExpertTexts : au moins un texte non vide', () => {
+      const none = { expertCommentsShared: null, executiveSummaryOverride: null }
+      expect(hasExpertTexts(null)).toBe(false)
+      expect(hasExpertTexts(none)).toBe(false)
+      expect(hasExpertTexts({ ...none, expertCommentsShared: '  ' })).toBe(false)
+      expect(hasExpertTexts({ ...none, expertCommentsShared: 'Bravo' })).toBe(true)
+      expect(hasExpertTexts({ ...none, executiveSummaryOverride: 'Résumé' })).toBe(true)
     })
   })
 

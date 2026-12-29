@@ -252,13 +252,19 @@ describe('CandidateSynthesisPage — verrouillage forfait (#101)', () => {
         shared={true}
         employeeId="1"
         employee={sharedEmployee}
-        synthesis={{ ...sharedSynthesis, shareStatus: 'draft' as const }}
+        synthesis={{
+          ...sharedSynthesis,
+          shareStatus: 'draft' as const,
+          expertCommentsShared: null,
+        }}
         latestPdfJob={null}
       />
     )
 
     expect(screen.getByText('Votre synthèse')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Générer le PDF/i })).toBeInTheDocument()
+    expect(screen.getByText('Aucun commentaire partagé pour le moment.')).toBeInTheDocument()
+    expect(screen.queryByText('Résumé')).not.toBeInTheDocument()
   })
 })
 

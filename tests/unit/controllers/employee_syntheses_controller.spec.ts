@@ -107,6 +107,12 @@ class FakeSynthesisService {
     return this.real.findLatestPdfExport(...args)
   }
 
+  findLatestPdfExportForCandidate(
+    ...args: Parameters<EmployeeSynthesisService['findLatestPdfExportForCandidate']>
+  ) {
+    return this.real.findLatestPdfExportForCandidate(...args)
+  }
+
   requestPdfExport(...args: Parameters<EmployeeSynthesisService['requestPdfExport']>) {
     return this.real.requestPdfExport(...args)
   }

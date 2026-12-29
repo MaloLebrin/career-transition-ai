@@ -94,7 +94,8 @@ export default class EmployeeSynthesesController {
    * GET /dashboard/candidat/synthesis
    *
    * B2B : visible une fois partagée par le conseiller. B2C (#101) : visible dès
-   * que le forfait est réglé, verrouillée sinon (`lockedReason: 'payment'`).
+   * que le forfait est réglé, verrouillée sinon (`lockedReason: 'payment'`) ; les
+   * textes de l'expert valent `null` tant qu'elle n'est pas partagée.
    */
   public async showCandidate(ctx: HttpContext) {
     const user = ctx.auth.user!
@@ -129,9 +130,10 @@ export default class EmployeeSynthesesController {
       employeeId: String(employee.id),
       employee: identity,
       synthesis: content,
-      latestPdfJob: await this.synthesisService.findLatestPdfExport(
-        { userId: user.id },
-        employee.id
+      latestPdfJob: await this.synthesisService.findLatestPdfExportForCandidate(
+        user,
+        employee,
+        synthesis
       ),
     })
   }
