@@ -3,7 +3,7 @@ import {
   EmailChangeConflictError,
   EmailChangeLinkNotSentError,
 } from '#exceptions/email_verification_errors'
-import OnboardingToken from '#models/onboarding_token'
+import OnboardingToken, { ONBOARDING_TOKEN_PURPOSES } from '#models/onboarding_token'
 import User from '#models/user'
 import { reportError } from '#services/error_tracking_service'
 import {
@@ -39,17 +39,18 @@ export class EmailVerificationService {
 
   /**
    * Crée un nouveau lien de vérification et l'envoie. Les précédents liens de
-   * vérification (ou d'onboarding) non consommés sont invalidés ; une demande
-   * de changement d'e-mail en cours (`newEmail`) est conservée.
+   * vérification non consommés sont invalidés ; une invitation ou une demande
+   * de changement d'e-mail en cours est conservée.
    */
   public async sendLink(user: User): Promise<void> {
     const token = await db.transaction(async (trx) => {
       await OnboardingToken.query({ client: trx })
         .where('userId', user.id)
-        .whereNull('newEmail')
+        .where('purpose', ONBOARDING_TOKEN_PURPOSES.EMAIL_VERIFICATION)
         .whereNull('usedAt')
         .update({ usedAt: DateTime.now().toSQL() })
       return OnboardingToken.createForUser(user.id, {
+        purpose: ONBOARDING_TOKEN_PURPOSES.EMAIL_VERIFICATION,
         expiresInDays: EMAIL_VERIFICATION_TOKEN_TTL_DAYS,
         client: trx,
       })
@@ -94,6 +95,7 @@ export class EmailVerificationService {
       await this.cancelPendingEmailChanges(user, trx)
       return OnboardingToken.createForUser(user.id, {
         expiresInDays: EMAIL_VERIFICATION_TOKEN_TTL_DAYS,
+        purpose: ONBOARDING_TOKEN_PURPOSES.EMAIL_CHANGE,
         newEmail: email,
         client: trx,
       })
@@ -123,7 +125,7 @@ export class EmailVerificationService {
   public async pendingEmailFor(user: User): Promise<string | null> {
     const token = await OnboardingToken.query()
       .where('userId', user.id)
-      .whereNotNull('newEmail')
+      .where('purpose', ONBOARDING_TOKEN_PURPOSES.EMAIL_CHANGE)
       .whereNull('usedAt')
       .where('expiresAt', '>', DateTime.now().toSQL()!)
       .orderBy('id', 'desc')
@@ -137,7 +139,7 @@ export class EmailVerificationService {
    * requête venant d'un clic dans un e-mail, pas d'Inertia.
    */
   public async verify(plainToken: string): Promise<EmailVerificationResult> {
-    const record = await this.tokens.findByPlainToken(plainToken)
+    const record = await this.tokens.findForEmailVerification(plainToken)
     if (!record || !record.isValid()) return { outcome: 'invalid' }
     if (!record.newEmail) {
       await this.tokens.consumeForEmailVerification(record)
@@ -162,7 +164,7 @@ export class EmailVerificationService {
   ): Promise<void> {
     await OnboardingToken.query(client ? { client } : {})
       .where('userId', user.id)
-      .whereNotNull('newEmail')
+      .where('purpose', ONBOARDING_TOKEN_PURPOSES.EMAIL_CHANGE)
       .whereNull('usedAt')
       .update({ usedAt: DateTime.now().toSQL() })
   }

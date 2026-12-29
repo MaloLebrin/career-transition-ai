@@ -5,7 +5,7 @@ import EmployeeAlreadyExistsException from '#exceptions/employee_already_exists_
 import { EmployeeAlreadyOnboardedError, EmployeeNotFoundError } from '#exceptions/employee_errors'
 import { CandidateLicenseLimitReachedError } from '#exceptions/team_errors'
 import Employee from '#models/employee'
-import OnboardingToken from '#models/onboarding_token'
+import OnboardingToken, { ONBOARDING_TOKEN_PURPOSES } from '#models/onboarding_token'
 import User from '#models/user'
 import { OnboardingMailService } from '#services/onboarding_mail_service'
 import {
@@ -145,7 +145,9 @@ export class EmployeesService {
       await employee.save()
     }
 
-    const token = await OnboardingToken.createForUser(user.id)
+    const token = await OnboardingToken.createForUser(user.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.ACTIVATION,
+    })
     await this.onboardingMailService.sendSetPasswordLink({ user, token })
   }
 
@@ -284,7 +286,9 @@ export class EmployeesService {
 
     if (sendInvite && user) {
       // Compte neuf, ou compte existant sans fiche candidat : nouveau token + lien.
-      const token = await OnboardingToken.createForUser(user.id)
+      const token = await OnboardingToken.createForUser(user.id, {
+        purpose: ONBOARDING_TOKEN_PURPOSES.ACTIVATION,
+      })
       await this.onboardingMailService.sendSetPasswordLink({ user, token })
     }
 

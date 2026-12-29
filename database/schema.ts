@@ -425,7 +425,7 @@ export class NotificationSchema extends BaseModel {
 }
 
 export class OnboardingTokenSchema extends BaseModel {
-  static $columns = ['createdAt', 'expiresAt', 'id', 'newEmail', 'token', 'usedAt', 'userId'] as const
+  static $columns = ['createdAt', 'expiresAt', 'id', 'newEmail', 'purpose', 'token', 'usedAt', 'userId'] as const
   $columns = OnboardingTokenSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -435,6 +435,8 @@ export class OnboardingTokenSchema extends BaseModel {
   declare id: number
   @column()
   declare newEmail: string | null
+  @column()
+  declare purpose: string
   @column()
   declare token: string
   @column.dateTime()

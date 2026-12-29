@@ -9,7 +9,7 @@ import ContactRequest, {
   CONTACT_REQUEST_TYPES,
 } from '#models/contact_request'
 import EmployeeSkill from '#models/employee_skill'
-import OnboardingToken from '#models/onboarding_token'
+import OnboardingToken, { ONBOARDING_TOKEN_PURPOSES } from '#models/onboarding_token'
 import ChatConversation from '#models/chat_conversation'
 import ChatMessage from '#models/chat_message'
 import { CHAT_AUTHOR_ROLES } from '#shared/constants/chat'
@@ -87,6 +87,22 @@ test.group('Factories — OnboardingToken', (group) => {
 
     await created.load('user')
     assert.equal(created.user.organizationId, advisor.organizationId)
+  })
+
+  test('les états emailVerification et emailChange fixent l’usage du jeton', async ({ assert }) => {
+    const { user } = await createCandidate()
+    const activation = await OnboardingTokenFactory.merge({ userId: user.id }).create()
+    const verification = await OnboardingTokenFactory.merge({ userId: user.id })
+      .apply('emailVerification')
+      .create()
+    const change = await OnboardingTokenFactory.merge({ userId: user.id })
+      .apply('emailChange')
+      .create()
+
+    assert.equal(activation.purpose, ONBOARDING_TOKEN_PURPOSES.ACTIVATION)
+    assert.equal(verification.purpose, ONBOARDING_TOKEN_PURPOSES.EMAIL_VERIFICATION)
+    assert.equal(change.purpose, ONBOARDING_TOKEN_PURPOSES.EMAIL_CHANGE)
+    assert.isNotNull(change.newEmail)
   })
 
   test('les états expired et used rendent le jeton invalide', async ({ assert }) => {

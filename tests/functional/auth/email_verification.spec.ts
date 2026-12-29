@@ -3,7 +3,7 @@ import {
   EMAIL_VERIFICATION_SENT_MESSAGE,
   EMAIL_VERIFIED_MESSAGE,
 } from '#controllers/email_verification_controller'
-import OnboardingToken from '#models/onboarding_token'
+import OnboardingToken, { ONBOARDING_TOKEN_PURPOSES } from '#models/onboarding_token'
 import User from '#models/user'
 import { EMAIL_VERIFICATION_TOKEN_TTL_DAYS } from '#services/mail/email_verification_mail_service'
 import env from '#start/env'
@@ -32,7 +32,9 @@ const RESEND = '/dashboard/candidat/email-verification/resend'
 const HOME = '/dashboard/candidat'
 
 async function tokenFor(user: User, state: 'valid' | 'expired' | 'used' = 'valid') {
-  const token = await OnboardingToken.createForUser(user.id)
+  const token = await OnboardingToken.createForUser(user.id, {
+    purpose: ONBOARDING_TOKEN_PURPOSES.EMAIL_VERIFICATION,
+  })
   if (state === 'expired') {
     token.expiresAt = DateTime.now().minus({ minutes: 1 })
     await token.save()

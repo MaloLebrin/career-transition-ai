@@ -1,4 +1,4 @@
-import OnboardingToken from '#models/onboarding_token'
+import OnboardingToken, { ONBOARDING_TOKEN_PURPOSES } from '#models/onboarding_token'
 import Organization from '#models/organization'
 import User from '#models/user'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
@@ -226,7 +226,9 @@ test.group('Super admin — utilisateurs : création et relance', (group) => {
     const user = await createAdvisor()
     user.onboardingCompletedAt = null
     await user.save()
-    const old = await OnboardingToken.createForUser(user.id)
+    const old = await OnboardingToken.createForUser(user.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.ACTIVATION,
+    })
 
     const response = await client
       .post(`${USERS}/${user.id}/resend-onboarding`)

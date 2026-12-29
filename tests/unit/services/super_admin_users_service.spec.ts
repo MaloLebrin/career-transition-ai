@@ -4,7 +4,7 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import { SuperAdminUsersService } from '#services/super_admin_users_service'
 import Organization from '#models/organization'
 import User from '#models/user'
-import OnboardingToken from '#models/onboarding_token'
+import OnboardingToken, { ONBOARDING_TOKEN_PURPOSES } from '#models/onboarding_token'
 import EmailAlreadyUsedException from '#exceptions/email_already_used_exception'
 import DomainException from '#exceptions/domain_exception'
 import { DateTime } from 'luxon'
@@ -196,6 +196,7 @@ test.group('SuperAdminUsersService.resendOnboardingInvitation', (group) => {
 
     await OnboardingToken.create({
       userId: user.id,
+      purpose: ONBOARDING_TOKEN_PURPOSES.ACTIVATION,
       token: 'old-unused',
       expiresAt: DateTime.now().plus({ days: 1 }),
       usedAt: null,
@@ -528,7 +529,9 @@ test.group('SuperAdminUsersService.update / setDisabled / destroy (#73)', (group
 
   test('destroy : supprime un compte sans données, avec ses jetons', async ({ assert }) => {
     const { actor, target } = await setup()
-    await OnboardingToken.createForUser(target.id)
+    await OnboardingToken.createForUser(target.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.ACTIVATION,
+    })
 
     await service.destroy(actor, target.id)
 

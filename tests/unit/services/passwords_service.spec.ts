@@ -1,9 +1,11 @@
+import { OnboardingTokenFactory } from '#database/factories/onboarding_token_factory'
 import { PasswordResetTokenFactory } from '#database/factories/password_reset_token_factory'
 import {
   InvalidCurrentPasswordError,
   InvalidPasswordResetTokenError,
 } from '#exceptions/password_errors'
 import { SuperAdminUserNotFoundError } from '#exceptions/super_admin_user_errors'
+import OnboardingToken, { ONBOARDING_TOKEN_PURPOSES } from '#models/onboarding_token'
 import PasswordResetToken, { PASSWORD_RESET_TOKEN_TTL_MINUTES } from '#models/password_reset_token'
 import User from '#models/user'
 import type { PasswordMailService } from '#services/mail/password_mail_service'
@@ -218,5 +220,59 @@ test.group('PasswordsService.change', (group) => {
     const reloaded = await User.findOrFail(advisor.id)
     assert.isTrue(await hash.verify(reloaded.password, PASSWORD))
     assert.lengthOf(changed, 0)
+  })
+})
+
+/** Choisir un mot de passe périme les invitations, pas les liens d'adresse. */
+test.group('PasswordsService — liens d’activation du compte', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  async function createLinks(userId: number) {
+    await OnboardingTokenFactory.merge({ userId }).create()
+    await OnboardingTokenFactory.merge({ userId }).apply('emailVerification').create()
+    await OnboardingTokenFactory.merge({ userId }).apply('emailChange').create()
+  }
+
+  async function activePurposes(userId: number) {
+    const tokens = await OnboardingToken.query().where('userId', userId).whereNull('usedAt')
+    return tokens.map((token) => token.purpose)
+  }
+
+  const KEPT = [
+    ONBOARDING_TOKEN_PURPOSES.EMAIL_VERIFICATION,
+    ONBOARDING_TOKEN_PURPOSES.EMAIL_CHANGE,
+  ]
+
+  test('une réinitialisation invalide les invitations et garde le changement d’e-mail en cours', async ({
+    assert,
+  }) => {
+    const advisor = await createAdvisor()
+    await createLinks(advisor.id)
+    const token = await PasswordResetToken.createForUser(advisor.id)
+    const { service } = makeService()
+
+    await service.resetWithToken(token.plainToken!, NEW_PASSWORD)
+
+    assert.sameMembers(await activePurposes(advisor.id), KEPT)
+  })
+
+  test('un changement de mot de passe fait de même', async ({ assert }) => {
+    const advisor = await withPassword(await createAdvisor())
+    await createLinks(advisor.id)
+    const { service } = makeService()
+
+    await service.change(advisor, { currentPassword: PASSWORD, password: NEW_PASSWORD })
+
+    assert.sameMembers(await activePurposes(advisor.id), KEPT)
+  })
+
+  test('une simple demande de réinitialisation laisse l’invitation valable', async ({ assert }) => {
+    const advisor = await createAdvisor()
+    await createLinks(advisor.id)
+    const { service } = makeService()
+
+    await service.requestReset(advisor.email)
+
+    assert.include(await activePurposes(advisor.id), ONBOARDING_TOKEN_PURPOSES.ACTIVATION)
   })
 })

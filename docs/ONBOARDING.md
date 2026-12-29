@@ -132,21 +132,37 @@ Dans `AuthController.updateProfileCandidat` :
 
 ### Table `onboarding_tokens`
 
-| Colonne      | Type       | Description                            |
-| ------------ | ---------- | -------------------------------------- |
-| `id`         | integer PK | —                                      |
-| `user_id`    | integer FK | Référence `users.id` (CASCADE)         |
-| `token`      | string(64) | Empreinte SHA-256 (hex) du secret      |
-| `expires_at` | timestamp  | Date d’expiration (création + 7 j)     |
-| `used_at`    | timestamp  | Nullable ; renseigné après utilisation |
-| `created_at` | timestamp  | —                                      |
+| Colonne      | Type       | Description                                                                 |
+| ------------ | ---------- | --------------------------------------------------------------------------- |
+| `id`         | integer PK | —                                                                           |
+| `user_id`    | integer FK | Référence `users.id` (CASCADE)                                              |
+| `purpose`    | string(20) | Usage du lien, voir ci-dessous (`CHECK`)                                    |
+| `token`      | string(64) | Empreinte SHA-256 (hex) du secret                                           |
+| `new_email`  | string     | Nullable ; nouvelle adresse à confirmer (`email_change` seulement, `CHECK`) |
+| `expires_at` | timestamp  | Date d’expiration (création + 7 j)                                          |
+| `used_at`    | timestamp  | Nullable ; renseigné après utilisation                                      |
+| `created_at` | timestamp  | —                                                                           |
+
+### Usage d'un jeton (`purpose`)
+
+L'usage est fixé à la création (`OnboardingToken.createForUser(userId, { purpose })`, obligatoire) et contrôlé à chaque lecture. Un lien présenté sur la route d'un autre usage est traité comme inconnu et **n'est pas consommé**. Constante `ONBOARDING_TOKEN_PURPOSES` (`app/models/onboarding_token.ts`).
+
+| `purpose`            | Émis par                                                  | Accepté par                                              | Effet                                                |
+| -------------------- | --------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------- |
+| `activation`         | Invitation (candidat, équipe, organisation) et son renvoi | `/onboarding/:token` (`findForOnboarding`)               | Mot de passe, onboarding du compte, adresse vérifiée |
+| `email_verification` | Inscription d'un particulier et renvoi du lien (#98)      | `/auth/verify-email/:token` (`findForEmailVerification`) | Adresse vérifiée                                     |
+| `email_change`       | Changement d'adresse (#143)                               | `/auth/verify-email/:token` (`findForEmailVerification`) | Nouvelle adresse appliquée et vérifiée               |
+
+- Un lien d'activation n'est pas accepté sur `/auth/verify-email` : l'y consommer priverait l'invité du choix de son mot de passe, qui vérifie déjà l'adresse.
+- Dès qu'un mot de passe est choisi (activation, réinitialisation, changement une fois connecté), les liens d'activation encore actifs du compte sont invalidés (`invalidateActivationLinks`). Les liens de vérification et de changement d'e-mail sont conservés.
+- Jetons antérieurs à la colonne (migration `1791000001770`) : `new_email` renseigné → `email_change` ; compte pas encore activé → `activation` ; compte déjà activé → `email_verification`. Le titulaire d'un compte activé qui voulait changer de mot de passe passe par « Mot de passe oublié ».
 
 ### Règles métier
 
 - Un token est **valide** si : `used_at` est null et `expires_at` > maintenant.
 - Un token est **one-shot** : après utilisation, il ne peut plus servir.
-- Le secret du lien n’est **jamais stocké** (#65) : `token` contient `sha256(secret)`, le secret n’existe que sur l’instance renvoyée par `createForUser` (`plainToken`, pour l’e-mail). `OnboardingTokensService.findByPlainToken` hache le secret reçu dans l’URL avant la requête.
-- Un même `User` peut avoir eu plusieurs tokens (ex. ré-invitation), mais un seul token actif à la fois pour un flux donné.
+- Le secret du lien n’est **jamais stocké** (#65) : `token` contient `sha256(secret)`, le secret n’existe que sur l’instance renvoyée par `createForUser` (`plainToken`, pour l’e-mail). `OnboardingTokensService` hache le secret reçu dans l’URL avant la requête.
+- Un même `User` peut avoir eu plusieurs tokens (ex. ré-invitation), et plusieurs invitations actives ; la première utilisée invalide les autres.
 
 ---
 
@@ -163,7 +179,7 @@ Dans `AuthController.updateProfileCandidat` :
 
 | Rôle                | Fichier                                                               |
 | ------------------- | --------------------------------------------------------------------- |
-| Migration           | `database/migrations/1730500000000_create_onboarding_tokens_table.ts` |
+| Migration           | `database/migrations/1771946200000_create_onboarding_tokens_table.ts` |
 | Modèle token        | `app/models/onboarding_token.ts`                                      |
 | Validator           | `app/validators/onboarding_set_password_validator.ts`                 |
 | Contrôleur          | `app/controllers/onboarding_controller.ts`                            |

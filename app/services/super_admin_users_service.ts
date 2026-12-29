@@ -5,7 +5,7 @@ import {
   SuperAdminUserLockedError,
   SuperAdminUserNotFoundError,
 } from '#exceptions/super_admin_user_errors'
-import OnboardingToken from '#models/onboarding_token'
+import OnboardingToken, { ONBOARDING_TOKEN_PURPOSES } from '#models/onboarding_token'
 import User from '#models/user'
 import { OnboardingMailService } from '#services/onboarding_mail_service'
 import { PlatformOrganizationService } from '#services/platform_organization_service'
@@ -122,7 +122,9 @@ export class SuperAdminUsersService {
       })
     )
 
-    const token = await OnboardingToken.createForUser(user.id)
+    const token = await OnboardingToken.createForUser(user.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.ACTIVATION,
+    })
     await this.onboardingMailService.sendSetPasswordLink({
       user,
       token,
@@ -143,7 +145,9 @@ export class SuperAdminUsersService {
 
     await OnboardingToken.query().where('userId', user.id).whereNull('usedAt').delete()
 
-    const token = await OnboardingToken.createForUser(user.id)
+    const token = await OnboardingToken.createForUser(user.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.ACTIVATION,
+    })
     await this.onboardingMailService.sendSetPasswordLink({
       user,
       token,

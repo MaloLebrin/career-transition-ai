@@ -5,12 +5,42 @@ import type { QueryClientContract } from '@adonisjs/lucid/types/database'
 import { DateTime } from 'luxon'
 import { createHash, randomBytes } from 'node:crypto'
 
+/**
+ * Usage d'un jeton, fixé à la création et contrôlé à chaque lecture : un lien
+ * ne sert qu'à ce pour quoi il a été envoyé. Synchronisé avec la contrainte
+ * `onboarding_tokens_purpose_check`.
+ */
+export const ONBOARDING_TOKEN_PURPOSES = {
+  /** Activation du compte : choix du mot de passe (`/onboarding/:token`). */
+  ACTIVATION: 'activation',
+  /** Vérification de l'adresse du compte (`/auth/verify-email/:token`, #98). */
+  EMAIL_VERIFICATION: 'email_verification',
+  /** Confirmation d'une nouvelle adresse (`/auth/verify-email/:token`, #143). */
+  EMAIL_CHANGE: 'email_change',
+} as const
+
+export type OnboardingTokenPurpose =
+  (typeof ONBOARDING_TOKEN_PURPOSES)[keyof typeof ONBOARDING_TOKEN_PURPOSES]
+
+/** `newEmail` accompagne toujours, et seulement, un changement d'e-mail. */
+type CreateTokenOptions = { expiresInDays?: number; client?: QueryClientContract } & (
+  | { purpose: typeof ONBOARDING_TOKEN_PURPOSES.EMAIL_CHANGE; newEmail: string }
+  | {
+      purpose: Exclude<OnboardingTokenPurpose, typeof ONBOARDING_TOKEN_PURPOSES.EMAIL_CHANGE>
+      newEmail?: undefined
+    }
+)
+
 export default class OnboardingToken extends BaseModel {
   @column({ isPrimary: true })
   declare id: number
 
   @column()
   declare userId: number
+
+  /** Usage du lien : voir `ONBOARDING_TOKEN_PURPOSES`. */
+  @column()
+  declare purpose: OnboardingTokenPurpose
 
   /**
    * Empreinte SHA-256 (hex) du secret du lien d'onboarding, jamais le secret
@@ -53,12 +83,13 @@ export default class OnboardingToken extends BaseModel {
 
   static async createForUser(
     userId: number,
-    options: { expiresInDays?: number; newEmail?: string; client?: QueryClientContract } = {}
+    options: CreateTokenOptions
   ): Promise<OnboardingToken> {
     const plainToken = randomBytes(32).toString('hex')
     const record = await OnboardingToken.create(
       {
         userId,
+        purpose: options.purpose,
         token: OnboardingToken.hash(plainToken),
         expiresAt: DateTime.now().plus({ days: options.expiresInDays ?? 7 }),
         usedAt: null,
