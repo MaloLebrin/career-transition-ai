@@ -1,6 +1,7 @@
 import { EmailVerificationService } from '#services/email_verification_service'
 import { dashboardHomeFor } from '#shared/helpers/roles'
 import type { EmailVerificationOutcome } from '#shared/types/auth/email_change'
+import { candidatEmailChangeValidator } from '#validators/profile/candidat_email_change_validator'
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 
@@ -14,6 +15,12 @@ export const EMAIL_CHANGE_CANCELED_MESSAGE =
   'Demande de changement d’adresse annulée : votre adresse actuelle est conservée.'
 export const EMAIL_CHANGE_TAKEN_MESSAGE =
   'Cette adresse e-mail est déjà utilisée par un autre compte : votre adresse n’a pas changé.'
+export const EMAIL_CHANGE_UNCHANGED_MESSAGE = 'Cette adresse est déjà celle de votre compte.'
+
+/** Demande enregistrée : l'adresse ne change qu'au clic sur le lien envoyé. */
+export function emailChangeRequestedMessage(pendingEmail: string): string {
+  return `Un lien de confirmation a été envoyé à ${pendingEmail} : votre adresse changera après votre clic.`
+}
 
 const VERIFY_FLASHES: Record<EmailVerificationOutcome, ['success' | 'error', string]> = {
   verified: ['success', EMAIL_VERIFIED_MESSAGE],
@@ -25,7 +32,7 @@ const VERIFY_FLASHES: Record<EmailVerificationOutcome, ['success' | 'error', str
 /**
  * Vérification d'e-mail des particuliers (#98) : lien cliqué depuis la boîte
  * mail, et renvoi du lien depuis l'espace candidat. Le même lien confirme une
- * nouvelle adresse (#143).
+ * nouvelle adresse (#143), demandée par le conseiller ou par le candidat.
  */
 @inject()
 export default class EmailVerificationController {
@@ -51,7 +58,26 @@ export default class EmailVerificationController {
     return response.redirect().back()
   }
 
-  /** DELETE /dashboard/conseiller/profile/email-change — annule la demande en cours (#143). */
+  /**
+   * POST /dashboard/candidat/profile/email-change — candidat connecté.
+   * L'adresse ne change qu'au clic sur le lien envoyé à la nouvelle.
+   */
+  public async requestChange({ auth, request, response, session }: HttpContext) {
+    const { email } = await request.validateUsing(candidatEmailChangeValidator)
+    const pendingEmail = await this.emailVerification.requestEmailChange(
+      auth.getUserOrFail(),
+      email
+    )
+
+    if (pendingEmail) session.flash('success', emailChangeRequestedMessage(pendingEmail))
+    else session.flash('error', EMAIL_CHANGE_UNCHANGED_MESSAGE)
+    return response.redirect().back()
+  }
+
+  /**
+   * DELETE /dashboard/conseiller/profile/email-change (#143) et
+   * DELETE /dashboard/candidat/profile/email-change — annule la demande en cours.
+   */
   public async cancelChange({ auth, response, session }: HttpContext) {
     await this.emailVerification.cancelEmailChange(auth.getUserOrFail())
 

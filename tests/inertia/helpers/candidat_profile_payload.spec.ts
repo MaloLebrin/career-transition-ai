@@ -33,8 +33,8 @@ describe('candidatProfileUpdatePayload', () => {
       skills: [{ name: '  Excel  ', level: 4 }, {} as never],
     })
 
+    // L'adresse e-mail n'est jamais envoyée : elle a sa propre demande.
     expect(payload).toEqual({
-      email: 'c@example.com',
       currentRole: 'Comptable',
       targetRole: 'Data analyst',
       summary: 'Résumé',

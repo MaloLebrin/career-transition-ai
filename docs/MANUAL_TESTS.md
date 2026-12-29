@@ -316,6 +316,7 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
     - Avant le clic : l’adresse du compte est inchangée, « Confirmation en attente pour … » s’affiche.
     - Après le clic : la nouvelle adresse sert à la connexion, l’ancienne reçoit un avis de changement.
     - Le lien ne permet pas de définir un mot de passe via `/onboarding/:token`.
+  - Côté candidat : même parcours depuis son profil, voir § 11.1.
 
 ### 7.2. Utilisateurs
 
@@ -518,6 +519,16 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
 - **Vérifications**
   - Compte créé dans l'organisation plateforme, sans conseiller ; bandeau « Confirmez votre adresse » sur l'accueil tant que le lien n'est pas ouvert, puis disparition.
   - Case CGU obligatoire ; e-mail déjà utilisé refusé ; `/inscription` indisponible quand `B2C_REGISTRATION_ENABLED=false`.
+
+- **Changement d'adresse e-mail (tout candidat, B2B comme B2C)**
+  - **Étapes**
+    1. Particulier non vérifié : bandeau de l'accueil → « Modifier mon adresse » ; sinon « Mon profil » → carte « Adresse e-mail ».
+    2. Saisir une nouvelle adresse, envoyer ; annuler la demande ; recommencer.
+    3. Ouvrir le lien reçu à la nouvelle adresse.
+  - **Vérifications**
+    - Avant le clic : adresse inchangée, « Confirmation en attente pour … » ; après « Annuler la demande », le lien reçu est invalide.
+    - Après le clic : compte et fiche portent la nouvelle adresse, vérifiée (bandeau disparu) ; l'ancienne reçoit un avis.
+    - Au plus 5 demandes ou renvois de lien par quart d'heure.
 
 ### 11.2. Exercices gratuits et verrouillage (#100, #101)
 

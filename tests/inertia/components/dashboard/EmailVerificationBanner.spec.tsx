@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 
 import {
+  EDIT_EMAIL_URL,
   EmailVerificationBanner,
   RESEND_EMAIL_VERIFICATION_URL,
 } from '~/components/dashboard/EmailVerificationBanner'
@@ -62,6 +63,18 @@ describe('EmailVerificationBanner (#98)', () => {
     expect(screen.getByRole('button', { name: /Renvoyer le lien/ })).toHaveAttribute(
       'aria-busy',
       'true'
+    )
+  })
+
+  test('mène au changement d’adresse du profil quand l’adresse est erronée', () => {
+    setPageProps({ user: candidate() })
+
+    render(<EmailVerificationBanner />)
+
+    expect(EDIT_EMAIL_URL).toBe('/dashboard/candidat/profile#adresse-e-mail')
+    expect(screen.getByRole('link', { name: 'Modifier mon adresse' })).toHaveAttribute(
+      'href',
+      EDIT_EMAIL_URL
     )
   })
 
