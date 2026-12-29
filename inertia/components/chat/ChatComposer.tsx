@@ -2,7 +2,9 @@ import { CHAT_MESSAGE_MAX } from '#shared/constants/chat'
 import { useForm } from '@inertiajs/react'
 import type { FormEvent, KeyboardEvent } from 'react'
 import Button from '~/components/ui/Button'
+import { RefusalAlert } from '~/components/ui/RefusalAlert'
 import { Textarea } from '~/components/ui/Textarea'
+import { useRefusal } from '~/hooks/use_refusal'
 
 interface ChatComposerProps {
   /** URL du `POST` d'un message (`CHAT_PATHS.candidateMessages` / `expertMessages(id)`). */
@@ -13,6 +15,7 @@ interface ChatComposerProps {
 /** Zone de saisie : Entrée envoie, Maj+Entrée insère un retour à la ligne. */
 export function ChatComposer({ postUrl, disabled = false }: ChatComposerProps) {
   const form = useForm({ body: '' })
+  const { refusal, whenAccepted } = useRefusal()
   const empty = form.data.body.trim().length === 0
 
   const send = () => {
@@ -20,7 +23,8 @@ export function ChatComposer({ postUrl, disabled = false }: ChatComposerProps) {
     form.post(postUrl, {
       preserveScroll: true,
       only: ['messages', 'conversation', 'hasMore', 'errors'],
-      onSuccess: () => form.reset(),
+      // `setData` et non `reset` : après un refus, `useForm` prend la saisie pour valeur initiale.
+      ...whenAccepted(() => form.setData('body', '')),
     })
   }
 
@@ -50,6 +54,7 @@ export function ChatComposer({ postUrl, disabled = false }: ChatComposerProps) {
         hint="Entrée pour envoyer, Maj+Entrée pour un retour à la ligne."
         disabled={disabled}
       />
+      <RefusalAlert message={refusal} />
       <div className="flex justify-end">
         <Button type="submit" disabled={empty || form.processing || disabled}>
           Envoyer

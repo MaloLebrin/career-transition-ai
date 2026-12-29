@@ -4,4 +4,6 @@ export interface UserEmailCheckOptions {
   exceptUserId?: number
   /** Message de l'erreur `EmailAlreadyUsedException`, à défaut le message générique. */
   message?: string
+  /** Champ du formulaire qui porte l'adresse, à défaut `email`. */
+  field?: string
 }

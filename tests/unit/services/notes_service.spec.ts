@@ -95,7 +95,7 @@ test.group('NotesService — création', (group) => {
       })
       .catch((e) => e)
     assert.instanceOf(stepError, NoteLinkedResourceNotFoundError)
-    assert.equal(stepError.message, 'Support plan step not found')
+    assert.equal(stepError.message, 'Étape introuvable.')
 
     const resultError = await service
       .create(advisor, employee, {
@@ -105,7 +105,7 @@ test.group('NotesService — création', (group) => {
       })
       .catch((e) => e)
     assert.instanceOf(resultError, NoteLinkedResourceNotFoundError)
-    assert.equal(resultError.message, 'Exercise result not found')
+    assert.equal(resultError.message, 'Résultat introuvable.')
   })
 })
 

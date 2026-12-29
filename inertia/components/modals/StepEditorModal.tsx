@@ -1,11 +1,13 @@
 import { useForm } from '@inertiajs/react'
 import React, { useEffect, useId, useMemo } from 'react'
 import { EXERCISE_LIST } from '~/config/exercises'
+import { useRefusal } from '~/hooks/use_refusal'
 import { ExerciseType, SupportPlanStep } from '~/types'
 import Button from '../ui/Button'
 import DateTimePicker from '../ui/DateTimePicker'
 import Input from '../ui/Input'
 import { Modal } from '../ui/Modal'
+import { RefusalAlert } from '../ui/RefusalAlert'
 
 interface Props {
   employeeId: number | string
@@ -32,6 +34,7 @@ export const StepEditorModal: React.FC<Props> = ({
     associatedExercises: (step?.associatedExercises ?? []).map((e) => e.toLowerCase()),
     isLocked: step?.isLocked ?? true,
   })
+  const { refusal, whenAccepted } = useRefusal()
 
   useEffect(() => {
     if (step) {
@@ -68,10 +71,10 @@ export const StepEditorModal: React.FC<Props> = ({
     }
     const submitOptions = {
       data: payload,
-      onSuccess: () => {
+      ...whenAccepted(() => {
         reset()
         onClose()
-      },
+      }),
     } as any
 
     if (isEditing && step) {
@@ -185,6 +188,8 @@ export const StepEditorModal: React.FC<Props> = ({
             RDV verrouillé (l'accompagné ne peut pas accéder aux exercices)
           </label>
         </div>
+
+        <RefusalAlert message={refusal} />
 
         <div className="flex gap-3 pt-4">
           <Button type="button" variant="outline" className="flex-1" onClick={onClose}>

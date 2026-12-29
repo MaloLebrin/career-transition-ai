@@ -1,4 +1,3 @@
-import EmployeeAlreadyExistsException from '#exceptions/employee_already_exists_exception'
 import {
   mapEmployee,
   mapEmployeeForCandidate,
@@ -91,22 +90,14 @@ export default class EmployeesController {
     if (!user) return response.unauthorized()
 
     const payload = await request.validateUsing(createEmployeeValidator)
-    try {
-      await this.employeesService.create(
-        {
-          organizationId: user.organizationId,
-          advisorId: user.id,
-          ...payload,
-        },
-        { sendInvite: true }
-      )
-    } catch (err) {
-      if (err instanceof EmployeeAlreadyExistsException) {
-        session.flash('error', err.message)
-        return response.redirect().back()
-      }
-      throw err
-    }
+    await this.employeesService.create(
+      {
+        organizationId: user.organizationId,
+        advisorId: user.id,
+        ...payload,
+      },
+      { sendInvite: true }
+    )
 
     session.flash('success', 'Candidat ajouté. Un lien d’activation a été envoyé par email.')
     return response.redirect('/dashboard/conseiller/employees')

@@ -2,6 +2,7 @@ import { todayInAppTimeZone, formatInAppTimeZone } from '#shared/helpers/date'
 import { buildCompletedPlanPayload, buildExerciseEndpoint } from '#shared/helpers/exercise_hooks'
 import { router } from '@inertiajs/react'
 import { useCallback, useRef, useState } from 'react'
+import { flashedError } from '~/helpers/flash_outcome'
 import { Employee } from '~/types/employee'
 import { EXERCISES_WITH_INERTIA_DRAFT, EXERCISE_SLUGS } from '../config/exercises'
 import { ExerciseDraft, ExerciseType } from '../types'
@@ -16,11 +17,6 @@ export type InertiaPostOutcome =
   | { status: 'success' }
   | { status: 'error'; errors: Record<string, string> }
   | { status: 'cancelled' }
-
-function flashedError(page: { props?: Record<string, unknown> }): string | null {
-  const flash = page.props?.flash as { error?: unknown } | undefined
-  return typeof flash?.error === 'string' && flash.error.length > 0 ? flash.error : null
-}
 
 /**
  * `router.post` en promesse (#170). La promesse se résout toujours dans `onFinish` :

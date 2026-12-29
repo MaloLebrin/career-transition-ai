@@ -154,6 +154,7 @@ test.group('Conseiller — candidats : création', (group) => {
     response.assertStatus(302)
     response.assertHeader('location', `${BASE}/new`)
     assert.equal(response.flashMessage('error'), EMPLOYEE_ALREADY_EXISTS_MESSAGES.ACTIVE)
+    assert.deepEqual(inertiaErrors(response), { email: [EMPLOYEE_ALREADY_EXISTS_MESSAGES.ACTIVE] })
     const count = await Employee.query().where('email', user.email).count('* as total')
     assert.equal(Number(count[0].$extras.total), 1)
     assert.deepEqual(mails.sent, [])

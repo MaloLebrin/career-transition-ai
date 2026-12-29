@@ -104,7 +104,13 @@ test.describe('candidats du conseiller', () => {
     await invite(page, { name: 'Paul Martin', email })
     await expectFlash(page, 'Candidat ajouté.')
     await invite(page, { name: 'Paul Martin', email })
-    await expectFlash(page, 'Un candidat avec cet email existe déjà dans cette organisation.')
+    // La fenêtre reste ouverte : erreur sous l'e-mail, saisie conservée.
+    const dialog = page.getByRole('dialog')
+    await expect(
+      dialog.getByText('Un candidat avec cet email existe déjà dans cette organisation.')
+    ).toBeVisible()
+    await expect(field(dialog, 'Nom complet')).toHaveValue('Paul Martin')
+    await expect(field(dialog, 'Email professionnel')).toHaveValue(email)
     await expect(rows(page).filter({ hasText: 'Paul Martin' })).toHaveCount(1)
   })
 
@@ -117,7 +123,14 @@ test.describe('candidats du conseiller', () => {
     await loginAs(advisor, LIST)
 
     await invite(page, { name: 'Candidat de trop', email: uniqueEmail('limite') })
-    await expectFlash(page, 'Limite de 50 candidats atteinte pour ce cabinet')
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('alert')).toContainText(
+      'Limite de 50 candidats atteinte pour ce cabinet'
+    )
+    await expect(field(dialog, 'Nom complet')).toHaveValue('Candidat de trop')
+
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
     await expect(page.getByRole('heading', { name: 'Candidats (50)' })).toBeVisible()
   })
 })

@@ -17,7 +17,7 @@ import {
   createSuperAdmin,
 } from '#tests/support/actors'
 import { assertPage } from '#tests/support/inertia_page'
-import { assertFieldErrors } from '#tests/support/validation'
+import { assertFieldErrors, inertiaErrors } from '#tests/support/validation'
 import { truncateDb } from '#tests/utils/db'
 import { test } from '@japa/runner'
 
@@ -128,6 +128,7 @@ test.group('Super admin — organisations : création', (group) => {
     response.assertStatus(302)
     response.assertHeader('location', ORGS)
     assert.equal(response.flashMessage('error'), 'Cet email est déjà utilisé.')
+    assert.deepEqual(inertiaErrors(response), { ownerEmail: ['Cet email est déjà utilisé.'] })
     await db.assertMissing('organizations', { name: 'Cabinet Sud' })
     assert.deepEqual(mails.sent, [])
   })
@@ -145,6 +146,9 @@ test.group('Super admin — organisations : création', (group) => {
 
     response.assertStatus(302)
     assert.equal(response.flashMessage('error'), 'Une organisation avec ce nom existe déjà.')
+    assert.deepEqual(inertiaErrors(response), {
+      name: ['Une organisation avec ce nom existe déjà.'],
+    })
     const count = await Organization.query().where('name', taken.name).count('* as n')
     assert.equal(Number(count[0].$extras.n), 1)
     assert.isNull(await User.findBy('email', 'nouveau@example.com'))

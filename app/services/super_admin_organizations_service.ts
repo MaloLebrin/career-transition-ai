@@ -222,7 +222,8 @@ export class SuperAdminOrganizationsService {
     const ownerName = input.ownerName.trim()
     const ownerEmail = input.ownerEmail.trim()
 
-    await this.userEmails.assertAvailable(ownerEmail)
+    const emailField = { field: 'ownerEmail' }
+    await this.userEmails.assertAvailable(ownerEmail, emailField)
 
     const existingOrg = await Organization.findBy('name', organizationName)
     if (existingOrg) {
@@ -244,17 +245,19 @@ export class SuperAdminOrganizationsService {
       )
 
       const temporaryPassword = crypto.randomBytes(32).toString('hex')
-      owner = await this.userEmails.guardWrite(() =>
-        User.create(
-          {
-            organizationId: organization.id,
-            email: ownerEmail,
-            name: ownerName,
-            password: temporaryPassword,
-            role: USERS_ROLES.ADMIN,
-          },
-          { client: trx }
-        )
+      owner = await this.userEmails.guardWrite(
+        () =>
+          User.create(
+            {
+              organizationId: organization.id,
+              email: ownerEmail,
+              name: ownerName,
+              password: temporaryPassword,
+              role: USERS_ROLES.ADMIN,
+            },
+            { client: trx }
+          ),
+        emailField
       )
 
       token = await OnboardingToken.createForUser(owner.id, {

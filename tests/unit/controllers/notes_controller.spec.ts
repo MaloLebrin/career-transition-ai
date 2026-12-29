@@ -157,7 +157,7 @@ test.group('NotesController.store', () => {
 
   test('propage NoteNotFoundError (candidat hors organisation)', async ({ assert }) => {
     const service = new FakeNotesService()
-    service.employeeError = new NoteNotFoundError('Employee not found')
+    service.employeeError = new NoteNotFoundError('Candidat introuvable.')
     const controller = new NotesController(service as any)
     const { ctx } = makeContext({ id: '999' }, createPayload)
 
@@ -174,7 +174,7 @@ test.group('NotesController.store', () => {
     assert,
   }) => {
     const service = new FakeNotesService()
-    service.createError = new NoteLinkedResourceNotFoundError('Support plan step not found')
+    service.createError = new NoteLinkedResourceNotFoundError('Étape introuvable.')
     const controller = new NotesController(service as any)
     const { ctx, session, response } = makeContext(
       { id: '40' },

@@ -8,8 +8,8 @@ export const EMPLOYEE_ALREADY_EXISTS_MESSAGES = {
 
 /**
  * Levée à la création d'un candidat quand une fiche existe déjà pour cet email
- * (ou ce compte) dans l'organisation. Le contrôleur la reconnaît par sa classe,
- * jamais par le texte du message.
+ * (ou ce compte) dans l'organisation. `handler.ts` l'affiche sous le
+ * champ e-mail du formulaire.
  */
 export default class EmployeeAlreadyExistsException extends DomainException {
   constructor(options: { onboarded: boolean }) {
@@ -17,7 +17,7 @@ export default class EmployeeAlreadyExistsException extends DomainException {
       options.onboarded
         ? EMPLOYEE_ALREADY_EXISTS_MESSAGES.ACTIVE
         : EMPLOYEE_ALREADY_EXISTS_MESSAGES.PENDING,
-      { status: 409, code: 'E_EMPLOYEE_ALREADY_EXISTS' }
+      { status: 409, code: 'E_EMPLOYEE_ALREADY_EXISTS', field: 'email' }
     )
   }
 }

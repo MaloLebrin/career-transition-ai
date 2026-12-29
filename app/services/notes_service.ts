@@ -44,7 +44,7 @@ export class NotesService {
       .first()
 
     if (!employee) {
-      throw new NoteNotFoundError('Employee not found')
+      throw new NoteNotFoundError('Candidat introuvable.')
     }
 
     return employee
@@ -62,7 +62,7 @@ export class NotesService {
         .where('id', input.supportPlanStepId)
         .first()
       if (!step) {
-        throw new NoteLinkedResourceNotFoundError('Support plan step not found')
+        throw new NoteLinkedResourceNotFoundError('Étape introuvable.')
       }
     }
 
@@ -73,7 +73,7 @@ export class NotesService {
         .where('id', input.exerciseResultId)
         .first()
       if (!result) {
-        throw new NoteLinkedResourceNotFoundError('Exercise result not found')
+        throw new NoteLinkedResourceNotFoundError('Résultat introuvable.')
       }
     }
 

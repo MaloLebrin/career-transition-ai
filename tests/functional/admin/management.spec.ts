@@ -1,3 +1,4 @@
+import { assertFieldErrors } from '#tests/support/validation'
 import { ContactRequestFactory } from '#database/factories/contact_request_factory'
 import { EmployeeFactory } from '#database/factories/employee_factory'
 import ContactRequest from '#models/contact_request'
@@ -424,6 +425,23 @@ test.group('Super admin — catalogue de compétences (#73)', (group) => {
     duplicate.assertStatus(422)
     empty.assertStatus(422)
     missing.assertStatus(404)
+  })
+
+  test('doublon depuis l’écran : erreur sous le nom, la saisie n’est pas perdue', async ({
+    client,
+    assert,
+  }) => {
+    const superAdmin = await createSuperAdmin()
+    await Skill.create({ name: 'Existante' })
+
+    const response = await client
+      .post(SUPER_ADMIN_PATHS.skills)
+      .json({ name: 'existante' })
+      .loginAs(superAdmin)
+      .withInertia()
+      .redirects(0)
+
+    assertFieldErrors(assert, response, ['name'])
   })
 
   test('réservé au super admin (403 pour un conseiller)', async ({ client }) => {
