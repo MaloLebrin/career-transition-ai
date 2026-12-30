@@ -124,6 +124,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     'E_SUPPORT_PLAN_STEP_COMPLETION_COMPUTED',
     'E_PLATFORM_ORGANIZATION_LOCKED',
     'E_ORGANIZATION_NOT_EMPTY',
+    'E_ORGANIZATION_SLUG_ALREADY_USED',
   ]
 
   /**

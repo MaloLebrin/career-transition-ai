@@ -4,19 +4,17 @@ import { CreateOrganizationModal } from '../../../../inertia/components/modals/C
 
 const mockPost = vi.fn()
 const mockReset = vi.fn()
+const emptyData = { name: '', slug: '', ownerName: '', ownerEmail: '' }
+let mockData = emptyData
+let mockErrors: Partial<typeof emptyData> = {}
 
 vi.mock('@inertiajs/react', () => ({
   useForm: () => ({
-    data: {
-      name: '',
-      slug: '',
-      ownerName: '',
-      ownerEmail: '',
-    },
+    data: mockData,
     setData: vi.fn(),
     post: mockPost,
     processing: false,
-    errors: {},
+    errors: mockErrors,
     reset: mockReset,
     transform: vi.fn(),
   }),
@@ -60,5 +58,16 @@ describe('CreateOrganizationModal', () => {
     options.onSuccess?.()
     expect(mockReset).toHaveBeenCalled()
     expect(onClose).toHaveBeenCalled()
+  })
+
+  test('nom ou slug déjà pris : erreur sous le champ, saisie conservée, modale ouverte (#223)', () => {
+    mockData = { ...emptyData, name: 'Cabinet Pris', slug: 'slug-pris' }
+    mockErrors = { name: 'Nom déjà utilisé.', slug: 'Slug déjà utilisé.' }
+    render(<CreateOrganizationModal isOpen onClose={vi.fn()} />)
+
+    expect(screen.getByText('Nom déjà utilisé.')).toBeInTheDocument()
+    expect(screen.getByText('Slug déjà utilisé.')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /Nom du cabinet/ })).toHaveValue('Cabinet Pris')
+    expect(screen.getByRole('textbox', { name: /Slug/ })).toHaveValue('slug-pris')
   })
 })

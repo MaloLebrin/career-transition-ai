@@ -3,14 +3,12 @@ import { OrganizationNotFoundError } from '#exceptions/organization_errors'
 import Employee from '#models/employee'
 import Organization from '#models/organization'
 import User from '#models/user'
+import { updateOrganization } from '#services/organization_identity_service'
 import { userToAdvisorDto } from '#shared/helpers/advisor/mappers'
 import { mapOrganization } from '#shared/helpers/organization/mappers'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
-
-type UpdateOrganizationInput = {
-  name?: string
-  slug?: string
-}
+import type { OrganizationIdentityInput } from '#shared/types/organization/identity'
+import db from '@adonisjs/lucid/services/db'
 
 export class OrganizationsService {
   public async getById(id: number): Promise<OrganizationDto | null> {
@@ -21,15 +19,19 @@ export class OrganizationsService {
   /** Met à jour l'organisation `organizationId` (celle de l'utilisateur connecté) ; absente → 404. */
   public async update(
     organizationId: number,
-    input: UpdateOrganizationInput
+    input: OrganizationIdentityInput
   ): Promise<OrganizationDto> {
-    const org = await Organization.find(organizationId)
-    if (!org) throw new OrganizationNotFoundError()
-    org.merge({
-      name: input.name ?? org.name,
-      slug: input.slug ?? org.slug,
-    })
-    await org.save()
+    const org = await db.transaction((trx) =>
+      updateOrganization(
+        trx,
+        async () => {
+          const current = await Organization.find(organizationId, { client: trx })
+          if (!current) throw new OrganizationNotFoundError()
+          return current
+        },
+        input
+      )
+    )
     return mapOrganization(org)
   }
 

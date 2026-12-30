@@ -1,4 +1,4 @@
-import { assertFieldErrors } from '#tests/support/validation'
+import { assertFieldErrors, inertiaErrors } from '#tests/support/validation'
 import { ContactRequestFactory } from '#database/factories/contact_request_factory'
 import { EmployeeFactory } from '#database/factories/employee_factory'
 import ContactRequest from '#models/contact_request'
@@ -83,6 +83,32 @@ test.group('Super admin — organisation : fiche et modification (#73)', (group)
       .header('Accept', 'application/json')
       .json({ name: 'Piraté' })
     forbidden.assertStatus(404)
+  })
+
+  test('PUT /organizations/:id : slug déjà pris → erreur sous le champ, rien de modifié (#223)', async ({
+    client,
+    assert,
+  }) => {
+    const superAdmin = await createSuperAdmin()
+    const org = await Organization.create({ name: 'Avant', slug: 'avant' })
+    await Organization.create({ name: 'Autre', slug: 'slug-pris' })
+
+    const response = await client
+      .put(SUPER_ADMIN_PATHS.organization(org.id))
+      .loginAs(superAdmin)
+      .withInertia()
+      .header('Referer', SUPER_ADMIN_PATHS.organization(org.id))
+      .form({ name: 'Après', slug: 'slug-pris' })
+      .redirects(0)
+
+    response.assertStatus(303)
+    response.assertHeader('location', SUPER_ADMIN_PATHS.organization(org.id))
+    assert.deepEqual(inertiaErrors(response), {
+      slug: ['Ce slug est déjà utilisé par une autre organisation.'],
+    })
+    await org.refresh()
+    assert.equal(org.name, 'Avant')
+    assert.equal(org.slug, 'avant')
   })
 
   test('un conseiller ne peut ni voir ni modifier une organisation (403)', async ({ client }) => {

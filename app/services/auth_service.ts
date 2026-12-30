@@ -1,15 +1,14 @@
 import type { UserSessionDto } from '#dtos/auth_dto'
 import { AccountDisabledError } from '#exceptions/auth_errors'
 import InvalidCredentialsException from '#exceptions/invalid_credentials_exception'
-import OrganizationNameAlreadyUsedException from '#exceptions/organization_name_already_used_exception'
 import Employee from '#models/employee'
-import Organization from '#models/organization'
 import User from '#models/user'
 import { EmailVerificationService } from '#services/email_verification_service'
 import { EmailVerificationMailService } from '#services/mail/email_verification_mail_service'
 import { MailService } from '#services/mail/mail_service'
 import { PasswordMailService } from '#services/mail/password_mail_service'
 import { OnboardingTokensService } from '#services/onboarding_tokens_service'
+import { createOrganization } from '#services/organization_identity_service'
 import { PasswordsService } from '#services/passwords_service'
 import { PlatformOrganizationService } from '#services/platform_organization_service'
 import { UserEmailService } from '#services/user_email_service'
@@ -81,16 +80,12 @@ export class AuthService {
   public async register(input: RegisterInput): Promise<UserSessionDto> {
     await this.userEmails.assertAvailable(input.email)
 
-    const existingOrg = await Organization.findBy('name', input.organizationName.trim())
-    if (existingOrg) {
-      throw new OrganizationNameAlreadyUsedException({ field: 'organizationName' })
-    }
-
     const trx = await db.transaction()
     try {
-      const org = await Organization.create(
-        { name: input.organizationName.trim() },
-        { client: trx }
+      const org = await createOrganization(
+        trx,
+        { name: input.organizationName },
+        { nameField: 'organizationName' }
       )
       const user = await this.userEmails.guardWrite(() =>
         User.create(

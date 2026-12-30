@@ -115,6 +115,72 @@ test.group('Conseiller — paramètres : cabinet', (group) => {
     assert.equal(org.slug, 'boreal')
   })
 
+  test('slug déjà pris : erreur sous le champ, rien de modifié (#223)', async ({
+    client,
+    assert,
+  }) => {
+    const admin = await createAdmin()
+    const before = await Organization.findOrFail(admin.organizationId)
+    await Organization.create({ name: 'Autre cabinet', slug: 'slug-pris' })
+
+    const response = await client
+      .put(`${SETTINGS}/organization`)
+      .header('Referer', SETTINGS)
+      .json({ name: 'Cabinet Horizon', slug: 'slug-pris' })
+      .loginAs(admin)
+      .withInertia()
+      .redirects(0)
+
+    response.assertStatus(303)
+    response.assertHeader('location', SETTINGS)
+    assert.deepEqual(inertiaErrors(response), {
+      slug: ['Ce slug est déjà utilisé par une autre organisation.'],
+    })
+    const after = await Organization.findOrFail(admin.organizationId)
+    assert.equal(after.name, before.name)
+    assert.equal(after.slug, before.slug)
+  })
+
+  test('nom d’un autre cabinet refusé sans tenir compte de la casse (#223)', async ({
+    client,
+    assert,
+  }) => {
+    const admin = await createAdmin()
+    await Organization.create({ name: 'Cabinet Élan' })
+
+    const response = await client
+      .put(`${SETTINGS}/organization`)
+      .json({ name: ' CABINET ÉLAN ' })
+      .loginAs(admin)
+      .withInertia()
+      .redirects(0)
+
+    response.assertStatus(303)
+    assert.deepEqual(inertiaErrors(response), {
+      name: ['Une organisation avec ce nom existe déjà.'],
+    })
+  })
+
+  test('changer seulement la casse de son nom est permis et garde le slug (#223)', async ({
+    client,
+    assert,
+  }) => {
+    const org = await Organization.create({ name: 'Cabinet Horizon' })
+    const admin = await createAdmin(org)
+
+    const response = await client
+      .put(`${SETTINGS}/organization`)
+      .json({ name: 'CABINET Horizon', slug: org.slug })
+      .loginAs(admin)
+      .withInertia()
+      .redirects(0)
+
+    assert.equal(response.flashMessage('success'), 'Cabinet mis à jour.')
+    await org.refresh()
+    assert.equal(org.name, 'CABINET Horizon')
+    assert.equal(org.slug, 'cabinet-horizon')
+  })
+
   test('rejette un nom trop long', async ({ client, assert }) => {
     const admin = await createAdmin()
     const before = await Organization.findOrFail(admin.organizationId)

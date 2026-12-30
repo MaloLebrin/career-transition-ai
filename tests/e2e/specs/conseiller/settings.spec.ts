@@ -3,7 +3,8 @@ import { expectFlash } from '../../pages/flash.js'
 import { field } from '../../pages/forms.js'
 import { visit } from '../../pages/hydration.js'
 import { LoginPage } from '../../pages/login_page.js'
-import { uniqueEmail } from '../../support/data.js'
+import type { E2eAccount } from '../../support/harness_client.js'
+import { uniqueEmail, uniqueSuffix } from '../../support/data.js'
 import type { Page } from '@playwright/test'
 
 const SETTINGS = '/dashboard/conseiller/settings'
@@ -159,6 +160,33 @@ test.describe('réglages du conseiller', () => {
     await expectFlash(page, /lien.*(invalide|expiré)/i)
     await visit(page, SETTINGS)
     await expect(field(profileForm(page), 'Email professionnel')).toHaveValue(advisor.email)
+  })
+
+  test('slug de cabinet déjà pris : erreur sous le champ, saisie conservée (#223)', async ({
+    page,
+    harness,
+    loginAs,
+    signOutBrowser,
+  }) => {
+    const slug = `slug-pris-${uniqueSuffix()}`
+    const saveSlug = async (admin: E2eAccount) => {
+      await loginAs(admin, SETTINGS)
+      await field(page, 'Slug URL').fill(slug)
+      await page.getByRole('button', { name: 'Mettre à jour les infos' }).click()
+    }
+    const first = await harness.scenario('one-per-role')
+    await saveSlug(first.admin)
+    await expectFlash(page, 'Cabinet mis à jour.')
+
+    await signOutBrowser()
+    const second = await harness.scenario('one-per-role')
+    await saveSlug(second.admin)
+
+    await expect(
+      page.getByText('Ce slug est déjà utilisé par une autre organisation.').first()
+    ).toBeVisible()
+    await expect(field(page, 'Slug URL')).toHaveValue(slug)
+    await expect(field(page, 'Slug URL')).toHaveAttribute('aria-invalid', 'true')
   })
 
   test('changement de mot de passe', async ({ page, harness, loginAs, signOutBrowser }) => {
