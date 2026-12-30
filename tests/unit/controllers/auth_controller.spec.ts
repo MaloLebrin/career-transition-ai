@@ -13,6 +13,7 @@ import Experience from '#models/experience'
 import Education from '#models/education'
 import Skill from '#models/skill'
 import EmployeeSkill from '#models/employee_skill'
+import { createPlatformOrganization } from '#tests/support/actors'
 import { DateTime } from 'luxon'
 
 const fakeEmployeesService = { getEmployeeForUser: async () => ({}), applyUpdate: () => {} } as any
@@ -183,6 +184,7 @@ test.group('AuthController super admin actions', (group) => {
   test('impersonate logs in as the target and keeps the super admin id in session (#143)', async ({
     assert,
   }) => {
+    await createPlatformOrganization()
     const actor = await createUser('super_admin')
     const target = await createUser('advisor')
     const loggedIn: User[] = []

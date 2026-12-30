@@ -19,6 +19,7 @@ const ORGANIZATION = {
   name: 'Cabinet Horizon',
   slug: 'horizon',
   createdAt: '2026-09-01T10:00:00.000Z',
+  ownerId: 1,
   usersCount: 2,
   employeesCount: 12,
   members: [
@@ -57,6 +58,26 @@ describe('OrganizationShow page (#73)', () => {
       'href',
       '/dashboard/super-admin/organizations'
     )
+  })
+
+  test('désigne le propriétaire parmi les membres (#229)', () => {
+    render(<OrganizationShow organization={ORGANIZATION} />)
+    const row = screen.getByRole('row', { name: /Alice Martin/ })
+    expect(within(row).getByText('Propriétaire')).toBeInTheDocument()
+    expect(screen.getAllByText('Propriétaire')).toHaveLength(1)
+    expect(screen.queryByText('Aucun administrateur actif')).not.toBeInTheDocument()
+  })
+
+  test('sans administrateur actif : l’annonce et mène aux comptes du cabinet (#229)', () => {
+    render(<OrganizationShow organization={{ ...ORGANIZATION, ownerId: null }} />)
+    expect(screen.queryByText('Propriétaire')).not.toBeInTheDocument()
+    expect(screen.getByText('Aucun administrateur actif')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Gérer ces comptes' })).toHaveAttribute(
+      'href',
+      '/dashboard/super-admin/users?search=Cabinet%20Horizon'
+    )
+    // Les comptes restent listés.
+    expect(screen.getByText('alice@horizon.test')).toBeInTheDocument()
   })
 
   test('renommer envoie un PUT ; le bouton reste inactif tant que rien ne change', async () => {

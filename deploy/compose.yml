@@ -1,6 +1,6 @@
-# Compose de production (scénario 2 de docs/DEPLOYMENT.md) : Postgres, web,
+# Compose de production (docs/DEPLOYMENT.md) : Postgres, web,
 # worker et Caddy (TLS) sur une seule machine. Copier le dossier `deploy/` sur
-# l'hôte (ex. ~/jumpujob), remplir `.env` depuis `.env.example`, puis :
+# l'hôte (ex. /opt/stacks/jumpujob), remplir `.env` depuis `.env.example`, puis :
 #
 #   docker compose pull
 #   docker compose up -d postgres
@@ -60,7 +60,7 @@ services:
     restart: 'no'
     profiles: [ops]
 
-  # One-shot : super admin (idempotent, exige ADMIN_PASSWORD).
+  # One-shot : super admin (idempotent, exige ADMIN_EMAIL et ADMIN_PASSWORD).
   seed:
     <<: [*app, *no-healthcheck]
     command: seed

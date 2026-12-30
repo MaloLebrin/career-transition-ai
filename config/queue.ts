@@ -8,8 +8,7 @@ import { defineConfig, drivers } from '@adonisjs/queue'
  * Par défaut, `@boringnode/queue` supprime un job dès qu'il se termine, succès
  * comme échec : la table reste petite mais un job en échec ne laisse aucune
  * trace (message d'erreur compris). On garde un historique borné, par queue,
- * en âge **et** en nombre, pour tenir dans le quota Neon (docs/hosting.md) :
- * l'élagage a lieu à chaque fin de job de la même queue.
+ * en âge **et** en nombre : l'élagage a lieu à chaque fin de job de la même queue.
  */
 export const QUEUE_JOB_RETENTION = {
   completed: { age: '7d', count: 1000 },

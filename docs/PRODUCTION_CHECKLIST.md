@@ -1,62 +1,175 @@
-# Checklist prod (à compléter au fil des livraisons)
+# Mise en production : checklist
 
-Checklist des points à traiter avant ou pour la mise en production.
+À suivre pour publier la version en attente, puis activer le paiement et ouvrir les inscriptions des particuliers. L'installation et l'exploitation du serveur sont dans [DEPLOYMENT.md](DEPLOYMENT.md).
 
-## Onboarding & emails
+Ordre : [1. Avant de publier](#1-avant-de-publier) → [2. Publier](#2-publier) → [3. Après la publication](#3-après-la-publication) → [4. Activer le paiement](#4-activer-le-paiement) → [5. Ouvrir les inscriptions](#5-ouvrir-les-inscriptions-des-particuliers). Publier avec `STRIPE_ENABLED=false` d'abord : un problème de version et un problème de paiement se traitent alors séparément.
 
-- [x] **Envoi d’email réel** — `MailService` (providers `resend` et `console`) et `OnboardingMailService` envoient les liens d’activation : voir [MAIL.md](MAIL.md). Envoi sans domaine tranché (issue #19) : domaine vérifié chez Resend.
-- [ ] **Domaine vérifié chez Resend** — SPF/DKIM (+ DMARC), région EU, puis `MAIL_PROVIDER=resend`, `RESEND_API_KEY`, `MAIL_FROM_EMAIL=no-reply@<domaine>` : voir [MAIL.md](MAIL.md#domaine-vérifié-production-issue-19). Prérequis au démarrage : `MAIL_PROVIDER=console` est refusé en production (#177), sauf `MAIL_ALLOW_CONSOLE_IN_PRODUCTION=true` pour un test de fumée — sortie masquée, aucun lien lisible dans les logs.
-- [ ] **(Optionnel) Doublon Employee** — En cas de ré-invitation (même email, pas encore onboardé), éviter de créer un second `Employee` : réutiliser celui existant (recherche par email + organisation) ou documenter le comportement actuel.
+## 1. Avant de publier
 
-## Sécurité & configuration
+Sur le VPS, dans `/opt/stacks/jumpujob`, en root (`sudo -s`).
 
-- [ ] **Secrets et variables d’environnement** — Vérifier que les clés (session, DB, API externes) sont en env et jamais en dur.
-- [ ] **HTTPS** — Forcer HTTPS et cookies sécurisés en production.
-- [x] **Garde-fous de démarrage (#177)** — le serveur refuse de démarrer en production avec `MAIL_PROVIDER=console` (sauf `MAIL_ALLOW_CONSOLE_IN_PRODUCTION=true`) ou sans `MAIL_FROM_EMAIL` (`config/mail.ts`). À vérifier au déploiement : `MAIL_ALLOW_CONSOLE_IN_PRODUCTION` absent de l'env de production.
-- [ ] **TLS Postgres vérifié (#177)** — certificat du serveur vérifié par défaut (`rejectUnauthorized: true`). Neon et Render passent avec les CA publiques ; pour une CA privée, renseigner `DB_SSL_CA` (PEM). `DB_SSL_REJECT_UNAUTHORIZED=false` empêche le démarrage en production ; les paramètres `sslmode`… de `DB_URL` sont ignorés. Après déploiement : `/health` à 200 (une erreur de certificat y apparaîtrait).
-- [x] **Endpoints coûteux limités (#177)** — `throttlePdfExport` (export et relance de la synthèse PDF ; le dossier ZIP relève de `throttleDossierDownload`, 10 / heure, #174) et `throttleDocumentUpload` (dépôt de documents), 10 / minute par compte (`start/limiter.ts`).
-- [ ] **CORS / CSP** — Ajuster les en-têtes si l’app est consommée par un autre domaine ou intégrée en iframe.
-- [ ] **Paiement (épic B2C, `docs/STRIPE.md`)** — `STRIPE_ENABLED=false` tant que les CGV ne sont pas validées ; au passage à `true` : clés live, endpoint webhook et `STRIPE_WEBHOOK_SECRET` renseignés, prix TTC confirmé, test du parcours complet en mode test au préalable.
+- [ ] **Sauvegarde copiée hors machine.** `./backup.sh` affiche le chemin du dump ; le copier ailleurs. `deploy.sh` en refait un avant les migrations, mais il reste sur le serveur. Avoir testé une restauration au moins une fois ([DEPLOYMENT.md §2.6](DEPLOYMENT.md#26-sauvegardes)).
+- [ ] **`deploy.sh` à jour.** Il ne se met pas à jour seul : comparer avec [`deploy/deploy.sh`](../deploy/deploy.sh) et le recopier s'il a changé ([§2.3](DEPLOYMENT.md#23-fichiers-de-la-stack)).
+- [ ] **`.env` complété.** `ADMIN_EMAIL` est désormais exigé par `seed` : y mettre l'adresse du super admin **existant** ([§3.3](DEPLOYMENT.md#33-rotation-des-secrets)). `MAIL_ALLOW_CONSOLE_IN_PRODUCTION` doit être absent.
+- [ ] **Requêtes de contrôle** ci-dessous, en lecture seule. Ouvrir une console : `docker compose exec postgres psql -U jumpujob jumpujob` (valeurs de `DB_USER` et `DB_DATABASE`).
 
-## Parcours particulier (épic B2C #90, `epics/b2c.md`)
+### Adresses e-mail portées par plusieurs comptes (#169)
 
-- [ ] **CGU / CGV validées** — relecture juridique de `/cgu` et `/cgv`, identité du vendeur (SIREN, adresse), médiateur de la consommation et politique de remboursement renseignés dans `shared/constants/legal.ts` ; `TERMS_VERSION` incrémentée si les textes changent.
-- [ ] **Décisions PO ouvertes** — prix TTC / TVA du forfait (`B2C_RESULTS_PRICE_CENTS`), restitution des notes privées des conseillers dans l'export (`PRIVATE_NOTES_IN_EXPORT`, #97), indexation SEO de `/particuliers` et `/inscription`.
-- [ ] **Ouverture des inscriptions** — `B2C_REGISTRATION_ENABLED=true` seulement quand l'épic est complet et recetté ([MANUAL_TESTS.md](MANUAL_TESTS.md) § 11).
-- [ ] **Stripe en production** — compte activé, factures configurées, `STRIPE_ENABLED=true`, `STRIPE_SECRET_KEY=sk_live_…`, endpoint `https://<domaine>/webhooks/stripe` abonné aux cinq événements ([STRIPE.md](STRIPE.md)) et `STRIPE_WEBHOOK_SECRET=whsec_…` ; parcours complet rejoué en mode test juste avant.
-- [ ] **Équipe interne** — au moins un expert interne invité depuis `/dashboard/super-admin/team` avant d'ouvrir les demandes d'accompagnement.
+**Bloquant** si la migration `1791000000007` n'est pas encore passée : elle échoue sans rien modifier tant qu'il reste des doublons.
 
-## Rétention RGPD (écart connu)
+```sql
+SELECT lower(email) AS email, array_agg(id ORDER BY id) AS user_ids,
+       array_agg(organization_id ORDER BY id) AS organization_ids
+FROM users
+GROUP BY lower(email)
+HAVING count(*) > 1;
+```
 
-- [ ] Les durées publiées sur `/confidentialite` (3 ans, 1 an…) sont des **maximums** : seule la purge des exports PDF est automatique. Prévoir un passage manuel au moins annuel (`node ace candidate:purge <id>` pour les comptes particuliers inactifs depuis 3 ans et les dossiers clos depuis 3 ans, SQL de `docs/RGPD.md` §5 pour les demandes de contact) et vérifier la rétention des journaux (hébergeur, Sentry), jusqu'à l'automatisation (`docs/RGPD.md` §3).
+Aucune ligne : rien à faire. Sinon, choisir le compte à garder et changer l'adresse des autres.
 
-## Qualité & robustesse
+### Organisations au nom en double (#269)
 
-- [ ] **Tests** — Ajouter ou compléter les tests (onboarding, super admin, parcours critiques) pour limiter les régressions.
-- [x] **Monitoring / erreurs** — Sentry (5xx serveur, jobs en échec définitif et erreurs React via `POST /client-errors`, #178), activé par `SENTRY_DSN` : mise en place et vérification dans [DEPLOYMENT.md](DEPLOYMENT.md#suivi-des-erreurs-sentry). Écran de secours React (`ErrorBoundary`, une par layout, remise à zéro à la navigation).
-- [x] **Temps réel web ↔ worker (#172)** — diffusions Transmit relayées par Postgres `LISTEN/NOTIFY` (`TRANSMIT_TRANSPORT=postgres`) : « PDF prêt » et notifications créées par un job arrivent en direct. À vérifier après le premier déploiement : lancer un export PDF, la page **Exports PDF** passe à « prêt » sans recharger ([DEPLOYMENT.md](DEPLOYMENT.md) §0.6).
-- [x] **Rate limiting partagé (#172)** — `LIMITER_STORE=database` (table `rate_limits`) : compteurs communs à toutes les instances web et conservés au redémarrage.
-- [ ] **Lenteurs** — Pas de suivi des temps de réponse (traces Sentry désactivées pour le quota gratuit).
-- [ ] **Logs** — Configurer le niveau de log et la rotation en production.
+Non bloquant. Rien n'est renommé ni fusionné et ces organisations restent modifiables ; seuls les **nouveaux** doublons sont refusés. Les renommer à la main si elles prêtent à confusion.
 
-## Données & performance
+```sql
+SELECT LOWER(BTRIM(name)) AS nom, COUNT(*) AS total,
+       ARRAY_AGG(id ORDER BY id) AS ids, ARRAY_AGG(name ORDER BY id) AS noms
+FROM organizations
+GROUP BY 1 HAVING COUNT(*) > 1
+ORDER BY 1;
+```
 
-- [x] **Pagination** — Listes des candidats, organisations, utilisateurs et exports PDF paginées (25 par page) avec recherche côté serveur (#75). Les notifications ne sont pas listées en entier : la cloche en charge 20 au plus.
-- [x] **Sauvegardes** — Scénario 2 : `deploy/backup.sh` + crontab sur la VM ; scénario 1 : `pg_dump` manuel de la base Neon. Procédures dans [DEPLOYMENT.md](DEPLOYMENT.md) §1.5 et §2.6.
-- [ ] **Migrations** — Tester les migrations sur une copie de la prod avant déploiement.
-- [ ] **E-mails de compte uniques (#169)** — la migration `1791000000007_make_users_email_globally_unique` pose l'index unique `users (lower(email))` et **échoue** (sans rien modifier) s'il existe des adresses portées par plusieurs comptes, casse comprise. Avant de déployer, lancer la détection sur la base de production et dédoublonner à la main (aucun dédoublonnage automatique) :
+### Candidats archivés (#276)
 
-  ```sql
-  SELECT lower(email) AS email, array_agg(id ORDER BY id) AS user_ids,
-         array_agg(organization_id ORDER BY id) AS organization_ids
-  FROM users
-  GROUP BY lower(email)
-  HAVING count(*) > 1;
+Dès la publication, un candidat de cabinet déjà archivé **ne peut plus se connecter** et ne reçoit plus de notification. Aucune donnée n'est supprimée et restaurer la fiche rend l'accès. Prévenir les cabinets concernés, ou restaurer avant la publication les fiches qui doivent garder leur accès. Les particuliers ne sont pas concernés.
+
+```sql
+SELECT o.name AS cabinet, e.id AS fiche, e.user_id AS compte
+FROM employees e
+JOIN organizations o ON o.id = e.organization_id
+WHERE e.status = 'archived' AND e.account_type <> 'b2c' AND e.deleted_at IS NULL
+ORDER BY o.name, e.id;
+```
+
+### Fiches sans conseiller actif (#277)
+
+Dès la publication, un conseiller ne voit que **ses** candidats : ces fiches ne sont plus visibles que de l'administrateur du cabinet.
+
+```sql
+SELECT o.name AS cabinet, e.id AS fiche, e.status,
+       CASE WHEN e.advisor_id IS NULL THEN 'aucun conseiller'
+            WHEN u.disabled_at IS NOT NULL THEN 'conseiller désactivé'
+            ELSE 'compte supprimé, d''un autre cabinet ou d''un autre rôle' END AS motif
+FROM employees e
+JOIN organizations o ON o.id = e.organization_id
+LEFT JOIN users u ON u.id = e.advisor_id
+WHERE NOT o.is_platform
+  AND (u.id IS NULL
+       OR u.disabled_at IS NOT NULL
+       OR u.deleted_at IS NOT NULL
+       OR u.organization_id <> e.organization_id
+       OR u.role NOT IN ('admin', 'advisor', 'expert'))
+ORDER BY o.name, e.id;
+```
+
+Un cabinet **sans administrateur actif** ne pourrait plus atteindre ces fiches. Lister ces cabinets et nommer un administrateur depuis `/dashboard/super-admin/users` :
+
+```sql
+SELECT o.id, o.name
+FROM organizations o
+WHERE NOT o.is_platform
+  AND NOT EXISTS (
+    SELECT 1 FROM users u
+    WHERE u.organization_id = o.id AND u.role = 'admin'
+      AND u.disabled_at IS NULL AND u.deleted_at IS NULL
+  )
+ORDER BY o.name;
+```
+
+### Analyses remplacées par un texte de substitution (#273)
+
+Pour information : la migration `1791000001870` retire ce texte ; ces analyses deviennent « indisponibles » et peuvent être relancées si l'IA est configurée.
+
+```sql
+SELECT count(*) FROM exercise_results
+WHERE qualitative_analysis = 'Analyse indisponible : aucun fournisseur IA configuré (voir AI_PROVIDER et les clés API).';
+```
+
+## 2. Publier
+
+- [ ] CI verte sur `main` et image publiée (Actions → **Docker**).
+- [ ] `pnpm release feat --dry-run`, puis `pnpm release feat`. **Le tag met en production** ([§3.1](DEPLOYMENT.md#31-publier-une-version)).
+- [ ] Suivre le job `deploy`. Les migrations sont appliquées automatiquement, worker arrêté, après le dump. Si elles échouent, l'ancienne version reste en service. Si `/health` échoue ensuite, il n'y a **pas** de retour automatique.
+
+**Retour arrière** : redéployer la version précédente ne défait pas les migrations. Plusieurs transforment des données sans retour possible (`1791000001751` efface les notes déjà supprimées, `1810` renumérote les étapes, `1841` repasse en onboarding les invités non activés, `1870` retire les textes de substitution). Pour revenir aux données d'avant, il faut restaurer le dump, en perdant ce qui a été saisi depuis.
+
+## 3. Après la publication
+
+- [ ] Contrôles de [DEPLOYMENT.md §2.5](DEPLOYMENT.md#25-vérifier) : `/health`, logs, `migration:status`, connexion, e-mail reçu, export PDF qui passe à « prêt » sans recharger.
+- [ ] Fiches sans conseiller : dans chaque cabinet concerné, l'administrateur les retrouve par le filtre « Sans conseiller actif » de la liste des candidats et les confie à un membre.
+- [ ] Rejouer la requête des candidats archivés et répondre aux candidats qui signalent un accès coupé.
+- [ ] Erreur de test reçue dans Sentry ; supervision externe de `/health` ; sauvegarde nocturne planifiée et copiée hors machine.
+
+## 4. Activer le paiement
+
+### Prérequis
+
+- [ ] **CGU et CGV** validées par un conseil juridique ; identité du vendeur (SIREN, adresse), médiateur et politique de remboursement renseignés dans `shared/constants/legal.ts` ; `TERMS_VERSION` incrémentée si les textes changent.
+- [ ] **Prix TTC confirmé** (`B2C_RESULTS_PRICE_CENTS`, 4900 par défaut) et TVA tranchée.
+- [ ] **Recette en mode test, hors production** ([STRIPE.md](STRIPE.md#en-local)) : [MANUAL_TESTS.md](MANUAL_TESTS.md) § 11.3 et 11.4, **code promo à 100 % compris**. Ce parcours n'a jamais été joué avec un vrai compte Stripe : les tests automatisés passent par une passerelle simulée.
+
+### Dans Stripe, en mode live
+
+- [ ] Compte activé, informations légales et factures configurées.
+- [ ] **Carte** activée dans les moyens de paiement, sinon aucune session ne peut être créée. Apple Pay et Google Pay s'activent ou se désactivent au même endroit.
+- [ ] Endpoint `https://<domaine>/webhooks/stripe` abonné à cinq événements : `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`.
+- [ ] Coupons et codes promo recréés : ils ne passent pas du mode test au mode live.
+
+### Paiements créés avec des clés de test
+
+Seulement si la production a déjà tourné avec une clé `sk_test_…`. La clé live ne connaît pas ces sessions : chaque paiement `pending` serait signalé en erreur à chaque balayage horaire.
+
+```sql
+SELECT id, status, created_at FROM candidate_payments
+WHERE provider = 'stripe' AND stripe_checkout_session_id LIKE 'cs_test_%'
+ORDER BY id;
+```
+
+Après une sauvegarde, annuler ceux qui attendent :
+
+```sql
+UPDATE candidate_payments SET status = 'canceled', updated_at = now()
+WHERE provider = 'stripe' AND status = 'pending'
+  AND stripe_checkout_session_id LIKE 'cs_test_%';
+```
+
+Une ligne `paid` de cette liste ouvre un accès jamais encaissé et compte dans le chiffre d'affaires : la retirer depuis `/dashboard/super-admin/payments` si ce n'était qu'un essai.
+
+### Activer
+
+- [ ] Dans `/opt/stacks/jumpujob/.env` :
+
+  ```bash
+  STRIPE_ENABLED=true
+  STRIPE_SECRET_KEY=sk_live_…
+  STRIPE_WEBHOOK_SECRET=whsec_…       # celui de l'endpoint live
+  PAYMENT_ALERT_EMAIL=<adresse suivie> # forfaits réglés et doublons à rembourser
   ```
 
-  Aucune ligne → la migration passe. Sinon, pour chaque adresse, choisir le compte à garder et changer l'adresse des autres (ou les supprimer depuis le back-office s'ils ne portent aucune donnée), puis relancer la requête.
+  La production **accepte** une clé `sk_test_…` sans avertir : relire la valeur.
 
-## Fonctionnel
+- [ ] `docker compose up -d`, puis `docker compose ps` et les logs : avec une clé absente ou mal formée, le serveur refuse de démarrer (`Stripe : …`). Pour refermer le paiement : `STRIPE_ENABLED=false` et la même commande.
+- [ ] Une fois un compte particulier disponible (§5), un achat réel : accès ouvert, événement `checkout.session.completed` en 200 dans Stripe, e-mail reçu sur `PAYMENT_ALERT_EMAIL`, paiement visible dans `/dashboard/super-admin/payments`. Le rembourser ensuite dans Stripe : l'accès se referme.
 
-- [ ] **Messages utilisateur** — Vérifier les textes (flash, erreurs, emails) et les faire relire si besoin.
-- [ ] **Design / responsive** — Contrôler les écrans clés sur mobile et tablette.
+## 5. Ouvrir les inscriptions des particuliers
+
+- [ ] Recette complète du parcours : [MANUAL_TESTS.md](MANUAL_TESTS.md) § 11.
+- [ ] Au moins un expert interne invité depuis `/dashboard/super-admin/team`, pour répondre aux demandes d'accompagnement ; `EXPERT_REQUEST_ALERT_EMAIL` renseigné.
+- [ ] `B2C_REGISTRATION_ENABLED=true` dans `.env`, puis `docker compose up -d`.
+
+## Suivi et décisions ouvertes
+
+- [ ] **Rétention RGPD.** Les durées publiées sur `/confidentialite` sont des maximums. Purges automatiques : exports PDF et blocages d'adresses. Les dossiers clos, les comptes inactifs et les demandes de contact demandent un passage manuel au moins une fois par an ([RGPD.md](RGPD.md) §3 et §5), ainsi que la rétention des journaux (serveur, Sentry).
+- [ ] **Notes privées dans l'export RGPD** (`PRIVATE_NOTES_IN_EXPORT`, #97) : décision à prendre.
+- [ ] **Indexation** : `SEO_INDEXING=false` tant que les points P0 de [SEO_AUDIT.md](SEO_AUDIT.md) ne sont pas clos.
+- [ ] **Contestations bancaires** : l'application n'en est pas prévenue, à surveiller dans Stripe ([STRIPE.md](STRIPE.md#support-107)).

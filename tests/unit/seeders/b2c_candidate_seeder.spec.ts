@@ -28,7 +28,12 @@ test.group('B2cCandidateSeeder (#94)', (group) => {
     assert,
     cleanup,
   }) => {
-    cleanup(overrideEnv({ ADMIN_PASSWORD: 'b2c-seeder-spec-password' }))
+    cleanup(
+      overrideEnv({
+        ADMIN_PASSWORD: 'b2c-seeder-spec-password',
+        ADMIN_EMAIL: 'super.admin@example.test',
+      })
+    )
     const client = db.connection()
     await new AdminSeeder(client).run()
     await new B2cCandidateSeeder(client).run()

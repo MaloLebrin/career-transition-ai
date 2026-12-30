@@ -4,7 +4,7 @@ import env from '#start/env'
  * Référencement de l'application par les moteurs de recherche.
  *
  * `noindex` par défaut, **y compris en production** : pendant la beta, l'app
- * est servie sur une URL provisoire (Render, sslip.io…) qui ne doit pas être
+ * est servie sur une URL provisoire (sslip.io…) qui ne doit pas être
  * indexée. `SEO_INDEXING=true` uniquement sur le domaine final.
  *
  * Lue à chaque rendu (balises du layout via le global Edge `seo`,

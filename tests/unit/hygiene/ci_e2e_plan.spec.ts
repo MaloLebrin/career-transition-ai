@@ -98,8 +98,14 @@ test.group('CI E2E | matrice par zone', () => {
       'candidat',
       'conseiller',
     ])
-    // Zone sans dossier de specs (super-admin) : rien à lancer.
-    assert.deepEqual(impactedAreas(['inertia/pages/dashboard/admin/users/Index.tsx'], AREAS), [])
+    // Zone sans dossier de specs : rien à lancer.
+    assert.deepEqual(
+      impactedAreas(
+        ['inertia/pages/dashboard/admin/users/Index.tsx'],
+        AREAS.filter((area) => area !== 'super-admin')
+      ),
+      []
+    )
   })
 
   test('a job is only added per batch of tests, capped', ({ assert }) => {

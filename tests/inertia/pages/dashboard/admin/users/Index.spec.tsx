@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import UsersAdmin from '../../../../../../inertia/pages/dashboard/admin/users/Index'
@@ -77,6 +77,16 @@ describe('UsersAdmin page (#75)', () => {
       { role: 'admin' },
       expect.anything()
     )
+  })
+
+  test('le filtre ne propose pas « Super admin », absent de cette liste (#229)', () => {
+    renderPage()
+    const filter = screen.getByRole('combobox', { name: 'Filtrer par rôle' })
+    expect(
+      within(filter)
+        .getAllByRole('option')
+        .map((o) => (o as HTMLOptionElement).value)
+    ).toEqual(['all', 'employee', 'advisor', 'expert', 'admin'])
   })
 
   test('change de page en gardant la recherche', () => {

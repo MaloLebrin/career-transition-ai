@@ -1,11 +1,16 @@
 import User from '#models/user'
 import { IMPERSONATOR_SESSION_KEY } from '#services/impersonation_service'
 import { PASSWORD, SESSION_KEY, withPassword } from '#tests/functional/auth/helpers'
+import { USERS_ROLES } from '#shared/types/advisor/roles'
 import { fakeMail, restoreMail } from '#tests/functional/conseiller/helpers'
 import {
   createAdmin,
   createAdvisor,
+  createB2cCandidate,
   createCandidate,
+  createInHouseExpert,
+  createOrganization,
+  createPlatformOrganization,
   createSuperAdmin,
 } from '#tests/support/actors'
 import { truncateDb } from '#tests/utils/db'
@@ -160,6 +165,49 @@ test.group('Auth — actions super admin (functional)', (group) => {
       assert.lengthOf(mails.sent, 0)
     } finally {
       restoreMail()
+    }
+  })
+
+  /** #229 : l'action acceptait n'importe quel compte. */
+  test('lien de réinitialisation : cabinets et particuliers seulement, 404 sinon (#229)', async ({
+    client,
+    assert,
+  }) => {
+    const superAdmin = await createSuperAdmin()
+    const platform = await createPlatformOrganization()
+    const organization = await createOrganization()
+    const clientExpert = await createAdvisor(organization)
+    await clientExpert.merge({ role: USERS_ROLES.EXPERT }).save()
+
+    const { user: clientCandidate } = await createCandidate({ organization })
+    const { user: individual } = await createB2cCandidate()
+    const cases: Array<[string, User, boolean]> = [
+      ['admin de cabinet', await createAdmin(organization), true],
+      ['conseiller', await createAdvisor(organization), true],
+      ['expert de cabinet', clientExpert, true],
+      ['candidat de cabinet', clientCandidate, true],
+      ['particulier', individual, true],
+      ['soi-même', superAdmin, false],
+      ['autre super admin', await createSuperAdmin(), false],
+      ['super admin hors plateforme', await createSuperAdmin(organization), false],
+      ['expert interne', await createInHouseExpert(), false],
+      ['admin de la plateforme', await createAdmin(platform), false],
+    ]
+
+    for (const [label, target, allowed] of cases) {
+      const mails = fakeMail()
+      try {
+        const response = await client
+          .post(`/auth/reset-password/${target.id}`)
+          .loginAs(superAdmin)
+          .header('Accept', 'application/json')
+          .redirects(0)
+
+        assert.equal(response.status(), allowed ? 302 : 404, label)
+        assert.deepEqual(mails.recipients(), allowed ? [target.email] : [], label)
+      } finally {
+        restoreMail()
+      }
     }
   })
 

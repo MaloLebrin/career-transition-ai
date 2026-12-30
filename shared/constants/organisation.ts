@@ -41,5 +41,7 @@ export const ORGANIZATION_LOGO_ROUTE = '/dashboard/conseiller/settings/organizat
  * Slug stable de l'organisation plateforme (recherche idempotente par le
  * seeder et les migrations). L'organisation elle-même est identifiée par
  * `organizations.is_platform` (#92) : ne jamais filtrer sur ce slug ailleurs.
+ * Ancien nom du produit conservé exprès : il désigne la ligne déjà en base en
+ * production, le changer créerait une seconde organisation plateforme.
  */
 export const PLATFORM_ORGANIZATION_SLUG = 'ai-transition-carriere'

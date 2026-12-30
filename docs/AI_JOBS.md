@@ -147,5 +147,5 @@ Les écrans **ciblage**, **import CV** et **cartographie** appellent des endpoin
 
 ## Références
 
-- [Documentation queues du projet](README.md#queues-adonisjs-postgresql) (`docs/README.md`)
+- [Documentation queues du projet](QUEUES.md)
 - [Doc officielle AdonisJS — Queues](https://docs.adonisjs.com/guides/digging-deeper/queues)

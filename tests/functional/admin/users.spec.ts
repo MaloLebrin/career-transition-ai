@@ -33,6 +33,29 @@ const LAST_ADMIN_MESSAGE =
 test.group('Super admin — utilisateurs : liste', (group) => {
   group.each.setup(() => truncateDb())
 
+  /** #229 : les super admins sont dans l'organisation plateforme, absente de cette liste. */
+  test('ancien lien `?role=super_admin` : filtre ignoré, liste complète', async ({
+    client,
+    assert,
+  }) => {
+    const superAdmin = await createSuperAdmin()
+    const advisor = await createAdvisor()
+
+    const response = await client
+      .get(USERS)
+      .qs({ role: USERS_ROLES.SUPER_ADMIN })
+      .loginAs(superAdmin)
+      .withInertia()
+
+    response.assertStatus(200)
+    const props = assertPage(assert, response, 'dashboard/admin/users/Index', ['users', 'filters'])
+    assert.deepEqual(props.filters, { search: '', role: 'all' })
+    assert.deepEqual(
+      (props.users as Array<{ id: number }>).map((u) => u.id),
+      [advisor.id]
+    )
+  })
+
   test('liste les utilisateurs et organisations clientes, hors organisation plateforme', async ({
     client,
     assert,

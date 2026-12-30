@@ -594,6 +594,41 @@ export const SCENARIOS: Record<string, Scenario> = {
     return { expert: account(expert), candidate: account(user, employee.id) }
   },
 
+  /**
+   * Trois cabinets au nom commun (`prefix`, à chercher dans la liste) : un avec
+   * administrateur, un dont l'administrateur est désactivé et le plus ancien compte
+   * un candidat (#229), un vide (seul supprimable).
+   */
+  async 'super-admin-organizations'() {
+    const prefix = `Cabinet Fictif ${randomUUID().slice(0, 8)}`
+    const named = async (suffix: string) => {
+      const organization = await createOrganization()
+      return organization.merge({ name: `${prefix} ${suffix}` }).save()
+    }
+
+    const withAdmin = await named('Avec admin')
+    await createCandidate({ organization: withAdmin })
+    const admin = await createAdmin(withAdmin)
+    await admin.merge({ name: 'Dominique Caron' }).save()
+
+    const withoutAdmin = await named('Sans admin')
+    const { user: candidate } = await createCandidate({ organization: withoutAdmin })
+    await candidate.merge({ name: 'Alex Martin' }).save()
+    const former = await createAdmin(withoutAdmin)
+    await former.merge({ name: 'Camille Durand', disabledAt: DateTime.now() }).save()
+
+    const empty = await named('Vide')
+    return {
+      superAdmin: account(await createSuperAdmin()),
+      admin: account(admin),
+      candidate: account(candidate),
+      prefix,
+      withAdmin: withAdmin.name,
+      withoutAdmin: withoutAdmin.name,
+      empty: empty.name,
+    }
+  },
+
   async 'super-admin'() {
     return { superAdmin: account(await createSuperAdmin()) }
   },

@@ -78,16 +78,6 @@ test.group('Hygiène — image Docker', () => {
     assert.match(modeBranch(entrypoint, 'seed')!, /db:seed --files database\/seeders\/admin_seeder/)
   })
 
-  test('migrate-and-serve migre puis exécute le serveur (hébergeurs sans pré-déploiement)', async ({
-    assert,
-  }) => {
-    const entrypoint = await read('docker/entrypoint.sh')
-    const branch = modeBranch(entrypoint, 'migrate-and-serve')
-
-    assert.isNotNull(branch)
-    assert.match(branch!, /migration:run --force[\s\S]*exec node bin\/server\.js/)
-  })
-
   test('le serveur ne lance pas les migrations au démarrage', async ({ assert }) => {
     const entrypoint = await read('docker/entrypoint.sh')
 
@@ -98,33 +88,13 @@ test.group('Hygiène — image Docker', () => {
     assert.deepEqual(await runEntrypoint(['server']), ['bin/server.js'])
   })
 
-  test('migrate-and-serve fonctionne quand Render répète le chemin de l’entrypoint', async ({
-    assert,
-  }) => {
-    // dockerCommand Render = CMD : l'ENTRYPOINT reçoit `/entrypoint.sh migrate-and-serve`.
-    assert.deepEqual(await runEntrypoint(['/entrypoint.sh', 'migrate-and-serve']), [
-      'ace.js migration:run --force',
-      'bin/server.js',
-    ])
+  test('sans argument, l’entrypoint lance le serveur, sans jamais migrer', async ({ assert }) => {
+    assert.deepEqual(await runEntrypoint([]), ['bin/server.js'])
+    assert.deepEqual(await runEntrypoint([], { RUN_MIGRATIONS_ON_BOOT: 'true' }), ['bin/server.js'])
   })
 
-  test('RUN_MIGRATIONS_ON_BOOT=true fait migrer le mode server par défaut', async ({ assert }) => {
-    const expected = ['ace.js migration:run --force', 'bin/server.js']
-
-    assert.deepEqual(await runEntrypoint([], { RUN_MIGRATIONS_ON_BOOT: 'true' }), expected)
-    assert.deepEqual(await runEntrypoint(['server'], { RUN_MIGRATIONS_ON_BOOT: 'true' }), expected)
-    assert.deepEqual(await runEntrypoint(['worker'], { RUN_MIGRATIONS_ON_BOOT: 'true' }), [
-      'ace.js queue:work --queue=default,ai,pdfs,analytics',
-    ])
-  })
-
-  test('render.yaml démarre en migrate-and-serve avec le filet RUN_MIGRATIONS_ON_BOOT', async ({
-    assert,
-  }) => {
-    const render = await read('render.yaml')
-
-    assert.match(render, /dockerCommand: \/entrypoint\.sh migrate-and-serve/)
-    assert.match(render, /key: RUN_MIGRATIONS_ON_BOOT\n\s+value: 'true'/)
+  test('un mode inconnu est refusé (migrate-and-serve, retiré avec Render)', async ({ assert }) => {
+    await assert.rejects(() => runEntrypoint(['migrate-and-serve']), /Command failed/)
   })
 
   test('@google/genai n’est plus une dépendance', async ({ assert }) => {

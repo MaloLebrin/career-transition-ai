@@ -35,6 +35,10 @@ describe('parseUserListParams', () => {
     expect(parseUserListParams({ role: 'root' }).role).toBeNull()
     expect(parseUserListParams({ role: 'all' }).role).toBeNull()
   })
+
+  test('« super_admin » est ignoré : la liste exclut l’organisation plateforme (#229)', () => {
+    expect(parseUserListParams({ role: 'super_admin' }).role).toBeNull()
+  })
 })
 
 describe('parseExerciseUsageParams', () => {

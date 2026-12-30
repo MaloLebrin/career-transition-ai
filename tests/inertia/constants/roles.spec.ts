@@ -4,6 +4,7 @@ import {
   PLATFORM_TEAM_ROLES,
   ROLE_FILTER_ALL_DESCRIPTION,
   SUPER_ADMIN_CREATABLE_ROLES,
+  USER_LIST_ROLE_FILTERS,
 } from '#shared/constants/roles'
 import { USERS_ROLES, userRolesValues } from '#shared/types/advisor/roles'
 import { expectConsistentEnum } from './enum_contract.js'
@@ -17,6 +18,12 @@ describe('shared/constants/roles', () => {
       'expert',
       'super_admin',
     ])
+  })
+
+  test('filtre des utilisateurs : tous les rôles sauf super admin (#229)', () => {
+    expect([...USER_LIST_ROLE_FILTERS].sort()).toEqual(
+      userRolesValues.filter((role) => role !== USERS_ROLES.SUPER_ADMIN).sort()
+    )
   })
 
   test('chaque rôle a exactement une description', () => {
