@@ -58,7 +58,7 @@ export default function IndividualsPage() {
         <MarketingDemoSection
           id="contact"
           tone="surface"
-          variant="contact"
+          variant="waitlist"
           eyebrow="Bientôt disponible"
           title="L’inscription des particuliers ouvre prochainement."
           description="Laissez-nous votre adresse : nous vous prévenons dès que vous pourrez commencer les exercices offerts."

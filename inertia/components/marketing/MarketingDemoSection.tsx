@@ -3,11 +3,13 @@ import Card from '~/components/ui/Card'
 import { SectionHeading } from '~/components/ui/SectionHeading'
 import { ContactDemoForm, type ContactDemoFormVariant } from './ContactDemoForm'
 import { MarketingSection, type MarketingSectionTone } from './MarketingSection'
+import { WaitlistForm } from './WaitlistForm'
 
 export interface MarketingDemoSectionProps {
   id?: string
   tone?: MarketingSectionTone
-  variant?: ContactDemoFormVariant
+  /** `waitlist` : liste d'attente des particuliers, adresse e-mail seule. */
+  variant?: ContactDemoFormVariant | 'waitlist'
   eyebrow?: string
   title: React.ReactNode
   description: React.ReactNode
@@ -32,7 +34,11 @@ export const MarketingDemoSection: React.FC<MarketingDemoSectionProps> = ({
         {children}
       </div>
       <Card padding="md" className="lg:col-span-7 md:p-8">
-        <ContactDemoForm variant={variant} title="" description="" />
+        {variant === 'waitlist' ? (
+          <WaitlistForm />
+        ) : (
+          <ContactDemoForm variant={variant} title="" description="" />
+        )}
       </Card>
     </div>
   </MarketingSection>

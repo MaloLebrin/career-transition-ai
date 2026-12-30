@@ -46,8 +46,10 @@ describe('authValidation', () => {
       )
     })
 
-    test('returns error when password has less than 6 characters', () => {
-      expect(validateLogin({ email: 'u@e.com', password: '12345' }).password).toContain('6')
+    test('accepts an older password shorter than the current rule (#227)', () => {
+      for (const password of ['abcdef', 'abcdefg']) {
+        expect(validateLogin({ email: 'u@e.com', password })).toEqual({})
+      }
     })
 
     test('returns error when password exceeds 255 characters', () => {
@@ -70,6 +72,7 @@ describe('authValidation', () => {
       password: 'secret12',
       organizationName: 'Cabinet Expert',
       role: 'advisor',
+      acceptTerms: true,
     }
 
     test('returns no errors for valid payload', () => {
@@ -89,7 +92,8 @@ describe('authValidation', () => {
     })
 
     test('returns error when password is too short', () => {
-      expect(validateRegister({ ...valid, password: '12345' }).password).toContain('6')
+      expect(validateRegister({ ...valid, password: 'abcdefg' }).password).toContain('8')
+      expect(validateRegister({ ...valid, password: 'abcdefgh' })).toEqual({})
     })
 
     test('returns error when organization name is empty', () => {
@@ -111,11 +115,13 @@ describe('authValidation', () => {
         password: '1',
         organizationName: '',
         role: 'advisor',
+        acceptTerms: false,
       })
       expect(errors.name).toBeDefined()
       expect(errors.email).toBeDefined()
       expect(errors.password).toBeDefined()
       expect(errors.organizationName).toBeDefined()
+      expect(errors.acceptTerms).toBeDefined()
     })
   })
 

@@ -1,6 +1,13 @@
-import { describe, test, expect, vi } from 'vitest'
+import { beforeEach, describe, test, expect, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { PASSWORD_HINT } from '#shared/constants/password'
 import RegisterPage from '../../../../inertia/components/auth/RegisterPage'
+import { resetInertiaMock, routerSpies } from '../../support/inertia_mock'
+
+vi.mock('@inertiajs/react', async () => {
+  const { inertiaMock } = await import('../../support/inertia_mock')
+  return inertiaMock()
+})
 
 const defaultProps = {
   csrfToken: 'test-csrf-token',
@@ -8,7 +15,46 @@ const defaultProps = {
   error: null as string | null,
 }
 
+function fillForm(password: string) {
+  fireEvent.change(screen.getByPlaceholderText(/Cabinet Horizon Paris/), {
+    target: { value: 'Mon Cabinet' },
+  })
+  fireEvent.change(screen.getByPlaceholderText(/Jean Dupont/), { target: { value: 'Jean Dupont' } })
+  fireEvent.change(screen.getByPlaceholderText(/votre@email/), {
+    target: { value: 'user@example.com' },
+  })
+  fireEvent.change(screen.getByPlaceholderText(/••••••••/), { target: { value: password } })
+}
+
 describe('RegisterPage', () => {
+  beforeEach(() => resetInertiaMock())
+
+  test('CGU : case obligatoire, liens vers les textes, acceptation envoyée (#227)', async () => {
+    render(<RegisterPage {...defaultProps} />)
+    expect(
+      screen.getByRole('link', { name: /conditions générales d’utilisation/ })
+    ).toHaveAttribute('href', '/cgu')
+    fillForm('motdepasse')
+
+    fireEvent.click(screen.getByRole('button', { name: /Créer mon compte/ }))
+    expect(await screen.findByText(/Acceptez les conditions d’utilisation/)).toBeInTheDocument()
+    expect(routerSpies.post).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('checkbox'))
+    fireEvent.click(screen.getByRole('button', { name: /Créer mon compte/ }))
+    await waitFor(() => expect(routerSpies.post).toHaveBeenCalledOnce())
+    expect(routerSpies.post).toHaveBeenCalledWith(
+      '/auth/register',
+      expect.objectContaining({ acceptTerms: true }),
+      expect.anything()
+    )
+  })
+
+  test('indique la longueur attendue du mot de passe', () => {
+    render(<RegisterPage {...defaultProps} />)
+    expect(screen.getByText(PASSWORD_HINT)).toBeInTheDocument()
+  })
+
   test('renders register form with title and fields', () => {
     render(<RegisterPage {...defaultProps} />)
 
@@ -98,12 +144,12 @@ describe('RegisterPage', () => {
       target: { value: 'user@example.com' },
     })
     fireEvent.change(screen.getByPlaceholderText(/••••••••/), {
-      target: { value: '12345' },
+      target: { value: 'abcdefg' },
     })
     fireEvent.click(screen.getByRole('button', { name: /Créer mon compte/ }))
 
     await waitFor(() => {
-      expect(screen.getByText(/Le mot de passe doit contenir au moins 6/)).toBeInTheDocument()
+      expect(screen.getByText(/Le mot de passe doit contenir au moins 8/)).toBeInTheDocument()
     })
   })
 

@@ -3,6 +3,7 @@ import ContactRequest from '#models/contact_request'
 import {
   BLOCKED_CONTACT_RESPONSE_DELAY_MS,
   CONTACT_REQUEST_STATUSES,
+  CONTACT_REQUEST_TYPES,
   type ContactRequestStatus,
 } from '#shared/constants/contact_request'
 import { ContactBlocklistService } from '#services/contact_blocklist_service'
@@ -13,7 +14,10 @@ import type {
   ContactRequestItem,
   ContactRequestListParams,
 } from '#shared/types/contact_request/admin'
-import type { CreateContactRequestInput } from '#shared/types/contact_request/inputs'
+import type {
+  CreateContactRequestInput,
+  WaitlistAttributes,
+} from '#shared/types/contact_request/inputs'
 import type { Paginated } from '#shared/types/pagination'
 import { paginationMeta, whereAnyColumnContains } from '#utils/pagination'
 import { inject } from '@adonisjs/core'
@@ -21,7 +25,7 @@ import logger from '@adonisjs/core/services/logger'
 import { setTimeout } from 'node:timers/promises'
 
 /**
- * Demandes de contact / démo du formulaire public (`ContactDemoForm`).
+ * Demandes de contact / démo (`ContactDemoForm`) et liste d'attente (`WaitlistForm`) du site public.
  */
 @inject()
 export class ContactRequestsService {
@@ -37,22 +41,38 @@ export class ContactRequestsService {
    * pour un envoi réussi pour ne pas révéler le blocage.
    */
   public async create(input: CreateContactRequestInput): Promise<ContactRequest | null> {
-    if (await this.blocklist.isBlocked(input.email)) {
+    return this.record(input, () => [
+      this.mailService.sendAdminNotification(input),
+      this.mailService.sendConfirmationToRequester(input),
+    ])
+  }
+
+  /**
+   * Liste d'attente des particuliers (#227) : l'adresse seule, avec les mêmes protections que
+   * `create` (adresse bloquée ignorée en silence, échec d'envoi sans effet).
+   */
+  public async joinWaitlist(email: string): Promise<ContactRequest | null> {
+    return this.record({ email, type: CONTACT_REQUEST_TYPES.WAITLIST }, () => [
+      this.mailService.sendWaitlistNotification(email),
+      this.mailService.sendWaitlistConfirmation(email),
+    ])
+  }
+
+  private async record(
+    attributes: CreateContactRequestInput | WaitlistAttributes,
+    sendMails: () => Promise<void>[]
+  ): Promise<ContactRequest | null> {
+    if (await this.blocklist.isBlocked(attributes.email)) {
       logger.info('demande de contact ignorée : adresse bloquée')
       await this.waitLikeASend()
       return null
     }
 
     const contactRequest = await ContactRequest.create({
-      ...input,
+      ...attributes,
       status: CONTACT_REQUEST_STATUSES.PENDING,
     })
-
-    await Promise.allSettled([
-      this.mailService.sendAdminNotification(contactRequest),
-      this.mailService.sendConfirmationToRequester(contactRequest),
-    ])
-
+    await Promise.allSettled(sendMails())
     return contactRequest
   }
 

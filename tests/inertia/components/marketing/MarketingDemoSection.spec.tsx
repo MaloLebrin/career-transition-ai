@@ -30,6 +30,13 @@ describe('MarketingDemoSection', () => {
     expect(screen.getByRole('button', { name: 'Demander une démo' })).toBeInTheDocument()
   })
 
+  test('variante liste d’attente : l’adresse seule (#227)', () => {
+    render(<MarketingDemoSection variant="waitlist" title="Bientôt ouvert" description="…" />)
+
+    expect(screen.getAllByRole('textbox')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Me prévenir' })).toBeInTheDocument()
+  })
+
   test('accepte un id, un ton, la variante contact et des enfants', () => {
     const { container } = render(
       <MarketingDemoSection

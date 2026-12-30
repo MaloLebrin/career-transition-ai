@@ -123,9 +123,9 @@ export class ContactRequestSchema extends BaseModel {
   @column({ isPrimary: true })
   declare id: number
   @column()
-  declare message: string
+  declare message: string | null
   @column()
-  declare name: string
+  declare name: string | null
   @column()
   declare organization: string | null
   @column()

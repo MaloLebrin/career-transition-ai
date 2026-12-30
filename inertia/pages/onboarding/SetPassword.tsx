@@ -1,6 +1,7 @@
 import { Head, useForm } from '@inertiajs/react'
 import { KeyRound } from 'lucide-react'
 import React from 'react'
+import { PASSWORD_MIN_LENGTH, PASSWORD_PLACEHOLDER } from '#shared/constants/password'
 import { rateLimitError } from '#shared/helpers/rate_limit'
 import { AuthShell } from '~/components/auth/AuthShell'
 import Button from '~/components/ui/Button'
@@ -41,8 +42,8 @@ export default function SetPassword({ token, userName }: SetPasswordProps) {
             label="Mot de passe"
             type="password"
             required
-            minLength={8}
-            placeholder="Minimum 8 caractères"
+            minLength={PASSWORD_MIN_LENGTH}
+            placeholder={PASSWORD_PLACEHOLDER}
             value={data.password}
             onChange={(e) => setData('password', e.target.value)}
             error={errors.password}
