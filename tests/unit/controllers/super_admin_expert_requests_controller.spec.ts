@@ -23,7 +23,8 @@ function fakes() {
     },
   } as unknown as ExpertRequestsService
   const team = {
-    listMembers: async () => [{ id: 7 }],
+    listMembers: async () => [{ id: 7 }, { id: 8, disabled: true }],
+    listAssignable: async () => [{ id: 7 }],
     invite: async (input: unknown) => {
       calls.invite.push(input)
       return { id: 9 }
@@ -69,7 +70,9 @@ test.group('SuperAdminExpertRequestsController (#105)', () => {
     const teamPage = makeCtx()
     await controller.team(teamPage.ctx)
     assert.equal(teamPage.state.rendered?.page, 'dashboard/admin/team/Index')
-    assert.deepEqual(teamPage.state.rendered?.props, { members: [{ id: 7 }] })
+    assert.deepEqual(teamPage.state.rendered?.props, {
+      members: [{ id: 7 }, { id: 8, disabled: true }],
+    })
   })
 
   test('assign et decline : validation, service avec l’acteur, flash, redirection', async ({

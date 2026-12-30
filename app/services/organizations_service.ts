@@ -1,5 +1,6 @@
 import type { AdvisorDto, OrganizationDto } from '#dtos/organization_dto'
 import { OrganizationNotFoundError } from '#exceptions/organization_errors'
+import Employee from '#models/employee'
 import Organization from '#models/organization'
 import User from '#models/user'
 import { userToAdvisorDto } from '#shared/helpers/advisor/mappers'
@@ -37,6 +38,19 @@ export class OrganizationsService {
       .where('organizationId', organizationId)
       .whereIn('role', [USERS_ROLES.ADMIN, USERS_ROLES.ADVISOR, USERS_ROLES.EXPERT])
       .orderBy('id', 'asc')
-    return users.map(userToAdvisorDto)
+    const counts = await Employee.query()
+      .where('organizationId', organizationId)
+      .whereNotNull('advisorId')
+      .whereNull('deletedAt')
+      .groupBy('advisorId')
+      .select('advisorId')
+      .count('* as total')
+    const countByAdvisor = new Map(
+      counts.map((row) => [Number(row.advisorId), Number(row.$extras.total)])
+    )
+    return users.map((user) => ({
+      ...userToAdvisorDto(user),
+      candidatesCount: countByAdvisor.get(user.id) ?? 0,
+    }))
   }
 }

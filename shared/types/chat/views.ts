@@ -54,7 +54,21 @@ export interface ExpertChatIndexPageProps {
   conversations: ChatConversationSummary[]
 }
 
+/** Actions de l'admin de la plateforme sur une conversation (#216). */
+export interface ChatManagementView {
+  /** Expert responsable, `null` : conversation dans la file. */
+  expertName: string | null
+  /** Conversation prise (hors fiche) : elle peut revenir dans la file. */
+  canRelease: boolean
+  /** La fiche a un expert de la plateforme : un transfert la confie aussi au nouvel expert. */
+  movesRecord: boolean
+  /** Experts éligibles, hors responsable actuel. */
+  targets: { id: number; name: string }[]
+}
+
 /** Props de `dashboard/conseiller/chat/Show`. */
 export interface ExpertChatShowPageProps extends ChatMessagesPage {
   conversation: ChatConversationSummary
+  /** `null` pour qui n'est pas admin de la plateforme. */
+  management: ChatManagementView | null
 }

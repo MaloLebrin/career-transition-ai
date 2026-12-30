@@ -10,6 +10,21 @@ interface TeamAdminProps {
   members: PlatformTeamMember[]
 }
 
+function AccountBadge({ member }: { member: PlatformTeamMember }) {
+  if (member.disabled) {
+    return (
+      <Badge variant="neutral" dot>
+        Accès retiré
+      </Badge>
+    )
+  }
+  return (
+    <Badge variant={member.onboardingCompleted ? 'success' : 'warning'} dot>
+      {member.onboardingCompleted ? 'Activé' : 'Invitation envoyée'}
+    </Badge>
+  )
+}
+
 /** Back-office super admin : équipe interne de la plateforme (#105). */
 export default function TeamAdmin({ members }: TeamAdminProps) {
   return (
@@ -57,11 +72,12 @@ export default function TeamAdmin({ members }: TeamAdminProps) {
                         <div className="text-muted">{member.email}</div>
                       </td>
                       <td className="px-5 py-3 text-ink-soft">{ROLE_LABELS[member.role]}</td>
-                      <td className="px-5 py-3 text-ink-soft">{member.assignedCandidatesCount}</td>
+                      <td className="px-5 py-3 text-ink-soft">
+                        {member.assignedCandidatesCount}
+                        {member.disabled && member.assignedCandidatesCount > 0 && ' à réassigner'}
+                      </td>
                       <td className="px-5 py-3">
-                        <Badge variant={member.onboardingCompleted ? 'success' : 'warning'} dot>
-                          {member.onboardingCompleted ? 'Activé' : 'Invitation envoyée'}
-                        </Badge>
+                        <AccountBadge member={member} />
                       </td>
                     </tr>
                   ))}

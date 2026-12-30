@@ -25,6 +25,16 @@ router
       .post('/chat/:id/read', [ExpertChatController, 'read'])
       .where('id', router.matchers.number())
       .as('conseiller.chat.read')
+    router
+      .post('/chat/:id/release', [ExpertChatController, 'release'])
+      .where('id', router.matchers.number())
+      .use(middleware.admin())
+      .as('conseiller.chat.release')
+    router
+      .post('/chat/:id/transfer', [ExpertChatController, 'transfer'])
+      .where('id', router.matchers.number())
+      .use(middleware.admin())
+      .as('conseiller.chat.transfer')
   })
   .use([middleware.auth(), middleware.advisorOrAdmin()])
   .prefix('/dashboard/conseiller')

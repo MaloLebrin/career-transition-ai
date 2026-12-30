@@ -18,6 +18,7 @@ const experts: PlatformTeamMember[] = [
     email: 'nadia@plateforme.test',
     role: 'advisor',
     onboardingCompleted: true,
+    disabled: false,
     assignedCandidatesCount: 0,
   },
 ]

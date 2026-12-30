@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { makeChatMessage, makeChatSummary } from '../../../../support/factories'
+import { makeChatManagement, makeChatMessage, makeChatSummary } from '../../../../support/factories'
 import { resetInertiaMock, routerSpies, setPageProps } from '../../../../support/inertia_mock'
 
 vi.mock('@inertiajs/react', async () => {
@@ -37,6 +37,7 @@ describe('ExpertChatShowPage', () => {
         conversation={makeChatSummary({ id: 12, assignment: 'queue' })}
         messages={[makeChatMessage({ body: 'Besoin d’aide' })]}
         hasMore={false}
+        management={null}
       />
     )
     expect(screen.getByText('Besoin d’aide')).toBeInTheDocument()
@@ -59,19 +60,23 @@ describe('ExpertChatShowPage', () => {
         conversation={makeChatSummary({ assignment: 'me' })}
         messages={[]}
         hasMore={false}
+        management={null}
       />
     )
     expect(screen.queryByRole('button', { name: 'Prendre' })).not.toBeInTheDocument()
   })
 
-  test('signale une conversation prise par un autre expert', () => {
-    render(
-      <ExpertChatShowPage
-        conversation={makeChatSummary({ assignment: 'other' })}
-        messages={[]}
-        hasMore={false}
-      />
-    )
-    expect(screen.getByText(/prise par un autre expert/)).toBeInTheDocument()
+  test('gestion réservée à l’admin de la plateforme', () => {
+    const props = {
+      conversation: makeChatSummary({ assignment: 'other' }),
+      messages: [],
+      hasMore: false,
+    }
+    const { unmount } = render(<ExpertChatShowPage {...props} management={null} />)
+    expect(screen.queryByRole('region', { name: 'Gestion de la conversation' })).toBeNull()
+    unmount()
+
+    render(<ExpertChatShowPage {...props} management={makeChatManagement()} />)
+    expect(screen.getByText('Nadia Experte')).toBeInTheDocument()
   })
 })

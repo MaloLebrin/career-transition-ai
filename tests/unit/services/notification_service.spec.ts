@@ -211,3 +211,26 @@ test.group('NotificationService', (group) => {
     assert.equal(count, 2)
   })
 })
+
+test.group('NotificationService.notify — destinataire inactif (#216)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  for (const [label, change] of Object.entries({
+    désactivé: { disabledAt: DateTime.now() },
+    supprimé: { deletedAt: DateTime.now() },
+  })) {
+    test(`compte ${label} : aucune notification`, async ({ assert }) => {
+      const { user } = await seedAdvisor('inactive')
+      await user.merge(change).save()
+
+      const result = await new NotificationService().notify({
+        userId: user.id,
+        type: NOTIFICATION_TYPES.EXERCISE_COMPLETED,
+        title: 'Test',
+      })
+
+      assert.isNull(result)
+      assert.lengthOf(await Notification.query().where('userId', user.id), 0)
+    })
+  }
+})

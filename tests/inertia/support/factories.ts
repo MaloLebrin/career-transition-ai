@@ -1,6 +1,10 @@
 import type { EmployeeData } from '../../../inertia/types/employee'
 import type { Note } from '../../../inertia/types/note'
-import type { ChatConversationSummary, ChatMessageView } from '#shared/types/chat/views'
+import type {
+  ChatConversationSummary,
+  ChatManagementView,
+  ChatMessageView,
+} from '#shared/types/chat/views'
 
 /** Fabriques de données front partagées par les specs (valeurs réalistes, surchargeables). */
 
@@ -99,6 +103,19 @@ export function makeChatSummary(
     lastMessageAt: '2026-10-05T10:00:00.000Z',
     lastMessagePreview: 'Bonjour',
     unreadCount: 0,
+    ...overrides,
+  }
+}
+
+/** Conversation prise par Nadia, transférable à Omar. */
+export function makeChatManagement(
+  overrides: Partial<ChatManagementView> = {}
+): ChatManagementView {
+  return {
+    expertName: 'Nadia Experte',
+    canRelease: true,
+    movesRecord: false,
+    targets: [{ id: 8, name: 'Omar Relais' }],
     ...overrides,
   }
 }

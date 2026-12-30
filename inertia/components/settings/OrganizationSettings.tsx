@@ -28,17 +28,18 @@ interface Props {
   onBack: () => void
 }
 
+const NO_MEMBERS: Advisor[] = []
+
 const OrganizationSettings: React.FC<Props> = ({
   organization: organizationProp,
-  members: membersProp,
+  members: team = NO_MEMBERS,
   pendingEmail = null,
   onBack,
 }) => {
   const { user } = useAuth()
-  // Lu depuis les props (pas d'état local) : après un upload de logo, Inertia
-  // renvoie l'organisation à jour.
+  // Organisation et équipe lues depuis les props (pas d'état local) : après un
+  // upload de logo ou un accès retiré (#216), Inertia renvoie les données à jour.
   const org: Organization | undefined = organizationProp
-  const [team] = useState<Advisor[]>(membersProp ?? [])
   const [success, setSuccess] = useState(false)
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false)
 
