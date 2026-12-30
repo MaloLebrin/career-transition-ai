@@ -11,6 +11,7 @@ import { createCandidate } from '#tests/support/actors'
 import testUtils from '@adonisjs/core/services/test_utils'
 import db from '@adonisjs/lucid/services/db'
 import { test } from '@japa/runner'
+import { allowRetiredExercises, attachRetiredExercise } from '#tests/support/retired_exercises'
 
 const { DISC, VALUES, MOTIVATION } = EXERCICE_RESULTS_TYPES
 const service = new SupportPlanCompletionService()
@@ -67,6 +68,24 @@ test.group('SupportPlanCompletionService (#219)', (group) => {
     await seedResult(VALUES)
     await recompute(VALUES)
     assert.isTrue(await isCompleted(partial))
+  })
+
+  test('un exercice retiré ne compte pas : étape mixte calculée, étape seule validée à la main (#228)', async ({
+    assert,
+  }) => {
+    await allowRetiredExercises()
+    const mixed = await seedStep([DISC])
+    await attachRetiredExercise(mixed.id, 'competencies')
+    const retiredOnly = await seedStep([])
+    await attachRetiredExercise(retiredOnly.id, 'cv_analysis')
+
+    await seedResult(DISC)
+    await recompute(DISC)
+    assert.isTrue(await isCompleted(mixed))
+    assert.isFalse(await isCompleted(retiredOnly))
+
+    await db.transaction((trx) => service.setManually(retiredOnly, true, trx))
+    assert.isTrue(await isCompleted(retiredOnly))
   })
 
   test('un brouillon, même à 100 %, ne valide rien', async ({ assert }) => {

@@ -26,6 +26,7 @@ router
           .get('/dossier', [EmployeesController, 'downloadDossier'])
           .use(throttleDossierDownload)
         router.post('/onboarding/resend', [EmployeesController, 'resendOnboardingLink'])
+        router.put('/status', [EmployeesController, 'updateStatus'])
         router.post('/archive', [EmployeesController, 'archive'])
         router.post('/restore', [EmployeesController, 'restore'])
         // Confier la fiche à un membre du cabinet : administrateur seulement (#230).

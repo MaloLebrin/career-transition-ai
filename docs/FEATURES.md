@@ -28,7 +28,8 @@ Un conseiller n'accède qu'aux candidats **qui lui sont assignés**, partout (li
 - **Fiche candidat**
   - Profil, compétences, expériences, formations, documents (PDF, Word ou image, 10 Mo, 30 au plus).
   - Notes d'accompagnement, lues par l'équipe qui accède à la fiche ; notes de suivi, partagées avec elle ou **privées** : lues alors par leur seul auteur, pas même par l'administrateur.
-  - Renvoi de l'invitation, archivage et restauration. L'archivage coupe la connexion et les notifications du candidat, sans rien supprimer.
+  - Statut du suivi : actif, en pause ou terminé, une fois l'onboarding terminé. Simple repère, sans effet sur l'accès ni les notifications ; le candidat le voit sur son profil.
+  - Renvoi de l'invitation, archivage et restauration. L'archivage coupe la connexion et les notifications du candidat, sans rien supprimer ; la restauration rend à la fiche le statut qu'elle avait.
   - Dossier ZIP : profil et résultats terminés en PDF, générés à la demande.
 - **Plan d'accompagnement** : étapes datées, avec ou sans exercices. Une étape avec exercices se termine d'elle-même quand tous le sont ; une étape sans exercice se valide à la main. Les notes de rendez-vous restent internes.
 - **Exercices** : remplir un exercice avec le candidat, lire résultats et analyse IA, relancer une analyse en échec, réinitialiser un exercice.

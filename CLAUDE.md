@@ -149,6 +149,10 @@ Actions du conseiller sur une fiche (#72) : `EmployeesService.findForTeam/archiv
 
 Archivage d'un candidat (#213) : une fiche `archived` coupe la connexion et les notifications du candidat de cabinet, de façon réversible ; état lu sur la fiche par `#services/candidate_archive_service` (`isAccessClosed`, `assertAccessOpen` → `CandidateArchivedError`), règle pure `#shared/helpers/employee/archive`, jamais recopié dans `users.disabled_at` (états indépendants). Toute nouvelle porte d'entrée (connexion, lien par e-mail) ou tout nouvel envoi au candidat passe par ce service. Un particulier (`b2c`) archivé garde son accès et ses notifications.
 
+Statut de suivi (#228) : `active`, `on-hold` et `completed` (`EMPLOYEE_TRACKING_STATUSES`) sont de simples étiquettes posées par l'équipe (`EmployeesService.changeTrackingStatus`, `PUT …/employees/:id/status`, `EmployeeStatusCard`), sans effet sur l'accès, les notifications ni les licences ; refusé (409) pour une fiche archivée ou en onboarding (`canChangeTrackingStatus`, `#shared/helpers/employee/tracking_status`). `archive` retient le statut dans `status_before_archive`, `restore` le rend.
+
+Types d'exercice retirés (#228) : `competencies` et `cv_analysis` n'existent plus dans le code, mais des lignes peuvent subsister en production, dont les contraintes SQL les acceptent encore. Tout code qui liste des exercices lus en base filtre par `isExerciceResultType` ; seuls l'export RGPD et le dossier ZIP les gardent (« Ancien exercice »).
+
 Reprise des exercices (#217) : refaire un exercice terminé s'enregistre à part (`exercise_results.attempt_data`, `ExerciseResultsService.findSavedState` / `saveDraft` avec `newAttempt`), le résultat et son analyse ne changent qu'à la validation (`saveResult`). Toute page d'exercice enveloppe son outil dans `ExerciseSession` (bandeau, « Recommencer » confirmé, brouillon refusé affiché) ; l'outil lit `initialDraftPromise` dans la forme qu'il enregistre.
 
 Analyse IA d'un exercice (#225, `docs/AI_JOBS.md`) : sans fournisseur (`isAiAnalysisConfigured()` faux) aucun job n'est enfilé et le statut est `unavailable`, jamais de texte de substitution enregistré ; relance par `ExerciseResultsService.retryFailedAnalysis` (conseiller) ou `retryAnalysisForCandidate` (`CANDIDATE_ANALYSIS_MAX_RETRIES`), prise atomique `claimQualitativeAnalysis` ; état affiché via `analysisViewForTeam` / `analysisViewForCandidate` et `QualitativeAnalysisStatusNotice`. En test : `swapFakeAiProvider()` / `restoreAiProvider()` (`#tests/support/fake_ai_provider`).
@@ -339,11 +343,10 @@ Outils Claude : agents `.claude/agents/` (`reviewer` en lecture seule, `backend`
 
 Workers disponibles : `default`, `ai`, `pdfs`, `analytics`.
 
-Jobs existants :
+Jobs existants (aucun sur `analytics` depuis #228) :
 
 - `analyze_exercise_qualitative_job.ts` → queue `ai`
 - `generate_employee_synthesis_pdf.ts` → queue `pdfs`
-- `log_exercise_usage_export.ts` → queue `analytics`
 - `send_notification_email_job.ts` → queue `default` (e-mail d'une notification, compte revérifié à l'envoi)
 - `purge_expired_pdf_exports_job.ts` → queue `pdfs` (planifié chaque nuit : PDF expirés)
 - `purge_expired_contact_blocks_job.ts` → queue `default` (planifié, `start/scheduler.ts`)

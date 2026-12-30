@@ -138,6 +138,21 @@ Voir § 11.1 (`/inscription`, mot de passe d’au moins 8 caractères, case CGU)
   - Compte désactivé puis fiche archivée et restaurée : le compte reste désactivé.
   - Particulier (`b2c`) archivé : il se connecte toujours et reçoit ses notifications.
 
+### 4.2 ter. Statut du suivi (#228)
+
+- **Préconditions**
+  - Un candidat du cabinet déjà activé et un candidat encore en onboarding.
+- **Étapes**
+  1. Sur la fiche du candidat activé, bloc « Statut du suivi », choisir « En pause », puis « Enregistrer le statut ».
+  2. Se connecter en tant que ce candidat.
+  3. Archiver la fiche, puis la restaurer.
+  4. Ouvrir la fiche du candidat en onboarding.
+- **Vérifications**
+  - Étape 1 : « Statut mis à jour. », et la liste filtrée sur « En pause » contient le candidat. Il quitte le compteur « Actifs » du bureau.
+  - Étape 2 : la connexion fonctionne, aucune notification ; « En pause » figure sur son profil.
+  - Étape 3 : pendant l’archivage, le statut ne peut pas être changé ; après restauration, la fiche est de nouveau « En pause » (une fiche archivée avant cette version revient « Actif »).
+  - Étape 4 : le statut est affiché sans liste de choix.
+
 ### 4.3. Fiche candidat
 
 - **Étapes**

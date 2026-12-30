@@ -25,9 +25,10 @@ import {
   EmployeeAlreadyOnboardedError,
   EmployeeArchivedError,
   EmployeeNotFoundError,
+  EmployeeStatusLockedError,
 } from '#exceptions/employee_errors'
 import { CandidateLicenseLimitReachedError } from '#exceptions/team_errors'
-import { EMPLOYEES_STATUS } from '#shared/constants/employee'
+import { EMPLOYEES_STATUS, EMPLOYEE_TRACKING_STATUSES } from '#shared/constants/employee'
 import { MAX_LICENSES_CANDIDATES } from '#shared/constants/organisation'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 
@@ -557,6 +558,62 @@ test.group('EmployeesService — actions du conseiller (#72)', (group) => {
     await pending.refresh()
     assert.equal(active.status, EMPLOYEES_STATUS.ACTIVE)
     assert.equal(pending.status, EMPLOYEES_STATUS.ONBOARDING)
+  })
+
+  test('restore : rend le statut d’avant l’archivage, même archivé deux fois (#228)', async ({
+    assert,
+  }) => {
+    const advisor = await createAdvisor()
+    for (const status of EMPLOYEE_TRACKING_STATUSES) {
+      const employee = await createEmployeeFor(advisor)
+      await employee.merge({ onboarded: true, status }).save()
+
+      await service.archive(employee)
+      await service.archive(employee)
+      assert.equal(employee.status, EMPLOYEES_STATUS.ARCHIVED)
+      assert.equal(employee.statusBeforeArchive, status)
+
+      await service.restore(employee)
+      assert.equal(employee.status, status)
+      assert.isNull(employee.statusBeforeArchive)
+    }
+  })
+
+  test('changeTrackingStatus : actif, en pause, terminé, dans les deux sens (#228)', async ({
+    assert,
+  }) => {
+    const employee = await createEmployeeFor(await createAdvisor())
+    await employee.merge({ onboarded: true }).save()
+
+    for (const status of [
+      EMPLOYEES_STATUS.ON_HOLD,
+      EMPLOYEES_STATUS.COMPLETED,
+      EMPLOYEES_STATUS.ACTIVE,
+    ] as const) {
+      await service.changeTrackingStatus(employee, status)
+      assert.equal((await Employee.findOrFail(employee.id)).status, status)
+    }
+  })
+
+  test('changeTrackingStatus : fiche archivée ou en onboarding refusée, relue sous verrou (#228)', async ({
+    assert,
+  }) => {
+    const advisor = await createAdvisor()
+    const pending = await createEmployeeFor(advisor)
+    await pending.merge({ onboarded: false, status: EMPLOYEES_STATUS.ONBOARDING }).save()
+    const archived = await createEmployeeFor(advisor)
+    await archived.merge({ onboarded: true }).save()
+    // Archivée ailleurs : l'instance en main la croit encore active.
+    await service.archive(await Employee.findOrFail(archived.id))
+
+    for (const employee of [pending, archived]) {
+      await assert.rejects(
+        () => service.changeTrackingStatus(employee, EMPLOYEES_STATUS.ON_HOLD),
+        EmployeeStatusLockedError
+      )
+    }
+    assert.equal((await Employee.findOrFail(pending.id)).status, EMPLOYEES_STATUS.ONBOARDING)
+    assert.equal((await Employee.findOrFail(archived.id)).status, EMPLOYEES_STATUS.ARCHIVED)
   })
 
   test('restore : refuse de sortir une fiche des archives au plafond de licences (#173)', async ({

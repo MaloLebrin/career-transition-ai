@@ -6,7 +6,7 @@ description: Crée un job de queue @adonisjs/queue conforme au projet (queue nom
 # Nouveau job : $ARGUMENTS
 
 Lis d'abord `docs/QUEUES.md`, `config/queue.ts` et un job existant
-(`app/jobs/generate_employee_synthesis_pdf.ts`, `app/jobs/log_exercise_usage_export.ts`).
+(`app/jobs/generate_employee_synthesis_pdf.ts`, `app/jobs/analyze_exercise_qualitative_job.ts`).
 
 ## Étapes
 

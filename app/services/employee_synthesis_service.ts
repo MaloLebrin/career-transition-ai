@@ -23,6 +23,7 @@ import type { UpdateSynthesisInput } from '#shared/types/employee_synthesis/inpu
 import { forNoKeyUpdate } from '#utils/row_lock'
 import { synthesisContentFingerprint } from '#utils/synthesis_fingerprint'
 import { onUniqueViolation } from '#utils/unique_violation'
+import { isExerciceResultType } from '#shared/constants/exercises'
 import db from '@adonisjs/lucid/services/db'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { DateTime } from 'luxon'
@@ -399,7 +400,7 @@ export class EmployeeSynthesisService {
 
     const latestCompletedByType: Partial<Record<ExerciseResult['type'], number>> = {}
     for (const res of employee.exerciseResults || []) {
-      if (res.status !== 'completed') continue
+      if (res.status !== 'completed' || !isExerciceResultType(res.type)) continue
       const current = latestCompletedByType[res.type]
       if (!current) {
         latestCompletedByType[res.type] = res.id

@@ -4,7 +4,7 @@ import SupportPlanStep from '#models/support_plan_step'
 import type User from '#models/user'
 import { NotesService } from '#services/notes_service'
 import { teamEmployeeScope } from '#services/team_employee_scope_service'
-import { exerciceResultStatusValues } from '#shared/constants/exercises'
+import { exerciceResultStatusValues, isExerciceResultType } from '#shared/constants/exercises'
 
 /**
  * Vue d'une étape du plan d'accompagnement, côté équipe et côté candidat (#219).
@@ -62,13 +62,13 @@ export class SupportPlanStepDetailsService {
   }
 
   private async resultsOf(step: SupportPlanStep): Promise<ExerciseResult[]> {
-    if (step.exercises.length === 0) return []
+    const types = step.exercises
+      .map((exercise) => exercise.exerciseType)
+      .filter(isExerciceResultType)
+    if (types.length === 0) return []
     return ExerciseResult.query()
       .where('employeeId', step.employeeId)
-      .whereIn(
-        'type',
-        step.exercises.map((exercise) => exercise.exerciseType)
-      )
+      .whereIn('type', types)
       .orderBy('createdAt', 'desc')
   }
 }
