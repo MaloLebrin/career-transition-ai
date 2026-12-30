@@ -9,43 +9,66 @@ import { DISC_BLOCKS } from './disc/disc_questionnaire'
 import DiscResultSummary from './disc/DiscResultSummary'
 import {
   computeDiscFromSelections,
+  DISC_TRAITS,
   type DiscComputation,
+  type DiscScores,
   type DiscSelection,
 } from './disc/disc_scoring'
 
 type DiscToolDraft = DiscDraft<DiscSelection, DiscComputation>
 
-type Props = ExerciseToolProps<Record<string, unknown>, DiscToolDraft> & {
-  /** Résultat terminé : repris pour réafficher la synthèse quand il contient les sélections. */
-  initialResultData?: Partial<DiscToolDraft> | null
+type Props = ExerciseToolProps<Record<string, unknown>, DiscToolDraft>
+
+function isAnswered(selection: DiscSelection | undefined): boolean {
+  return Boolean(selection?.most && selection?.least)
 }
 
-function isSelections(value: unknown): value is Record<number, DiscSelection> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+/** Réponses des blocs du questionnaire actuel ; le reste est ignoré. */
+function savedSelections(value: unknown): Record<number, DiscSelection> {
+  if (!value || typeof value !== 'object') return {}
+  const source = value as Record<number, DiscSelection>
+  return Object.fromEntries(
+    DISC_BLOCKS.flatMap((_, idx) => (source[idx] ? [[idx, source[idx]] as const] : []))
+  )
 }
 
-const DISCTool: React.FC<Props> = ({
-  onSave,
-  onSaveDraft,
-  initialDraftPromise,
-  initialResultData,
-}) => {
+/** Scores d'un ancien résultat, enregistré sans les réponses. */
+function savedScores(data: unknown): DiscScores | null {
+  const source = (data ?? {}) as Partial<DiscScores>
+  return DISC_TRAITS.every((trait) => Number.isFinite(source[trait]))
+    ? (Object.fromEntries(DISC_TRAITS.map((trait) => [trait, source[trait]])) as DiscScores)
+    : null
+}
+
+const DISCTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraftPromise, onRestart }) => {
   const [currentIdx, setCurrentIdx] = useState(0)
   const [selections, setSelections] = useState<Record<number, DiscSelection>>({})
   const [resultPreview, setResultPreview] = useState<DiscComputation | null>(null)
+  /** Ancien résultat sans réponses : relu seulement, rien à revalider (#217). */
+  const [legacyScores, setLegacyScores] = useState<DiscScores | null>(null)
   const timer = useExerciseTimer()
 
   const blocksCount = DISC_BLOCKS.length
 
-  const applyInitialData = (data: Partial<DiscToolDraft> | null | undefined) => {
-    if (isSelections(data?.selections)) setSelections(data.selections)
+  const hydrate = (data: Partial<DiscToolDraft> | null) => {
+    if (!data) return
+    const saved = savedSelections(data.selections)
+    const firstOpen = DISC_BLOCKS.findIndex((_, idx) => !isAnswered(saved[idx]))
+    setSelections(saved)
 
-    const idx = data?.currentIdx
-    if (typeof idx === 'number' && Number.isFinite(idx) && idx >= 0) setCurrentIdx(idx)
-
-    if (data?.resultPreview && typeof data.resultPreview === 'object') {
-      setResultPreview(data.resultPreview)
+    // Toutes les réponses sont là : la synthèse, jamais la question 24.
+    if (firstOpen === -1) {
+      setCurrentIdx(blocksCount - 1)
+      setResultPreview(computeDiscFromSelections(saved, blocksCount))
+      return
     }
+    if (Object.keys(saved).length === 0) {
+      setLegacyScores(savedScores(data))
+      return
+    }
+    // Jamais au-delà du premier bloc sans réponse.
+    const idx = data.currentIdx
+    setCurrentIdx(Number.isInteger(idx) && idx! >= 0 ? Math.min(idx!, firstOpen) : firstOpen)
   }
 
   const draft = useExerciseDraft<DiscToolDraft>(
@@ -53,9 +76,8 @@ const DISCTool: React.FC<Props> = ({
     onSaveDraft,
     {
       initialDraftPromise,
-      // Sans brouillon exploitable : on retombe sur le résultat terminé (s'il contient les sélections).
-      onHydrate: (data) =>
-        applyInitialData(data && isSelections(data.selections) ? data : initialResultData),
+      navigationKeys: ['currentIdx', 'resultPreview'],
+      onHydrate: hydrate,
     }
   )
 
@@ -66,7 +88,7 @@ const DISCTool: React.FC<Props> = ({
     setSelections({ ...selections, [currentIdx]: { ...currentSelection, [type]: trait } })
   }
 
-  const isCurrentStepValid = selections[currentIdx]?.most && selections[currentIdx]?.least
+  const isCurrentStepValid = isAnswered(selections[currentIdx])
 
   const next = () => {
     if (currentIdx < DISC_BLOCKS.length - 1) {
@@ -117,7 +139,7 @@ const DISCTool: React.FC<Props> = ({
           <div
             className="h-full bg-violet-600 transition-all duration-700 rounded-full"
             style={{
-              width: `${((Math.min(currentIdx, DISC_BLOCKS.length - 1) + 1) / DISC_BLOCKS.length) * 100}%`,
+              width: legacyScores ? '100%' : `${((currentIdx + 1) / DISC_BLOCKS.length) * 100}%`,
             }}
           />
         </div>
@@ -128,11 +150,15 @@ const DISCTool: React.FC<Props> = ({
               Diagnostic Comportemental
             </h3>
             <Badge variant="violet">
-              {resultPreview ? 'Résultats' : `Étape ${currentIdx + 1} / ${DISC_BLOCKS.length}`}
+              {resultPreview || legacyScores
+                ? 'Résultats'
+                : `Étape ${currentIdx + 1} / ${DISC_BLOCKS.length}`}
             </Badge>
           </div>
 
-          {resultPreview ? (
+          {legacyScores ? (
+            <DiscResultSummary percent={legacyScores} />
+          ) : resultPreview ? (
             percent && (
               <DiscResultSummary
                 percent={percent}
@@ -144,18 +170,11 @@ const DISCTool: React.FC<Props> = ({
                       ← Revoir mes réponses
                     </Button>
                     <div className="flex gap-3">
-                      <Button
-                        onClick={() => {
-                          setSelections({})
-                          setCurrentIdx(0)
-                          setResultPreview(null)
-                          timer.restart()
-                        }}
-                        variant="outline"
-                        size="sm"
-                      >
-                        Recommencer
-                      </Button>
+                      {onRestart && (
+                        <Button onClick={onRestart} variant="outline" size="sm">
+                          Recommencer
+                        </Button>
+                      )}
                       <Button onClick={saveResults} size="lg">
                         Enregistrer mon profil
                       </Button>

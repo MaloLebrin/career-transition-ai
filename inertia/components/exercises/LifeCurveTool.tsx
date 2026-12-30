@@ -13,11 +13,15 @@ import Card from '../ui/Card'
 import { LifeCurveChart } from './life_curve/LifeCurveChart'
 import { LifeCurvePointForm } from './life_curve/LifeCurvePointForm'
 import { LifeCurveReflectionStep } from './life_curve/LifeCurveReflectionStep'
+import { restoreEmptyTexts } from '#shared/helpers/exercise/saved_texts'
 
 type Point = LifeCurvePoint
 type Reflection = LifeCurveReflection
 
 type Props = ExerciseToolProps<LifeCurveResult, LifeCurveDraft>
+
+/** Nombre de points pour passer à l'analyse de la courbe. */
+const MIN_POINTS = 2
 
 const EMPTY_REFLECTION: Reflection = {
   form: '',
@@ -38,16 +42,17 @@ const LifeCurveTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraftPromi
   })
   const [reflection, setReflection] = useState<Reflection>(EMPTY_REFLECTION)
   const timer = useExerciseTimer()
-  // Hydratation unique (la page recrée la promesse à chaque rendu) ; brouillon
-  // enregistré uniquement pendant l'étape 1.
+  // Les deux étapes sont enregistrées en brouillon (#217).
   const draft = useExerciseDraft<LifeCurveDraft>({ points, reflection, step }, onSaveDraft, {
     initialDraftPromise,
-    enabled: step === 1,
+    navigationKeys: ['step'],
     onHydrate: (data) => {
       if (!data) return
-      setPoints(data.points || [])
-      setReflection(data.reflection || EMPTY_REFLECTION)
-      setStep(data.step || 1)
+      const savedPoints = Array.isArray(data.points) ? data.points : []
+      setPoints(savedPoints)
+      setReflection({ ...EMPTY_REFLECTION, ...restoreEmptyTexts(data.reflection) })
+      // Sans courbe, l'étape 2 validerait un résultat vide.
+      setStep(data.step === 2 && savedPoints.length >= MIN_POINTS ? 2 : 1)
     },
   })
 
@@ -97,7 +102,7 @@ const LifeCurveTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraftPromi
             <div className="lg:col-span-2 space-y-6">
               <LifeCurveChart points={sortedData} />
 
-              {points.length >= 2 && (
+              {points.length >= MIN_POINTS && (
                 <Button onClick={() => setStep(2)} className="w-full" variant="primary" size="lg">
                   Suivant : Analyse de votre courbe
                 </Button>

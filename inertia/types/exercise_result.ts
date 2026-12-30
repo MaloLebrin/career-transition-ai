@@ -1,4 +1,8 @@
-import { ExerciceResultType, QualitativeAnalysisStatus } from '../../shared/constants/exercises'
+import {
+  ExerciceResultType,
+  ExerciseDraftOrigin,
+  QualitativeAnalysisStatus,
+} from '../../shared/constants/exercises'
 
 export interface ExerciseResult {
   id: number
@@ -22,5 +26,7 @@ export interface ExerciseDraft {
   employeeId: string | number
   type: ExerciceResultType
   lastUpdated: string
+  /** Posé par le serveur (#217) : brouillon, nouvelle tentative ou résultat terminé. */
+  origin?: ExerciseDraftOrigin
   data: any
 }

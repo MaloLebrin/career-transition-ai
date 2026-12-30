@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, test, vi } from 'vitest'
 import DISCTool from '../../../../inertia/components/exercises/DISCTool'
@@ -19,22 +19,21 @@ describe('DISCTool results', () => {
 
     // DISC has 24 blocks in the new questionnaire.
     const blocksCount = 24
+    const withoutLast = makeSelections(blocksCount - 1, 'D', 'C')
 
     render(
       <DISCTool
         onSave={onSave}
         onSaveDraft={onSaveDraft}
-        initialDraftPromise={Promise.resolve(null)}
-        initialResultData={{
-          selections: makeSelections(blocksCount, 'D', 'C'),
-          currentIdx: blocksCount - 1,
-        }}
+        initialDraftPromise={Promise.resolve({
+          data: { selections: withoutLast, currentIdx: blocksCount - 1 },
+        })}
       />
     )
 
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Voir mon profil' })).toBeEnabled()
-    })
+    expect(await screen.findByText('Étape 24 / 24')).toBeInTheDocument()
+    await user.click(screen.getAllByRole('button', { name: "C'est moi" })[0])
+    await user.click(screen.getAllByRole('button', { name: 'Pas du tout' })[1])
 
     await user.click(screen.getByRole('button', { name: 'Voir mon profil' }))
 

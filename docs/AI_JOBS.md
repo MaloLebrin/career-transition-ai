@@ -64,6 +64,8 @@ Le `dispatch` est conditionné par `ExerciseAccessService.shouldRunAiAnalysis(em
 
 Réponses modifiées (#168) : quand un résultat terminé est réenregistré avec d'autres réponses (`data`), `ExerciseResultsService.saveResult` efface `qualitative_analysis` (elle décrivait les anciennes réponses) mais garde `analyzed_at`. L'analyse est relancée si la politique ci-dessus le permet ; sinon (exercice gratuit déjà analysé) le résultat reste sans analyse, et sera analysé au déblocage du forfait.
 
+Nouvelle tentative (#217) : refaire un exercice terminé écrit dans `attempt_data` / `attempt_updated_at` de la même ligne (`ExerciseResultsService.saveDraft` avec `newAttempt`), sans toucher à `data`, au statut ni à l'analyse, et sans mise en file. Seule la validation (`saveResult`) remplace `data`, vide la tentative et suit la règle ci-dessus.
+
 Le job notifie le conseiller (`ai_synthesis_ready`) **et**, pour un particulier B2C, le candidat lui-même (`ai_analysis_ready_candidate`, lien vers `/dashboard/candidat/exercises/:type`) : sans conseiller, personne d'autre ne lui relaierait l'information.
 
 ---

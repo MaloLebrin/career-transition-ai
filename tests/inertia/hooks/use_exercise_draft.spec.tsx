@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { EXERCISE_DRAFT_ORIGINS, type ExerciseDraftOrigin } from '#shared/constants/exercises'
 import {
   EXERCISE_DRAFT_DEBOUNCE_MS,
   EXERCISE_DRAFT_MAX_WAIT_MS,
@@ -349,8 +350,45 @@ describe('useExerciseDraft (#170)', () => {
       await act(async () => {
         await failing.catch(() => {})
       })
-      expect(onHydrateAfterError).toHaveBeenCalledWith(null)
+      expect(onHydrateAfterError).toHaveBeenCalledWith(null, undefined)
       expect(result.current.hydrated).toBe(true)
+    })
+  })
+
+  describe('exercice terminé rouvert (#217)', () => {
+    const open = async (origin: ExerciseDraftOrigin) => {
+      const utils = setup(
+        { text: 'a', step: 2 },
+        {
+          initialDraftPromise: Promise.resolve({ origin, data: {} }),
+          navigationKeys: ['step'],
+        }
+      )
+      await act(async () => {})
+      return utils
+    }
+
+    test('changer d’étape n’enregistre rien ; une réponse modifiée, si, puis tout le reste', async () => {
+      const { save, type } = await open(EXERCISE_DRAFT_ORIGINS.COMPLETED)
+      type({ text: 'a', step: 1 })
+      act(() => vi.advanceTimersByTime(EXERCISE_DRAFT_DEBOUNCE_MS))
+      expect(save).not.toHaveBeenCalled()
+
+      type({ text: 'ab', step: 1 })
+      act(() => vi.advanceTimersByTime(EXERCISE_DRAFT_DEBOUNCE_MS))
+      expect(save).toHaveBeenLastCalledWith({ text: 'ab', step: 1 })
+
+      // Tentative ouverte : revenir aux réponses d'origine est une modification comme une autre.
+      type({ text: 'a', step: 1 })
+      act(() => vi.advanceTimersByTime(EXERCISE_DRAFT_DEBOUNCE_MS))
+      expect(save).toHaveBeenLastCalledWith({ text: 'a', step: 1 })
+    })
+
+    test('dans un brouillon, l’étape atteinte est enregistrée', async () => {
+      const { save, type } = await open(EXERCISE_DRAFT_ORIGINS.DRAFT)
+      type({ text: 'a', step: 1 })
+      act(() => vi.advanceTimersByTime(EXERCISE_DRAFT_DEBOUNCE_MS))
+      expect(save).toHaveBeenCalledWith({ text: 'a', step: 1 })
     })
   })
 })

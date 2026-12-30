@@ -1,3 +1,5 @@
+import type { ExerciseDraftOrigin } from '#shared/constants/exercises'
+
 /**
  * Contrat commun des outils d'exercice (`inertia/components/exercises/*Tool.tsx`, #170).
  *
@@ -7,7 +9,11 @@
  */
 
 /** Brouillon relu au montage : seul `data` est exploité, et il peut être incomplet. */
-export type ExerciseDraftSnapshot<TDraft> = { data?: Partial<TDraft> | null }
+export type ExerciseDraftSnapshot<TDraft> = {
+  /** Brouillon, nouvelle tentative ou résultat terminé (#217). */
+  origin?: ExerciseDraftOrigin
+  data?: Partial<TDraft> | null
+}
 
 export type InitialDraftPromise<TDraft> = Promise<ExerciseDraftSnapshot<TDraft> | null>
 
@@ -18,6 +24,11 @@ export interface ExerciseToolProps<TResult, TDraft = TResult> {
   onSave: (data: TResult, duration: number) => ExerciseSaveOutcome
   onSaveDraft: (data: TDraft) => ExerciseSaveOutcome
   initialDraftPromise?: InitialDraftPromise<TDraft>
+  /**
+   * Demande de repartir de zéro, confirmée par `ExerciseSession` (#217). Absente quand
+   * l'écran propose déjà « Recommencer » au-dessus de l'outil.
+   */
+  onRestart?: () => void
 }
 
 /* ----------------------------------------------------------------- Valeurs */
@@ -88,6 +99,30 @@ export type MotivationDraft = {
   matrix: (number | null)[][]
   currentI: number
   currentJ: number
+}
+
+/* ----------------------------------------------------------------- Ciblage */
+
+export const TARGET_TYPES = {
+  COMPANY: 'Entreprise',
+  TRAINING: 'Organisme de formation',
+} as const
+
+export type TargetType = (typeof TARGET_TYPES)[keyof typeof TARGET_TYPES]
+
+export type TargetItem = { id: string; name: string; type: TargetType; comment: string }
+
+export type TargetingResult = { targets: TargetItem[] }
+
+/* ------------------------------------------------------------- Personnalité */
+
+/** Scores Big Five, de 1 à 10. */
+export type PersonalityScores = {
+  openness: number
+  conscientiousness: number
+  extraversion: number
+  agreeableness: number
+  neuroticism: number
 }
 
 /* --------------------------------------------------------------------- DISC */
