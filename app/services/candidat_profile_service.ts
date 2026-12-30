@@ -5,19 +5,21 @@ import Education from '#models/education'
 import Employee from '#models/employee'
 import EmployeeSkill from '#models/employee_skill'
 import Experience from '#models/experience'
-import Skill from '#models/skill'
 import User from '#models/user'
 import { EmployeesService } from '#services/employees_service'
+import { findOrCreateSkills } from '#services/skills_catalog_service'
 import { EXPERIENCES_TYPES } from '#shared/constants/experience'
+import { parseCareerDate } from '#shared/helpers/employee/career_items'
+import { skillNameKey } from '#shared/helpers/skill_name'
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
-import { DateTime } from 'luxon'
 
 type Payload = {
   name?: string
-  currentRole?: string
-  targetRole?: string
-  summary?: string
+  /** `null` : champ vidé, à effacer ; absent : conservé (#226). */
+  currentRole?: string | null
+  targetRole?: string | null
+  summary?: string | null
   experiences?: Array<{
     title?: string
     company?: string
@@ -52,21 +54,6 @@ type UpdateOptions = {
 @inject()
 export class CandidatProfileService {
   constructor(private employeesService: EmployeesService) {}
-
-  private parseLenientDate(raw?: string | null): DateTime | null {
-    const value = (raw ?? '').trim()
-    if (!value) return null
-
-    // Accept YYYY-MM
-    if (/^\d{4}-\d{2}$/.test(value)) {
-      const dt = DateTime.fromFormat(value, 'yyyy-MM')
-      return dt.isValid ? dt.startOf('month') : null
-    }
-
-    // Accept ISO-like (YYYY-MM-DD or YYYY-MM-01)
-    const dt = DateTime.fromISO(value)
-    return dt.isValid ? dt : null
-  }
 
   private mapFrontExperienceTypeToDb(raw?: string | null): string | null {
     const value = (raw ?? '').trim()
@@ -135,21 +122,22 @@ export class CandidatProfileService {
 
       this.employeesService.applyUpdate(employee, {
         name: effectivePayload.name ?? employee.name,
-        currentRole: effectivePayload.currentRole ?? employee.currentRole,
-        targetRole: effectivePayload.targetRole ?? employee.targetRole ?? undefined,
-        summary: effectivePayload.summary ?? employee.summary ?? undefined,
+        currentRole: effectivePayload.currentRole,
+        targetRole: effectivePayload.targetRole,
+        summary: effectivePayload.summary,
       })
 
       await employee.useTransaction(trx).save()
 
       if (effectivePayload.experiences !== undefined) {
         await Experience.query({ client: trx }).where('employeeId', employee.id).delete()
+        // Ligne incomplète déjà refusée par le validateur : il ne reste ici que les lignes vides.
         for (const exp of effectivePayload.experiences ?? []) {
           const title = (exp.title ?? '').trim()
           const company = (exp.company ?? '').trim()
-          const start = this.parseLenientDate(exp.startDate)
+          const start = parseCareerDate(exp.startDate)
           if (!title || !company || !start) continue
-          const end = this.parseLenientDate(exp.endDate ?? null)
+          const end = parseCareerDate(exp.endDate ?? null)
 
           await Experience.create(
             {
@@ -173,9 +161,9 @@ export class CandidatProfileService {
         for (const edu of effectivePayload.educations ?? []) {
           const degree = (edu.degree ?? '').trim()
           const school = (edu.school ?? '').trim()
-          const start = this.parseLenientDate(edu.startDate)
+          const start = parseCareerDate(edu.startDate)
           if (!degree || !school || !start) continue
-          const end = this.parseLenientDate(edu.endDate ?? null)
+          const end = parseCareerDate(edu.endDate ?? null)
 
           await Education.create(
             {
@@ -195,30 +183,21 @@ export class CandidatProfileService {
 
       if (effectivePayload.skills !== undefined) {
         await EmployeeSkill.query({ client: trx }).where('employeeId', employee.id).delete()
-        for (const s of effectivePayload.skills ?? []) {
-          const name = String(s.name ?? '').trim()
-          if (!name) continue
-          const level = this.normalizeLevel(s.level)
-
-          const existing = await Skill.query({ client: trx })
-            .where((q) =>
-              q.where('organizationId', employee.organizationId).orWhereNull('organizationId')
-            )
-            .where('name', name)
-            .whereNull('deletedAt')
-            .first()
-
-          const skill = existing
-            ? existing
-            : await Skill.create(
-                { organizationId: employee.organizationId, name, category: null },
-                { client: trx }
-              )
-
+        const requested = (effectivePayload.skills ?? []).map((s) => ({
+          name: String(s.name ?? ''),
+          level: this.normalizeLevel(s.level),
+        }))
+        const skills = await findOrCreateSkills(trx, employee.organizationId, requested)
+        // Une ligne par compétence : le dernier niveau saisi l'emporte.
+        const levels = new Map(
+          requested.map(({ name, level }) => [skillNameKey(name), level] as const)
+        )
+        levels.delete('')
+        for (const [key, level] of levels) {
           await EmployeeSkill.create(
             {
               employeeId: employee.id,
-              skillId: skill.id,
+              skillId: skills.get(key)!.id,
               level,
             },
             { client: trx }

@@ -1,5 +1,6 @@
 import type { EmployeeDto } from '#dtos/employee_dto'
 import { mapEmployee } from '#mappers/employee_mapper'
+import { CandidateProfileNotFoundError } from '#exceptions/candidate_data_errors'
 import EmailAlreadyUsedException from '#exceptions/email_already_used_exception'
 import EmployeeAlreadyExistsException from '#exceptions/employee_already_exists_exception'
 import { EmployeeAlreadyOnboardedError, EmployeeNotFoundError } from '#exceptions/employee_errors'
@@ -380,20 +381,26 @@ export class EmployeesService {
     const employee = await this.findEmployeeForUser(user)
 
     if (!employee) {
-      throw new Error('Profil candidat introuvable.')
+      throw new CandidateProfileNotFoundError()
     }
 
     return employee
   }
 
-  /** Champs libres de la fiche. Statut et onboarding : `archive`, `restore`, `completeOnboarding` (#214). */
+  /**
+   * Champs libres de la fiche. Statut et onboarding : `archive`, `restore`, `completeOnboarding` (#214).
+   * Champ absent (`undefined`) : conservé ; champ facultatif vidé (`null`) : effacé (#226).
+   */
   public applyUpdate(employee: Employee, payload: UpdateEmployeeInput): Employee {
     employee.merge({
       advisorNotes: payload.advisorNotes ?? employee.advisorNotes,
-      targetRole: payload.targetRole ?? employee.targetRole,
-      summary: payload.summary ?? employee.summary,
+      targetRole:
+        payload.targetRole === undefined ? employee.targetRole : payload.targetRole || null,
+      summary: payload.summary === undefined ? employee.summary : payload.summary || null,
       name: payload.name ?? employee.name,
-      currentRole: payload.currentRole ?? employee.currentRole,
+      // Colonne non nulle : un poste actuel effacé est une chaîne vide.
+      currentRole:
+        payload.currentRole === undefined ? employee.currentRole : (payload.currentRole ?? ''),
     })
 
     return employee

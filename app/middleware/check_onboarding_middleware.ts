@@ -1,3 +1,4 @@
+import { CandidateProfileNotFoundError } from '#exceptions/candidate_data_errors'
 import Employee from '#models/employee'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import type { HttpContext } from '@adonisjs/core/http'
@@ -20,7 +21,8 @@ export default class CheckOnboardingMiddleware {
     const employee = await Employee.query().where('user_id', user.id).first()
 
     if (!employee) {
-      return ctx.response.unauthorized()
+      // Page dédiée avec déconnexion, rendue par `handler.ts` (#226).
+      throw new CandidateProfileNotFoundError()
     }
 
     if (!employee.onboarded) {

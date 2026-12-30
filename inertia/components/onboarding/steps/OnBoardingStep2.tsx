@@ -1,42 +1,24 @@
-import { ChangeEvent, useCallback, useRef, useState } from 'react'
+import { Upload } from 'lucide-react'
+import { useRef } from 'react'
+import { CvImportError } from '~/components/profile/CvImportError'
 import Button from '~/components/ui/Button'
-import { extractCVData } from '~/helpers/ai'
+import { mergeExtractedCv } from '~/helpers/extracted_cv'
+import { useCvExtraction } from '~/hooks/use_cv_extraction'
 
 interface OnBoardingStep2Props {
-  onNext: () => void
+  /** `imported` : profil pré-rempli par un CV, à relire à l'étape suivante. */
+  onNext: (imported: boolean) => void
   setFormData: (data: any) => void
 }
 
+/** Étape 2 : import d'un CV, ou saisie à la main (toujours possible, même après un échec). */
 export const OnBoardingStep2 = ({ onNext, setFormData }: OnBoardingStep2Props) => {
-  const [isExtracting, setIsExtracting] = useState(false)
-  const [selectedFileName, setSelectedFileName] = useState<string | null>(null)
-
   const fileInputRef = useRef<HTMLInputElement>(null)
-
-  const handleFileUpload = useCallback(
-    async (e: ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0]
-      if (!file) return
-
-      setSelectedFileName(file.name)
-      setIsExtracting(true)
-      const extracted = await extractCVData(file)
-      if (extracted) {
-        setFormData((prev: { name: any }) => ({
-          ...prev,
-          name: extracted.name || prev.name,
-          currentRole: extracted.currentRole || '',
-          targetRole: extracted.suggestedTargetRole || '',
-          skills: extracted.skills || [],
-          summary: extracted.summary || '',
-          experiences: extracted.experiences || [],
-          educations: extracted.educations || [],
-        }))
-        onNext()
-      }
-      setIsExtracting(false)
-    },
-    [setFormData, onNext]
+  const { isExtracting, fileName, failedFileName, handleFileChange } = useCvExtraction(
+    (extracted) => {
+      setFormData((prev: any) => mergeExtractedCv(prev, extracted))
+      onNext(true)
+    }
   )
 
   return (
@@ -47,60 +29,49 @@ export const OnBoardingStep2 = ({ onNext, setFormData }: OnBoardingStep2Props) =
           Notre IA va extraire vos expériences et formations automatiquement.
         </p>
         <p className="text-brand-navy/40 text-xs mt-2">
-          Votre CV est ensuite conservé dans vos documents, visibles par vous et, si vous êtes accompagné, par votre conseiller.
+          Votre CV est ensuite conservé dans vos documents, visibles par vous et, si vous êtes
+          accompagné, par votre conseiller.
         </p>
       </div>
 
-      <div
-        onClick={() => fileInputRef.current?.click()}
-        className={`border-4 border-dashed rounded-[40px] p-16 text-center cursor-pointer transition-all ${isExtracting ? 'border-brand-sage bg-brand-sage/5' : 'border-brand-navy/5 hover:border-brand-sage/30 hover:bg-brand-ivory'}`}
-      >
-        <input
-          type="file"
-          ref={fileInputRef}
-          disabled={isExtracting}
-          className="hidden disabled:opacity-80 disabled:cursor-not-allowed"
-          accept=".pdf,.jpg,.jpeg,.png"
-          onChange={handleFileUpload}
-        />
-        {isExtracting ? (
-          <div className="space-y-4">
-            <div className="w-16 h-16 border-4 border-brand-sage border-t-transparent rounded-full animate-spin mx-auto"></div>
-            <p className="text-brand-sage font-bold uppercase text-[10px] tracking-widest">
-              Extraction IA en cours...
-            </p>
-            {selectedFileName && (
-              <p className="text-brand-navy/60 text-sm">Fichier: {selectedFileName}</p>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <div className="w-20 h-20 bg-white shadow-xl shadow-brand-navy/5 rounded-3xl flex items-center justify-center text-brand-sage mx-auto">
-              <svg
-                className="w-10 h-10 stroke-[1.5]"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
-                />
-              </svg>
-            </div>
-            <p className="text-lg font-bold text-brand-navy">Déposez votre CV ici</p>
-            <p className="text-brand-navy/40 text-sm">PDF, JPEG ou PNG (Max 5Mo)</p>
-            {selectedFileName && (
-              <p className="text-brand-sage text-sm font-semibold">
-                Fichier sélectionné: {selectedFileName}
-              </p>
-            )}
-          </div>
-        )}
-      </div>
+      <CvImportError fileName={failedFileName} />
 
-      <Button onClick={onNext} variant="ghost" size="sm" className="w-full">
+      <input
+        type="file"
+        ref={fileInputRef}
+        disabled={isExtracting}
+        className="hidden"
+        aria-label="Choisir un CV"
+        accept=".pdf,.jpg,.jpeg,.png"
+        onChange={handleFileChange}
+      />
+      <button
+        type="button"
+        disabled={isExtracting}
+        aria-busy={isExtracting}
+        onClick={() => fileInputRef.current?.click()}
+        className={`block w-full border-4 border-dashed rounded-2xl p-10 md:p-16 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${isExtracting ? 'cursor-progress border-hairline-strong bg-surface-soft' : 'cursor-pointer border-hairline hover:border-hairline-strong hover:bg-surface-soft'}`}
+      >
+        <span className="flex flex-col items-center gap-4">
+          {isExtracting ? (
+            <>
+              <span className="size-16 animate-spin rounded-full border-4 border-ink border-t-transparent" />
+              <span className="text-sm font-bold text-ink">Lecture du CV en cours…</span>
+              {fileName && <span className="text-sm text-muted">Fichier : {fileName}</span>}
+            </>
+          ) : (
+            <>
+              <span className="flex size-20 items-center justify-center rounded-2xl bg-surface text-ink shadow-card">
+                <Upload size={36} strokeWidth={1.5} aria-hidden />
+              </span>
+              <span className="text-lg font-bold text-ink">Choisir mon CV</span>
+              <span className="text-sm text-muted">PDF, JPEG ou PNG (10 Mo maximum)</span>
+            </>
+          )}
+        </span>
+      </button>
+
+      <Button onClick={() => onNext(false)} variant="ghost" size="sm" className="w-full">
         Saisir manuellement (Plus long)
       </Button>
     </div>

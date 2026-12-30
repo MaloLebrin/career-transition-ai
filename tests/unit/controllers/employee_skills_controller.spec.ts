@@ -1,19 +1,10 @@
 import { test } from '@japa/runner'
-import testUtils from '@adonisjs/core/services/test_utils'
 import { errors as lucidErrors } from '@adonisjs/lucid'
 import EmployeeSkillsController from '#controllers/employee_skills_controller'
-import Skill from '#models/skill'
-import type Organization from '#models/organization'
-import { OrganizationFactory } from '#database/factories/organization_factory'
 import { addEmployeeSkillValidator } from '#validators/employee_skill/add_employee_skill_validator'
 import { updateEmployeeSkillValidator } from '#validators/employee_skill/update_employee_skill_validator'
 
-/**
- * Unit — `EmployeeSkillsController` : services factices injectés par le constructeur.
- * `store` résout la compétence via `Skill.firstOrCreate` (dette « contrôleur fin »
- * figée dans `controllers_thin.spec.ts`) : ce groupe touche donc la base, isolée par
- * une transaction globale.
- */
+/** Unit — `EmployeeSkillsController` : services factices injectés par le constructeur. */
 
 const USER = { id: 31 }
 
@@ -35,7 +26,13 @@ class FakeEmployeesService {
 class FakeEmployeeSkillService {
   public levelCalls: Level[] = []
   public ownLevelCalls: OwnLevel[] = []
+  public addCalls: { employee: unknown; skill: unknown }[] = []
   public error: Error | null = null
+
+  async addByName(employee: unknown, skill: unknown) {
+    this.addCalls.push({ employee, skill })
+    if (this.error) throw this.error
+  }
 
   async updateEmployeeSkillLevel(input: Level) {
     this.levelCalls.push(input)
@@ -79,56 +76,23 @@ function setup(organizationId: number) {
   return { employee, skillService, employeesService, controller }
 }
 
-test.group('EmployeeSkillsController.store', (group) => {
-  group.each.setup(() => testUtils.db().withGlobalTransaction())
-
-  let org: Organization
-  group.each.setup(async () => {
-    org = await OrganizationFactory.create()
-  })
-
-  test("crée la compétence dans l'organisation du candidat puis fixe son niveau", async ({
-    assert,
-  }) => {
-    const { employee, skillService, employeesService, controller } = setup(org.id)
-    const request = makeRequest({ name: '  TypeScript  ', category: ' Tech ', level: 4 })
+test.group('EmployeeSkillsController.store', () => {
+  test('ajoute par son nom la compétence à la fiche du candidat connecté', async ({ assert }) => {
+    const { employee, skillService, employeesService, controller } = setup(4)
+    const payload = { name: 'TypeScript', category: 'Tech', level: 4 }
+    const request = makeRequest(payload)
     const response = makeResponse()
 
     await controller.store({ auth: { user: USER }, request, response } as any)
 
     assert.deepEqual(request.validators, [addEmployeeSkillValidator])
     assert.deepEqual(employeesService.calls, [USER])
-
-    const skills = await Skill.query().where('organizationId', org.id)
-    assert.lengthOf(skills, 1)
-    assert.equal(skills[0].name, 'TypeScript')
-    assert.equal(skills[0].category, 'Tech')
-
-    assert.deepEqual(skillService.levelCalls, [
-      { employeeId: employee.id, skillId: skills[0].id, level: 4 },
-    ])
+    assert.deepEqual(skillService.addCalls, [{ employee, skill: payload }])
     assert.equal(response.redirectUrl, '/dashboard/candidat/profile')
   })
 
-  test("réutilise la compétence existante de l'organisation (pas de doublon)", async ({
-    assert,
-  }) => {
-    const existing = await Skill.create({ organizationId: org.id, name: 'SQL', category: null })
-    const { skillService, controller } = setup(org.id)
-
-    await controller.store({
-      auth: { user: USER },
-      request: makeRequest({ name: 'SQL', level: 2 }),
-      response: makeResponse(),
-    } as any)
-
-    const skills = await Skill.query().where('organizationId', org.id)
-    assert.lengthOf(skills, 1)
-    assert.equal(skillService.levelCalls[0].skillId, existing.id)
-  })
-
   test("propage l'erreur si le profil candidat est introuvable", async ({ assert }) => {
-    const { skillService, employeesService, controller } = setup(org.id)
+    const { skillService, employeesService, controller } = setup(4)
     employeesService.error = new Error('Profil candidat introuvable.')
     const response = makeResponse()
 
@@ -142,8 +106,7 @@ test.group('EmployeeSkillsController.store', (group) => {
       'Profil candidat introuvable.'
     )
 
-    assert.lengthOf(await Skill.query().where('organizationId', org.id), 0)
-    assert.lengthOf(skillService.levelCalls, 0)
+    assert.lengthOf(skillService.addCalls, 0)
     assert.isNull(response.redirectUrl)
   })
 })

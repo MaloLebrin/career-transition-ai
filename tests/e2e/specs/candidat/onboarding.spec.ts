@@ -72,6 +72,48 @@ test.describe('onboarding d’un candidat invité', () => {
     await expect(page).toHaveURL(/\/onboarding\//)
   })
 
+  // Non-régression #226 : l'échec d'import était muet, une ligne sans date disparaissait.
+  test('CV illisible puis saisie à la main, date manquante signalée et corrigée', async ({
+    page,
+    harness,
+    loginAs,
+  }) => {
+    const { candidate } = await harness.scenario('b2b-candidate', { onboarded: false })
+    await loginAs(candidate, '/dashboard/candidat/onboarding')
+    await page.getByRole('button', { name: 'Compléter mon Profil' }).click()
+
+    // Aucun fournisseur d'IA en E2E : la lecture échoue.
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'cv.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4'),
+    })
+    await expect(page.getByRole('alert')).toContainText('Nous n’avons pas pu lire « cv.pdf »')
+
+    await page.getByRole('button', { name: 'Saisir manuellement (Plus long)' }).click()
+    await page.getByRole('button', { name: 'Expériences & Études' }).click()
+    await page.getByRole('button', { name: 'Ajouter une expérience' }).click()
+    await field(page, 'Intitulé').fill('Analyste')
+    await field(page, 'Entreprise').fill('Nordis')
+    await page.getByRole('button', { name: 'Sauvegarder' }).click()
+
+    const summary = page.getByRole('alert', { name: /Un champ est à corriger/ })
+    await expect(summary).toBeVisible()
+    await expect(page).toHaveURL(/\/dashboard\/candidat\/onboarding$/)
+    await summary.getByRole('button', { name: /Analyste, Nordis/ }).click()
+
+    const start = field(page, 'Début')
+    await expect(start).toBeFocused()
+    await expect(start).toHaveAttribute('aria-invalid', 'true')
+    await start.fill('03/2019')
+    await expect(summary).toBeHidden()
+    await page.getByRole('button', { name: 'Sauvegarder' }).click()
+
+    await expect(page).toHaveURL(/\/dashboard\/candidat$/)
+    await visit(page, '/dashboard/candidat/profile')
+    await expect(page.getByText('Nordis')).toBeVisible()
+  })
+
   // Non-régression #214 : pas de licence libre, donc pas d'activation, mais rien n'est perdu.
   test('cabinet sans licence libre : motif affiché, saisie retrouvée au rechargement', async ({
     page,

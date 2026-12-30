@@ -1,13 +1,15 @@
 import type { ExtractedCvData } from '#shared/helpers/ai/use_cases/extract_cv_from_markdown'
+import { skillNameKey } from '#shared/helpers/skill_name'
 import { useState } from 'react'
 import type { CareerItemField, CareerItemType } from '../components/profile/ProfileCareerTab'
 import type { ProfileInfoFields } from '../components/profile/ProfileInfoTab'
+import { mergeExtractedCv, newCareerRowId } from '../helpers/extracted_cv'
 import type { JobType, Skill } from '../types'
 import type { Employee } from '../types/employee'
 
 type ProfileFormValues = Omit<Employee, 'id' | 'status' | 'onboarded' | 'exercises' | 'plan'>
 
-/** Résultat d'un ajout de compétence : refusé si le nom est vide ou déjà présent (casse ignorée). */
+/** Résultat d'un ajout de compétence : refusé si le nom est vide ou déjà présent (casse et espaces ignorés). */
 type AddSkillOutcome = 'added' | 'empty' | 'duplicate'
 
 function initialValues(employee: Employee): ProfileFormValues {
@@ -25,7 +27,7 @@ function initialValues(employee: Employee): ProfileFormValues {
 }
 
 function newCareerItem(type: CareerItemType) {
-  const id = Date.now() + Math.floor(Math.random() * 1000)
+  const id = newCareerRowId()
   return type === 'experiences'
     ? {
         id,
@@ -51,21 +53,12 @@ export function useProfileForm(employee: Employee) {
     setValues((prev) => ({ ...prev, ...patch }))
 
   const applyExtractedCv = (extracted: ExtractedCvData) =>
-    setValues((prev) => ({
-      ...prev,
-      name: extracted.name || prev.name,
-      currentRole: extracted.currentRole || prev.currentRole,
-      targetRole: extracted.suggestedTargetRole || prev.targetRole,
-      skills: extracted.skills || prev.skills,
-      summary: extracted.summary || prev.summary,
-      experiences: extracted.experiences || prev.experiences,
-      educations: extracted.educations || prev.educations,
-    }))
+    setValues((prev) => mergeExtractedCv(prev, extracted))
 
   const addSkill = (skill: Skill): AddSkillOutcome => {
     if (skill.name.trim() === '') return 'empty'
-    const lower = skill.name.toLowerCase()
-    if (values.skills.some((s) => s.name.toLowerCase() === lower)) return 'duplicate'
+    const key = skillNameKey(skill.name)
+    if (values.skills.some((s) => skillNameKey(s.name) === key)) return 'duplicate'
     setValues((prev) => ({ ...prev, skills: [...prev.skills, skill] }))
     return 'added'
   }

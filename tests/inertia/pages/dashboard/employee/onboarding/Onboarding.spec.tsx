@@ -22,12 +22,21 @@ vi.mock('~/components/onboarding/OnboardingFlow', () => ({
   default: ({
     employee,
     onComplete,
+    errors,
+    refusal,
+    isSaving,
   }: {
     employee: { name: string }
     onComplete: (e: unknown) => void
+    errors: Record<string, string>
+    refusal: string | null
+    isSaving: boolean
   }) => (
     <button
       type="button"
+      data-errors={JSON.stringify(errors)}
+      data-refusal={refusal}
+      data-saving={isSaving}
       onClick={() =>
         onComplete({
           ...employee,
@@ -46,7 +55,7 @@ vi.mock('~/components/onboarding/OnboardingFlow', () => ({
 describe('Onboarding candidat (page)', () => {
   beforeEach(() => resetInertiaMock())
 
-  test('à la fin du parcours : PUT du profil puis retour au tableau de bord', async () => {
+  test('à la fin du parcours : PUT du profil, la redirection vient du serveur', async () => {
     setInertiaOutcome('success')
     render(<CandidatOnboarding employee={makeEmployee({ onboarded: false })} />)
 
@@ -62,24 +71,45 @@ describe('Onboarding candidat (page)', () => {
         experiences: [],
         educations: [],
       }),
-      expect.any(Object)
+      expect.objectContaining({ preserveState: true })
     )
     // Le serveur active la fiche lui-même (#214).
     expect(routerSpies.put.mock.calls[0][1]).not.toHaveProperty('onboarded')
-    expect(routerSpies.visit).toHaveBeenCalledWith('/dashboard/candidat')
+    expect(routerSpies.visit).not.toHaveBeenCalled()
+  })
+
+  const finish = async () => {
+    render(<CandidatOnboarding employee={makeEmployee({ onboarded: false })} />)
+    const button = screen.getByRole('button', { name: /Terminer l’onboarding/ })
+    await userEvent.setup().click(button)
+    return button
+  }
+
+  // Non-régression #226 : sans `onError`, un envoi refusé ne montrait rien.
+  test('envoi refusé par la validation : les erreurs arrivent au parcours', async () => {
+    setInertiaOutcome({ errors: { 'experiences.0.startDate': 'Indiquez la date de début.' } })
+    const button = await finish()
+
+    expect(JSON.parse(button.dataset.errors!)).toEqual({
+      'experiences.0.startDate': 'Indiquez la date de début.',
+    })
+    expect(button).toHaveAttribute('data-saving', 'false')
   })
 
   /** Régression #214 : le retour au tableau de bord effaçait le motif et la saisie. */
-  test('activation refusée : on reste sur la page, avec le motif', async () => {
+  test('activation refusée (motif en flash) : on reste sur la page, le motif arrive au parcours', async () => {
+    setPageProps({ flash: { error: 'Le plafond de candidats du cabinet est atteint.' } })
     setInertiaOutcome('success')
-    setPageProps({ flash: { error: 'Contactez votre conseiller.' } })
-    render(<CandidatOnboarding employee={makeEmployee({ onboarded: false })} />)
+    const button = await finish()
 
-    const finish = screen.getByRole('button', { name: /Terminer l’onboarding/ })
-    await userEvent.setup().click(finish)
-
+    expect(button).toHaveAttribute(
+      'data-refusal',
+      'Le plafond de candidats du cabinet est atteint.'
+    )
     expect(routerSpies.visit).not.toHaveBeenCalled()
-    expect(screen.getByRole('alert')).toHaveTextContent('Contactez votre conseiller.')
-    expect(finish).toBeInTheDocument()
+  })
+
+  test('signale l’envoi en cours', async () => {
+    expect(await finish()).toHaveAttribute('data-saving', 'true')
   })
 })

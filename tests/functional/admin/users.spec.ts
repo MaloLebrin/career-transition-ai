@@ -173,7 +173,7 @@ test.group('Super admin — utilisateurs : création et relance', (group) => {
     await db.assertCount('users', 1)
   })
 
-  /** Régression #96 : un `User` de rôle `employee` sans fiche candidat ne peut pas se connecter (401). */
+  /** Régression #96 : un `User` de rôle `employee` sans fiche candidat n'accède pas à son espace (404). */
   test('rejette le rôle employee : un candidat se crée par un conseiller ou par inscription', async ({
     client,
     assert,

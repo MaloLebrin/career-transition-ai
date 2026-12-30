@@ -70,10 +70,13 @@ export function IdentityForm({ employee }: IdentityFormProps) {
           value={form.data.summary}
           onChange={(e) => form.setData('summary', e.target.value)}
           aria-invalid={form.errors.summary ? true : undefined}
+          aria-describedby={form.errors.summary ? 'identity-summary-error' : undefined}
           className="w-full rounded-2xl border border-brand-navy/10 bg-white px-4 py-3 text-sm text-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-sage/40"
         />
         {form.errors.summary && (
-          <p className="text-xs text-rose-600 font-medium">{form.errors.summary}</p>
+          <p id="identity-summary-error" role="alert" className="text-xs font-medium text-danger">
+            {form.errors.summary}
+          </p>
         )}
       </div>
       <Button

@@ -94,12 +94,24 @@ Collecter et persister les informations nécessaires à l’accompagnement **ava
 
 - **Page onboarding** : `inertia/pages/dashboard/employee/onboarding/Onboarding.tsx`
   - Utilise `inertia/components/onboarding/OnboardingFlow.tsx`
-  - À la fin, fait `router.put('/dashboard/candidat/profile', ...)` puis `router.visit('/dashboard/candidat')`
+  - À la fin, `router.put('/dashboard/candidat/onboarding', ...)` ; le serveur redirige vers `/dashboard/candidat`
+  - Envoi refusé (#226) : l'étape 3 et la saisie restent en place. Erreur de validation → `errors`, erreur de domaine sans champ → `useRefusal()`
 
 - **Flow onboarding** : `inertia/components/onboarding/OnboardingFlow.tsx`
   - Étape 1 : écran d’accueil
   - Étape 2 : import CV (OCR Mistral côté serveur, optionnel)
+    - Lecture impossible ou vide : `CvImportError` l'explique, l'import peut être relancé et la saisie à la main reste possible
+    - Un CV incomplet n'efface pas ce qui était déjà saisi (`mergeExtractedCv`)
+    - Revenir à cette étape depuis l'étape 3 conserve la saisie
   - Étape 3 : édition complète via `inertia/components/profile/ProfilePage.tsx` (infos + résumé + exp/formations + skills)
+
+- **Champs à corriger** (#226) : `useProfileReview` + `ProfileIssuesSummary`
+  - Une expérience ou une formation commencée mais incomplète, ou sans date lisible, est signalée avant l'envoi (dès l'ouverture après un import de CV) ; les règles sont celles du serveur (`#shared/helpers/employee/career_items`)
+  - Le récapitulatif reçoit le focus et est annoncé, l'onglet du premier champ fautif s'ouvre, chaque ligne mène à son champ
+
+### Compte candidat sans fiche
+
+Un compte `employee` sans fiche `Employee` ne peut ouvrir aucune page de l'espace candidat : `CandidateProfileNotFoundError` (404) est rendue par `handler.ts` sur la page `errors/candidate_profile_missing` (déconnexion proposée), sans redirection. Une écriture reçoit l'erreur de domaine habituelle.
 
 ### Payload envoyé
 
@@ -123,7 +135,9 @@ Dans `AuthController.updateProfileCandidat` :
   - Si `skills` est fourni : suppression des pivots `employee_skills`, puis recréation (avec création du `Skill` si besoin).
 - **Dates lenient** :
   - formats acceptés : `YYYY-MM`, `YYYY-MM-DD`, `YYYY-MM-01`
-  - les entrées incomplètes/non parsables sont ignorées (ne bloquent pas l’onboarding)
+  - une entrée commencée mais incomplète, ou à la date illisible, est refusée sous son champ (`experiences.0.startDate`, `careerItemsRule`) ; seule une entrée entièrement vide est ignorée (#226)
+- **Champs facultatifs** (`currentRole`, `targetRole`, `summary`) : absent → conservé, vidé → effacé ; le nom ne peut pas être vidé (#226)
+- **Compétences** : `findOrCreateSkills` (`#services/skills_catalog_service`) réutilise le catalogue global, puis celles du cabinet, sans tenir compte de la casse ni des espaces
 - **Statut onboarding** :
   - si `onboarded === true`, l’employé passe en `status = active`.
 
@@ -225,9 +239,11 @@ pnpm test:inertia
 
 Tests ajoutés/pertinents :
 
-- `tests/unit/controllers/auth_controller.spec.ts` (sync `experiences/educations/skills`, dates invalides tolérées)
+- `tests/unit/controllers/auth_controller.spec.ts` (sync `experiences/educations/skills`)
 - `tests/unit/validators/candidat_profile_update_validator.spec.ts`
-- `tests/inertia/components/onboarding/OnboardingFlow.spec.tsx`
+- `tests/functional/candidat/onboarding.spec.ts` (dates illisibles refusées, compte sans fiche)
+- `tests/inertia/components/onboarding/OnboardingFlow.spec.tsx`, `tests/inertia/components/profile/ProfilePage.spec.tsx`
+- `tests/e2e/specs/candidat/onboarding.spec.ts`
 
 ### Recette manuelle (checklist)
 
@@ -252,4 +268,6 @@ Tests ajoutés/pertinents :
 
 5. **Cas limites**
    - Mettre des dates partielles (`YYYY-MM`) : la sauvegarde doit réussir.
+   - Ajouter une expérience sans date de début puis sauvegarder : elle est signalée, rien n'est envoyé.
+   - Importer un fichier illisible : un message l'explique, la saisie à la main reste possible.
    - Supprimer une expérience dans l’éditeur puis sauvegarder : elle ne doit plus apparaître (sync exacte quand le tableau est envoyé).

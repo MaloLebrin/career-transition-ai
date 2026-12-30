@@ -60,6 +60,28 @@ test.group('CandidatProfileService.updateForUser — profil', (group) => {
     assert.equal(reloaded.email, user.email)
   })
 
+  test('un champ facultatif vidé (`null`) est effacé, les absents restent (#226)', async ({
+    assert,
+  }) => {
+    const { user, employee } = await createCandidate()
+    await employee
+      .merge({ currentRole: 'Comptable', targetRole: 'Contrôleur', summary: 'Résumé' })
+      .save()
+
+    await makeService().updateForUser(user, { targetRole: null })
+    const first = await Employee.findOrFail(employee.id)
+    assert.isNull(first.targetRole)
+    assert.equal(first.summary, 'Résumé')
+    assert.equal(first.currentRole, 'Comptable')
+
+    await makeService().updateForUser(user, { summary: null, currentRole: null })
+    const second = await Employee.findOrFail(employee.id)
+    assert.isNull(second.summary)
+    // Colonne obligatoire en base : un poste actuel effacé est une chaîne vide.
+    assert.equal(second.currentRole, '')
+    assert.equal(second.name, employee.name)
+  })
+
   test('forceOnboarded active le candidat', async ({ assert }) => {
     const { user, employee } = await createCandidate({ onboarded: false })
     await employee.merge({ status: EMPLOYEES_STATUS.ONBOARDING }).save()
@@ -308,6 +330,35 @@ test.group('CandidatProfileService.updateForUser — compétences', (group) => {
       links.map((l) => l.level),
       [1, 5, 3, 3, 3]
     )
+  })
+
+  test('la même compétence écrite de plusieurs façons n’est liée qu’une fois (#226)', async ({
+    assert,
+  }) => {
+    const { user, employee } = await createCandidate()
+    const global = await SkillFactory.merge({ name: 'Gestion de projet' }).create()
+
+    await makeService().updateForUser(user, {
+      skills: [
+        { name: 'gestion  de projet', level: 2 },
+        { name: 'Gestion de Projet', level: 5 },
+      ],
+    })
+
+    const links = await EmployeeSkill.query().where('employeeId', employee.id)
+    assert.lengthOf(links, 1)
+    assert.equal(links[0].skillId, global.id)
+    assert.equal(links[0].level, 5)
+  })
+
+  test('deux nouvelles compétences au même slug sont créées ensemble (C++ et C#, #226)', async ({
+    assert,
+  }) => {
+    const { user, employee } = await createCandidate()
+
+    await makeService().updateForUser(user, { skills: [{ name: 'C++' }, { name: 'C#' }] })
+
+    assert.lengthOf(await EmployeeSkill.query().where('employeeId', employee.id), 2)
   })
 
   test('ignore une compétence supprimée (soft delete) et en recrée une', async ({ assert }) => {

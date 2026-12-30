@@ -64,6 +64,45 @@ test.group('candidatProfileUpdateValidator', () => {
     assert.deepEqual(result, { name: 'Jean Dupont' })
   })
 
+  /** Messages par champ, tels que le formulaire les reçoit (#226). */
+  async function errorsFor(payload: object) {
+    const [error] = await candidatProfileUpdateValidator.tryValidate(payload as never)
+    return Object.fromEntries(
+      (error?.messages ?? []).map(({ field, message }: { field: string; message: string }) => [
+        field,
+        message,
+      ])
+    )
+  }
+
+  test('champ facultatif vidé : `null` conservé ; nom vidé : refusé', async ({ assert }) => {
+    const cleared = { currentRole: null, targetRole: null, summary: null }
+    assert.deepEqual(await candidatProfileUpdateValidator.validate(cleared), cleared)
+    assert.deepEqual(await errorsFor({ name: null }), { name: 'Indiquez votre nom complet.' })
+    assert.deepEqual(await errorsFor({ name: '  ' }), { name: 'Indiquez votre nom complet.' })
+  })
+
+  test('ligne incomplète ou sans date lisible : refusée sous son champ', async ({ assert }) => {
+    const errors = await errorsFor({
+      experiences: [
+        { title: 'Dev', company: 'ACME', startDate: '2024-01' },
+        { title: 'Dev', company: 'ACME', startDate: 'été 2018' },
+      ],
+      educations: [{ degree: 'Licence' }],
+    })
+
+    assert.sameMembers(Object.keys(errors), [
+      'experiences.1.startDate',
+      'educations.0.school',
+      'educations.0.startDate',
+    ])
+    assert.include(errors['experiences.1.startDate'], 'été 2018')
+  })
+
+  test('ligne entièrement vide : acceptée, le service l’ignore', async ({ assert }) => {
+    assert.deepEqual(await errorsFor({ experiences: [{}], educations: [{ degree: '' }] }), {})
+  })
+
   test('écarte le statut et l’onboarding (#214)', async ({ assert }) => {
     const result = await candidatProfileUpdateValidator.validate({
       name: 'Jean Dupont',

@@ -1,8 +1,9 @@
 import { router } from '@inertiajs/react'
 import { AlertCircle } from 'lucide-react'
 import React, { useState } from 'react'
-import { hasErrors, validateRegister, type RegisterErrors } from '../../helpers/auth_validation'
 import { B2C_PUBLIC_PATHS } from '#shared/constants/b2c'
+import { rateLimitError } from '#shared/helpers/rate_limit'
+import { hasErrors, validateRegister, type RegisterErrors } from '../../helpers/auth_validation'
 import AppLink from '../ui/AppLink'
 import Button from '../ui/Button'
 import Input from '../ui/Input'
@@ -15,6 +16,10 @@ interface RegisterPageProps {
   /** Inscription des particuliers (#93) ouverte : sinon le renvoi vers `/inscription` est masqué. */
   candidateRegistrationEnabled?: boolean
 }
+
+const FIELDS = ['organizationName', 'name', 'email', 'password'] as const
+
+const fieldId = (field: (typeof FIELDS)[number]) => `register-${field}`
 
 export default function RegisterPage({
   csrfToken,
@@ -29,11 +34,26 @@ export default function RegisterPage({
   const [isLoading, setIsLoading] = useState(false)
   const [errors, setErrors] = useState<RegisterErrors>({})
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // Refus sans champ du formulaire (trop de tentatives, rôle refusé…).
+  const otherError =
+    rateLimitError(errors) ??
+    Object.entries(errors).find(([key]) => !(FIELDS as readonly string[]).includes(key))?.[1]
+  // Une erreur métier rattachée à un champ arrive aussi en flash : affichée une seule fois.
+  const isShownUnderField = FIELDS.some((field) => errors[field] === error)
+  const alert = (isShownUnderField ? null : error) ?? otherError
+
+  /** Affiche les erreurs sous leur champ, du navigateur ou du serveur (#226). */
+  const showErrors = (found: RegisterErrors) => {
+    setErrors(found)
+    const firstInvalid = FIELDS.find((field) => found[field])
+    if (firstInvalid) document.getElementById(fieldId(firstInvalid))?.focus()
+  }
+
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     const data = { email, password, name, organizationName, role: 'advisor' as const }
     const nextErrors = validateRegister(data)
-    setErrors(nextErrors)
+    showErrors(nextErrors)
     if (hasErrors(nextErrors)) {
       return
     }
@@ -50,6 +70,7 @@ export default function RegisterPage({
         ...(csrfToken ? { _csrf: csrfToken } : {}),
       },
       {
+        onError: (received) => showErrors(received),
         onFinish: () => setIsLoading(false),
       }
     )
@@ -85,13 +106,13 @@ export default function RegisterPage({
         </div>
       }
     >
-      {error && (
+      {alert && (
         <div
           role="alert"
           className="mb-6 flex items-start gap-3 rounded-lg border border-danger/20 bg-danger-soft p-4 text-sm text-danger animate-shake"
         >
           <AlertCircle size={18} className="mt-0.5 shrink-0" aria-hidden />
-          <p>{error}</p>
+          <p>{alert}</p>
         </div>
       )}
 
@@ -104,6 +125,7 @@ export default function RegisterPage({
       >
         {csrfToken && <input type="hidden" name="_csrf" value={csrfToken} />}
         <Input
+          id={fieldId('organizationName')}
           label="Organisation / Cabinet"
           placeholder="Cabinet Horizon Paris"
           required
@@ -112,6 +134,7 @@ export default function RegisterPage({
           error={errors.organizationName}
         />
         <Input
+          id={fieldId('name')}
           label="Nom complet"
           placeholder="Jean Dupont"
           required
@@ -120,6 +143,7 @@ export default function RegisterPage({
           error={errors.name}
         />
         <Input
+          id={fieldId('email')}
           label="Email"
           type="email"
           autoComplete="email"
@@ -130,6 +154,7 @@ export default function RegisterPage({
           error={errors.email}
         />
         <Input
+          id={fieldId('password')}
           label="Mot de passe"
           type="password"
           autoComplete="new-password"

@@ -213,12 +213,12 @@ test.group('Accès — onboarding candidat (checkOnboarding)', (group) => {
     response.assertHeader('location', '/dashboard/candidat')
   })
 
-  test('compte candidat sans fiche Employee : 401', async ({ client }) => {
+  test('compte candidat sans fiche Employee : 404 (#226)', async ({ client }) => {
     const user = await createUser(USERS_ROLES.EMPLOYEE)
 
     const response = await client.get('/dashboard/candidat').loginAs(user).redirects(0)
 
-    response.assertStatus(401)
+    response.assertStatus(404)
   })
 
   test('la page d’onboarding reste réservée aux candidats', async ({ client }) => {

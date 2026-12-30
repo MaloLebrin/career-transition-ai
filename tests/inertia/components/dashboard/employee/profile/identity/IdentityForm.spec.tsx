@@ -75,4 +75,17 @@ describe('IdentityForm (#70)', () => {
 
     expect(screen.getByText('Le nom est requis')).toBeInTheDocument()
   })
+
+  test('résumé refusé : erreur reliée au champ et annoncée (#226)', async () => {
+    setInertiaOutcome({ errors: { summary: 'Ce champ est limité à 5000 caractères.' } })
+    const { user } = renderWithUser(<IdentityForm employee={employee} />)
+
+    await user.type(screen.getByLabelText('Résumé'), 'Trop long')
+    await user.click(screen.getByRole('button', { name: 'Enregistrer mon identité' }))
+
+    expect(screen.getByLabelText('Résumé')).toHaveAccessibleDescription(
+      'Ce champ est limité à 5000 caractères.'
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent('5000 caractères')
+  })
 })

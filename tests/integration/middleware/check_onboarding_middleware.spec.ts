@@ -1,4 +1,5 @@
 import { test } from '@japa/runner'
+import { CandidateProfileNotFoundError } from '#exceptions/candidate_data_errors'
 import CheckOnboardingMiddleware from '#middleware/check_onboarding_middleware'
 import { makeCtx, makeNext } from '#tests/support/http_context'
 import { createAdvisor, createCandidate, createUser } from '#tests/support/actors'
@@ -28,15 +29,17 @@ test.group('CheckOnboardingMiddleware', () => {
     assert.deepEqual(redirects, ['/dashboard/candidat/onboarding'])
   })
 
-  test('répond 401 à un candidat sans fiche Employee', async ({ assert }) => {
+  test('un candidat sans fiche Employee est refusé, sans redirection (#226)', async ({
+    assert,
+  }) => {
     const user = await createUser(USERS_ROLES.EMPLOYEE)
-    const { ctx, unauthorized, redirects } = makeCtx({ user })
+    const { ctx, redirects } = makeCtx({ user })
     const { next, calls } = makeNext()
 
-    await new CheckOnboardingMiddleware().handle(ctx, next)
+    const error = await new CheckOnboardingMiddleware().handle(ctx, next).catch((e) => e)
 
+    assert.instanceOf(error, CandidateProfileNotFoundError)
     assert.equal(calls.count, 0)
-    assert.lengthOf(unauthorized, 1)
     assert.deepEqual(redirects, [])
   })
 

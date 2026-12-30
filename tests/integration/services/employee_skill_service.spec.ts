@@ -131,4 +131,21 @@ test.group('EmployeeSkillService.updateOwnEmployeeSkillLevel', () => {
     await foreign.refresh()
     assert.equal(foreign.level, 2)
   })
+
+  test('addByName : même compétence quelle que soit la casse, niveau mis à jour (#226)', async ({
+    assert,
+  }) => {
+    const { employee } = await createCandidate()
+    const service = new EmployeeSkillService()
+
+    const first = await service.addByName(employee, { name: 'Négociation', level: 2 })
+    const second = await service.addByName(employee, { name: ' NÉGOCIATION ', level: 5 })
+
+    assert.equal(second.id, first.id)
+    const rows = await EmployeeSkill.query().where('employee_id', employee.id)
+    assert.deepEqual(
+      rows.map((row) => row.level),
+      [5]
+    )
+  })
 })

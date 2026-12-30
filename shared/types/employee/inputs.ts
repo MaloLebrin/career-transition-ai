@@ -11,8 +11,9 @@ export type CreateEmployeeInput = {
 /** Sans statut ni onboarding : ils ont leurs propres actions, qui contrôlent la licence (#214). */
 export type UpdateEmployeeInput = {
   advisorNotes?: string
-  targetRole?: string
-  summary?: string
+  /** `null` efface le champ, `undefined` le conserve. */
+  targetRole?: string | null
+  summary?: string | null
   name?: string
-  currentRole?: string
+  currentRole?: string | null
 }

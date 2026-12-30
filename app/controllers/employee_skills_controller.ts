@@ -1,6 +1,5 @@
 import { EmployeeSkillService } from '#services/employee_skill_service'
 import { EmployeesService } from '#services/employees_service'
-import Skill from '#models/skill'
 import { addEmployeeSkillValidator } from '#validators/employee_skill/add_employee_skill_validator'
 import { updateEmployeeSkillValidator } from '#validators/employee_skill/update_employee_skill_validator'
 import { inject } from '@adonisjs/core'
@@ -15,26 +14,8 @@ export default class EmployeeSkillsController {
 
   public async store({ auth, request, response }: HttpContext) {
     const payload = await request.validateUsing(addEmployeeSkillValidator)
-    const user = auth.user!
-    const employee = await this.employeesService.getEmployeeForUser(user)
-
-    const skill = await Skill.firstOrCreate(
-      {
-        organizationId: employee.organizationId,
-        name: payload.name.trim(),
-      },
-      {
-        organizationId: employee.organizationId,
-        name: payload.name.trim(),
-        category: payload.category?.trim() ?? null,
-      }
-    )
-
-    await this.employeeSkillService.updateEmployeeSkillLevel({
-      employeeId: employee.id,
-      skillId: skill.id,
-      level: payload.level,
-    })
+    const employee = await this.employeesService.getEmployeeForUser(auth.user!)
+    await this.employeeSkillService.addByName(employee, payload)
 
     return response.redirect('/dashboard/candidat/profile')
   }

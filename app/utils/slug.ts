@@ -1,3 +1,5 @@
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
+
 /**
  * Génère un slug à partir d'une chaîne (minuscules, espaces → tirets, caractères non autorisés supprimés).
  * Réduit les tirets multiples et supprime les tirets en début/fin.
@@ -15,6 +17,8 @@ export function generateSlug(name: string): string {
 type SluggableInstance = {
   [key: string]: any
   $dirty: Record<string, unknown>
+  /** Transaction de l'écriture en cours, s'il y en a une. */
+  $trx?: TransactionClientContract
 }
 
 type AssignUniqueSlugOptions = {
@@ -39,7 +43,7 @@ type AssignUniqueSlugOptions = {
  */
 export async function assignUniqueSlugForModel<TModel>(
   modelClass: {
-    query: () => {
+    query: (options?: { client?: TransactionClientContract }) => {
       where(field: string, value: unknown): any
       orWhereLike(field: string, value: string): any
       select(fields: string[]): Promise<Array<Record<string, unknown>>>
@@ -68,9 +72,10 @@ export async function assignUniqueSlugForModel<TModel>(
     return
   }
 
-  // On récupère tous les slugs qui commencent par base ou base-<num>.
+  // On récupère tous les slugs qui commencent par base ou base-<num>, dans la
+  // transaction de l'écriture : elle voit les lignes qu'elle vient de créer.
   const existing = await modelClass
-    .query()
+    .query(instance.$trx ? { client: instance.$trx } : undefined)
     .where(targetField, base)
     .orWhereLike(targetField, `${base}-%`)
     .select([targetField])

@@ -25,7 +25,8 @@ const BASELINE: Record<string, number> = {
   // compensé par la baisse de inertia/pages ci-dessous (pages mortes supprimées).
   // 278 → 275 (#180) : AddSkillModal migrée sur ui/Modal.
   // 275 → 260 : actions et bandeau d’accueil lisibles sans survol.
-  'inertia/components/dashboard': 260,
+  // 260 → 259 (#226) : message d’erreur du formulaire d’identité.
+  'inertia/components/dashboard': 259,
   'inertia/components/design-system': 0,
   'inertia/components/errors': 0,
   // 225 → 219 (#217) : étapes de la cartographie et textes repris avec les outils.
@@ -36,10 +37,10 @@ const BASELINE: Record<string, number> = {
   // 86 → 59 (#180) : AddEmployeeModal et StepEditorModal migrées sur ui/Modal.
   'inertia/components/modals': 59,
   'inertia/components/notifications': 16,
-  'inertia/components/onboarding': 23,
+  'inertia/components/onboarding': 10,
   // 60 → 47 (#180) : AddSkillModal, ExperienceCard et ProfileInfoTab (libellés).
   // 47 → 45 : retrait d’une compétence visible sans survol.
-  'inertia/components/profile': 45,
+  'inertia/components/profile': 41,
   'inertia/components/settings': 11,
   'inertia/components/ui': 0,
   // 209 → 207 : initiale et objectif du profil lisibles sur le bandeau sombre.
