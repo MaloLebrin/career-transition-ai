@@ -197,8 +197,11 @@ test.group('StripePaymentGateway.constructWebhookEvent', () => {
 
 /** Passerelle réelle dont le client Stripe est remplacé : aucun appel réseau. */
 function gatewayWith(sessions: {
-  expire: (id: string) => Promise<unknown>
+  expire?: (id: string) => Promise<unknown>
   retrieve?: (id: string) => Promise<unknown>
+  list?: (params: Stripe.Checkout.SessionListParams) => {
+    autoPagingToArray: (options: { limit: number }) => Promise<unknown[]>
+  }
 }) {
   const gateway = new StripePaymentGateway()
   Object.assign(gateway, { client: { checkout: { sessions } } })
@@ -302,5 +305,53 @@ test.group('StripePaymentGateway — clé absente', () => {
     } finally {
       stripeConfig.secretKey = previous
     }
+  })
+})
+
+test.group('StripePaymentGateway.findCheckoutSessionId (#212)', (group) => {
+  group.each.setup(() => {
+    const previous = stripeConfig.secretKey
+    stripeConfig.secretKey = 'sk_test_find'
+    return () => {
+      stripeConfig.secretKey = previous
+    }
+  })
+
+  const createdAt = new Date('2026-12-01T10:00:00Z')
+  const listing = (sessions: { id: string; client_reference_id: string | null }[]) => {
+    const calls: Stripe.Checkout.SessionListParams[] = []
+    const gateway = gatewayWith({
+      list: (params) => {
+        calls.push(params)
+        return { autoPagingToArray: async ({ limit }) => sessions.slice(0, limit) }
+      },
+    })
+    return { gateway, calls }
+  }
+
+  test('retrouve la session du paiement parmi celles créées autour de la ligne locale', async ({
+    assert,
+  }) => {
+    const { gateway, calls } = listing([
+      { id: 'cs_other', client_reference_id: '4' },
+      { id: 'cs_none', client_reference_id: null },
+      { id: 'cs_found', client_reference_id: '42' },
+    ])
+
+    assert.equal(await gateway.findCheckoutSessionId({ paymentId: 42, createdAt }), 'cs_found')
+    assert.isNull(await gateway.findCheckoutSessionId({ paymentId: 2, createdAt }))
+    const seconds = createdAt.getTime() / 1000
+    assert.deepEqual(calls[0].created, { gte: seconds - 300, lte: seconds + 1800 })
+  })
+
+  test('liste tronquée : erreur, l’absence n’est pas prouvée', async ({ assert }) => {
+    const { gateway } = listing(
+      Array.from({ length: 1000 }, (_, index) => ({
+        id: `cs_${index}`,
+        client_reference_id: null,
+      }))
+    )
+
+    await assert.rejects(() => gateway.findCheckoutSessionId({ paymentId: 42, createdAt }))
   })
 })

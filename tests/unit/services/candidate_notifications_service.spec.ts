@@ -1,14 +1,12 @@
 import Notification from '#models/notification'
 import { SupportPlanStepFactory } from '#database/factories/support_plan_step_factory'
-import {
-  CANDIDATE_NOTIFICATION_LINKS,
-  CandidateNotificationsService,
-} from '#services/candidate_notifications_service'
+import { CandidateNotificationsService } from '#services/candidate_notifications_service'
 import { NotificationService } from '#services/notification_service'
 import { NOTIFICATION_TYPES } from '#shared/constants/notifications'
 import { ExerciseResultFactory } from '#database/factories/exercise_result_factory'
 import { ExpertRequestFactory } from '#database/factories/expert_request_factory'
 import { EXPERT_REQUEST_PATHS } from '#shared/constants/expert_request'
+import { NOTIFICATION_LINKS } from '#shared/helpers/notification_links'
 import { EXERCICE_RESULTS_TYPES } from '#shared/constants/exercises'
 import {
   createAdvisor,
@@ -17,6 +15,7 @@ import {
   createEmployeeFor,
   createInHouseExpert,
   createSuperAdmin,
+  createOrganization,
 } from '#tests/support/actors'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { test } from '@japa/runner'
@@ -34,8 +33,9 @@ test.group('CandidateNotificationsService — parcours du candidat', (group) => 
   test('stepUnlocked notifie le compte du candidat avec un lien vers l’étape', async ({
     assert,
   }) => {
-    const advisor = await createAdvisor()
-    const { user, employee } = await createCandidate({ advisor })
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
+    const { user, employee } = await createCandidate({ organization, advisor })
     const step = await SupportPlanStepFactory.merge({
       employeeId: employee.id,
       title: 'Bilan de compétences',
@@ -48,7 +48,7 @@ test.group('CandidateNotificationsService — parcours du candidat', (group) => 
     assert.equal(notification.title, 'Nouvelle étape disponible : Bilan de compétences')
     assert.deepEqual(notification.meta, {
       stepId: step.id,
-      href: CANDIDATE_NOTIFICATION_LINKS.step(step.id),
+      href: NOTIFICATION_LINKS.step_unlocked.candidate(step.id),
     })
   })
 
@@ -89,7 +89,7 @@ test.group('CandidateNotificationsService — parcours du candidat', (group) => 
 
     const [notification] = await Notification.query().where('userId', user.id)
     assert.equal(notification.type, NOTIFICATION_TYPES.SYNTHESIS_SHARED)
-    assert.deepEqual(notification.meta, { href: CANDIDATE_NOTIFICATION_LINKS.synthesis })
+    assert.deepEqual(notification.meta, { href: NOTIFICATION_LINKS.synthesis_shared.candidate() })
   })
 
   test('un candidat sans compte n’est jamais notifié', async ({ assert }) => {
@@ -122,8 +122,9 @@ test.group('CandidateNotificationsService.erasureRequested', (group) => {
     assert,
   }) => {
     const superAdmin = await createSuperAdmin()
-    const advisor = await createAdvisor()
-    const { user, employee } = await createCandidate({ advisor })
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
+    const { user, employee } = await createCandidate({ organization, advisor })
 
     await service.erasureRequested(employee)
 
@@ -137,8 +138,30 @@ test.group('CandidateNotificationsService.erasureRequested', (group) => {
       assert.include(row.title, `#${employee.id}`)
       assert.notInclude(`${row.title} ${row.body}`, employee.name)
       assert.notInclude(`${row.title} ${row.body}`, employee.email)
-      assert.deepEqual(row.meta, { employeeId: employee.id })
+      const forSuperAdmin = row.userId === superAdmin.id
+      assert.equal(row.body?.includes('candidate:purge'), forSuperAdmin)
+      assert.deepEqual(row.meta, {
+        employeeId: employee.id,
+        href: forSuperAdmin
+          ? `/dashboard/super-admin/organizations/${employee.organizationId}`
+          : `/dashboard/conseiller/employees/${employee.id}`,
+      })
     }
+  })
+
+  test('particulier : le super admin ouvre la liste des particuliers (#221)', async ({
+    assert,
+  }) => {
+    const superAdmin = await createSuperAdmin()
+    const { employee } = await createB2cCandidate()
+
+    await service.erasureRequested(employee)
+
+    const rows = await Notification.query().where('type', NOTIFICATION_TYPES.DATA_ERASURE_REQUESTED)
+    assert.deepEqual(
+      rows.map(({ userId, meta }) => ({ userId, href: meta?.href })),
+      [{ userId: superAdmin.id, href: '/dashboard/super-admin/b2c' }]
+    )
   })
 
   test('sans conseiller : seuls les super admins sont prévenus', async ({ assert }) => {
@@ -173,19 +196,23 @@ test.group('CandidateNotificationsService.aiAnalysisReady (#100)', (group) => {
     assert.deepEqual(notification.meta, {
       exerciseResultId: result.id,
       exerciseType: EXERCICE_RESULTS_TYPES.VALUES,
-      href: CANDIDATE_NOTIFICATION_LINKS.exercise(EXERCICE_RESULTS_TYPES.VALUES),
+      href: '/dashboard/candidat/exercises/values',
     })
   })
 
-  test('ne notifie pas un candidat B2B (son conseiller est prévenu par le job)', async ({
+  test('notifie aussi un candidat B2B, avec le libellé de l’exercice (#221)', async ({
     assert,
   }) => {
     const { user, employee } = await createCandidate()
-    const result = await ExerciseResultFactory.merge({ employeeId: employee.id }).create()
+    const result = await ExerciseResultFactory.merge({
+      employeeId: employee.id,
+      type: EXERCICE_RESULTS_TYPES.LIFE_CURVE,
+    }).create()
 
     await service.aiAnalysisReady(employee, result)
 
-    assert.lengthOf(await Notification.query().where('userId', user.id), 0)
+    const [notification] = await Notification.query().where('userId', user.id)
+    assert.equal(notification.body, "L'analyse de votre exercice « La courbe de vie » est prête.")
   })
 })
 

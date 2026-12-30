@@ -4,7 +4,8 @@ type ExerciseSaveOverlayProps = {
 
 /**
  * Indicateur pendant l'enregistrement du résultat.
- * Les clics passent au travers : l'analyse IA continue après la redirection.
+ * Les clics passent au travers : seul le serveur sait si
+ * une analyse IA est lancée, le message affiché ensuite le dit (#221).
  */
 export function ExerciseSaveOverlay({ open }: ExerciseSaveOverlayProps) {
   if (!open) return null
@@ -18,9 +19,7 @@ export function ExerciseSaveOverlay({ open }: ExerciseSaveOverlayProps) {
       <p className="text-center text-xl font-bold text-ink">
         Enregistrement…
         <br />
-        <span className="text-sm font-medium text-muted">
-          L’analyse se prépare en arrière-plan. Vous pouvez continuer.
-        </span>
+        <span className="text-sm font-medium text-muted">Vous pouvez continuer.</span>
       </p>
     </div>
   )

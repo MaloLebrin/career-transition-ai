@@ -54,7 +54,7 @@ MAIL_FROM_EMAIL="no-reply@ton-domaine.fr"
 MAIL_FROM_NAME="jumpUjob"
 ```
 
-Mode **test-first** (sans domaine vérifié) : si `MAIL_FROM_EMAIL` est absent et que `NODE_ENV != production`, l’app utilise un expéditeur de test (`onboarding@resend.dev`). En production, `MAIL_FROM_EMAIL` est requis.
+Mode **test-first** (sans domaine vérifié) : si `MAIL_FROM_EMAIL` est absent et que `NODE_ENV != production`, l’app utilise un expéditeur de test (`onboarding@resend.dev`), le même pour tous les services mail (#221). En production, `MAIL_FROM_EMAIL` est requis.
 
 ### `ADMIN_CONTACT_EMAIL`
 
@@ -103,14 +103,14 @@ await mail.send({
 
 ### E-mails transactionnels existants
 
-| Service                                          | Message                                                                                                                                                           | Lien (toujours bâti sur `APP_URL`, #64)                                                                                |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `#services/onboarding_mail_service`              | Création de mot de passe, invitation d'un conseiller                                                                                                              | `/onboarding/:token` (`OnboardingToken`, usage `activation`, haché, 7 j)                                               |
-| `#services/mail/password_mail_service`           | Lien « mot de passe oublié », confirmation de changement (#68)                                                                                                    | `/auth/password-reset/:token` (`PasswordResetToken`, haché, 1 h)                                                       |
-| `#services/mail/email_verification_mail_service` | Confirmation de l'adresse e-mail d'un particulier (#98), envoyée à l'inscription et sur demande depuis l'espace candidat                                          | `/auth/verify-email/:token` (`OnboardingToken`, usage `email_verification`, haché, 7 j, un seul lien actif par compte) |
-| `#services/mail/email_verification_mail_service` | Changement d'adresse (#143), conseiller ou candidat : lien à la nouvelle adresse et avis à l'actuelle dès la demande, second avis à l'ancienne après confirmation | `/auth/verify-email/:token` (`OnboardingToken`, usage `email_change`, `new_email` renseigné)                           |
-| `#services/mail/notification_mail_service`       | Notifications (étapes, analyses, demandes RGPD…)                                                                                                                  | —                                                                                                                      |
-| `#services/mail/contact_request_mail_service`    | Demandes de contact et de démo (formulaire public)                                                                                                                | —                                                                                                                      |
+| Service                                          | Message                                                                                                                                                           | Lien (toujours bâti sur `APP_URL`, #64)                                                                                       |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `#services/onboarding_mail_service`              | Création de mot de passe, invitation d'un conseiller                                                                                                              | `/onboarding/:token` (`OnboardingToken`, usage `activation`, haché, 7 j)                                                      |
+| `#services/mail/password_mail_service`           | Lien « mot de passe oublié », confirmation de changement (#68)                                                                                                    | `/auth/password-reset/:token` (`PasswordResetToken`, haché, 1 h)                                                              |
+| `#services/mail/email_verification_mail_service` | Confirmation de l'adresse e-mail d'un particulier (#98), envoyée à l'inscription et sur demande depuis l'espace candidat                                          | `/auth/verify-email/:token` (`OnboardingToken`, usage `email_verification`, haché, 7 j, un seul lien actif par compte)        |
+| `#services/mail/email_verification_mail_service` | Changement d'adresse (#143), conseiller ou candidat : lien à la nouvelle adresse et avis à l'actuelle dès la demande, second avis à l'ancienne après confirmation | `/auth/verify-email/:token` (`OnboardingToken`, usage `email_change`, `new_email` renseigné)                                  |
+| `#services/mail/notification_mail_service`       | Notifications (étapes, analyses, demandes RGPD…)                                                                                                                  | `meta.href` de la notification (`NOTIFICATION_LINKS`, #221) ; rien n'est envoyé à un compte désactivé ou supprimé entre-temps |
+| `#services/mail/contact_request_mail_service`    | Demandes de contact et de démo (formulaire public)                                                                                                                | —                                                                                                                             |
 
 Un échec d'envoi du lien de vérification **n'annule pas l'inscription** (`EmailVerificationService.sendLinkSafely` : log + `reportError`) ; le candidat redemande le lien depuis le bandeau de son accueil (5 / 15 min par compte, demandes de changement d'adresse comprises).
 
@@ -199,7 +199,7 @@ Sans domaine vérifié, Resend n'envoie qu'à l'adresse de ton propre compte : l
 
 6. Vérifier : créer un candidat test depuis l'UI super admin → l'e-mail d'onboarding arrive, expédié par `MAIL_FROM_EMAIL` (le provider Resend transmet l'expéditeur du message tel quel).
 
-**Garde au démarrage** (`config/mail.ts`) : en production, le serveur refuse de démarrer si `MAIL_FROM_EMAIL` manque, si `MAIL_PROVIDER` n'est pas `resend` (sauf `MAIL_ALLOW_CONSOLE_IN_PRODUCTION=true`, #177), et, avec `resend`, si `RESEND_API_KEY` manque ou si l'expéditeur est encore en `@resend.dev` (domaine non vérifié). Message : `Mail : … (voir docs/MAIL.md)`. L'expéditeur est résolu par une seule fonction, `resolveFromAddress` (`app/services/mail/from_address.ts`), partagée par tous les services mail.
+**Garde au démarrage** (`config/mail.ts`) : en production, le serveur refuse de démarrer si `MAIL_FROM_EMAIL` manque, si `MAIL_PROVIDER` n'est pas `resend` (sauf `MAIL_ALLOW_CONSOLE_IN_PRODUCTION=true`, #177), et, avec `resend`, si `RESEND_API_KEY` manque ou si l'expéditeur est encore en `@resend.dev` (domaine non vérifié). Message : `Mail : … (voir docs/MAIL.md)`. L'expéditeur est résolu par une seule fonction, `resolveFromAddress` (`app/services/mail/from_address.ts`), partagée par tous les services mail, sans repli propre à un service (#221).
 
 **Plus de repli sans domaine en production** (#177) : `MAIL_PROVIDER=console` écrivait destinataires et liens valides dans les logs de l'hébergeur et les breadcrumbs Sentry. Il est refusé au démarrage ; avec `MAIL_ALLOW_CONSOLE_IN_PRODUCTION=true` (tests de fumée), la sortie est masquée et aucun lien n'est récupérable.
 

@@ -22,7 +22,6 @@ export const candidatProfileUpdateValidator = vine.create({
   currentRole: vine.string().trim().maxLength(255).nullable().optional(),
   targetRole: vine.string().trim().maxLength(255).nullable().optional(),
   summary: vine.string().trim().maxLength(5000).nullable().optional(),
-  onboarded: vine.boolean().optional(),
 
   /**
    * Optional onboarding arrays.

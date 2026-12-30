@@ -61,22 +61,62 @@ export class EmployeesService {
 
   /**
    * Sort la fiche des archives : `onboarding` tant que le compte n'est pas activé, sinon `active`.
-   * Une fiche archivée ne compte pas dans `MAX_LICENSES_CANDIDATES` : la sortir
-   * reprend une licence, vérifiée sous le verrou de l'organisation (#173).
    */
   public async restore(employee: Employee): Promise<void> {
     await db.transaction(async (trx) => {
-      // Fiche relue sous verrou : un double clic sur « Restaurer » attend la
-      // première requête, puis voit la fiche déjà sortie des archives (#173).
-      const fresh = await forNoKeyUpdate(
-        Employee.query({ client: trx }).where('id', employee.id)
-      ).firstOrFail()
+      // Un double clic sur « Restaurer » attend la première requête, puis voit
+      // la fiche déjà sortie des archives (#173).
+      const fresh = await this.lockSheet(employee, trx)
       if (fresh.status !== EMPLOYEES_STATUS.ARCHIVED) return
-      await this.assertCandidateSeatAvailable(fresh.organizationId, trx)
-      fresh.status = fresh.onboarded ? EMPLOYEES_STATUS.ACTIVE : EMPLOYEES_STATUS.ONBOARDING
-      await fresh.useTransaction(trx).save()
+      await this.openSheet(
+        fresh,
+        fresh.onboarded ? EMPLOYEES_STATUS.ACTIVE : EMPLOYEES_STATUS.ONBOARDING,
+        trx
+      )
     })
     await employee.refresh()
+  }
+
+  /**
+   * Fin de l'onboarding du candidat : fiche `onboarded` et `active`. Onboarding déjà
+   * terminé → statut inchangé (une requête rejouée ne sort pas la fiche des archives).
+   * Plus de licence libre → `CandidateLicenseLimitReachedError`, fiche inchangée (#214).
+   * Rend la fiche relue sous verrou, à utiliser pour la suite de `trx`.
+   */
+  public async completeOnboarding(
+    employee: Employee,
+    trx: TransactionClientContract
+  ): Promise<Employee> {
+    const fresh = await this.lockSheet(employee, trx)
+    if (fresh.onboarded) return fresh
+    await this.openSheet(fresh, EMPLOYEES_STATUS.ACTIVE, trx, { onboarded: true })
+    return fresh
+  }
+
+  /**
+   * Fiche relue sous verrou. Toujours le cabinet d'abord, la fiche ensuite, comme
+   * `TeamMembersService.reassignCandidates` : l'ordre inverse peut s'interbloquer.
+   */
+  private async lockSheet(employee: Employee, trx: TransactionClientContract): Promise<Employee> {
+    await this.lockCandidateSeats(employee.organizationId, trx)
+    return forNoKeyUpdate(Employee.query({ client: trx }).where('id', employee.id)).firstOrFail()
+  }
+
+  /**
+   * Seul passage d'une fiche existante vers `active` ou `onboarding` (#214). Une fiche
+   * archivée ne compte pas dans `MAX_LICENSES_CANDIDATES` : l'en sortir reprend une
+   * licence. `sheet` vient de `lockSheet`, dans la même transaction.
+   */
+  private async openSheet(
+    sheet: Employee,
+    status: typeof EMPLOYEES_STATUS.ACTIVE | typeof EMPLOYEES_STATUS.ONBOARDING,
+    trx: TransactionClientContract,
+    changes: { onboarded?: true } = {}
+  ): Promise<void> {
+    if (sheet.status === EMPLOYEES_STATUS.ARCHIVED) {
+      await this.assertCandidateSeatAvailable(sheet.organizationId, trx)
+    }
+    await sheet.merge({ ...changes, status }).save()
   }
 
   /**
@@ -199,10 +239,7 @@ export class EmployeesService {
     if (!trx) {
       return db.transaction((own) => this.assertCandidateSeatAvailable(organizationId, own))
     }
-    // Plateforme sans limite : pas de verrou à prendre.
-    const organization = await Organization.find(organizationId, { client: trx })
-    if (!organization || organization.isPlatform) return
-    await lockOrganization(trx, organizationId)
+    if (!(await this.lockCandidateSeats(organizationId, trx))) return
     const row = await Employee.query({ client: trx })
       .where('organizationId', organizationId)
       .whereNot('status', EMPLOYEES_STATUS.ARCHIVED)
@@ -211,6 +248,17 @@ export class EmployeesService {
     if (Number(row?.$extras.total ?? 0) >= MAX_LICENSES_CANDIDATES) {
       throw new CandidateLicenseLimitReachedError(MAX_LICENSES_CANDIDATES)
     }
+  }
+
+  /** Verrouille les licences du cabinet ; `false` pour la plateforme, sans limite donc sans verrou. */
+  private async lockCandidateSeats(
+    organizationId: number,
+    trx: TransactionClientContract
+  ): Promise<boolean> {
+    const organization = await Organization.find(organizationId, { client: trx })
+    if (!organization || organization.isPlatform) return false
+    await lockOrganization(trx, organizationId)
+    return true
   }
 
   public async create(
@@ -339,11 +387,13 @@ export class EmployeesService {
     return employee
   }
 
-  /** Champ absent (`undefined`) : conservé ; champ facultatif vidé (`null`) : effacé (#226). */
+  /**
+   * Champs libres de la fiche. Statut et onboarding : `archive`, `restore`, `completeOnboarding` (#214).
+   * Champ absent (`undefined`) : conservé ; champ facultatif vidé (`null`) : effacé (#226).
+   */
   public applyUpdate(employee: Employee, payload: UpdateEmployeeInput): Employee {
     employee.merge({
       advisorNotes: payload.advisorNotes ?? employee.advisorNotes,
-      status: payload.status ?? employee.status,
       targetRole:
         payload.targetRole === undefined ? employee.targetRole : payload.targetRole || null,
       summary: payload.summary === undefined ? employee.summary : payload.summary || null,
@@ -351,7 +401,6 @@ export class EmployeesService {
       // Colonne non nulle : un poste actuel effacé est une chaîne vide.
       currentRole:
         payload.currentRole === undefined ? employee.currentRole : (payload.currentRole ?? ''),
-      onboarded: typeof payload.onboarded === 'boolean' ? payload.onboarded : employee.onboarded,
     })
 
     return employee

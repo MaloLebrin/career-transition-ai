@@ -82,28 +82,28 @@ test.group('CandidatProfileService.updateForUser — profil', (group) => {
     assert.equal(second.name, employee.name)
   })
 
-  test('forceOnboarded active le candidat même si le payload dit le contraire', async ({
-    assert,
-  }) => {
+  test('forceOnboarded active le candidat', async ({ assert }) => {
     const { user, employee } = await createCandidate({ onboarded: false })
     await employee.merge({ status: EMPLOYEES_STATUS.ONBOARDING }).save()
 
-    await makeService().updateForUser(user, { onboarded: false }, { forceOnboarded: true })
+    await makeService().updateForUser(user, {}, { forceOnboarded: true })
 
     const fresh = await Employee.findOrFail(employee.id)
     assert.isTrue(fresh.onboarded)
     assert.equal(fresh.status, EMPLOYEES_STATUS.ACTIVE)
   })
 
-  test('onboarded=true passe aussi le statut à actif', async ({ assert }) => {
+  /** Régression #214 : `onboarded` dans le profil réactivait une fiche archivée. */
+  test('hors onboarding, ni le statut ni l’onboarding ne changent', async ({ assert }) => {
     const { user, employee } = await createCandidate({ onboarded: false })
-    await employee.merge({ status: EMPLOYEES_STATUS.ONBOARDING }).save()
+    await employee.merge({ status: EMPLOYEES_STATUS.ARCHIVED }).save()
 
-    await makeService().updateForUser(user, { onboarded: true })
+    const payload = { summary: 'x', onboarded: true }
+    await makeService().updateForUser(user, payload)
 
     const fresh = await Employee.findOrFail(employee.id)
-    assert.isTrue(fresh.onboarded)
-    assert.equal(fresh.status, EMPLOYEES_STATUS.ACTIVE)
+    assert.isFalse(fresh.onboarded)
+    assert.equal(fresh.status, EMPLOYEES_STATUS.ARCHIVED)
   })
 
   test('l’adresse e-mail ne fait pas partie du profil : compte et fiche la conservent', async ({

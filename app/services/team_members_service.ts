@@ -1,5 +1,6 @@
 import {
   AdvisorLicenseLimitReachedError,
+  LAST_ADMIN_MESSAGE,
   TeamMemberLockedError,
   TeamMemberNotFoundError,
   TeamReassignTargetInvalidError,
@@ -13,6 +14,7 @@ import {
   MAX_LICENSES_ADVISORS,
   type OrganizationTeamRole,
 } from '#shared/constants/organisation'
+import type { SuperAdminCreatableRole } from '#shared/constants/roles'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import { lockOrganization } from '#utils/organization_lock'
 import db from '@adonisjs/lucid/services/db'
@@ -29,6 +31,9 @@ import { DateTime } from 'luxon'
  *
  * Concurrence (#173) : licences et règle du dernier admin se vérifient sous le
  * verrou de l'organisation (`lockOrganization`), dans la transaction qui écrit.
+ *
+ * Le super admin passe par les mêmes contrôles (#214) : `applyRole`,
+ * `applyDisabled` et `assertNotLastAdmin`, appelés sous le même verrou.
  *
  * Chat (#216) : un expert de la plateforme désactivé ou qui change de rôle rend
  * ses conversations à la file, sous le même verrou que `ChatService` prend pour
@@ -82,15 +87,35 @@ export class TeamMembersService {
       const organization = await lockOrganization(trx, actor.organizationId)
       const member = await this.findMember(actor, memberId, trx)
       this.assertNotSelf(actor, member)
-      if (member.role === role) return member
-
-      if (member.role === USERS_ROLES.ADMIN) await this.assertNotLastAdmin(member, trx)
-      // Un membre désactivé change de rôle sans occuper de licence.
-      member.role = role
-      await member.useTransaction(trx).save()
-      await this.releaseConversations(organization, member, trx)
-      return member
+      return this.applyRole(organization, member, role, trx)
     })
+  }
+
+  /**
+   * Écrit le nouveau rôle, une fois le dernier admin et la licence contrôlés.
+   * `organization` et `member` sont lus dans `trx`, après `lockOrganization`.
+   */
+  public async applyRole(
+    organization: Organization | null,
+    member: User,
+    role: SuperAdminCreatableRole,
+    trx: TransactionClientContract
+  ): Promise<User> {
+    if (member.role === role) return member
+
+    await this.assertNotLastAdmin(member, trx)
+    // Un expert n'occupe pas de licence, un conseiller ou un admin si (#214). Un
+    // membre désactivé n'en occupe aucune : elle se vérifie à sa réactivation.
+    const takesSeat =
+      !member.disabledAt &&
+      LICENSED_ADVISOR_ROLES.includes(role) &&
+      !LICENSED_ADVISOR_ROLES.includes(member.role)
+    if (takesSeat) await this.assertAdvisorSeatAvailable(member.organizationId, trx)
+
+    member.role = role
+    await member.useTransaction(trx).save()
+    await this.releaseConversations(organization, member, trx)
+    return member
   }
 
   /** Désactive (accès coupé, données conservées) ou réactive un membre ; la réactivation reprend une licence. */
@@ -100,23 +125,34 @@ export class TeamMembersService {
       const organization = await lockOrganization(trx, actor.organizationId)
       const member = await this.findMember(actor, memberId, trx)
       this.assertNotSelf(actor, member)
-
-      if (disabled) {
-        if (member.disabledAt) return member
-        if (member.role === USERS_ROLES.ADMIN) await this.assertNotLastAdmin(member, trx)
-        member.disabledAt = DateTime.now()
-      } else {
-        if (!member.disabledAt) return member
-        if (LICENSED_ADVISOR_ROLES.includes(member.role)) {
-          await this.assertAdvisorSeatAvailable(member.organizationId, trx)
-        }
-        member.disabledAt = null
-      }
-      await member.useTransaction(trx).save()
-      // À la réactivation aussi : une prise restée d'avant #216 ne lui revient pas.
-      await this.releaseConversations(organization, member, trx)
-      return member
+      return this.applyDisabled(organization, member, disabled, trx)
     })
+  }
+
+  /**
+   * Désactive ou réactive un compte, une fois le dernier admin et la licence
+   * contrôlés ; déjà dans l'état demandé → rien. Mêmes conditions d'appel que
+   * `applyRole` ; `allowSoleAccount` : voir `assertNotLastAdmin`.
+   */
+  public async applyDisabled(
+    organization: Organization | null,
+    member: User,
+    disabled: boolean,
+    trx: TransactionClientContract,
+    options: { allowSoleAccount?: boolean } = {}
+  ): Promise<User> {
+    if (disabled === (member.disabledAt !== null)) return member
+
+    if (disabled) {
+      await this.assertNotLastAdmin(member, trx, options)
+    } else if (LICENSED_ADVISOR_ROLES.includes(member.role)) {
+      await this.assertAdvisorSeatAvailable(member.organizationId, trx)
+    }
+    member.disabledAt = disabled ? DateTime.now() : null
+    await member.useTransaction(trx).save()
+    // À la réactivation aussi : une prise restée d'avant #216 ne lui revient pas.
+    await this.releaseConversations(organization, member, trx)
+    return member
   }
 
   /** Confie tous les candidats d'un membre à un autre membre actif du cabinet. Retourne le nombre de fiches déplacées. */
@@ -190,14 +226,27 @@ export class TeamMembersService {
     if (actor.id === member.id) throw new TeamMemberLockedError()
   }
 
-  /** À appeler sous le verrou de l'organisation : deux admins qui se retirent ensemble, un seul passe. */
-  private async assertNotLastAdmin(member: User, trx: TransactionClientContract): Promise<void> {
-    const other = await User.query({ client: trx })
-      .where('organizationId', member.organizationId)
-      .where('role', USERS_ROLES.ADMIN)
-      .whereNull('disabledAt')
-      .whereNot('id', member.id)
-      .first()
-    if (!other) throw new TeamMemberLockedError()
+  /**
+   * Refuse de retirer `member` s'il est le dernier admin actif de son cabinet (sans
+   * effet sur un autre rôle ou un compte désactivé). À appeler sous le verrou de
+   * l'organisation : deux admins qui se retirent ensemble, un seul passe.
+   *
+   * `allowSoleAccount` (super admin, #214) : permis si le cabinet n'a aucun autre
+   * compte, quel qu'en soit le rôle ou l'état. Personne n'y perd son administrateur,
+   * et un cabinet vide peut ainsi être fermé.
+   */
+  public async assertNotLastAdmin(
+    member: User,
+    trx: TransactionClientContract,
+    options: { allowSoleAccount?: boolean } = {}
+  ): Promise<void> {
+    if (member.role !== USERS_ROLES.ADMIN || member.disabledAt) return
+    const others = () =>
+      User.query({ client: trx })
+        .where('organizationId', member.organizationId)
+        .whereNot('id', member.id)
+    if (await others().where('role', USERS_ROLES.ADMIN).whereNull('disabledAt').first()) return
+    if (options.allowSoleAccount && !(await others().first())) return
+    throw new TeamMemberLockedError(LAST_ADMIN_MESSAGE)
   }
 }

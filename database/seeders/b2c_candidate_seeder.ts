@@ -76,6 +76,8 @@ export default class B2cCandidateSeeder extends BaseSeeder {
         amountCents: 0,
         currency: BILLING_CURRENCY,
         paidAt: DateTime.now(),
+        // Données de démo : pas d'analyses IA à lancer par le balayage (#212).
+        unlockEffectsAt: DateTime.now(),
         grantedByUserId: expert.id,
       })
     }

@@ -78,6 +78,16 @@ describe('ExperienceCard', () => {
     )
   })
 
+  // Après un refus d'activation (#214), les lignes reviennent telles qu'en base.
+  test.each([
+    ['cdd', 'CDD', 5],
+    ['interim', 'Intérim', 6],
+  ])('type relu en base « %s » : affiché « %s », sans doublon (#226)', (type, label, count) => {
+    renderCard({ ...EXPERIENCE, type: type as never })
+    expect(screen.getByRole('combobox', { name: 'Type de poste' })).toHaveDisplayValue(label)
+    expect(screen.getAllByRole('option')).toHaveLength(count)
+  })
+
   test('type de contrat lu sur le CV hors liste : conservé et affiché (#226)', () => {
     renderCard({ ...EXPERIENCE, type: 'Vacation' })
     expect(screen.getByRole('combobox', { name: 'Type de poste' })).toHaveValue('Vacation')

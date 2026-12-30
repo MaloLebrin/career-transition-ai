@@ -20,7 +20,7 @@ export default function CandidatOnboarding({ employee }: { employee: EmployeeDat
     setIsSaving(true)
     router.put(
       '/dashboard/candidat/onboarding',
-      { ...candidatProfileUpdatePayload(updated as any), onboarded: true } as any,
+      candidatProfileUpdatePayload(updated as any) as any,
       {
         preserveScroll: true,
         preserveState: true,

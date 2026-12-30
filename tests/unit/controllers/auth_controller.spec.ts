@@ -386,7 +386,6 @@ test.group('AuthController.updateProfileCandidat', (group) => {
     const payload = {
       name: 'Candidat Updated',
       currentRole: 'Senior Dev',
-      onboarded: true,
       experiences: [
         // invalid date -> should be ignored
         { title: 'Bad', company: 'BadCo', type: 'CDI', startDate: 'not-a-date' },
@@ -426,8 +425,9 @@ test.group('AuthController.updateProfileCandidat', (group) => {
     })
 
     await employee.refresh()
-    assert.isTrue(employee.onboarded)
-    assert.equal(employee.status, 'active')
+    // Le profil n'active jamais la fiche (#214) : seule la fin de l'onboarding le fait.
+    assert.isFalse(employee.onboarded)
+    assert.equal(employee.status, 'onboarding')
     assert.equal(employee.currentRole, 'Senior Dev')
     assert.equal(employee.name, 'Candidat Updated')
 

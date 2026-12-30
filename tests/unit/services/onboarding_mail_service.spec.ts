@@ -1,3 +1,4 @@
+import { DEV_FROM_ADDRESS } from '#services/mail/from_address'
 import OnboardingToken from '#models/onboarding_token'
 import Organization from '#models/organization'
 import User from '#models/user'
@@ -61,7 +62,7 @@ test.group('OnboardingMailService.sendSetPasswordLink', () => {
     assert.deepEqual(mail.tags, ['onboarding'])
     assert.deepEqual(mail.metadata, { kind: 'onboarding', userId: 12 })
     // Hors production, expéditeur de repli sans vérification de domaine.
-    assert.deepEqual(mail.from, { email: 'onboarding@resend.dev', name: 'Onboarding' })
+    assert.deepEqual(mail.from, DEV_FROM_ADDRESS)
   })
 })
 

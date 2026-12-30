@@ -20,7 +20,15 @@ export default class SendNotificationEmailJob extends Job<Payload> {
     const notification = await Notification.query()
       .where('id', notificationId)
       .preload('user')
-      .firstOrFail()
+      .first()
+
+    // Le compte a pu être désactivé ou supprimé, ou la notification effacée
+    // (`candidate:purge`), entre l'enfilement et l'envoi (#221).
+    const recipient = notification?.user
+    if (!notification || !recipient || recipient.disabledAt || recipient.deletedAt) {
+      logger.info({ notificationId }, 'SendNotificationEmailJob: destinataire inactif, ignoré')
+      return
+    }
 
     const mailService = new MailService()
     const notificationMailService = new NotificationMailService(mailService)

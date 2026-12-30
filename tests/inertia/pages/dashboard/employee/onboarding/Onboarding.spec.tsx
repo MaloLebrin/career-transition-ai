@@ -55,7 +55,7 @@ vi.mock('~/components/onboarding/OnboardingFlow', () => ({
 describe('Onboarding candidat (page)', () => {
   beforeEach(() => resetInertiaMock())
 
-  test('à la fin du parcours : PUT du profil marqué onboardé, la redirection vient du serveur', async () => {
+  test('à la fin du parcours : PUT du profil, la redirection vient du serveur', async () => {
     setInertiaOutcome('success')
     render(<CandidatOnboarding employee={makeEmployee({ onboarded: false })} />)
 
@@ -67,13 +67,14 @@ describe('Onboarding candidat (page)', () => {
       '/dashboard/candidat/onboarding',
       expect.objectContaining({
         name: 'Camille M.',
-        onboarded: true,
         skills: [{ name: 'SQL', level: 4 }],
         experiences: [],
         educations: [],
       }),
       expect.objectContaining({ preserveState: true })
     )
+    // Le serveur active la fiche lui-même (#214).
+    expect(routerSpies.put.mock.calls[0][1]).not.toHaveProperty('onboarded')
     expect(routerSpies.visit).not.toHaveBeenCalled()
   })
 
@@ -95,7 +96,8 @@ describe('Onboarding candidat (page)', () => {
     expect(button).toHaveAttribute('data-saving', 'false')
   })
 
-  test('refus sans champ (erreur de domaine en flash) : le motif arrive au parcours', async () => {
+  /** Régression #214 : le retour au tableau de bord effaçait le motif et la saisie. */
+  test('activation refusée (motif en flash) : on reste sur la page, le motif arrive au parcours', async () => {
     setPageProps({ flash: { error: 'Le plafond de candidats du cabinet est atteint.' } })
     setInertiaOutcome('success')
     const button = await finish()
@@ -104,6 +106,7 @@ describe('Onboarding candidat (page)', () => {
       'data-refusal',
       'Le plafond de candidats du cabinet est atteint.'
     )
+    expect(routerSpies.visit).not.toHaveBeenCalled()
   })
 
   test('signale l’envoi en cours', async () => {

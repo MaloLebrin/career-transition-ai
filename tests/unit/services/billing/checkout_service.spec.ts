@@ -411,14 +411,14 @@ test.group('CheckoutService.reconcile (#102)', (group) => {
 
     const result = await service.reconcile(user, sessionId)
 
-    assert.deepEqual(result, { paymentId, paid: true })
+    assert.deepEqual(result, { paymentId, state: 'paid' })
     const payment = await CandidatePayment.findOrFail(paymentId)
     assert.equal(payment.status, PAYMENT_STATUSES.PAID)
     assert.match(payment.stripePaymentIntentId ?? '', /^pi_test_fake_/)
     assert.isTrue(await entitlements.hasResultsAccess(employee.id))
     // Relu une fois chez Stripe ; une seconde réconciliation ne relit rien.
     assert.deepEqual(stripe.retrieved, [sessionId])
-    assert.deepEqual(await service.reconcile(user, sessionId), { paymentId, paid: true })
+    assert.deepEqual(await service.reconcile(user, sessionId), { paymentId, state: 'paid' })
     assert.deepEqual(stripe.retrieved, [sessionId])
   })
 
@@ -429,11 +429,11 @@ test.group('CheckoutService.reconcile (#102)', (group) => {
 
     const result = await service.reconcile(user, stripe.lastSessionId()!)
 
-    assert.deepEqual(result, { paymentId, paid: false })
+    assert.deepEqual(result, { paymentId, state: 'incomplete' })
     assert.isFalse(await entitlements.hasResultsAccess(employee.id))
   })
 
-  test('paiement révoqué, remboursé ou annulé : paid=false, sans relire Stripe', async ({
+  test('paiement révoqué ou remboursé : la ligne locale fait foi ; annulé : Stripe relu (#212)', async ({
     assert,
   }) => {
     const { service, stripe } = makeService()
@@ -455,17 +455,72 @@ test.group('CheckoutService.reconcile (#102)', (group) => {
 
     assert.deepEqual(await service.reconcile(user, 'cs_revoked'), {
       paymentId: revoked.id,
-      paid: false,
+      state: 'revoked',
     })
     assert.deepEqual(await service.reconcile(user, 'cs_refunded'), {
       paymentId: refunded.id,
-      paid: false,
-    })
-    assert.deepEqual(await service.reconcile(user, 'cs_canceled'), {
-      paymentId: canceled.id,
-      paid: false,
+      state: 'refunded',
     })
     assert.lengthOf(stripe.retrieved, 0)
+    assert.deepEqual(await service.reconcile(user, 'cs_canceled'), {
+      paymentId: canceled.id,
+      state: 'canceled',
+    })
+    assert.deepEqual(stripe.retrieved, ['cs_canceled'])
+  })
+
+  test('annulé ou en échec localement mais réglé chez Stripe (#212) : débloqué, jamais « réessayez »', async ({
+    assert,
+  }) => {
+    const statuses = [PAYMENT_STATUSES.CANCELED, PAYMENT_STATUSES.FAILED]
+    const { service, stripe } = makeService()
+    for (const status of statuses) {
+      const { user } = await createB2cCandidate({ emailVerified: true })
+      const { paymentId } = await withPayments(true, () => service.start(user))
+      const sessionId = stripe.lastSessionId()!
+      stripe.pay(sessionId)
+      await CandidatePayment.query().where('id', paymentId).update({ status })
+
+      assert.deepEqual(await service.reconcile(user, sessionId), { paymentId, state: 'paid' })
+    }
+  })
+
+  test('annulé localement mais validé, règlement attendu (#212) : en cours, pas « réessayez »', async ({
+    assert,
+  }) => {
+    const { service, stripe } = makeService()
+    const { user } = await createB2cCandidate({ emailVerified: true })
+    const { paymentId } = await withPayments(true, () => service.start(user))
+    const sessionId = stripe.lastSessionId()!
+    stripe.completeUnpaid(sessionId)
+    await CandidatePayment.query()
+      .where('id', paymentId)
+      .update({ status: PAYMENT_STATUSES.CANCELED })
+
+    assert.deepEqual(await service.reconcile(user, sessionId), { paymentId, state: 'processing' })
+  })
+
+  test('Stripe injoignable au retour (#212) : en cours, erreur signalée, ligne intacte', async ({
+    assert,
+  }) => {
+    const { service, stripe } = makeService()
+    const { user } = await createB2cCandidate({ emailVerified: true })
+    const { paymentId } = await withPayments(true, () => service.start(user))
+    stripe.down = true
+    const captured: unknown[] = []
+    const previous = setErrorReporter({ capture: (error) => void captured.push(error) })
+
+    try {
+      assert.deepEqual(await service.reconcile(user, stripe.lastSessionId()!), {
+        paymentId,
+        state: 'processing',
+      })
+    } finally {
+      setErrorReporter(previous)
+    }
+    assert.lengthOf(captured, 1)
+    const payment = await CandidatePayment.findOrFail(paymentId)
+    assert.equal(payment.status, PAYMENT_STATUSES.PENDING)
   })
 
   test('session payée mais prix catalogue (sous-total) différent : rien n’est débloqué', async ({
@@ -480,7 +535,7 @@ test.group('CheckoutService.reconcile (#102)', (group) => {
     session.amountSubtotal = 100
     session.amountTotal = 100
 
-    assert.deepEqual(await service.reconcile(user, sessionId), { paymentId, paid: false })
+    assert.deepEqual(await service.reconcile(user, sessionId), { paymentId, state: 'inconsistent' })
 
     const payment = await CandidatePayment.findOrFail(paymentId)
     assert.equal(payment.status, PAYMENT_STATUSES.PENDING)
@@ -499,7 +554,7 @@ test.group('CheckoutService.reconcile (#102)', (group) => {
 
     const result = await service.reconcile(user, sessionId)
 
-    assert.deepEqual(result, { paymentId, paid: true })
+    assert.deepEqual(result, { paymentId, state: 'paid' })
     const payment = await CandidatePayment.findOrFail(paymentId)
     assert.equal(payment.status, PAYMENT_STATUSES.PAID)
     assert.equal(payment.amountCents, billingConfig.resultsPriceCents - 980)
@@ -527,7 +582,7 @@ test.group('CheckoutService.reconcile (#102)', (group) => {
 
     const result = await service.reconcile(user, sessionId)
 
-    assert.deepEqual(result, { paymentId, paid: true })
+    assert.deepEqual(result, { paymentId, state: 'paid' })
     const payment = await CandidatePayment.findOrFail(paymentId)
     assert.equal(payment.status, PAYMENT_STATUSES.PAID)
     assert.equal(payment.amountCents, 0)
@@ -550,7 +605,7 @@ test.group('CheckoutService.reconcile (#102)', (group) => {
     const previous = setErrorReporter({ capture: () => {} })
 
     try {
-      assert.deepEqual(await service.reconcile(user, sessionId), { paymentId, paid: true })
+      assert.deepEqual(await service.reconcile(user, sessionId), { paymentId, state: 'paid' })
     } finally {
       setErrorReporter(previous)
     }
@@ -573,7 +628,10 @@ test.group('CheckoutService.reconcile (#102)', (group) => {
     const previous = setErrorReporter({ capture: () => {} })
 
     try {
-      assert.deepEqual(await service.reconcile(user, sessionId), { paymentId, paid: false })
+      assert.deepEqual(await service.reconcile(user, sessionId), {
+        paymentId,
+        state: 'inconsistent',
+      })
     } finally {
       setErrorReporter(previous)
     }

@@ -1,3 +1,4 @@
+import { EXPERIENCES_TYPES } from '#shared/constants/experience'
 import React from 'react'
 import { careerFieldKey, profileFieldId } from '../../helpers/profile_issues'
 import type { Experience } from '../../types'
@@ -19,9 +20,22 @@ const fieldId = (id: number, field: keyof Experience) =>
 
 const JOB_TYPES: string[] = ['CDI', 'CDD', 'Alternance', 'Freelance', 'Stage']
 
-/** Types proposés, plus celui de la ligne s'il vient d'un CV (« Intérim ») : ne pas le masquer. */
-function jobTypeOptions(current?: string): string[] {
-  return current && !JOB_TYPES.includes(current) ? [...JOB_TYPES, current] : JOB_TYPES
+/** Types enregistrés en base sans équivalent dans la liste proposée. */
+const STORED_TYPE_LABELS: Record<string, string> = {
+  [EXPERIENCES_TYPES.INTERIM]: 'Intérim',
+  [EXPERIENCES_TYPES.INDEPENDENT]: 'Indépendant',
+  [EXPERIENCES_TYPES.OTHER]: 'Autre',
+}
+
+/** Valeur du sélecteur : la base enregistre « cdi » là où la liste propose « CDI ». */
+function jobTypeValue(current?: string): string {
+  if (!current) return 'CDI'
+  return JOB_TYPES.find((type) => type.toLowerCase() === current.toLowerCase()) ?? current
+}
+
+/** Types proposés, plus celui de la ligne s'il n'y est pas (CV, fiche enregistrée) : ne pas le masquer. */
+function jobTypeOptions(value: string): string[] {
+  return JOB_TYPES.includes(value) ? JOB_TYPES : [...JOB_TYPES, value]
 }
 
 /** Carte éditable d'une expérience professionnelle. */
@@ -73,12 +87,12 @@ export const ExperienceCard: React.FC<ExperienceCardProps> = ({
             aria-invalid={errorFor('type') ? true : undefined}
             aria-describedby={errorFor('type') ? `${fieldId(exp.id, 'type')}-error` : undefined}
             className="w-full p-4 bg-white border border-brand-navy/10 rounded-2xl outline-none focus:ring-2 focus:ring-brand-sage focus:border-brand-sage font-bold transition-all text-sm h-[54px]"
-            value={exp.type || 'CDI'}
+            value={jobTypeValue(exp.type)}
             onChange={(e) => onUpdate('type', e.target.value)}
           >
-            {jobTypeOptions(exp.type).map((type) => (
+            {jobTypeOptions(jobTypeValue(exp.type)).map((type) => (
               <option key={type} value={type}>
-                {type}
+                {STORED_TYPE_LABELS[type] ?? type}
               </option>
             ))}
           </select>

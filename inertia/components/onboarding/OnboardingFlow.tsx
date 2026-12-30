@@ -2,7 +2,7 @@ import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 import React, { useCallback, useState } from 'react'
 import { OnBoardingStep1 } from '~/components/onboarding/steps/OnBoardingStep1'
 import { OnBoardingStep2 } from '~/components/onboarding/steps/OnBoardingStep2'
-import { Employee, Skill } from '../../types'
+import { Employee } from '../../types'
 import ProfilePage from '../profile/ProfilePage'
 import Card from '../ui/Card'
 
@@ -29,10 +29,11 @@ const OnboardingFlow: React.FC<Props> = ({ employee, onComplete, errors, refusal
     email: employee.email,
     currentRole: employee.currentRole ?? '',
     targetRole: employee.targetRole ?? '',
-    skills: [] as Skill[],
+    // Déjà enregistrées par une première tentative refusée : ne pas les effacer (#214).
+    skills: employee.skills ?? [],
     summary: employee.summary ?? '',
-    experiences: [],
-    educations: [],
+    experiences: employee.experiences ?? [],
+    educations: employee.educations ?? [],
   })
 
   const handleFinalize = useCallback(

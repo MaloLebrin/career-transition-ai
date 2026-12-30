@@ -27,6 +27,7 @@ export interface ScenarioResults {
   }
   'super-admin': { superAdmin: E2eAccount }
   'blocked-contact': { email: string }
+  'cabinet-full': { organizationName: string; candidate: E2eAccount; superAdmin: E2eAccount }
   'advisor-with-candidates': { advisor: E2eAccount; zoeEmail: string }
   'advisor-candidate-results': { advisor: E2eAccount; candidate: E2eAccount }
   'advisor-failed-pdf': { advisor: E2eAccount; candidate: E2eAccount }
@@ -86,6 +87,10 @@ export class HarnessClient {
 
   async clearRateLimits(): Promise<void> {
     await this.json(await this.request.post('/__e2e/rate-limits/clear'))
+  }
+
+  async expireStripeSession(sessionId: string): Promise<void> {
+    await this.json(await this.request.post(`/__e2e/stripe/sessions/${sessionId}/expire`))
   }
 
   async payStripeSession(sessionId: string): Promise<{ successUrl: string }> {

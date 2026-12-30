@@ -1,10 +1,12 @@
 import { Head, router } from '@inertiajs/react'
 import { Lock } from 'lucide-react'
 import type { ExerciseLockReason } from '#shared/constants/b2c'
+import { latestExerciseAnalysis } from '#shared/helpers/exercises'
 import type { ExerciseAccess } from '#shared/types/exercise/access'
 import 'react-datepicker/dist/react-datepicker.css'
 import DashboardLayout from '~/components/dashboard/DashboardLayout'
 import { ResultsLockedCard } from '~/components/dashboard/b2c/ResultsLockedCard'
+import ExerciseQualitativeAnalysisCard from '~/components/dashboard/steps/ExerciseQualitativeAnalysisCard'
 import CircleOfControlTool from '~/components/exercises/CircleOfControlTool'
 import DISCTool from '~/components/exercises/DISCTool'
 import ExerciseProgressBadge from '~/components/exercises/ExerciseProgressBadge'
@@ -81,6 +83,9 @@ export default function CandidatExercise({
   })
 
   const exerciseType = EXERCISE_TYPES[type.toUpperCase()] ?? null
+
+  // Page ouverte par la notification « analyse prête » (#221).
+  const analysis = latestExerciseAnalysis(selectedEmployee?.exercises ?? [], type)
 
   if (accessGranted === false) {
     const paymentLock = lockedReason === 'payment'
@@ -160,6 +165,11 @@ export default function CandidatExercise({
             </div>
           </div>
           <ExerciseSaveOverlay open={isAnalyzing} />
+          {analysis && (
+            <div className="mb-8">
+              <ExerciseQualitativeAnalysisCard markdown={analysis} />
+            </div>
+          )}
           <div className="w-full">
             {exerciseType === ExerciseType.MOTIVATION && (
               <ExerciseSession

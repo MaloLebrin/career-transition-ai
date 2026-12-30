@@ -1,5 +1,7 @@
 import { test } from '@japa/runner'
+import { EmployeeFactory } from '#database/factories/employee_factory'
 import { SkillFactory } from '#database/factories/skill_factory'
+import { CandidateActivationUnavailableError } from '#exceptions/employee_errors'
 import Education from '#models/education'
 import Employee from '#models/employee'
 import EmployeeSkill from '#models/employee_skill'
@@ -7,8 +9,15 @@ import Experience from '#models/experience'
 import Skill from '#models/skill'
 import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 import { EXPERIENCES_TYPES } from '#shared/constants/experience'
+import { MAX_LICENSES_CANDIDATES } from '#shared/constants/organisation'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
-import { createAdvisor, createCandidate, createUser } from '#tests/support/actors'
+import {
+  createAdvisor,
+  createB2cCandidate,
+  createCandidate,
+  createOrganization,
+  createUser,
+} from '#tests/support/actors'
 import { assertPage } from '#tests/support/inertia_page'
 import { assertFieldErrors } from '#tests/support/validation'
 import { truncateDb } from '#tests/utils/db'
@@ -270,5 +279,121 @@ test.group('Candidat — onboarding : finalisation (PUT)', (group) => {
     const response = await client.put(URL).loginAs(advisor).json({}).redirects(0)
 
     response.assertStatus(403)
+  })
+})
+
+test.group('Candidat — onboarding : plafond de licences du cabinet (#214)', (group) => {
+  group.each.setup(() => truncateDb())
+
+  /** Invité archivé avant d'avoir terminé son onboarding, dans un cabinet de `others` autres fiches. */
+  async function archivedInvitee(others: number) {
+    const organization = await createOrganization()
+    await EmployeeFactory.merge({
+      organizationId: organization.id,
+      status: EMPLOYEES_STATUS.ACTIVE,
+    }).createMany(others)
+    const { user, employee } = await createCandidate({ organization, onboarded: false })
+    await employee.merge({ status: EMPLOYEES_STATUS.ARCHIVED }).save()
+    return { user, employee }
+  }
+
+  const payload = {
+    name: 'Camille Martin',
+    currentRole: 'Comptable',
+    experiences: [{ title: 'Comptable', company: 'Initech', type: 'CDI', startDate: '2019-03' }],
+    skills: [{ name: 'Excel', level: 4 }],
+  }
+
+  test('cabinet au plafond : fiche non activée, saisie conservée, message clair', async ({
+    client,
+    assert,
+  }) => {
+    const { user, employee } = await archivedInvitee(MAX_LICENSES_CANDIDATES)
+
+    const response = await client
+      .put(URL)
+      .loginAs(user)
+      .json(payload)
+      .header('referer', URL)
+      .withInertia()
+      .redirects(0)
+
+    response.assertStatus(303)
+    response.assertHeader('location', URL)
+    response.assertFlashMessage('error', new CandidateActivationUnavailableError().message)
+    response.assertFlashMissing('success')
+
+    await employee.refresh()
+    assert.equal(employee.status, EMPLOYEES_STATUS.ARCHIVED)
+    assert.isFalse(employee.onboarded)
+    assert.equal(employee.currentRole, 'Comptable')
+    assert.lengthOf(await Experience.query().where('employeeId', employee.id), 1)
+    assert.lengthOf(await EmployeeSkill.query().where('employeeId', employee.id), 1)
+
+    // La saisie enregistrée revient dans la page, prête pour un nouvel essai.
+    const page = await client.get(URL).loginAs(user).withInertia()
+    const props = assertPage(assert, page, PAGE, ['employee'])
+    const dto = props.employee as { experiences: Array<{ company: string }> }
+    assert.deepEqual(
+      dto.experiences.map((e) => e.company),
+      ['Initech']
+    )
+  })
+
+  test('une licence libre : l’invité termine son onboarding', async ({ client, assert }) => {
+    const { user, employee } = await archivedInvitee(MAX_LICENSES_CANDIDATES - 1)
+
+    const response = await client.put(URL).loginAs(user).json(payload).redirects(0)
+
+    response.assertHeader('location', '/dashboard/candidat')
+    await employee.refresh()
+    assert.equal(employee.status, EMPLOYEES_STATUS.ACTIVE)
+    assert.isTrue(employee.onboarded)
+  })
+
+  test('cabinet au plafond : un invité non archivé occupe déjà sa licence et termine', async ({
+    client,
+    assert,
+  }) => {
+    const organization = await createOrganization()
+    await EmployeeFactory.merge({
+      organizationId: organization.id,
+      status: EMPLOYEES_STATUS.ACTIVE,
+    }).createMany(MAX_LICENSES_CANDIDATES - 1)
+    const { user, employee } = await createCandidate({ organization, onboarded: false })
+
+    await client.put(URL).loginAs(user).json(payload).redirects(0)
+
+    await employee.refresh()
+    assert.equal(employee.status, EMPLOYEES_STATUS.ACTIVE)
+    assert.isTrue(employee.onboarded)
+  })
+
+  test('onboarding déjà terminé : la requête rejouée ne change pas le statut', async ({
+    client,
+    assert,
+  }) => {
+    const { user, employee } = await createCandidate({ onboarded: true })
+    await employee.merge({ status: EMPLOYEES_STATUS.ARCHIVED }).save()
+
+    await client.put(URL).loginAs(user).json(payload).redirects(0)
+
+    await employee.refresh()
+    assert.equal(employee.status, EMPLOYEES_STATUS.ARCHIVED)
+  })
+
+  test('particulier : la plateforme n’a pas de plafond', async ({ client, assert }) => {
+    const { user, employee } = await createB2cCandidate({ onboarded: false })
+    await employee.merge({ status: EMPLOYEES_STATUS.ARCHIVED }).save()
+    await EmployeeFactory.merge({
+      organizationId: employee.organizationId,
+      status: EMPLOYEES_STATUS.ACTIVE,
+    }).createMany(MAX_LICENSES_CANDIDATES)
+
+    await client.put(URL).loginAs(user).json(payload).redirects(0)
+
+    await employee.refresh()
+    assert.equal(employee.status, EMPLOYEES_STATUS.ACTIVE)
+    assert.isTrue(employee.onboarded)
   })
 })

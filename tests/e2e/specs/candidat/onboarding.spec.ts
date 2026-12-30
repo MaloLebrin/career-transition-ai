@@ -114,6 +114,36 @@ test.describe('onboarding d’un candidat invité', () => {
     await expect(page.getByText('Nordis')).toBeVisible()
   })
 
+  // Non-régression #214 : pas de licence libre, donc pas d'activation, mais rien n'est perdu.
+  test('cabinet sans licence libre : motif affiché, saisie retrouvée au rechargement', async ({
+    page,
+    harness,
+    loginAs,
+  }) => {
+    const { candidate } = await harness.scenario('cabinet-full')
+    await loginAs(candidate, '/dashboard/candidat/onboarding')
+    await page.getByRole('button', { name: 'Compléter mon Profil' }).click()
+    await page.getByRole('button', { name: 'Saisir manuellement (Plus long)' }).click()
+    await field(page, 'Poste actuel').fill('Comptable')
+    await page.getByRole('button', { name: 'Compétences', exact: true }).click()
+    await page.getByRole('button', { name: '+ Ajouter une compétence' }).click()
+    await field(page, 'Nom de la compétence').fill('Analyse budgétaire')
+    await page.getByRole('button', { name: 'Ajouter au profil' }).click()
+    await page.getByRole('button', { name: 'Sauvegarder' }).click()
+
+    const refusal = page.getByRole('main').getByRole('alert')
+    await expect(refusal).toContainText('Contactez votre conseiller')
+    await expect(page).toHaveURL(/\/dashboard\/candidat\/onboarding$/)
+    await expect(page.getByText('Analyse budgétaire')).toBeVisible()
+
+    await visit(page, '/dashboard/candidat/onboarding')
+    await page.getByRole('button', { name: 'Compléter mon Profil' }).click()
+    await page.getByRole('button', { name: 'Saisir manuellement (Plus long)' }).click()
+    await expect(field(page, 'Poste actuel')).toHaveValue('Comptable')
+    await page.getByRole('button', { name: 'Compétences', exact: true }).click()
+    await expect(page.getByText('Analyse budgétaire')).toBeVisible()
+  })
+
   // Non-régression : le retrait d'une compétence n'apparaissait qu'au survol.
   test.describe('au doigt', () => {
     test.use(phone(390))

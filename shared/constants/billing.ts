@@ -65,6 +65,47 @@ export const checkoutPaymentStatusValues = Object.values(CHECKOUT_PAYMENT_STATUS
 /** Longueur maximale du libellé d'un code promo conservé (`candidate_payments.promo_code`, #139). */
 export const PROMO_CODE_MAX = 100
 
+/**
+ * Ce que la page de retour de Stripe annonce au candidat (#212). Seul
+ * `processing` se résout sans lui ; tout autre état a une sortie (réessayer ou écrire).
+ */
+export const CHECKOUT_RETURN_STATES = {
+  /** Réglé, accès ouvert. */
+  PAID: 'paid',
+  /** Validé chez Stripe, règlement attendu — ou Stripe injoignable. */
+  PROCESSING: 'processing',
+  /** Page de paiement encore ouverte : rien n'a été validé. */
+  INCOMPLETE: 'incomplete',
+  FAILED: 'failed',
+  CANCELED: 'canceled',
+  REFUNDED: 'refunded',
+  /** Encaissé alors que l'accès était déjà ouvert : à rembourser. */
+  DUPLICATE: 'duplicate',
+  /** Accès retiré par l'équipe, sans remboursement enregistré. */
+  REVOKED: 'revoked',
+  /** Réglé chez Stripe, mais le montant ou la devise ne correspond pas. */
+  INCONSISTENT: 'inconsistent',
+} as const
+
+export type CheckoutReturnState =
+  (typeof CHECKOUT_RETURN_STATES)[keyof typeof CHECKOUT_RETURN_STATES]
+
+export const checkoutReturnStateValues = Object.values(CHECKOUT_RETURN_STATES)
+
+/** Balayage des paiements sans issue (#212, `StalePaymentsService`). */
+export const PAYMENT_SWEEP = {
+  /** Âge à partir duquel un `pending` est recoupé avec Stripe. */
+  PENDING_MINUTES: 60,
+  /** Âge à partir duquel un droit ouvert sans effets exécutés est repris. */
+  EFFECTS_MINUTES: 15,
+  /** Délai minimal entre deux passages sur la même ligne, inférieur à la fréquence du job. */
+  RECHECK_MINUTES: 30,
+  /** Lignes traitées au plus par passage et par balayage. */
+  BATCH_SIZE: 50,
+  /** Échecs de suite au-delà desquels Stripe est jugé injoignable : le passage s'arrête. */
+  MAX_CONSECUTIVE_ERRORS: 3,
+} as const
+
 /** Devise unique du forfait (code ISO 4217 en minuscules, comme Stripe). */
 export const BILLING_CURRENCY = 'eur'
 

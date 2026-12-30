@@ -133,3 +133,25 @@ test.group('ExerciseAccessService.resolve — B2C (forfait)', (group) => {
     assert.isTrue(await service.shouldRunAiAnalysis(paid, EXERCICE_RESULTS_TYPES.MOTIVATION, true))
   })
 })
+
+test.group('ExerciseAccessService.canReadAnalysis (#221)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  test('B2B : seulement si une étape ouverte porte l’exercice', async ({ assert }) => {
+    const { employee } = await createCandidate()
+    await planStep(employee, [EXERCICE_RESULTS_TYPES.VALUES])
+    await planStep(employee, [EXERCICE_RESULTS_TYPES.DISC], true)
+
+    assert.isTrue(await service.canReadAnalysis(employee, EXERCICE_RESULTS_TYPES.VALUES))
+    assert.isFalse(await service.canReadAnalysis(employee, EXERCICE_RESULTS_TYPES.DISC))
+  })
+
+  test('B2C : exercice gratuit, puis tout le catalogue avec le forfait', async ({ assert }) => {
+    const { employee: free } = await createB2cCandidate()
+    const { employee: paid } = await createB2cCandidate({ paid: true })
+
+    assert.isTrue(await service.canReadAnalysis(free, B2C_FREE_EXERCISE_TYPES[0]))
+    assert.isFalse(await service.canReadAnalysis(free, EXERCICE_RESULTS_TYPES.DISC))
+    assert.isTrue(await service.canReadAnalysis(paid, EXERCICE_RESULTS_TYPES.DISC))
+  })
+})

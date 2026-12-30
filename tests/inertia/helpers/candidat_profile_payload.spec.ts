@@ -4,9 +4,8 @@ import { candidatProfileUpdatePayload } from '../../../inertia/helpers/candidat_
 describe('candidatProfileUpdatePayload', () => {
   test('n’inclut que les champs définis', () => {
     expect(candidatProfileUpdatePayload({})).toEqual({})
-    expect(candidatProfileUpdatePayload({ name: 'Camille', onboarded: false })).toEqual({
+    expect(candidatProfileUpdatePayload({ name: 'Camille', onboarded: true })).toEqual({
       name: 'Camille',
-      onboarded: false,
     })
   })
 

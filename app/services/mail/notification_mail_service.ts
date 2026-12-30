@@ -2,11 +2,10 @@ import type Notification from '#models/notification'
 import type User from '#models/user'
 import { MailService } from '#services/mail/mail_service'
 import { resolveFromAddress } from '#services/mail/from_address'
-import type { MailAddress } from '#services/mail/types'
 import { NOTIFICATION_TYPES, type NotificationType } from '#shared/constants/notifications'
+import { notificationHref } from '#shared/helpers/notification_links'
+import { appUrl } from '#utils/app_url'
 import { inject } from '@adonisjs/core'
-
-const FROM_FALLBACK: MailAddress = { email: 'notifications@resend.dev', name: 'Notifications' }
 
 const SUBJECT_BY_TYPE: Record<NotificationType, string> = {
   [NOTIFICATION_TYPES.PDF_EXPORT_COMPLETED]: 'Votre export PDF est prêt',
@@ -37,8 +36,12 @@ export class NotificationMailService {
     const bodyLines = [notification.title]
     if (notification.body) bodyLines.push('', notification.body)
 
+    const href = notificationHref(notification.meta)
+    // Lien absolu depuis `APP_URL` ; une notification d'avant #221 n'en a pas.
+    if (href) bodyLines.push('', `Ouvrir dans l'application : ${appUrl(href)}`)
+
     await this.mail.send({
-      from: resolveFromAddress(FROM_FALLBACK),
+      from: resolveFromAddress(),
       to: { email: notification.user.email, name: notification.user.name },
       subject,
       text: bodyLines.join('\n'),

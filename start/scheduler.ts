@@ -2,6 +2,7 @@ import PurgeExpiredContactBlocksJob from '#jobs/purge_expired_contact_blocks_job
 import ProcessPendingFileDeletionsJob from '#jobs/process_pending_file_deletions_job'
 import PurgeExpiredPdfExportsJob from '#jobs/purge_expired_pdf_exports_job'
 import RecoverStalePdfExportsJob from '#jobs/recover_stale_pdf_exports_job'
+import SweepStalePaymentsJob from '#jobs/sweep_stale_payments_job'
 import logger from '@adonisjs/core/services/logger'
 
 /**
@@ -16,6 +17,7 @@ export const SCHEDULES = {
   purgeExpiredContactBlocks: 'purge-expired-contact-blocks',
   recoverStalePdfExports: 'recover-stale-pdf-exports',
   processPendingFileDeletions: 'process-pending-file-deletions',
+  sweepStalePayments: 'sweep-stale-payments',
 } as const
 
 try {
@@ -40,6 +42,12 @@ try {
   await ProcessPendingFileDeletionsJob.schedule({})
     .id(SCHEDULES.processPendingFileDeletions)
     .cron('20 * * * *')
+    .timezone('Europe/Paris')
+    .run()
+  // Chaque heure à la 40e minute : paiements restés sans issue (#212).
+  await SweepStalePaymentsJob.schedule({})
+    .id(SCHEDULES.sweepStalePayments)
+    .cron('40 * * * *')
     .timezone('Europe/Paris')
     .run()
 } catch (error) {

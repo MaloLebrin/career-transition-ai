@@ -1,4 +1,5 @@
 import { formatDateTimeFR } from '#shared/helpers/date'
+import { getExerciseTitle } from '#shared/helpers/exercises'
 import AppLink from '../ui/AppLink'
 import Button from '../ui/Button'
 import type { EmployeeData } from '../../types/employee'
@@ -48,7 +49,7 @@ function PlanStepExercises({
   return (
     <div className="mt-6 flex flex-wrap gap-2">
       {associatedExercises.map((exerciseType) => {
-        const exerciseLabel = exerciseType.replace(/_/g, ' ')
+        const exerciseLabel = getExerciseTitle(exerciseType)
         const slug = exerciseSlugFromPlanToken(exerciseType)
         const pct = latestProgressPercentForType(exercises, slug)
         const exerciseComplete = pct >= 100
@@ -109,7 +110,9 @@ function PlanStepExercises({
               >
                 {exerciseLabel}
               </Button>
-              <span className={`text-[10px] font-bold uppercase tracking-wider ${exerciseComplete ? 'text-emerald-600' : 'text-brand-amber'}`}>
+              <span
+                className={`text-[10px] font-bold uppercase tracking-wider ${exerciseComplete ? 'text-emerald-600' : 'text-brand-amber'}`}
+              >
                 {exerciseComplete ? 'Complété' : `${pct}%`}
               </span>
             </div>
@@ -140,8 +143,8 @@ export default function PlanStepItem({
           stepDone
             ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-200'
             : isLocked
-            ? 'bg-amber-100 border-2 border-amber-200 text-amber-600'
-            : 'bg-white border-2 border-brand-navy/5 text-brand-navy/20'
+              ? 'bg-amber-100 border-2 border-amber-200 text-amber-600'
+              : 'bg-white border-2 border-brand-navy/5 text-brand-navy/20'
         }`}
       >
         {stepDone ? (
@@ -218,4 +221,3 @@ export default function PlanStepItem({
     </div>
   )
 }
-

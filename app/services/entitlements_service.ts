@@ -6,6 +6,7 @@ import AnalyzeExerciseQualitativeJob, {
 } from '#jobs/analyze_exercise_qualitative_job'
 import CandidatePayment from '#models/candidate_payment'
 import Employee from '#models/employee'
+import ExpertRequest from '#models/expert_request'
 import ExerciseResult from '#models/exercise_result'
 import type User from '#models/user'
 import { CandidateNotificationsService } from '#services/candidate_notifications_service'
@@ -18,13 +19,16 @@ import {
   PAYMENT_STATUSES,
   REVOKE_REASON_MAX,
 } from '#shared/constants/billing'
+import { EXPERT_REQUEST_STATUSES } from '#shared/constants/expert_request'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import type { ResultsEntitlement } from '#shared/types/billing/entitlement'
 import { exerciceResultStatusValues } from '#shared/constants/exercises'
 import type { RevokeEntitlementInput } from '#shared/types/billing/inputs'
 import { QUEUE_NAMES } from '#utils/queues/queue_names'
+import { forNoKeyUpdate } from '#utils/row_lock'
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { DateTime } from 'luxon'
 
 /** Code SQLSTATE PostgreSQL d'une violation d'unicité. */
@@ -51,8 +55,11 @@ export class EntitlementsService {
   constructor(private notifications: CandidateNotificationsService) {}
 
   /** Paiement qui ouvre l'accès aujourd'hui, ou `null`. */
-  public async findActivePayment(employeeId: number): Promise<CandidatePayment | null> {
-    return CandidatePayment.query()
+  public async findActivePayment(
+    employeeId: number,
+    client?: TransactionClientContract
+  ): Promise<CandidatePayment | null> {
+    return CandidatePayment.query({ client })
       .where('employeeId', employeeId)
       .where('status', PAYMENT_STATUSES.PAID)
       .whereNull('revokedAt')
@@ -60,8 +67,11 @@ export class EntitlementsService {
       .first()
   }
 
-  public async hasResultsAccess(employeeId: number): Promise<boolean> {
-    return Boolean(await this.findActivePayment(employeeId))
+  public async hasResultsAccess(
+    employeeId: number,
+    client?: TransactionClientContract
+  ): Promise<boolean> {
+    return Boolean(await this.findActivePayment(employeeId, client))
   }
 
   /** Ids (parmi `employeeIds`) dont le droit est ouvert, en une seule requête. */
@@ -192,27 +202,34 @@ export class EntitlementsService {
     return payment
   }
 
-  /** Exécute les effets du déblocage puis pose `unlock_effects_at`. */
+  /**
+   * Exécute les effets du déblocage puis pose `unlock_effects_at`, une seule
+   * fois (#212) : la ligne est verrouillée et relue, si bien que le webhook, le
+   * retour navigateur et le balayage peuvent se croiser. Celui qui attend trouve
+   * le marqueur posé et sort ; un échec annule tout et laisse le marqueur nul.
+   */
   public async runUnlockEffects(employee: Employee, payment: CandidatePayment): Promise<void> {
-    await this.unlockResults(employee, payment)
-    await this.stampEffects(payment, 'unlockEffectsAt')
+    await db.transaction(async (trx) => {
+      const pending = await forNoKeyUpdate(
+        CandidatePayment.query({ client: trx })
+          .where('id', payment.id)
+          .where('status', PAYMENT_STATUSES.PAID)
+          .whereNull('revokedAt')
+          .whereNull('unlockEffectsAt')
+      ).first()
+      if (!pending) return
+      await this.unlockResults(employee, payment)
+      await pending.merge({ unlockEffectsAt: DateTime.now() }).save()
+    })
+    await payment.refresh()
   }
 
   /** Exécute les effets du retrait de droit puis pose `revoke_effects_at`. */
   public async runRevokeEffects(employee: Employee, payment: CandidatePayment): Promise<void> {
     await this.revokeResults(employee, payment)
-    await this.stampEffects(payment, 'revokeEffectsAt')
-  }
-
-  private async stampEffects(
-    payment: CandidatePayment,
-    column: 'unlockEffectsAt' | 'revokeEffectsAt'
-  ): Promise<void> {
     const now = DateTime.now()
-    await CandidatePayment.query()
-      .where('id', payment.id)
-      .update({ [column]: now.toSQL() })
-    payment[column] = now
+    await CandidatePayment.query().where('id', payment.id).update({ revokeEffectsAt: now.toSQL() })
+    payment.revokeEffectsAt = now
   }
 
   /** Droit ouvert par un paiement confirmé (#102, `PaymentsService.markPaid`). */
@@ -245,9 +262,24 @@ export class EntitlementsService {
     await this.notifyBestEffort(() => this.notifications.resultsUnlocked(employee), 'unlock')
   }
 
-  /** Droit retiré (#104, #107) : notification `results_access_revoked`. */
+  /**
+   * Droit retiré (#104, #107) : une demande d'accompagnement encore en attente
+   * n'a plus d'objet et est clôturée (#212) — un expert déjà assigné le reste,
+   * l'équipe décide — puis notification `results_access_revoked`.
+   */
   protected async onResultsRevoked(employee: Employee, _payment: CandidatePayment): Promise<void> {
+    await this.closePendingExpertRequest(employee)
     await this.notifyBestEffort(() => this.notifications.resultsAccessRevoked(employee), 'revoke')
+  }
+
+  /** Sans effet si un autre paiement ouvre encore le droit (effets rejoués après un nouvel achat). */
+  private async closePendingExpertRequest(employee: Employee): Promise<void> {
+    if (await this.hasResultsAccess(employee.id)) return
+    const now = DateTime.now().toSQL()
+    await ExpertRequest.query()
+      .where('employeeId', employee.id)
+      .where('status', EXPERT_REQUEST_STATUSES.PENDING)
+      .update({ status: EXPERT_REQUEST_STATUSES.CLOSED, handledAt: now, updatedAt: now })
   }
 
   private async notifyBestEffort(send: () => Promise<void>, step: string): Promise<void> {

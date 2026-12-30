@@ -1,5 +1,5 @@
 import { CheckoutService } from '#services/billing/checkout_service'
-import { BILLING_PATHS } from '#shared/constants/billing'
+import { BILLING_PATHS, CHECKOUT_RETURN_STATES } from '#shared/constants/billing'
 import { checkoutSuccessValidator } from '#validators/billing/checkout_success_validator'
 import { checkoutValidator } from '#validators/billing/checkout_validator'
 import { inject } from '@adonisjs/core'
@@ -41,9 +41,13 @@ export default class BillingController {
     }
 
     const result = await this.checkoutService.reconcile(auth.getUserOrFail(), sessionId)
-    // La page explique elle-même l'attente ; seul le succès mérite un flash.
-    if (result.paid) session.flash('success', PAYMENT_SUCCESS_MESSAGE)
-    return inertia.render('dashboard/candidat/billing/Success', { paid: result.paid })
+    // La page explique elle-même chaque état (#212) ; seul le succès mérite un flash.
+    if (result.state === CHECKOUT_RETURN_STATES.PAID)
+      session.flash('success', PAYMENT_SUCCESS_MESSAGE)
+    return inertia.render('dashboard/candidat/billing/Success', {
+      state: result.state,
+      paymentId: result.paymentId,
+    })
   }
 
   /** GET /dashboard/candidat/billing/cancel */

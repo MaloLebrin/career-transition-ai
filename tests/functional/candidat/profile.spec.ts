@@ -6,6 +6,7 @@ import { SkillFactory } from '#database/factories/skill_factory'
 import Education from '#models/education'
 import Employee from '#models/employee'
 import User from '#models/user'
+import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 import { NOTE_VISIBILITY } from '#shared/constants/note'
 import { createAdvisor, createCandidate, createOrganization } from '#tests/support/actors'
 import { assertPage } from '#tests/support/inertia_page'
@@ -299,6 +300,29 @@ test.group('Candidat — profil : mise à jour (PUT)', (group) => {
     assert.equal(reloaded.currentRole, 'Vendeur')
     assert.isFalse(reloaded.onboarded)
   })
+
+  /** Régression #214 : `onboarded: true` remettait une fiche en pause ou archivée en « actif ». */
+  for (const status of [
+    EMPLOYEES_STATUS.ARCHIVED,
+    EMPLOYEES_STATUS.ON_HOLD,
+    EMPLOYEES_STATUS.COMPLETED,
+  ]) {
+    test(`ne change jamais le statut de la fiche (${status})`, async ({ client, assert }) => {
+      const { user, employee } = await createCandidate({ onboarded: false })
+      await employee.merge({ status }).save()
+
+      await client
+        .put(URL)
+        .loginAs(user)
+        .json({ currentRole: 'Vendeur', onboarded: true, status: 'active' })
+        .redirects(0)
+
+      await employee.refresh()
+      assert.equal(employee.currentRole, 'Vendeur')
+      assert.equal(employee.status, status)
+      assert.isFalse(employee.onboarded)
+    })
+  }
 
   test('refuse un conseiller (403)', async ({ client }) => {
     const advisor = await createAdvisor()
