@@ -29,7 +29,11 @@ export const NOTIFICATION_LINKS = {
       `${teamEmployee(employeeId)}/exercises/results/${exerciseType}`,
   },
   [NOTIFICATION_TYPES.STEP_UNLOCKED]: { candidate: candidateStep },
-  [NOTIFICATION_TYPES.APPOINTMENT_SCHEDULED]: { candidate: candidateStep },
+  [NOTIFICATION_TYPES.APPOINTMENT_SCHEDULED]: {
+    // Étape verrouillée d'un particulier : sa page répond 404, l'accueil affiche le RDV (#218).
+    candidate: (stepId: number, opensStep = true) =>
+      opensStep ? candidateStep(stepId) : '/dashboard/candidat',
+  },
   [NOTIFICATION_TYPES.SYNTHESIS_SHARED]: { candidate: candidateSynthesis },
   [NOTIFICATION_TYPES.DATA_ERASURE_REQUESTED]: {
     team: teamEmployee,

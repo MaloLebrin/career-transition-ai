@@ -1,4 +1,6 @@
+import { CandidateArchiveService } from '#services/candidate_archive_service'
 import { PasswordsService } from '#services/passwords_service'
+import { CandidateArchivedError } from '#exceptions/auth_errors'
 import { changePasswordValidator } from '#validators/auth/change_password_validator'
 import { forgotPasswordValidator } from '#validators/auth/forgot_password_validator'
 import { resetPasswordValidator } from '#validators/auth/reset_password_validator'
@@ -15,7 +17,10 @@ export const FORGOT_PASSWORD_SENT_MESSAGE =
  */
 @inject()
 export default class PasswordsController {
-  constructor(private passwords: PasswordsService) {}
+  constructor(
+    private passwords: PasswordsService,
+    private candidateArchive: CandidateArchiveService
+  ) {}
 
   /** GET /auth/forgot-password */
   public async showForgot({ inertia }: HttpContext) {
@@ -32,13 +37,17 @@ export default class PasswordsController {
   }
 
   /** GET /auth/password-reset/:token */
-  public async showReset({ params, inertia }: HttpContext) {
+  public async showReset({ params, inertia, response, session }: HttpContext) {
     const record = await this.passwords.findByPlainToken(String(params.token))
     if (!record || !record.isValid()) {
       return inertia.render('auth/ResetPassword', {
         token: null,
         expired: Boolean(record && !record.usedAt),
       })
+    }
+    if (await this.candidateArchive.isAccessClosed(record.user)) {
+      session.flash('error', new CandidateArchivedError().message)
+      return response.redirect('/auth/login')
     }
 
     return inertia.render('auth/ResetPassword', { token: String(params.token), expired: false })

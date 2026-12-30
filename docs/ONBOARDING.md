@@ -178,6 +178,7 @@ L'usage est fixé à la création (`OnboardingToken.createForUser(userId, { purp
 - Un token est **one-shot** : après utilisation, il ne peut plus servir.
 - Le secret du lien n’est **jamais stocké** (#65) : `token` contient `sha256(secret)`, le secret n’existe que sur l’instance renvoyée par `createForUser` (`plainToken`, pour l’e-mail). `OnboardingTokensService` hache le secret reçu dans l’URL avant la requête.
 - Un même `User` peut avoir eu plusieurs tokens (ex. ré-invitation), et plusieurs invitations actives ; la première utilisée invalide les autres.
+- Fiche **archivée** avant l’activation (candidat du cabinet, #213) : le lien est refusé sans être consommé, même avec une licence libre, et l’invitation ne peut pas être renvoyée. Il refonctionne après restauration s’il n’a pas expiré.
 
 ---
 

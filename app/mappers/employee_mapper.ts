@@ -6,6 +6,7 @@ import type SupportPlanStep from '#models/support_plan_step'
 import type ExerciseResult from '#models/exercise_result'
 import type {
   CandidateEmployeeDto,
+  CandidateSupportPlanStepDto,
   EducationDto,
   EmployeeDto,
   ExperienceDto,
@@ -141,6 +142,14 @@ export const mapSupportPlanStep = (step: SupportPlanStep): SupportPlanStepDto =>
   }
 }
 
+/** Étape destinée au candidat : sans `notes`, champ interne de l'équipe (#218). */
+export const mapSupportPlanStepForCandidate = (
+  step: SupportPlanStep
+): CandidateSupportPlanStepDto => {
+  const { notes, ...candidateView } = mapSupportPlanStep(step)
+  return candidateView
+}
+
 export const mapEmployee = (employee: Employee): EmployeeDto => {
   const experiences = (employee.experiences || []).map(mapExperience)
   const educations = (employee.educations || []).map(mapEducation)
@@ -163,6 +172,7 @@ export const mapEmployee = (employee: Employee): EmployeeDto => {
     educations,
     status: employee.status as EmployeeDto['status'],
     onboarded: employee.onboarded,
+    accountType: employee.accountType,
     exercises,
     plan: steps,
   }
@@ -170,9 +180,12 @@ export const mapEmployee = (employee: Employee): EmployeeDto => {
 
 /**
  * Fiche candidat destinée au candidat lui-même : sans les notes du conseiller
- * (`advisorNotes`), qui restent réservées à l'équipe.
+ * (`advisorNotes`) ni les notes internes des étapes, réservées à l'équipe.
  */
 export const mapEmployeeForCandidate = (employee: Employee): CandidateEmployeeDto => {
   const { advisorNotes, ...candidateView } = mapEmployee(employee)
-  return candidateView
+  return {
+    ...candidateView,
+    plan: (employee.supportPlanSteps || []).map(mapSupportPlanStepForCandidate),
+  }
 }

@@ -7,6 +7,7 @@ import {
   SupportPlanStepNotFoundError,
 } from '#exceptions/support_plan_step_errors'
 import type Employee from '#models/employee'
+import Organization from '#models/organization'
 import SupportPlanStep from '#models/support_plan_step'
 import SupportPlanStepExercise from '#models/support_plan_step_exercise'
 import type User from '#models/user'
@@ -16,7 +17,9 @@ import { ExerciseResultFactory } from '#database/factories/exercise_result_facto
 import { SupportPlanStepExerciseFactory } from '#database/factories/support_plan_step_exercise_factory'
 import { APPOINTMENTS_STATUSES } from '#shared/constants/appointment'
 import { EXERCICE_RESULTS_TYPES } from '#shared/constants/exercises'
-import { createAdmin, createAdvisor, createEmployeeFor } from '#tests/support/actors'
+import { ACCOUNT_TYPES } from '#shared/constants/b2c'
+import { USERS_ROLES } from '#shared/types/advisor/roles'
+import { createAdmin, createAdvisor, createEmployeeFor, createUser } from '#tests/support/actors'
 import { DateTime } from 'luxon'
 
 /**
@@ -463,5 +466,57 @@ test.group('SupportPlanStepsService — notifications du candidat (#70)', (group
     await service.setLocked(advisor, employee.id, open.id, true)
 
     assert.deepEqual(notified, [['stepUnlocked', locked.id]])
+  })
+})
+
+test.group('SupportPlanStepsService — particulier (#218)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+  group.each.setup(seed)
+
+  test('étape ouverte et datée en une écriture : une seule notification', async ({ assert }) => {
+    await employee.merge({ accountType: ACCOUNT_TYPES.B2C }).save()
+    const step = await service.create(advisor, employee.id, {
+      isLocked: false,
+      scheduledAt: '2026-10-01T09:00:00.000Z',
+    })
+    assert.deepEqual(notified, [['appointmentScheduled', step.id]])
+  })
+
+  test('ouvrir sans dater, puis dater sans ouvrir : une notification chacun', async ({
+    assert,
+  }) => {
+    await employee.merge({ accountType: ACCOUNT_TYPES.B2C }).save()
+    const step = await createStep({ isLocked: true, scheduledAt: null })
+    await service.setLocked(advisor, employee.id, step.id, false)
+    await service.update(advisor, employee.id, step.id, {
+      scheduledAt: '2026-10-01T09:00:00.000Z',
+    })
+    assert.deepEqual(notified, [
+      ['stepUnlocked', step.id],
+      ['appointmentScheduled', step.id],
+    ])
+  })
+})
+
+test.group('SupportPlanStepsService — expert (#218)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+  group.each.setup(seed)
+
+  test('refusé (404) tant que le candidat ne lui est pas assigné', async ({ assert }) => {
+    const expert = await createUser(
+      USERS_ROLES.EXPERT,
+      await Organization.findOrFail(advisor.organizationId!)
+    )
+    const step = await createStep({ isLocked: true })
+    const unlock = () => service.setLocked(expert, employee.id, step.id, false)
+
+    await assert.rejects(unlock, EmployeeNotFoundError)
+    await step.refresh()
+    assert.isTrue(step.isLocked)
+
+    await employee.merge({ advisorId: expert.id }).save()
+    await unlock()
+    await step.refresh()
+    assert.isFalse(step.isLocked)
   })
 })

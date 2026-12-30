@@ -1,5 +1,6 @@
 import { nextStepNumber } from '#shared/helpers/support_plan'
 import type { AdvisorAssignment } from '#shared/types/employee/advisor'
+import type { ExerciseAccess } from '#shared/types/exercise/access'
 import { Head } from '@inertiajs/react'
 import { useMemo } from 'react'
 import { AdvisorAssignmentCard } from '~/components/dashboard/advisor/employees/detail/AdvisorAssignmentCard'
@@ -22,6 +23,10 @@ interface EmployeeDetailProps {
   notes?: Note[]
   /** `null` : l'utilisateur ne décide pas du conseiller (#230). */
   advisorAssignment?: AdvisorAssignment | null
+  /** Actions du plan acceptées par le serveur pour ce membre d'équipe (#218). */
+  canManagePlan?: boolean
+  /** Accès d'un particulier aux exercices, `null` pour un candidat de cabinet (#218). */
+  exerciseAccess?: ExerciseAccess | null
 }
 
 export default function DashboardEmployeeDetail({
@@ -29,6 +34,8 @@ export default function DashboardEmployeeDetail({
   employee: selectedEmployee,
   notes = [],
   advisorAssignment = null,
+  canManagePlan = true,
+  exerciseAccess = null,
 }: EmployeeDetailProps) {
   const steps = useSupportPlanSteps(employeeId)
 
@@ -65,6 +72,8 @@ export default function DashboardEmployeeDetail({
                 employeeId={employeeId}
                 plan={selectedEmployee.plan}
                 results={selectedEmployee.exercises}
+                canManage={canManagePlan}
+                exerciseAccess={exerciseAccess}
                 onAddStep={steps.openCreate}
                 onToggleLock={steps.toggleLock}
                 onToggleCompleted={steps.toggleCompleted}
@@ -96,6 +105,7 @@ export default function DashboardEmployeeDetail({
             stepNumber={steps.editingStep ? undefined : nextStepNumber(selectedEmployee.plan)}
             onClose={steps.closeEditor}
             completedExercises={completedExercises}
+            exerciseAccess={exerciseAccess}
           />
         )}
 

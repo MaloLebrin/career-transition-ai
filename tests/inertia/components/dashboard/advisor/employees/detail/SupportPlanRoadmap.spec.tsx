@@ -40,4 +40,22 @@ describe('SupportPlanRoadmap', () => {
     await user.click(within(card('RDV 2')).getByTitle('Modifier'))
     expect(handlers.onEditStep).toHaveBeenCalledWith(pending)
   })
+
+  test('lecture seule : aucune action que le serveur refuserait (#218)', () => {
+    renderWithUser(
+      <SupportPlanRoadmap
+        employeeId="5"
+        plan={[planStep()]}
+        results={[]}
+        canManage={false}
+        onAddStep={vi.fn()}
+        onToggleLock={vi.fn()}
+        onToggleCompleted={vi.fn()}
+        onEditStep={vi.fn()}
+        onDeleteStep={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('heading', { name: 'RDV 1' })).toBeInTheDocument()
+    expect(screen.queryAllByRole('button')).toEqual([])
+  })
 })

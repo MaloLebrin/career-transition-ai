@@ -5,6 +5,7 @@ import OnboardingToken, {
   type OnboardingTokenPurpose,
 } from '#models/onboarding_token'
 import User from '#models/user'
+import { CandidateArchiveService } from '#services/candidate_archive_service'
 import { UserEmailService } from '#services/user_email_service'
 import db from '@adonisjs/lucid/services/db'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
@@ -22,7 +23,10 @@ import { DateTime } from 'luxon'
  * d'e-mail (#143) confirment une adresse (`findForEmailVerification`).
  */
 export class OnboardingTokensService {
-  constructor(private userEmails: UserEmailService = new UserEmailService()) {}
+  constructor(
+    private userEmails: UserEmailService = new UserEmailService(),
+    private candidateArchive: CandidateArchiveService = new CandidateArchiveService()
+  ) {}
 
   /**
    * Jeton correspondant au secret du lien, avec son utilisateur, ou `null`.
@@ -84,9 +88,11 @@ export class OnboardingTokensService {
    * Enregistre le mot de passe choisi, marque l'onboarding terminé, consomme le
    * jeton et invalide les liens que ce choix périme (`invalidateOnPasswordChange`),
    * en une transaction. Le lien prouve l'accès à la boîte mail : il vaut aussi
-   * vérification de l'adresse (#98).
+   * vérification de l'adresse (#98). Candidat archivé (#213) : refusé sans
+   * consommer le lien, qui resservira après la restauration.
    */
   public async consume(record: OnboardingToken, password: string): Promise<User> {
+    await this.candidateArchive.assertAccessOpen(record.user)
     return db.transaction(async (trx) => {
       const user = record.user
       user.useTransaction(trx)

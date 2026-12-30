@@ -1,5 +1,6 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import { unpaidAccess } from '../../../components/dashboard/advisor/employees/detail/fixtures'
 import StepDetail from '../../../../../inertia/pages/dashboard/candidat/StepDetail'
 import { useAuth } from '../../../../../inertia/hooks/use_auth'
 
@@ -116,5 +117,27 @@ describe('Dashboard candidat StepDetail page', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('Résultat réservé au forfait.')
     expect(screen.queryByTestId('result-vis')).not.toBeInTheDocument()
+  })
+
+  test('particulier sans forfait : exercice payant annoncé, sans lien (#218)', () => {
+    setAuthUser({ id: 1, role: 'candidate' })
+    const step = { ...stepBase, isLocked: false, associatedExercises: ['MOTIVATION', 'DISC'] }
+    const { rerender } = render(
+      <StepDetail step={step as any} results={[]} exerciseAccess={unpaidAccess} />
+    )
+    const hrefs = () =>
+      screen.queryAllByTestId('app-link').map((link) => link.getAttribute('href') ?? '')
+    expect(hrefs().some((href) => href.endsWith('/motivation'))).toBe(true)
+    expect(hrefs().some((href) => href.endsWith('/disc'))).toBe(false)
+    expect(screen.getByText(/inclus dans le forfait/)).toBeInTheDocument()
+
+    rerender(
+      <StepDetail
+        step={step as any}
+        results={[]}
+        exerciseAccess={{ ...unpaidAccess, hasPaidAccess: true }}
+      />
+    )
+    expect(hrefs().some((href) => href.endsWith('/disc'))).toBe(true)
   })
 })

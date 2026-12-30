@@ -5,8 +5,8 @@ import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 
 /**
- * Rendez-vous du plan d'accompagnement d'un candidat (conseiller ou admin du
- * cabinet). Rôles contrôlés par la route (`advisorOrAdmin({ allowExpert: false })`),
+ * Rendez-vous du plan d'accompagnement d'un candidat (conseiller, admin,
+ * ou expert sur ses candidats assignés, #218). Rôles contrôlés par la route,
  * périmètre et transactions par `SupportPlanStepsService` (#181).
  */
 @inject()

@@ -1,3 +1,6 @@
+import { EMPLOYEES_STATUS } from '#shared/constants/employee'
+import { createCandidate } from '#tests/support/actors'
+import testUtils from '@adonisjs/core/services/test_utils'
 import { test } from '@japa/runner'
 import AuthMiddleware from '#middleware/auth_middleware'
 import { IMPERSONATOR_SESSION_KEY } from '#services/impersonation_service'
@@ -69,5 +72,32 @@ test.group('AuthMiddleware', () => {
 
     assert.equal(calls.count, 1)
     assert.equal(logouts.count, 0)
+  })
+})
+
+test.group('AuthMiddleware — candidat archivé (#213)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  test('coupe la session ouverte, message de désactivation prioritaire', async ({ assert }) => {
+    const { user, employee } = await createCandidate()
+    await employee.merge({ status: EMPLOYEES_STATUS.ARCHIVED }).save()
+
+    for (const [disabledAt, message] of [
+      [null, 'archivé'],
+      [new Date(), 'désactivé'],
+    ] as const) {
+      const { ctx, logouts, flashed, forgotten, redirects } = makeCtx({
+        user: { id: user.id, role: user.role, disabledAt },
+      })
+      const { next, calls } = makeNext()
+
+      await new AuthMiddleware().handle(ctx, next)
+
+      assert.equal(calls.count, 0)
+      assert.equal(logouts.count, 1)
+      assert.deepEqual(redirects, ['/auth/login'])
+      assert.include(String(flashed[0].value), message)
+      assert.deepEqual(forgotten, [IMPERSONATOR_SESSION_KEY])
+    }
   })
 })

@@ -1,4 +1,5 @@
 import Employee from '#models/employee'
+import SupportPlanStep from '#models/support_plan_step'
 import EmployeeTransformer, { employeeToObject } from '#transformers/employee_transformer'
 import { test } from '@japa/runner'
 
@@ -26,5 +27,16 @@ test.group('employee_transformer — advisorNotes', () => {
     assert.notProperty(object, 'advisorNotes')
     assert.notInclude(JSON.stringify(object), 'Note confidentielle')
     assert.equal((object as { name: string }).name, 'Jane')
+  })
+
+  test('employeeToObject retire aussi les notes internes des étapes (#218)', ({ assert }) => {
+    const employee = inMemoryEmployee()
+    const step = new SupportPlanStep()
+    step.merge({ id: 9, instructions: 'Consignes', notes: 'Note interne' })
+    employee.$setRelated('supportPlanSteps', [step])
+
+    const json = JSON.stringify(employeeToObject(employee))
+    assert.include(json, 'Consignes')
+    assert.notInclude(json, 'Note interne')
   })
 })

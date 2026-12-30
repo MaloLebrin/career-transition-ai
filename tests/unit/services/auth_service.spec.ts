@@ -1,7 +1,8 @@
+import { DateTime } from 'luxon'
 import Employee from '#models/employee'
 import Organization from '#models/organization'
 import User from '#models/user'
-import { AccountDisabledError } from '#exceptions/auth_errors'
+import { AccountDisabledError, CandidateArchivedError } from '#exceptions/auth_errors'
 import { EmailChangeLinkNotSentError } from '#exceptions/email_verification_errors'
 import { InvalidCurrentPasswordError } from '#exceptions/password_errors'
 import type { EmailChangeInput } from '#shared/types/auth/email_change'
@@ -12,7 +13,7 @@ import { ACCOUNT_TYPES } from '#shared/constants/b2c'
 import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 import { TERMS_VERSION } from '#shared/constants/legal'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
-import { createAdvisor, createPlatformOrganization } from '#tests/support/actors'
+import { createAdvisor, createCandidate, createPlatformOrganization } from '#tests/support/actors'
 import hash from '@adonisjs/core/services/hash'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { test } from '@japa/runner'
@@ -55,6 +56,21 @@ test.group('AuthService', (group) => {
 
     const found = await service.verifyCredentials('claire.conseil@example.com', 'secret123')
     assert.equal(found.id, user.id)
+  })
+
+  test('verifyCredentials refuse un candidat archivé, compte désactivé d’abord (#213)', async ({
+    assert,
+  }) => {
+    const service = new AuthService()
+    const { user, employee } = await createCandidate()
+    await user.merge({ password: 'secret123' }).save()
+    await employee.merge({ status: EMPLOYEES_STATUS.ARCHIVED }).save()
+    const attempt = () => service.verifyCredentials(user.email, 'secret123')
+
+    await assert.rejects(attempt, CandidateArchivedError)
+
+    await user.merge({ disabledAt: DateTime.now() }).save()
+    await assert.rejects(attempt, AccountDisabledError)
   })
 
   test('verifyCredentials returns user when credentials are valid', async ({ assert }) => {

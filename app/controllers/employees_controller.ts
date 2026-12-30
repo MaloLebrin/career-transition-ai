@@ -3,6 +3,7 @@ import {
   mapEmployeeForCandidate,
   mapExerciseResult,
   mapSupportPlanStep,
+  mapSupportPlanStepForCandidate,
 } from '#mappers/employee_mapper'
 import { mapNoteForTeam } from '#mappers/note_mapper'
 import { redactEmployeePayload, redactExerciseResults } from '#mappers/results_access_mapper'
@@ -22,7 +23,9 @@ import { EmployeesService } from '#services/employees_service'
 import { ExerciseAccessService } from '#services/exercise_access_service'
 import { NotesService } from '#services/notes_service'
 import { SupportPlanStepDetailsService } from '#services/support_plan_step_details_service'
+import { isB2cAccount } from '#shared/helpers/b2c_access'
 import { parseEmployeeListParams } from '#shared/helpers/employee/list_params'
+import { canManageSupportPlan } from '#shared/helpers/support_plan'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import { createEmployeeValidator } from '#validators/employee/employee_create_validator'
 import { updateEmployeeValidator } from '#validators/employee/employee_update_validator'
@@ -302,6 +305,11 @@ export default class EmployeesController {
       employee: data,
       notes: notes.map((note) => mapNoteForTeam(note, user.id)),
       advisorAssignment: await this.assignments.viewFor(user, employee),
+      canManagePlan: canManageSupportPlan(user, employee),
+      // #218 : exercices que le forfait n'ouvre pas encore à un particulier.
+      exerciseAccess: isB2cAccount(employee.accountType)
+        ? await this.exerciseAccess.resolve(employee)
+        : null,
     })
   }
 
@@ -339,9 +347,9 @@ export default class EmployeesController {
     const access = await this.exerciseAccess.resolve(employee)
 
     return (ctx.inertia as any).render('dashboard/candidat/StepDetail', {
-      // `notes` : champ interne de l'équipe, jamais envoyé au candidat.
-      step: { ...mapSupportPlanStep(step), notes: undefined },
+      step: mapSupportPlanStepForCandidate(step),
       results: redactExerciseResults(results.map(mapExerciseResult), access),
+      exerciseAccess: access,
     })
   }
 }

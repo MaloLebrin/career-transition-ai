@@ -1,3 +1,5 @@
+import { CandidateArchivedError } from '#exceptions/auth_errors'
+import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 import { OnboardingTokenFactory } from '#database/factories/onboarding_token_factory'
 import { EmailChangeConflictError } from '#exceptions/email_verification_errors'
 import Employee from '#models/employee'
@@ -65,6 +67,25 @@ test.group('OnboardingTokensService.consume', (group) => {
     await token.refresh()
     assert.isNotNull(token.usedAt)
     assert.isFalse(token.isValid())
+  })
+
+  test('candidat archivé : refusé, lien et compte inchangés (#213)', async ({ assert }) => {
+    const { user, employee } = await createCandidate({ onboarded: false })
+    await employee.merge({ status: EMPLOYEES_STATUS.ARCHIVED }).save()
+    const token = await OnboardingToken.createForUser(user.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.ACTIVATION,
+    })
+    const record = (await service.findForOnboarding(token.plainToken!))!
+
+    await assert.rejects(
+      () => service.consume(record, 'nouveau-mot-de-passe'),
+      CandidateArchivedError
+    )
+
+    await token.refresh()
+    assert.isTrue(token.isValid())
+    const unchanged = await User.findOrFail(user.id)
+    assert.equal(unchanged.password, user.password)
   })
 
   test('ne remplace pas une date de vérification déjà posée', async ({ assert }) => {

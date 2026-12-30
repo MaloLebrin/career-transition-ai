@@ -2,7 +2,10 @@ import { usePage } from '@inertiajs/react'
 import React, { useState } from 'react'
 import { CHAT_PATHS } from '#shared/constants/chat'
 import { useAuth } from '../../hooks/use_auth'
-import { ADVISOR_EMPLOYEES_PATH } from '#shared/constants/advisor_home'
+import {
+  ADVISOR_EMPLOYEES_PATH,
+  ADVISOR_UNARCHIVED_EMPLOYEES_PATH,
+} from '#shared/constants/advisor_home'
 import { useSidebarEmployees } from '../../hooks/use_sidebar_employees'
 import AppLink from '../ui/AppLink'
 import Input from '../ui/Input'
@@ -73,7 +76,7 @@ function AdvisorSidebarContent({
   const term = searchTerm.trim()
   const seeAllHref = term
     ? `${ADVISOR_EMPLOYEES_PATH}?search=${encodeURIComponent(term)}`
-    : ADVISOR_EMPLOYEES_PATH
+    : ADVISOR_UNARCHIVED_EMPLOYEES_PATH
 
   return (
     <aside className={sidebarShellClass}>

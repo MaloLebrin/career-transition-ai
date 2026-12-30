@@ -2,9 +2,11 @@ import {
   InvalidCurrentPasswordError,
   InvalidPasswordResetTokenError,
 } from '#exceptions/password_errors'
+import { EMPLOYEE_ARCHIVED_MESSAGES, EmployeeArchivedError } from '#exceptions/employee_errors'
 import { SuperAdminUserNotFoundError } from '#exceptions/super_admin_user_errors'
 import PasswordResetToken from '#models/password_reset_token'
 import User from '#models/user'
+import { CandidateArchiveService } from '#services/candidate_archive_service'
 import { reportError } from '#services/error_tracking_service'
 import { PasswordMailService } from '#services/mail/password_mail_service'
 import { OnboardingTokensService } from '#services/onboarding_tokens_service'
@@ -32,7 +34,8 @@ export class PasswordsService {
   constructor(
     private mails: PasswordMailService,
     private userEmails: UserEmailService = new UserEmailService(),
-    private onboardingTokens: OnboardingTokensService = new OnboardingTokensService()
+    private onboardingTokens: OnboardingTokensService = new OnboardingTokensService(),
+    private candidateArchive: CandidateArchiveService = new CandidateArchiveService()
   ) {}
 
   /**
@@ -44,6 +47,8 @@ export class PasswordsService {
     // Adresse unique sur toute la plateforme, casse ignorée (#169) : jamais le compte d'un autre.
     const user = await this.userEmails.findByEmail(email)
     if (!user) return
+    // Candidat archivé (#213) : le lien serait refusé. Rien ne part, même réponse.
+    if (await this.candidateArchive.isAccessClosed(user)) return
 
     try {
       await this.sendResetLink(user)
@@ -53,10 +58,13 @@ export class PasswordsService {
     }
   }
 
-  /** Super admin : envoie un lien de réinitialisation au compte ciblé. */
+  /** Super admin : envoie un lien de réinitialisation au compte ciblé (candidat archivé → 409). */
   public async sendResetLinkTo(userId: number): Promise<User> {
     const user = await User.find(userId)
     if (!user) throw new SuperAdminUserNotFoundError()
+    if (await this.candidateArchive.isAccessClosed(user)) {
+      throw new EmployeeArchivedError(EMPLOYEE_ARCHIVED_MESSAGES.SUPER_ADMIN)
+    }
 
     await this.sendResetLink(user)
     return user
@@ -74,11 +82,13 @@ export class PasswordsService {
 
   /**
    * Enregistre le nouveau mot de passe choisi depuis le lien et invalide tous
-   * les liens du compte, puis envoie l'e-mail de confirmation.
+   * les liens du compte, puis envoie l'e-mail de confirmation. Candidat archivé (#213) :
+   * refusé sans consommer le lien.
    */
   public async resetWithToken(plainToken: string, password: string): Promise<User> {
     const record = await this.findByPlainToken(plainToken)
     if (!record || !record.isValid()) throw new InvalidPasswordResetTokenError()
+    await this.candidateArchive.assertAccessOpen(record.user)
 
     const user = await db.transaction(async (trx) => {
       const account = record.user

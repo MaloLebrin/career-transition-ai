@@ -1,5 +1,5 @@
 import { EmployeeFactory } from '#database/factories/employee_factory'
-import { CandidateActivationUnavailableError } from '#exceptions/employee_errors'
+import { CandidateArchivedError } from '#exceptions/auth_errors'
 import {
   AdvisorLicenseLimitReachedError,
   CandidateLicenseLimitReachedError,
@@ -252,29 +252,24 @@ test.group('Concurrence — fin d’onboarding et super admin (#214)', (group) =
     return candidate
   }
 
-  test('deux invités archivés terminent ensemble sur la dernière licence : un seul est activé', async ({
-    assert,
-  }) => {
+  /** #213 : l'archivage l'emporte toujours, quel que soit l'ordre des deux écritures. */
+  test('archivage qui croise la fin d’onboarding : la fiche finit archivée', async ({ assert }) => {
     const org = await createOrganization()
-    await EmployeeFactory.merge({ organizationId: org.id }).createMany(MAX_LICENSES_CANDIDATES - 1)
-    const [a, b] = [await archivedInvitee(org), await archivedInvitee(org)]
-    const service = new CandidatProfileService(new EmployeesService(noMail))
-    const complete = ({ user }: typeof a) =>
-      service.updateForUser(user, { currentRole: 'Comptable' }, { forceOnboarded: true })
+    const { user, employee } = await createCandidate({ organization: org, onboarded: false })
+    const employees = new EmployeesService(noMail)
+    const service = new CandidatProfileService(employees)
 
-    const results = await Promise.allSettled([complete(a), complete(b)])
+    const [completed, archived] = await Promise.allSettled([
+      service.updateForUser(user, { currentRole: 'Comptable' }, { forceOnboarded: true }),
+      employees.archive(await Employee.findOrFail(employee.id)),
+    ])
 
-    assertOneWins(assert, results, CandidateActivationUnavailableError)
-    const seated = await Employee.query()
-      .where('organizationId', org.id)
-      .whereNot('status', EMPLOYEES_STATUS.ARCHIVED)
-    assert.lengthOf(seated, MAX_LICENSES_CANDIDATES)
-    // Même refusé, le candidat retrouve sa saisie.
-    const sheets = await Employee.findMany([a.employee.id, b.employee.id])
-    assert.deepEqual(
-      sheets.map((sheet) => sheet.currentRole),
-      ['Comptable', 'Comptable']
-    )
+    assert.equal(archived.status, 'fulfilled')
+    if (completed.status === 'rejected') {
+      assert.instanceOf(completed.reason, CandidateArchivedError)
+    }
+    await employee.refresh()
+    assert.equal(employee.status, EMPLOYEES_STATUS.ARCHIVED)
   })
 
   test('restauration qui croise une écriture de l’équipe sur la même fiche : pas d’interblocage', async ({

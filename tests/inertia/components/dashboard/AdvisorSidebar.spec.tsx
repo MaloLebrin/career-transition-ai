@@ -79,9 +79,10 @@ describe('AdvisorSidebar', () => {
       'href',
       '/dashboard/conseiller/employees/1'
     )
+    // Même périmètre que le total affiché : sans les fiches archivées (#213).
     expect(screen.getByRole('link', { name: 'Voir les 80 candidats' })).toHaveAttribute(
       'href',
-      '/dashboard/conseiller/employees'
+      '/dashboard/conseiller/employees?status=unarchived'
     )
 
     fireEvent.change(screen.getByPlaceholderText('Filtrer par nom...'), {

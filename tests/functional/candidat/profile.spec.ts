@@ -302,11 +302,7 @@ test.group('Candidat — profil : mise à jour (PUT)', (group) => {
   })
 
   /** Régression #214 : `onboarded: true` remettait une fiche en pause ou archivée en « actif ». */
-  for (const status of [
-    EMPLOYEES_STATUS.ARCHIVED,
-    EMPLOYEES_STATUS.ON_HOLD,
-    EMPLOYEES_STATUS.COMPLETED,
-  ]) {
+  for (const status of [EMPLOYEES_STATUS.ON_HOLD, EMPLOYEES_STATUS.COMPLETED]) {
     test(`ne change jamais le statut de la fiche (${status})`, async ({ client, assert }) => {
       const { user, employee } = await createCandidate({ onboarded: false })
       await employee.merge({ status }).save()
@@ -323,6 +319,25 @@ test.group('Candidat — profil : mise à jour (PUT)', (group) => {
       assert.isFalse(employee.onboarded)
     })
   }
+
+  test('fiche archivée : session coupée, ni saisie ni statut enregistrés (#213)', async ({
+    client,
+    assert,
+  }) => {
+    const { user, employee } = await createCandidate()
+    await employee.merge({ status: EMPLOYEES_STATUS.ARCHIVED, currentRole: 'Avant' }).save()
+
+    const response = await client
+      .put(URL)
+      .loginAs(user)
+      .json({ currentRole: 'Vendeur' })
+      .redirects(0)
+
+    response.assertHeader('location', '/auth/login')
+    await employee.refresh()
+    assert.equal(employee.currentRole, 'Avant')
+    assert.equal(employee.status, EMPLOYEES_STATUS.ARCHIVED)
+  })
 
   test('refuse un conseiller (403)', async ({ client }) => {
     const advisor = await createAdvisor()

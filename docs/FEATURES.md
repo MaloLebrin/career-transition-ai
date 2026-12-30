@@ -56,7 +56,12 @@
     - Candidats **en attente d’onboarding** (invités, statut « Onboarding »).
     - **Prochains RDV** planifiés.
     - **Étapes validées ce mois-ci**, selon la date de validation (mois civil, heure de Paris).
-    - Fiches archivées exclues de tous les compteurs (#220).
+    - Fiches archivées exclues de tous les compteurs (#220) et de la barre latérale (#213).
+
+- **Archivage d’un candidat** (#213, réversible)
+  - Le candidat du cabinet ne peut plus se connecter, sa session ouverte est coupée à la requête suivante, et il ne reçoit plus ni notification ni e-mail.
+  - La fiche reste consultable depuis la liste filtrée « Archivés ». La restaurer (sous réserve d’une licence libre) rend l’accès, sans perte de données.
+  - Un particulier (`b2c`) garde sa connexion et ses notifications : l’archivage ne range que sa fiche.
 
 - **Timelines métier**
   - **Dernières activités** :
@@ -392,8 +397,8 @@
   « Bientôt disponible » sinon. Le verrou est appliqué côté serveur (page bloquée,
   brouillon et résultat refusés), le front n'affiche que l'état.
 - Accueil dédié (`B2cEmployeeHome`) : progression, catalogue, bloc « Votre expert : X »
-  quand un expert interne est assigné (#105), conseils de l'expert s'il en a laissé ;
-  pas de feuille de route (aucun plan d'accompagnement).
+  quand un expert interne est assigné (#105) ; « Votre feuille de route » si cet expert a
+  créé des étapes (#218) : elle propose des exercices sans en ouvrir ni en fermer aucun.
 - Notification « Votre analyse IA est disponible » adressée au candidat qui peut la lire
   (particulier ou candidat d'un cabinet, #221) ; elle ouvre la page de l'exercice, qui affiche l'analyse.
 - Verrouillage **côté serveur** (#101) : réponses, scores et analyses des exercices du
@@ -433,6 +438,8 @@
 
 ### 11.5 Accompagnement par un expert (#103)
 
+- L'expert assigné gère le plan d'accompagnement du particulier : étapes, rendez-vous et
+  exercices proposés, ceux du forfait étant signalés « Forfait requis » (#218).
 - Page `/dashboard/candidat/accompagnement` : un particulier au forfait réglé dépose une
   demande (message libre, disponibilités) ; une seule demande en attente à la fois ; statut
   (en attente, acceptée, refusée, clôturée) et expert assigné affichés. Les super admins sont

@@ -1,4 +1,5 @@
 import Notification from '#models/notification'
+import { CandidateArchiveService } from '#services/candidate_archive_service'
 import { NotificationMailService } from '#services/mail/notification_mail_service'
 import { MailService } from '#services/mail/mail_service'
 import { QUEUE_NAMES } from '#utils/queues/queue_names'
@@ -22,10 +23,16 @@ export default class SendNotificationEmailJob extends Job<Payload> {
       .preload('user')
       .first()
 
-    // Le compte a pu être désactivé ou supprimé, ou la notification effacée
-    // (`candidate:purge`), entre l'enfilement et l'envoi (#221).
+    // Le compte a pu être désactivé ou supprimé, le candidat archivé (#213), ou la
+    // notification effacée (`candidate:purge`), entre l'enfilement et l'envoi (#221).
     const recipient = notification?.user
-    if (!notification || !recipient || recipient.disabledAt || recipient.deletedAt) {
+    if (
+      !notification ||
+      !recipient ||
+      recipient.disabledAt ||
+      recipient.deletedAt ||
+      (await new CandidateArchiveService().isAccessClosed(recipient))
+    ) {
       logger.info({ notificationId }, 'SendNotificationEmailJob: destinataire inactif, ignoré')
       return
     }

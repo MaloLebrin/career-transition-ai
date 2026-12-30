@@ -1,3 +1,5 @@
+import { EmployeeArchivedError } from '#exceptions/employee_errors'
+import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 import db from '@adonisjs/lucid/services/db'
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
@@ -815,3 +817,28 @@ test.group('SuperAdminUsersService — licences et dernier admin du cabinet (#21
     await assert.rejects(() => service.destroy(actor, admin.id), TeamMemberLockedError)
   })
 })
+
+test.group(
+  'SuperAdminUsersService.resendOnboardingInvitation — candidat archivé (#213)',
+  (group) => {
+    group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+    test('refusé, l’invitation en cours est conservée', async ({ assert }) => {
+      const mails: unknown[] = []
+      const service = new SuperAdminUsersService({
+        sendSetPasswordLink: async (mail: unknown) => void mails.push(mail),
+      } as any)
+      const { user, employee } = await createCandidate({ onboarded: false })
+      await user.merge({ onboardingCompletedAt: null }).save()
+      await employee.merge({ status: EMPLOYEES_STATUS.ARCHIVED }).save()
+      const token = await OnboardingToken.createForUser(user.id, {
+        purpose: ONBOARDING_TOKEN_PURPOSES.ACTIVATION,
+      })
+
+      await assert.rejects(() => service.resendOnboardingInvitation(user), EmployeeArchivedError)
+
+      assert.lengthOf(mails, 0)
+      assert.isNotNull(await OnboardingToken.find(token.id))
+    })
+  }
+)

@@ -1,4 +1,5 @@
 import { formatDateTimeFR } from '#shared/helpers/date'
+import type { ExerciseAccess } from '#shared/types/exercise/access'
 import type { SupportPlanStep } from '~/types'
 import { SupportPlanStepActions } from './SupportPlanStepActions'
 import { SupportPlanStepCompletion } from './SupportPlanStepCompletion'
@@ -8,6 +9,8 @@ interface SupportPlanStepCardProps {
   employeeId: string
   step: SupportPlanStep
   hasResults: boolean
+  canManage?: boolean
+  exerciseAccess?: ExerciseAccess | null
   onToggleLock: (step: SupportPlanStep) => void
   onToggleCompleted: (step: SupportPlanStep) => void
   onEdit: (step: SupportPlanStep) => void
@@ -19,6 +22,8 @@ export function SupportPlanStepCard({
   employeeId,
   step,
   hasResults,
+  canManage = true,
+  exerciseAccess = null,
   onToggleLock,
   onToggleCompleted,
   onEdit,
@@ -50,12 +55,14 @@ export function SupportPlanStepCard({
               </div>
             )}
           </div>
-          <SupportPlanStepActions
-            step={step}
-            onToggleLock={onToggleLock}
-            onEdit={onEdit}
-            onDelete={onDelete}
-          />
+          {canManage && (
+            <SupportPlanStepActions
+              step={step}
+              onToggleLock={onToggleLock}
+              onEdit={onEdit}
+              onDelete={onDelete}
+            />
+          )}
         </div>
         <h4 className="font-bold text-brand-navy text-lg group-hover:text-brand-sage mt-2">
           RDV {(step.sortOrder ?? 0) + 1}
@@ -69,10 +76,17 @@ export function SupportPlanStepCard({
           <p className="text-sm text-brand-navy/60 mt-1 line-clamp-2">{step.instructions}</p>
         )}
         <div className="mt-3 empty:hidden">
-          <SupportPlanStepCompletion step={step} onToggleCompleted={onToggleCompleted} />
+          {canManage && (
+            <SupportPlanStepCompletion step={step} onToggleCompleted={onToggleCompleted} />
+          )}
         </div>
       </div>
-      <SupportPlanStepExercises employeeId={employeeId} step={step} hasResults={hasResults} />
+      <SupportPlanStepExercises
+        employeeId={employeeId}
+        step={step}
+        hasResults={hasResults}
+        exerciseAccess={exerciseAccess}
+      />
     </div>
   )
 }

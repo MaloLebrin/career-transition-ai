@@ -1,3 +1,4 @@
+import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 import CandidateExport from '#commands/candidate_export'
 import CandidatePurge from '#commands/candidate_purge'
 import ProcessPendingFileDeletionsJob from '#jobs/process_pending_file_deletions_job'
@@ -697,6 +698,25 @@ test.group('commandes candidate:export et candidate:purge', (group) => {
 
     command.assertSucceeded()
     assert.isNull(await Employee.find(employee.id))
+  })
+
+  /** #213 : sans libre-service, les droits RGPD d'un candidat archivé passent par ces commandes. */
+  test('candidat archivé : export puis purge fonctionnent, compte compris', async ({ assert }) => {
+    const { employee, user } = await seedCandidate()
+    await employee.merge({ status: EMPLOYEES_STATUS.ARCHIVED }).save()
+    const out = join(TMP_DIR, `archive-${employee.id}.zip`)
+
+    const exportCommand = await ace.create(CandidateExport, [String(employee.id), `--out=${out}`])
+    await exportCommand.exec()
+    exportCommand.assertSucceeded()
+    const zip = await readFile(out)
+    assert.equal(zip.subarray(0, 2).toString(), 'PK')
+
+    const purgeCommand = await ace.create(CandidatePurge, [String(employee.id), '--force'])
+    await purgeCommand.exec()
+    purgeCommand.assertSucceeded()
+    assert.isNull(await Employee.find(employee.id))
+    assert.isNull(await User.find(user.id))
   })
 
   test('candidate:purge affiche les compteurs des demandes et des paiements conservés (#106)', async ({

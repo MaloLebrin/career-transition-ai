@@ -16,11 +16,14 @@ import { EXERCICE_RESULTS_TYPES, exerciceResultStatusValues } from '#shared/cons
 import { NOTE_VISIBILITY } from '#shared/constants/note'
 import { ORGANIZATION_MEMBER_PATHS } from '#shared/constants/organisation'
 import { PDF_EXPORT_STATUSES } from '#shared/constants/pdf_export'
+import { USERS_ROLES } from '#shared/types/advisor/roles'
 import {
   createAdmin,
   createAdvisor,
   createCandidate,
   createEmployeeFor,
+  createPlatformOrganization,
+  createUser,
 } from '#tests/support/actors'
 import { PDF_BYTES } from '#tests/support/documents'
 import { restoreAiProvider, swapFakeAiProvider } from '#tests/support/fake_ai_provider'
@@ -139,6 +142,9 @@ const ROUTES: ScopedRoute[] = [
     },
   ]),
 ]
+
+/** Plan d'accompagnement, ouvert aussi à l'expert de la plateforme (#218). */
+const PLAN_ROUTES = ROUTES.filter(({ pattern }) => pattern.startsWith('/steps'))
 
 const trimmed = (path: string) => path.replace(/\/+$/, '')
 
@@ -294,6 +300,23 @@ test.group('Conseiller — périmètre dans le cabinet (#230) : routes d’une f
       }
     })
     .timeout(30_000)
+
+  test('{method} {pattern} : ouvert à l’expert assigné, 404 pour un autre expert')
+    .with(PLAN_ROUTES)
+    .run(async ({ client, assert }, route) => {
+      const platform = await createPlatformOrganization()
+      const expert = await createUser(USERS_ROLES.EXPERT, platform)
+      const otherExpert = await createUser(USERS_ROLES.EXPERT, platform)
+      const target = await createTarget(expert)
+      const before = await snapshot(target)
+
+      const refused = await call(client, route, target, otherExpert)
+      assert.equal(refused.status(), 404, 'autre expert')
+      assert.equal(await snapshot(target), before, 'rien n’est modifié')
+
+      const accepted = await call(client, route, target, expert)
+      assert.equal(accepted.status(), route.method === 'get' ? 200 : 302, 'expert assigné')
+    })
 })
 
 test.group('Conseiller — périmètre dans le cabinet (#230) : exports PDF', (group) => {

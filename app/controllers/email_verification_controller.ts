@@ -1,3 +1,4 @@
+import { CandidateArchivedError } from '#exceptions/auth_errors'
 import { EmailVerificationService } from '#services/email_verification_service'
 import { dashboardHomeFor } from '#shared/helpers/roles'
 import type { EmailVerificationOutcome } from '#shared/types/auth/email_change'
@@ -26,6 +27,7 @@ const VERIFY_FLASHES: Record<EmailVerificationOutcome, ['success' | 'error', str
   verified: ['success', EMAIL_VERIFIED_MESSAGE],
   email_changed: ['success', EMAIL_CHANGED_MESSAGE],
   email_taken: ['error', EMAIL_CHANGE_TAKEN_MESSAGE],
+  archived: ['error', new CandidateArchivedError().message],
   invalid: ['error', EMAIL_VERIFICATION_INVALID_MESSAGE],
 }
 
