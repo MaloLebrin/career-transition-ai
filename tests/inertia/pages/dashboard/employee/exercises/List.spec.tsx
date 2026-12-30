@@ -72,8 +72,11 @@ describe('Dashboard candidat - Exercise list', () => {
       />
     )
 
-    expect(screen.getByRole('link', { name: /Analyse Motivations/i })).toBeInTheDocument()
     expect(screen.getByText('Complété')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Voir le résultat : Analyse Motivations' })
+    ).toHaveAttribute('href', '/dashboard/candidat/exercises/motivation/result')
+    expect(screen.getAllByRole('link', { name: /Voir le résultat/ })).toHaveLength(1)
   })
 
   test('B2C (#100) : badge « Gratuit », carte du forfait verrouillée avec CTA « Débloquer »', () => {

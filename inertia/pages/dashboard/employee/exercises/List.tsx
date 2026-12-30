@@ -6,6 +6,7 @@ import { canAccessExercise, isFreeExercise } from '#shared/helpers/exercise_acce
 import type { ExerciseAccess } from '#shared/types/exercise/access'
 import DashboardLayout from '~/components/dashboard/DashboardLayout'
 import { LockedExerciseCard } from '~/components/dashboard/b2c/LockedExerciseCard'
+import { ExerciseResultLink } from '~/components/dashboard/exercises/ExerciseResultLink'
 import AppLink from '~/components/ui/AppLink'
 import Badge from '~/components/ui/Badge'
 import Card from '~/components/ui/Card'
@@ -46,7 +47,10 @@ export default function CandidatExerciseList(props: CandidatExerciseListProps) {
       <Head title="Exercices" />
       <div className="space-y-8 animate-fade-in">
         <div className="flex items-center gap-4">
-          <AppLink href="/dashboard/candidat" className="text-sm font-medium text-accent hover:underline">
+          <AppLink
+            href="/dashboard/candidat"
+            className="text-sm font-medium text-accent hover:underline"
+          >
             ← Retour
           </AppLink>
         </div>
@@ -87,16 +91,19 @@ export default function CandidatExerciseList(props: CandidatExerciseListProps) {
             }
 
             return (
-              <li key={ex.slug}>
+              <li key={ex.slug} className="flex flex-col gap-2">
                 <AppLink
                   href={`/dashboard/candidat/exercises/${ex.slug}`}
-                  className="block h-full rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                  className="block grow rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                 >
                   <Card padding="md" interactive className="flex h-full flex-col gap-3">
                     <div className="flex items-start justify-between gap-3">
                       <h3 className="text-title-md text-ink">{ex.title}</h3>
                       {completedSet.has(ex.slug) && (
-                        <CheckCircle2 className="h-5 w-5 shrink-0 text-success" aria-hidden="true" />
+                        <CheckCircle2
+                          className="h-5 w-5 shrink-0 text-success"
+                          aria-hidden="true"
+                        />
                       )}
                     </div>
                     <p className="text-sm text-muted">{ex.description}</p>
@@ -109,6 +116,9 @@ export default function CandidatExerciseList(props: CandidatExerciseListProps) {
                     </div>
                   </Card>
                 </AppLink>
+                {completedSet.has(ex.slug) && (
+                  <ExerciseResultLink type={ex.slug} title={ex.title} className="px-1" />
+                )}
               </li>
             )
           })}

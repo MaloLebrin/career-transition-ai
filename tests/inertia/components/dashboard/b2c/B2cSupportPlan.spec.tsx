@@ -14,7 +14,7 @@ vi.mock('@inertiajs/react', async () => {
 const step = (overrides: Parameters<typeof planStep>[0]) =>
   planStep(overrides) as unknown as EmployeeData['plan'][number]
 
-const props = { exerciseAccess: unpaidAccess, progressByType: { motivation: 100 } }
+const props = { exerciseAccess: unpaidAccess, completedSlugs: ['motivation'] }
 
 describe('B2cSupportPlan (#218)', () => {
   test('sans étape : rien', () => {
@@ -35,6 +35,7 @@ describe('B2cSupportPlan (#218)', () => {
     )
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'))
     expect(hrefs).toContain('/dashboard/candidat/exercises/motivation')
+    expect(hrefs).toContain('/dashboard/candidat/exercises/motivation/result')
     expect(hrefs).not.toContain('/dashboard/candidat/exercises/disc')
     expect(screen.getByText('Terminé')).toBeInTheDocument()
     expect(screen.getByText('Inclus dans le forfait')).toBeInTheDocument()

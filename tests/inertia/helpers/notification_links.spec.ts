@@ -37,7 +37,7 @@ describe('NOTIFICATION_LINKS (#221)', () => {
 
   test('l’analyse mène au résultat lu par chaque rôle', () => {
     expect(NOTIFICATION_LINKS.ai_analysis_ready_candidate.candidate('values')).toBe(
-      '/dashboard/candidat/exercises/values'
+      '/dashboard/candidat/exercises/values/result'
     )
     expect(NOTIFICATION_LINKS.ai_synthesis_ready.team(12, 'values')).toBe(
       '/dashboard/conseiller/employees/12/exercises/results/values'

@@ -106,10 +106,15 @@ export type MotivationDraft = {
 export const TARGET_TYPES = {
   COMPANY: 'Entreprise',
   TRAINING: 'Organisme de formation',
+  SECTOR: 'Secteur',
 } as const
 
 export type TargetType = (typeof TARGET_TYPES)[keyof typeof TARGET_TYPES]
 
+/** Action à mener pour une cible (#236) ; échéance `AAAA-MM-JJ`, facultative. */
+export type TargetAction = { id: string; label: string; dueDate: string | null; done: boolean }
+
+/** Le plan d'action s'écrit depuis la page de résultat, jamais depuis l'outil de saisie. */
 export type TargetItem = { id: string; name: string; type: TargetType; comment: string }
 
 export type TargetingResult = { targets: TargetItem[] }

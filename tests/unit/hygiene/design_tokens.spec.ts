@@ -30,7 +30,7 @@ const BASELINE: Record<string, number> = {
   'inertia/components/design-system': 0,
   'inertia/components/errors': 0,
   // 225 → 219 (#217) : étapes de la cartographie et textes repris avec les outils.
-  'inertia/components/exercises': 219,
+  'inertia/components/exercises': 218,
   'inertia/components/landing': 0,
   'inertia/components/layout': 0,
   'inertia/components/marketing': 0,

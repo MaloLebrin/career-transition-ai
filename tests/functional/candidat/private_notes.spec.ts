@@ -122,10 +122,17 @@ test.group('Candidat — champs réservés à l’équipe', (group) => {
       for (const value of Object.values(TEAM_ONLY)) {
         assert.notInclude(JSON.stringify(props), value)
       }
-      assert.deepEqual(props.employee, {
-        name: candidate.employee.name,
-        currentRole: candidate.employee.currentRole,
-      })
+      // Contenu du PDF partagé, pas davantage (#236).
+      assert.sameMembers(Object.keys(props.employee as object), [
+        'name',
+        'email',
+        'roleText',
+        'summary',
+        'experiences',
+        'educations',
+        'skills',
+        'results',
+      ])
       assert.notProperty(props, 'latestCompletedByType')
     })
 

@@ -35,6 +35,7 @@ declare module '@adonisjs/inertia/types' {
     'dashboard/candidat/billing/Offer': ExtractProps<(typeof import('../../inertia/pages/dashboard/candidat/billing/Offer.tsx'))['default']>
     'dashboard/candidat/billing/Success': ExtractProps<(typeof import('../../inertia/pages/dashboard/candidat/billing/Success.tsx'))['default']>
     'dashboard/candidat/chat/Index': ExtractProps<(typeof import('../../inertia/pages/dashboard/candidat/chat/Index.tsx'))['default']>
+    'dashboard/candidat/ExerciseResult': ExtractProps<(typeof import('../../inertia/pages/dashboard/candidat/ExerciseResult.tsx'))['default']>
     'dashboard/candidat/expert/Index': ExtractProps<(typeof import('../../inertia/pages/dashboard/candidat/expert/Index.tsx'))['default']>
     'dashboard/candidat/StepDetail': ExtractProps<(typeof import('../../inertia/pages/dashboard/candidat/StepDetail.tsx'))['default']>
     'dashboard/candidat/Synthesis': ExtractProps<(typeof import('../../inertia/pages/dashboard/candidat/Synthesis.tsx'))['default']>

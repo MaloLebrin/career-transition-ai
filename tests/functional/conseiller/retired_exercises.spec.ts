@@ -79,6 +79,13 @@ test.group('Exercices retirés — anciennes lignes conservées (#228)', (group)
       assert.notMatch(response.text(), /competencies|cv_analysis/i, path)
     }
 
+    // Page de résultat (#236) : un type retiré n'en a pas.
+    const result = await client
+      .get('/dashboard/candidat/exercises/cv_analysis/result')
+      .loginAs(user)
+      .withInertia()
+    result.assertStatus(404)
+
     const usage = await client
       .get('/dashboard/super-admin/exercises-usage')
       .loginAs(await createSuperAdmin())

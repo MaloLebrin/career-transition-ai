@@ -1,5 +1,6 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 import { act, render, screen, fireEvent } from '@testing-library/react'
+import type { CandidateSynthesisEmployee } from '#shared/types/employee_synthesis/candidate_view'
 import Synthesis from '../../../../../inertia/pages/dashboard/candidat/Synthesis'
 
 const transmitMock = vi.hoisted(() => ({
@@ -59,7 +60,16 @@ vi.mock('../../../../../inertia/components/dashboard/DashboardLayout', () => ({
 
 // ─── fixture ──────────────────────────────────────────────────────────────────
 
-const sharedEmployee = { name: 'Jean Dupont', currentRole: 'Chef de projet' }
+const sharedEmployee: CandidateSynthesisEmployee = {
+  name: 'Jean Dupont',
+  email: 'jean.dupont@example.com',
+  roleText: 'Chef de projet › Formateur',
+  summary: null,
+  experiences: [],
+  educations: [],
+  skills: [],
+  results: [],
+}
 
 const sharedSynthesis = {
   shareStatus: 'shared' as const,
@@ -386,5 +396,96 @@ describe('CandidateSynthesisPage — accompagnement par un expert (#103)', () =>
     expect(
       screen.queryByRole('link', { name: 'Être accompagné par un expert' })
     ).not.toBeInTheDocument()
+  })
+})
+
+describe('CandidateSynthesisPage — contenu du PDF à l’écran (#236)', () => {
+  const page = (employee: Partial<CandidateSynthesisEmployee>) => (
+    <Synthesis
+      shared={true}
+      employeeId="1"
+      employee={{ ...sharedEmployee, ...employee }}
+      synthesis={sharedSynthesis}
+      latestPdfJob={null}
+    />
+  )
+
+  test('profil, parcours, compétences et résultats s’affichent', () => {
+    render(
+      page({
+        summary: 'Dix ans de gestion.',
+        experiences: [
+          {
+            id: 1,
+            title: 'Cheffe de projet',
+            company: 'Atelier Nord',
+            type: 'CDI',
+            startDate: '2020-01-15',
+            endDate: null,
+            isCurrent: true,
+            description: 'Pilotage.',
+          },
+        ],
+        educations: [
+          {
+            id: 2,
+            degree: 'Master gestion',
+            school: 'IAE',
+            startDate: '2014-09-15',
+            endDate: '2016-06-15',
+            isCurrent: false,
+            description: null,
+          },
+        ],
+        skills: [{ name: 'Excel', level: 4 }],
+        results: [
+          {
+            id: 3,
+            type: 'motivation',
+            date: '2026-05-04T10:00:00.000Z',
+            duration: 90,
+            data: { top: [{ rank: 1, label: 'Autonomie' }], bottom: [] },
+            qualitativeAnalysis: 'Vous cherchez de l’autonomie.',
+          },
+          {
+            id: 4,
+            type: 'targeting',
+            date: '2026-05-03T10:00:00.000Z',
+            duration: 0,
+            data: {
+              targets: [
+                {
+                  name: 'AFPA',
+                  type: 'Entreprise',
+                  actions: [{ id: 'a', label: 'Appeler', dueDate: '2026-06-01', done: true }],
+                },
+              ],
+            },
+            qualitativeAnalysis: null,
+          },
+        ],
+      })
+    )
+
+    expect(screen.getByText('Chef de projet › Formateur')).toBeInTheDocument()
+    expect(screen.getByText('Dix ans de gestion.')).toBeInTheDocument()
+    expect(screen.getByText(/Atelier Nord · CDI · .* – à ce jour/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Master gestion' })).toBeInTheDocument()
+    expect(screen.getByText('4/5')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Résultats des exercices' })).toBeInTheDocument()
+    expect(screen.getByText('4 mai 2026 · 1 min 30 s')).toBeInTheDocument()
+    expect(screen.getByText('Autonomie')).toBeInTheDocument()
+    expect(screen.getByText('Vous cherchez de l’autonomie.')).toBeInTheDocument()
+    expect(screen.getByText('Appeler', { exact: false })).toHaveTextContent('Fait : Appeler')
+    // Lecture seule : le plan d'action se modifie sur la page de résultat.
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  })
+
+  test('rubriques vides : pas de titre orphelin', () => {
+    render(page({}))
+    expect(screen.queryByText('Expériences professionnelles')).not.toBeInTheDocument()
+    expect(screen.queryByText('Formations')).not.toBeInTheDocument()
+    expect(screen.queryByText('Compétences')).not.toBeInTheDocument()
+    expect(screen.queryByText('Résultats des exercices')).not.toBeInTheDocument()
   })
 })
