@@ -10,6 +10,7 @@ import {
 import {
   createAdmin,
   createAdvisor,
+  createCandidate,
   createOrganization,
   createPlatformOrganization,
   createSuperAdmin,
@@ -419,6 +420,42 @@ test.group('Super admin — utilisateurs : changement de rôle', (group) => {
     )
     await other.refresh()
     assert.equal(other.role, USERS_ROLES.SUPER_ADMIN)
+  })
+
+  /** Régression #215 : un candidat devenait conseiller et perdait son espace. */
+  test('refuse de modifier le rôle d’un candidat (flash, ou 422 hors Inertia)', async ({
+    client,
+    assert,
+  }) => {
+    const superAdmin = await createSuperAdmin()
+    const { user: candidate } = await createCandidate()
+    const message = 'Le rôle d’un compte candidat ne peut pas être modifié.'
+
+    const inertia = await client
+      .post(`${USERS}/${candidate.id}/role`)
+      .json({ role: USERS_ROLES.ADVISOR })
+      .header('referer', USERS)
+      .loginAs(superAdmin)
+      .withInertia()
+      .redirects(0)
+
+    inertia.assertStatus(302)
+    inertia.assertHeader('location', USERS)
+    assert.equal(inertia.flashMessage('error'), message)
+    assert.isUndefined(inertia.flashMessage('success'))
+
+    const json = await client
+      .post(`${USERS}/${candidate.id}/role`)
+      .json({ role: USERS_ROLES.ADVISOR })
+      .header('accept', 'application/json')
+      .loginAs(superAdmin)
+      .redirects(0)
+
+    json.assertStatus(422)
+    json.assertBodyContains({ message })
+
+    await candidate.refresh()
+    assert.equal(candidate.role, USERS_ROLES.EMPLOYEE)
   })
 
   test('un admin ne peut pas changer de rôle (403)', async ({ client, assert }) => {

@@ -341,10 +341,11 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
 
 - **Changement de rôle**
   - **Étapes**
-    1. Sur un utilisateur, cliquer pour le promouvoir (par ex. en “Admin orga”).
+    1. Sur un conseiller, choisir un autre rôle (par ex. “Admin orga”) et confirmer.
   - **Vérifications**
     - Le rôle affiché est mis à jour.
     - Le comportement de l’utilisateur (accès aux écrans) change en conséquence.
+    - Un candidat (« Talent ») et un super admin affichent leur rôle sans sélecteur.
 
 ### 7.3. Demandes d'accompagnement et équipe interne (B2C, #105)
 
