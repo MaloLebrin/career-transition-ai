@@ -1,3 +1,4 @@
+import { ChatConversationFactory } from '#database/factories/chat_conversation_factory'
 import { EmployeeFactory } from '#database/factories/employee_factory'
 import {
   AdvisorLicenseLimitReachedError,
@@ -5,14 +6,19 @@ import {
   TeamMemberNotFoundError,
   TeamReassignTargetInvalidError,
 } from '#exceptions/team_errors'
+import ChatConversation from '#models/chat_conversation'
 import Employee from '#models/employee'
+import Organization from '#models/organization'
+import type User from '#models/user'
 import { TeamMembersService } from '#services/team_members_service'
 import { MAX_LICENSES_ADVISORS } from '#shared/constants/organisation'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import {
   createAdmin,
   createAdvisor,
+  createB2cCandidate,
   createCandidate,
+  createInHouseExpert,
   createOrganization,
   createPlatformOrganization,
 } from '#tests/support/actors'
@@ -189,6 +195,106 @@ test.group('TeamMembersService — rôle, accès, réassignation (#71)', (group)
     await toUser.merge({ disabledAt: DateTime.now() }).save()
     await assert.rejects(
       () => service.reassignCandidates(admin, from.id, toUser.id),
+      TeamReassignTargetInvalidError
+    )
+  })
+})
+
+test.group('TeamMembersService — conversations d’un expert (#216)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  const service = new TeamMembersService()
+
+  async function setup() {
+    const platform = await createPlatformOrganization()
+    const admin = await createAdmin(platform)
+    const expert = await createInHouseExpert()
+    const other = await createInHouseExpert()
+    const conversationHeldBy = async (holder: User, followedBy?: User) => {
+      const { employee } = await createB2cCandidate({ expert: followedBy })
+      return ChatConversationFactory.merge({
+        employeeId: employee.id,
+        assignedExpertUserId: holder.id,
+      }).create()
+    }
+    return {
+      admin,
+      expert,
+      mine: await conversationHeldBy(expert),
+      // Prise par `other` avant que la fiche soit confiée à `expert`.
+      followed: await conversationHeldBy(other, expert),
+      theirs: await conversationHeldBy(other),
+      other,
+    }
+  }
+
+  async function holderOf(id: number) {
+    const conversation = await ChatConversation.findOrFail(id)
+    return conversation.assignedExpertUserId
+  }
+
+  test('désactivation : ses conversations sont libérées, la fiche garde son expert', async ({
+    assert,
+  }) => {
+    const { admin, expert, other, mine, followed, theirs } = await setup()
+
+    await service.setDisabled(admin, expert.id, true)
+
+    assert.isNull(await holderOf(mine.id))
+    assert.isNull(await holderOf(followed.id))
+    assert.equal(await holderOf(theirs.id), other.id)
+    const employee = await Employee.findOrFail(followed.employeeId)
+    assert.equal(employee.advisorId, expert.id)
+  })
+
+  test('réactivation : une attribution laissée par une désactivation antérieure n’est pas rendue', async ({
+    assert,
+  }) => {
+    const { admin, expert, mine } = await setup()
+    await expert.merge({ disabledAt: DateTime.now() }).save()
+
+    await service.setDisabled(admin, expert.id, false)
+
+    assert.isNull(await holderOf(mine.id))
+  })
+
+  test('changement de rôle : conversations libérées ; rôle inchangé ou refus : rien', async ({
+    assert,
+  }) => {
+    const { admin, expert, mine } = await setup()
+
+    await service.changeRole(admin, expert.id, 'advisor')
+    assert.equal(await holderOf(mine.id), expert.id)
+    await assert.rejects(() => service.setDisabled(expert, expert.id, true), TeamMemberLockedError)
+    assert.equal(await holderOf(mine.id), expert.id)
+
+    await service.changeRole(admin, expert.id, 'admin')
+    assert.isNull(await holderOf(mine.id))
+  })
+
+  test('cabinet client : désactiver un conseiller ne libère rien (candidat suivi par un expert du chat)', async ({
+    assert,
+  }) => {
+    const { other } = await setup()
+    const cabinetAdmin = await createAdmin()
+    const advisor = await createAdvisor(await Organization.findOrFail(cabinetAdmin.organizationId))
+    const { employee } = await createCandidate({ advisor })
+    const conversation = await ChatConversationFactory.merge({
+      employeeId: employee.id,
+      assignedExpertUserId: other.id,
+    }).create()
+
+    await service.setDisabled(cabinetAdmin, advisor.id, true)
+
+    assert.equal(await holderOf(conversation.id), other.id)
+  })
+
+  test('reassignCandidates : refuse un destinataire supprimé', async ({ assert }) => {
+    const { admin, expert, other } = await setup()
+    await other.merge({ deletedAt: DateTime.now() }).save()
+
+    await assert.rejects(
+      () => service.reassignCandidates(admin, expert.id, other.id),
       TeamReassignTargetInvalidError
     )
   })

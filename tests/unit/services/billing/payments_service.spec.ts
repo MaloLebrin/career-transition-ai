@@ -15,6 +15,7 @@ import {
   PAYMENT_STATUSES,
   PROMO_CODE_MAX,
   STRIPE_REFUND_REVOKE_REASON,
+  type PaymentStatus,
 } from '#shared/constants/billing'
 import { createB2cCandidate } from '#tests/support/actors'
 import testUtils from '@adonisjs/core/services/test_utils'
@@ -36,12 +37,18 @@ class SpyEntitlements extends EntitlementsService {
 /** Alertes e-mail observées au lieu d'être envoyées. */
 class SpyAlerts extends TeamAlertMailService {
   paid: PaymentAlertInput[] = []
+  duplicates: PaymentAlertInput[] = []
   constructor(private failWith?: Error) {
     super(new MailService())
   }
   async paymentReceived(input: PaymentAlertInput) {
     if (this.failWith) throw this.failWith
     this.paid.push(input)
+    return true
+  }
+  async duplicatePayment(input: PaymentAlertInput) {
+    if (this.failWith) throw this.failWith
+    this.duplicates.push(input)
     return true
   }
 }
@@ -126,7 +133,7 @@ test.group('PaymentsService.markPaid (#102)', (group) => {
     assert.lengthOf(spy.unlocked, 1)
   })
 
-  test('ne touche pas un paiement déjà remboursé ou annulé', async ({ assert }) => {
+  test('ne rouvre pas un paiement déjà remboursé', async ({ assert }) => {
     const spy = new SpyEntitlements(testNotifications())
     const service = new PaymentsService(spy)
     const { employee } = await createB2cCandidate()
@@ -177,10 +184,6 @@ test.group('PaymentsService — échec, annulation, remboursement (#104)', (grou
     assert.isTrue(await service.markFailed(payment))
     assert.equal(payment.status, PAYMENT_STATUSES.FAILED)
     assert.isFalse(await service.markCanceled(payment))
-    assert.isFalse(await service.markPaid(payment, { paymentIntentId: 'pi_late' }))
-    await payment.refresh()
-    assert.equal(payment.status, PAYMENT_STATUSES.FAILED)
-
     const { payment: other } = await pendingFor(spy)
     assert.isTrue(await service.markCanceled(other))
     assert.equal(other.status, PAYMENT_STATUSES.CANCELED)
@@ -248,6 +251,144 @@ test.group('PaymentsService — échec, annulation, remboursement (#104)', (grou
     const byIntent = await service.findByPaymentIntent('pi_lookup')
     assert.equal(byIntent?.id, payment.id)
     assert.isNull(await service.findByPaymentIntent('pi_unknown'))
+  })
+})
+
+test.group('PaymentsService.markPaid — ligne qui n’est plus pending (#211)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  async function closed(status: PaymentStatus, options: { paid?: boolean } = {}) {
+    const { employee } = await createB2cCandidate(options)
+    const payment = await CandidatePaymentFactory.merge({
+      employeeId: employee.id,
+      organizationId: employee.organizationId,
+      status,
+    }).create()
+    const spy = new SpyEntitlements(testNotifications())
+    const alerts = new SpyAlerts()
+    return { employee, payment, spy, alerts, service: new PaymentsService(spy, alerts) }
+  }
+
+  for (const status of [PAYMENT_STATUSES.CANCELED, PAYMENT_STATUSES.FAILED]) {
+    test(`ligne ${status} réglée chez Stripe : droit ouvert une seule fois, équipe prévenue`, async ({
+      assert,
+    }) => {
+      const { employee, payment, spy, alerts, service } = await closed(status)
+
+      assert.isTrue(await service.markPaid(payment, { paymentIntentId: 'pi_late' }))
+      assert.isFalse(await service.markPaid(payment, { paymentIntentId: 'pi_late' }))
+
+      await payment.refresh()
+      assert.equal(payment.status, PAYMENT_STATUSES.PAID)
+      assert.equal(payment.stripePaymentIntentId, 'pi_late')
+      assert.isTrue(await spy.hasResultsAccess(employee.id))
+      assert.lengthOf(spy.unlocked, 1)
+      assert.lengthOf(alerts.paid, 1)
+    })
+  }
+
+  test('ligne annulée réglée alors qu’un autre paiement couvre le droit : doublon à rembourser, alerté une fois', async ({
+    assert,
+  }) => {
+    const { employee, payment, spy, alerts, service } = await closed(PAYMENT_STATUSES.CANCELED, {
+      paid: true,
+    })
+    const reported: ErrorContext[] = []
+    const previous = setErrorReporter({ capture: (_error, context) => reported.push(context) })
+
+    try {
+      assert.isFalse(await service.markPaid(payment, { paymentIntentId: 'pi_twice' }))
+      assert.isFalse(await service.markPaid(payment, { paymentIntentId: 'pi_twice' }))
+    } finally {
+      setErrorReporter(previous)
+    }
+
+    await payment.refresh()
+    assert.equal(payment.status, PAYMENT_STATUSES.PAID)
+    assert.equal(payment.stripePaymentIntentId, 'pi_twice')
+    assert.equal(payment.revokeReason, DUPLICATE_PAYMENT_REVOKE_REASON)
+    assert.lengthOf(spy.unlocked, 0)
+    assert.deepEqual(
+      reported.map((context) => context.tags?.step),
+      ['duplicate_paid']
+    )
+    assert.lengthOf(alerts.duplicates, 1)
+    assert.equal(alerts.duplicates[0].paymentId, payment.id)
+    assert.equal(alerts.duplicates[0].employeeId, employee.id)
+    assert.lengthOf(alerts.paid, 0)
+  })
+
+  test('doublon : un échec d’envoi de l’alerte e-mail est signalé sans bloquer le webhook', async ({
+    assert,
+  }) => {
+    const { payment, spy } = await closed(PAYMENT_STATUSES.CANCELED, { paid: true })
+    const service = new PaymentsService(spy, new SpyAlerts(new Error('smtp down')))
+    const reported: ErrorContext[] = []
+    const previous = setErrorReporter({ capture: (_error, context) => reported.push(context) })
+
+    try {
+      assert.isFalse(await service.markPaid(payment, { paymentIntentId: 'pi_mail_down' }))
+    } finally {
+      setErrorReporter(previous)
+    }
+
+    assert.sameMembers(
+      reported.map((context) => context.tags?.step),
+      ['duplicate_paid', 'alert_duplicate']
+    )
+  })
+
+  test('annulée → payée → remboursée → webhook rejoué : le droit reste fermé', async ({
+    assert,
+  }) => {
+    const { employee, payment, spy, service } = await closed(PAYMENT_STATUSES.CANCELED)
+    await service.markPaid(payment, { paymentIntentId: 'pi_refunded' })
+    assert.isTrue(await service.refund(payment))
+
+    assert.isFalse(await service.markPaid(payment, { paymentIntentId: 'pi_refunded' }))
+
+    await payment.refresh()
+    assert.equal(payment.status, PAYMENT_STATUSES.REFUNDED)
+    assert.isFalse(await spy.hasResultsAccess(employee.id))
+    assert.lengthOf(spy.unlocked, 1)
+  })
+
+  test('accès retiré à la main : un rejeu ne rouvre rien', async ({ assert }) => {
+    const { employee, spy, service } = await closed(PAYMENT_STATUSES.CANCELED)
+    const revoked = await CandidatePaymentFactory.merge({
+      employeeId: employee.id,
+      organizationId: employee.organizationId,
+    })
+      .apply('revoked')
+      .create()
+
+    assert.isFalse(await service.markPaid(revoked, { paymentIntentId: 'pi_revoked' }))
+
+    await revoked.refresh()
+    assert.isNotNull(revoked.revokedAt)
+    assert.isFalse(await spy.hasResultsAccess(employee.id))
+  })
+
+  test('candidat purgé (RGPD) entre-temps : encaissement signalé, jamais silencieux', async ({
+    assert,
+  }) => {
+    const { payment, service } = await closed(PAYMENT_STATUSES.PENDING)
+    payment.employeeId = null
+    await payment.save()
+    const reported: ErrorContext[] = []
+    const previous = setErrorReporter({ capture: (_error, context) => reported.push(context) })
+
+    try {
+      await service.markPaid(payment, { paymentIntentId: 'pi_purged' })
+      await service.markPaid(payment, { paymentIntentId: 'pi_purged' })
+    } finally {
+      setErrorReporter(previous)
+    }
+
+    assert.deepEqual(
+      reported.map((context) => context.tags?.step),
+      ['paid_without_candidate']
+    )
   })
 })
 

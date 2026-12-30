@@ -1,6 +1,7 @@
 import { ChatService } from '#services/chat_service'
 import { chatMessagesPageValidator } from '#validators/chat/messages_page_validator'
 import { sendChatMessageValidator } from '#validators/chat/send_message_validator'
+import { transferChatConversationValidator } from '#validators/chat/transfer_conversation_validator'
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 
@@ -36,6 +37,21 @@ export default class ExpertChatController {
   public async claim({ auth, params, response, session }: HttpContext) {
     await this.chat.claim(auth.getUserOrFail(), Number(params.id))
     session.flash('success', 'Conversation prise en charge.')
+    return response.redirect().back()
+  }
+
+  /** POST /dashboard/conseiller/chat/:id/release */
+  public async release({ auth, params, response, session }: HttpContext) {
+    await this.chat.release(auth.getUserOrFail(), Number(params.id))
+    session.flash('success', 'Conversation remise dans la file.')
+    return response.redirect().back()
+  }
+
+  /** POST /dashboard/conseiller/chat/:id/transfer */
+  public async transfer({ auth, params, request, response, session }: HttpContext) {
+    const { expertUserId } = await request.validateUsing(transferChatConversationValidator)
+    await this.chat.transfer(auth.getUserOrFail(), Number(params.id), expertUserId)
+    session.flash('success', 'Conversation transférée.')
     return response.redirect().back()
   }
 

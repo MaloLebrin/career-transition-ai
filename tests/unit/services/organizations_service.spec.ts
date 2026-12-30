@@ -1,3 +1,4 @@
+import { EmployeeFactory } from '#database/factories/employee_factory'
 import Organization from '#models/organization'
 import User from '#models/user'
 import { OrganizationsService } from '#services/organizations_service'
@@ -77,5 +78,10 @@ test.group('OrganizationsService', (group) => {
     assert.equal(found!.email, 'advisor@test.com')
     assert.equal(found!.role, 'advisor')
     assert.isNull(found!.disabledAt)
+    assert.equal(found!.candidatesCount, 0)
+
+    await EmployeeFactory.merge({ organizationId: org.id, advisorId: user.id }).createMany(2)
+    const [withCandidates] = await service.listAdvisors(org.id)
+    assert.equal(withCandidates.candidatesCount, 2)
   })
 })

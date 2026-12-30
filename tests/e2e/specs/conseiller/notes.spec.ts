@@ -1,6 +1,7 @@
 import { expect, test } from '../../fixtures.js'
 import { AdvisorRecord } from '../../pages/advisor_record.js'
 import { visit } from '../../pages/hydration.js'
+import { expectUsableWithoutHover, pageWidth, phone } from '../../pages/readability.js'
 import type { Page } from '@playwright/test'
 
 const PRIVATE_NOTE = 'NOTE-PRIVEE : hésite entre deux pistes, à creuser.'
@@ -108,4 +109,27 @@ test.describe('notes du conseiller', () => {
     await expect(page.getByRole('dialog').getByRole('alert')).toHaveText('Note introuvable.')
     await expect(content).toHaveValue('Une longue correction à ne pas perdre.')
   })
+
+  // Non-régression : les actions d'une note n'apparaissaient qu'au survol.
+  for (const width of [390, 320]) {
+    test.describe(`au doigt, ${width} px`, () => {
+      test.use(phone(width))
+
+      test('les actions d’une note se voient et se touchent sans survol', async ({
+        page,
+        harness,
+        loginAs,
+      }) => {
+        const { advisor, candidate } = await harness.scenario('b2b-long-profile')
+        await loginAs(advisor, AdvisorRecord.path(candidate.employeeId!))
+        const edit = page.getByRole('button', { name: /^Modifier la note du / })
+        await expectUsableWithoutHover(edit)
+        await expectUsableWithoutHover(page.getByRole('button', { name: /^Supprimer la note du / }))
+        expect(await pageWidth(page)).toBe(width)
+
+        await edit.tap()
+        await expect(page.getByRole('heading', { name: 'Modifier la note' })).toBeVisible()
+      })
+    })
+  }
 })

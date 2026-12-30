@@ -15,13 +15,15 @@ export interface AdminExpertRequestRow {
   handledBy: { id: number; name: string } | null
 }
 
-/** Membre de l'équipe interne (organisation plateforme), assignable comme expert. */
+/** Membre de l'équipe interne (organisation plateforme), assignable comme expert s'il est actif. */
 export interface PlatformTeamMember {
   id: number
   name: string
   email: string
   role: PlatformTeamRole
   onboardingCompleted: boolean
+  /** Accès retiré (#216) : jamais assignable, ses candidats sont à réassigner. */
+  disabled: boolean
   /** Particuliers dont il est l'expert (`employees.advisor_id`). */
   assignedCandidatesCount: number
 }

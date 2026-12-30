@@ -50,6 +50,18 @@ describe('NoteCard', () => {
     expect(onDelete).toHaveBeenCalledWith(note)
   })
 
+  // Non-régression : masquées au repos, elles étaient invisibles sur écran tactile.
+  test('les actions restent visibles sans survol et nomment la note', () => {
+    renderWithUser(<NoteCard note={makeNote()} onEdit={vi.fn()} onDelete={vi.fn()} />)
+    for (const action of ['Modifier', 'Supprimer']) {
+      const button = screen.getByRole('button', {
+        name: new RegExp(`^${action} la note du 10 mars 2024`),
+      })
+      expect(button).toHaveClass('h-10', 'w-10')
+      expect(button.closest('[class*="opacity-0"]')).toBeNull()
+    }
+  })
+
   test('une note partagée n’affiche que les actions fournies', () => {
     renderWithUser(<NoteCard note={makeNote({ visibility: 'shared' })} onEdit={vi.fn()} />)
     expect(screen.getByTitle('Modifier')).toBeInTheDocument()

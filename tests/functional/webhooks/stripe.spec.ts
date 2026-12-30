@@ -244,6 +244,44 @@ test.group('Webhook Stripe (#104)', (group) => {
     assert.lengthOf(spy.dispatched, 0)
   })
 
+  test('async_payment_succeeded sur une ligne annulée (#211) : droit ouvert, rejeu sans effet, remboursement définitif', async ({
+    client,
+    assert,
+  }) => {
+    const { employee, user } = await createB2cCandidate({ emailVerified: true })
+    const payment = await pendingPayment(employee, 'cs_late')
+    await payment.merge({ status: PAYMENT_STATUSES.CANCELED }).save()
+    const settled = () =>
+      event(STRIPE_WEBHOOK_EVENTS.ASYNC_PAYMENT_SUCCEEDED, {
+        id: 'cs_late',
+        client_reference_id: String(payment.id),
+        payment_status: 'paid',
+        payment_intent: 'pi_late',
+      })
+    const access = () => makeEntitlements().hasResultsAccess(employee.id)
+
+    const first = await deliver(client, settled())
+    first.assertStatus(200)
+    await payment.refresh()
+    assert.equal(payment.status, PAYMENT_STATUSES.PAID)
+    assert.isTrue(await access())
+
+    // Même encaissement annoncé par un autre événement : aucun second déblocage.
+    const again = await deliver(client, settled())
+    again.assertStatus(200)
+    assert.lengthOf(await Notification.query().where('userId', user.id), 1)
+
+    await deliver(
+      client,
+      event(STRIPE_WEBHOOK_EVENTS.CHARGE_REFUNDED, { payment_intent: 'pi_late', refunded: true })
+    )
+    const replay = await deliver(client, settled())
+    replay.assertStatus(200)
+    await payment.refresh()
+    assert.equal(payment.status, PAYMENT_STATUSES.REFUNDED)
+    assert.isFalse(await access())
+  })
+
   test('charge.refunded : accès retiré, téléchargement PDF 404, candidat prévenu', async ({
     client,
     assert,

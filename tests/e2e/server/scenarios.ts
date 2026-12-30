@@ -1,3 +1,5 @@
+import { ChatConversationFactory } from '#database/factories/chat_conversation_factory'
+import { ChatMessageFactory } from '#database/factories/chat_message_factory'
 import { EducationFactory } from '#database/factories/education_factory'
 import { EmployeeFactory } from '#database/factories/employee_factory'
 import { EmployeeSynthesisFactory } from '#database/factories/employee_synthesis_factory'
@@ -27,6 +29,7 @@ import {
   createCandidate,
   createInHouseExpert,
   createOrganization,
+  createPlatformOrganization,
   createSuperAdmin,
 } from '#tests/support/actors'
 import app from '@adonisjs/core/services/app'
@@ -93,6 +96,37 @@ export const SCENARIOS: Record<string, Scenario> = {
       await advisor.save()
     }
     return { advisor: account(advisor) }
+  },
+
+  /**
+   * Équipe de la plateforme et un particulier qui a écrit : conversation prise par
+   * `expert`, ou tenue par la fiche (`{ followed: true }`). La plateforme est commune à
+   * toutes les specs : viser ces comptes par leur e-mail et le candidat par son id.
+   */
+  async 'platform-chat'(params) {
+    const admin = await createAdmin(await createPlatformOrganization())
+    const expert = await createInHouseExpert()
+    const colleague = await createInHouseExpert()
+    const followed = params.followed === true
+    const { user, employee } = await createB2cCandidate({
+      emailVerified: true,
+      ...(followed ? { expert } : {}),
+    })
+    const conversation = await ChatConversationFactory.apply('active')
+      .merge({ employeeId: employee.id, assignedExpertUserId: followed ? null : expert.id })
+      .create()
+    await ChatMessageFactory.merge({
+      conversationId: conversation.id,
+      authorUserId: user.id,
+      body: 'Bonjour, par où commencer mon projet ?',
+    }).create()
+    return {
+      admin: account(admin),
+      expert: account(expert),
+      colleague: account(colleague),
+      candidate: account(user, employee.id),
+      conversationId: conversation.id,
+    }
   },
 
   /** Adresse bloquée depuis la boîte des demandes de contact (`{ email }`). */

@@ -1,9 +1,11 @@
 import { CandidateProfileNotFoundError } from '#exceptions/candidate_data_errors'
 import {
+  ChatConversationFollowsRecordError,
   ChatConversationNotFoundError,
   ChatForbiddenError,
   ChatMessageEmptyError,
 } from '#exceptions/chat_errors'
+import { ExpertNotEligibleError } from '#exceptions/expert_request_errors'
 import ChatConversation from '#models/chat_conversation'
 import ChatMessage from '#models/chat_message'
 import Employee from '#models/employee'
@@ -20,12 +22,12 @@ import {
   type ChatAssignment,
   type ChatAuthorRole,
 } from '#shared/constants/chat'
-import { PLATFORM_TEAM_ROLES } from '#shared/constants/roles'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import type { SendChatMessageInput } from '#shared/types/chat/inputs'
 import type {
   CandidateChatPageProps,
   ChatConversationSummary,
+  ChatManagementView,
   ChatMessagesPage,
   ExpertChatShowPageProps,
 } from '#shared/types/chat/views'
@@ -40,14 +42,16 @@ import { DateTime } from 'luxon'
 
 /**
  * Expert responsable d'une conversation : l'expert de la fiche
- * (`employees.advisor_id`) quand il fait partie de la plateforme (il prime), sinon
- * celui qui a pris la conversation. `null` : elle est dans la file de l'équipe.
- * Le conseiller d'un cabinet client n'est jamais l'interlocuteur du chat.
+ * (`employees.advisor_id`, il prime) puis celui qui a pris la conversation,
+ * chacun **seulement s'il est éligible** (`PlatformTeamService.eligibleExpertIds`,
+ * liée aux deux `?`) : un compte désactivé ou supprimé ne retient rien (#216).
+ * `null` : la conversation est dans la file de l'équipe. Le conseiller d'un
+ * cabinet client n'est jamais l'interlocuteur du chat.
  */
-const EFFECTIVE_EXPERT_SQL = `COALESCE(
-  CASE WHEN advisor.organization_id = ? AND advisor.deleted_at IS NULL THEN employees.advisor_id END,
-  chat_conversations.assigned_expert_user_id
-)`
+const EFFECTIVE_EXPERT_SQL = `CASE
+  WHEN employees.advisor_id = ANY(?::int[]) THEN employees.advisor_id
+  WHEN chat_conversations.assigned_expert_user_id = ANY(?::int[]) THEN chat_conversations.assigned_expert_user_id
+END`
 
 /** Contrainte `unique()` de `chat_conversations.employee_id` (une conversation par candidat). */
 const CHAT_CONVERSATION_EMPLOYEE_UNIQUE = 'chat_conversations_employee_id_unique'
@@ -129,7 +133,7 @@ export class ChatService {
 
     const recipients = row.effectiveExpertId
       ? [row.effectiveExpertId]
-      : await this.platformMemberIds()
+      : await this.team.eligibleExpertIds()
     for (const recipientUserId of recipients) {
       await this.notifications.chatMessageReceived({
         recipientUserId,
@@ -151,9 +155,9 @@ export class ChatService {
 
   /** File de l'expert : à prendre et non lues d'abord, puis les plus récentes. */
   public async listForExpert(expert: User): Promise<ChatConversationSummary[]> {
-    const platformId = await this.assertTeamMember(expert)
-    const query = this.baseQuery(platformId).whereNotNull('chat_conversations.last_message_at')
-    this.restrictToVisible(query, expert, platformId)
+    const eligibleIds = await this.assertTeamMember(expert)
+    const query = this.baseQuery(eligibleIds).whereNotNull('chat_conversations.last_message_at')
+    this.restrictToVisible(query, expert, eligibleIds)
     const rows = this.toRows(await query)
     if (rows.length === 0) return []
 
@@ -181,6 +185,7 @@ export class ChatService {
     const previews = await this.lastMessageBodies([conversationId])
     return {
       conversation: this.toSummary(row, expert, unread, previews),
+      management: expert.role === USERS_ROLES.ADMIN ? await this.managementFor(row) : null,
       ...(await this.messagesPage(conversationId, before)),
     }
   }
@@ -230,34 +235,121 @@ export class ChatService {
   }
 
   /**
-   * Mise à jour conditionnelle : deux experts qui prennent ensemble, un seul
-   * l'emporte ; le perdant reçoit `ChatConversationNotFoundError` (404). Le
-   * même expert qui arrive second (double clic, deux réponses rapprochées)
-   * trouve la conversation déjà à lui : rien à faire, pas d'erreur.
+   * Sous le verrou de l'équipe, que prennent aussi la désactivation et le
+   * changement de rôle (`TeamMembersService`, #216) : éligibilité et expert
+   * responsable sont relus puis écrits sans que rien ne bouge entre les deux.
+   * Deux experts qui prennent ensemble, un seul l'emporte ; le perdant reçoit
+   * `ChatConversationNotFoundError` (404). Le même expert qui arrive second
+   * (double clic, deux réponses rapprochées) trouve la conversation déjà à lui.
    */
   private async takeFromQueue(
     expert: User,
     conversationId: number,
     trx: TransactionClientContract
   ): Promise<void> {
-    const claimed = await ChatConversation.query({ client: trx })
-      .where('id', conversationId)
-      .whereNull('assignedExpertUserId')
-      .update({ assignedExpertUserId: expert.id })
-    const affected = Array.isArray(claimed) ? Number(claimed[0]) : Number(claimed)
-    if (affected > 0) return
-
-    const current = await ChatConversation.query({ client: trx })
-      .where('id', conversationId)
-      .select('assignedExpertUserId')
-      .first()
-    if (current?.assignedExpertUserId !== expert.id) throw new ChatConversationNotFoundError()
+    const eligibleIds = await this.team.lockEligibleExpertIds(trx)
+    if (!eligibleIds.includes(expert.id)) throw new ChatForbiddenError()
+    const row = await this.rowOrFail(conversationId, eligibleIds, trx)
+    if (row.effectiveExpertId === expert.id) return
+    if (row.effectiveExpertId !== null) throw new ChatConversationNotFoundError()
+    await this.assignTo(conversationId, expert.id, trx)
   }
 
   public async markReadAsExpert(expert: User, conversationId: number): Promise<void> {
     const row = await this.accessibleRow(expert, conversationId)
     row.conversation.expertLastReadAt = DateTime.now()
     await row.conversation.save()
+  }
+
+  // ----- Administration (#216) -----
+
+  /**
+   * Remet dans la file une conversation prise ; sans effet si elle y est déjà.
+   * Quand l'expert vient de la fiche, elle le suit : 422, il faut transférer.
+   */
+  public async release(admin: User, conversationId: number): Promise<void> {
+    await this.assertTeamAdmin(admin)
+    await db.transaction(async (trx) => {
+      const eligibleIds = await this.team.lockEligibleExpertIds(trx)
+      const row = await this.rowOrFail(conversationId, eligibleIds, trx)
+      if (row.effectiveExpertId === null) return
+      if (followsRecord(row)) throw new ChatConversationFollowsRecordError()
+      await this.assignTo(conversationId, null, trx)
+    })
+  }
+
+  /**
+   * Confie la conversation à un expert éligible (422 sinon). Si la fiche a un
+   * expert de la plateforme, même désactivé, elle change aussi d'expert : sans
+   * cela il primerait encore. Le conseiller d'un cabinet n'est jamais touché.
+   */
+  public async transfer(admin: User, conversationId: number, expertUserId: number): Promise<void> {
+    await this.assertTeamAdmin(admin)
+    const { row, expert, recordMoved } = await db.transaction(async (trx) => {
+      const eligibleIds = await this.team.lockEligibleExpertIds(trx)
+      const current = await this.rowOrFail(conversationId, eligibleIds, trx)
+      const target = await this.team.findEligibleExpert(expertUserId, trx)
+      if (!target) throw new ExpertNotEligibleError()
+
+      const moves =
+        current.employee.advisorId !== target.id &&
+        (await this.recordHasPlatformExpert(current.employee, trx))
+      if (moves) {
+        await current.employee.merge({ advisorId: target.id }).useTransaction(trx).save()
+      }
+      await this.assignTo(conversationId, target.id, trx)
+      return { row: current, expert: target, recordMoved: moves }
+    })
+    if (row.effectiveExpertId === expert.id) return
+
+    if (recordMoved) await this.notifications.candidateAssigned(expert, row.employee)
+    const unread = await this.unreadCounts([conversationId], CHAT_AUTHOR_ROLES.EXPERT)
+    if (unread.has(conversationId)) {
+      await this.notifications.chatMessageReceived({
+        recipientUserId: expert.id,
+        conversationId,
+        employeeId: row.employee.id,
+        audience: 'team',
+      })
+    }
+  }
+
+  private async managementFor(row: ConversationRow): Promise<ChatManagementView> {
+    const experts = await this.team.listAssignable()
+    const current = experts.find((expert) => expert.id === row.effectiveExpertId)
+    return {
+      expertName: current?.name ?? null,
+      canRelease: row.effectiveExpertId !== null && !followsRecord(row),
+      movesRecord: await this.recordHasPlatformExpert(row.employee),
+      targets: experts
+        .filter((expert) => expert.id !== row.effectiveExpertId)
+        .map(({ id, name }) => ({ id, name })),
+    }
+  }
+
+  /** L'expert de la fiche appartient à la plateforme, actif ou non. */
+  private async recordHasPlatformExpert(
+    employee: Employee,
+    trx?: TransactionClientContract
+  ): Promise<boolean> {
+    if (employee.advisorId === null) return false
+    const platformId = await this.platformOrganization.getId(trx)
+    const advisor = await User.query({ client: trx })
+      .where('id', employee.advisorId)
+      .where('organizationId', platformId)
+      .select('id')
+      .first()
+    return advisor !== null
+  }
+
+  private async assignTo(
+    conversationId: number,
+    expertUserId: number | null,
+    trx: TransactionClientContract
+  ): Promise<void> {
+    await ChatConversation.query({ client: trx })
+      .where('id', conversationId)
+      .update({ assignedExpertUserId: expertUserId })
   }
 
   // ----- Transmit -----
@@ -268,17 +360,15 @@ export class ChatService {
     conversationId: number
   ): Promise<boolean> {
     if (!user || !Number.isInteger(conversationId)) return false
-    const platformId = await this.platformOrganization.getId()
+    const eligibleIds = await this.team.eligibleExpertIds()
     const [row] = this.toRows(
-      await this.baseQuery(platformId).where('chat_conversations.id', conversationId)
+      await this.baseQuery(eligibleIds).where('chat_conversations.id', conversationId)
     )
     if (!row) return false
     return canSubscribeToChatConversation(user, {
       candidateUserId: row.employee.userId,
       effectiveExpertId: row.effectiveExpertId,
-      isPlatformMember:
-        user.organizationId === platformId &&
-        (PLATFORM_TEAM_ROLES as readonly string[]).includes(user.role),
+      isPlatformMember: eligibleIds.includes(user.id),
     })
   }
 
@@ -397,13 +487,12 @@ export class ChatService {
   }
 
   /** Conversations des fiches non supprimées, avec l'expert responsable calculé en SQL. */
-  private baseQuery(platformId: number) {
-    return ChatConversation.query()
+  private baseQuery(eligibleIds: number[], trx?: TransactionClientContract) {
+    return ChatConversation.query({ client: trx })
       .join('employees', 'employees.id', 'chat_conversations.employee_id')
-      .leftJoin('users as advisor', 'advisor.id', 'employees.advisor_id')
       .whereNull('employees.deleted_at')
       .select('chat_conversations.*')
-      .select(db.raw(`${EFFECTIVE_EXPERT_SQL} as effective_expert_id`, [platformId]))
+      .select(db.raw(`${EFFECTIVE_EXPERT_SQL} as effective_expert_id`, [eligibleIds, eligibleIds]))
       .preload('employee')
   }
 
@@ -411,13 +500,15 @@ export class ChatService {
   private restrictToVisible(
     query: ReturnType<ChatService['baseQuery']>,
     expert: User,
-    platformId: number
+    eligibleIds: number[]
   ) {
     if (expert.role === USERS_ROLES.ADMIN) return
-    query.whereRaw(`(${EFFECTIVE_EXPERT_SQL} = ? OR ${EFFECTIVE_EXPERT_SQL} IS NULL)`, [
-      platformId,
+    // File (aucun expert responsable) ou conversation de l'expert lui-même.
+    query.whereRaw(`COALESCE(${EFFECTIVE_EXPERT_SQL}, ?) = ?`, [
+      eligibleIds,
+      eligibleIds,
       expert.id,
-      platformId,
+      expert.id,
     ])
   }
 
@@ -432,10 +523,14 @@ export class ChatService {
     })
   }
 
-  private async rowOrFail(conversationId: number): Promise<ConversationRow> {
-    const platformId = await this.platformOrganization.getId()
+  private async rowOrFail(
+    conversationId: number,
+    eligibleIds?: number[],
+    trx?: TransactionClientContract
+  ): Promise<ConversationRow> {
+    const ids = eligibleIds ?? (await this.team.eligibleExpertIds(trx))
     const [row] = this.toRows(
-      await this.baseQuery(platformId).where('chat_conversations.id', conversationId)
+      await this.baseQuery(ids, trx).where('chat_conversations.id', conversationId)
     )
     if (!row) throw new ChatConversationNotFoundError()
     return row
@@ -443,28 +538,25 @@ export class ChatService {
 
   /** Conversation visible de l'expert (403 hors équipe, 404 si d'un autre expert). */
   private async accessibleRow(expert: User, conversationId: number): Promise<ConversationRow> {
-    const platformId = await this.assertTeamMember(expert)
-    const query = this.baseQuery(platformId).where('chat_conversations.id', conversationId)
-    this.restrictToVisible(query, expert, platformId)
+    const eligibleIds = await this.assertTeamMember(expert)
+    const query = this.baseQuery(eligibleIds).where('chat_conversations.id', conversationId)
+    this.restrictToVisible(query, expert, eligibleIds)
     const [row] = this.toRows(await query)
     if (!row) throw new ChatConversationNotFoundError()
     return row
   }
 
-  private async assertTeamMember(user: User): Promise<number> {
-    const eligible = await this.team.findEligibleExpert(user.id)
-    if (!eligible) throw new ChatForbiddenError()
-    return eligible.organizationId
+  /** Rend les experts éligibles, dont `user` fait partie (403 sinon). */
+  private async assertTeamMember(user: User): Promise<number[]> {
+    const eligibleIds = await this.team.eligibleExpertIds()
+    if (!eligibleIds.includes(user.id)) throw new ChatForbiddenError()
+    return eligibleIds
   }
 
-  private async platformMemberIds(): Promise<number[]> {
-    const platformId = await this.platformOrganization.getId()
-    const members = await User.query()
-      .where('organizationId', platformId)
-      .whereIn('role', [...PLATFORM_TEAM_ROLES])
-      .whereNull('deletedAt')
-      .select('id')
-    return members.map((member) => member.id)
+  /** Admin de la plateforme : celui d'un cabinet passe le middleware, pas ce contrôle. */
+  private async assertTeamAdmin(user: User): Promise<void> {
+    await this.assertTeamMember(user)
+    if (user.role !== USERS_ROLES.ADMIN) throw new ChatForbiddenError()
   }
 
   private async ownEmployee(user: User): Promise<Employee> {
@@ -476,4 +568,9 @@ export class ChatService {
     if (!employee) throw new CandidateProfileNotFoundError()
     return employee
   }
+}
+
+/** L'expert responsable vient de la fiche (et non d'une prise). */
+function followsRecord(row: ConversationRow): boolean {
+  return row.effectiveExpertId !== null && row.employee.advisorId === row.effectiveExpertId
 }

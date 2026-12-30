@@ -61,6 +61,11 @@ test.group('StripePaymentGateway.checkoutParams', () => {
     assert.deepEqual(params.invoice_creation, { enabled: true })
     // Codes promo gérés dans Stripe (#139) : champ de saisie sur la page hébergée.
     assert.isTrue(params.allow_promotion_codes)
+    // Carte uniquement, comme l'annoncent les CGV (#211) : ni moyen différé, ni Link.
+    assert.deepEqual(params.allowed_payment_method_types, ['card'])
+    assert.deepEqual(params.wallet_options, { link: { display: 'never' } })
+    // Refusé (400) à la création depuis l'API 2026-09-30.endive, épinglée par le SDK.
+    assert.notProperty(params, 'payment_method_types')
     assert.equal(params.success_url, INPUT.successUrl)
     assert.equal(params.cancel_url, INPUT.cancelUrl)
     // RGPD : jamais de nom dans ce qui part chez Stripe en dehors du compte client.
@@ -187,6 +192,93 @@ test.group('StripePaymentGateway.constructWebhookEvent', () => {
         PaymentGatewayNotConfiguredError
       )
     })
+  })
+})
+
+/** Passerelle réelle dont le client Stripe est remplacé : aucun appel réseau. */
+function gatewayWith(sessions: {
+  expire: (id: string) => Promise<unknown>
+  retrieve?: (id: string) => Promise<unknown>
+}) {
+  const gateway = new StripePaymentGateway()
+  Object.assign(gateway, { client: { checkout: { sessions } } })
+  return gateway
+}
+
+function invalidRequest(code?: string) {
+  return new Stripe.errors.StripeInvalidRequestError({
+    type: 'invalid_request_error',
+    message: 'refus simulé',
+    ...(code ? { code } : {}),
+  } as ConstructorParameters<typeof Stripe.errors.StripeInvalidRequestError>[0])
+}
+
+test.group('StripePaymentGateway.expireCheckoutSession (#211)', (group) => {
+  group.each.setup(() => {
+    const previous = stripeConfig.secretKey
+    stripeConfig.secretKey = 'sk_test_expire'
+    return () => {
+      stripeConfig.secretKey = previous
+    }
+  })
+
+  test('session ouverte : expirée, sans relecture', async ({ assert }) => {
+    const calls: string[] = []
+    const gateway = gatewayWith({
+      expire: async (id) => {
+        calls.push(id)
+        return stripeSession({ id, status: 'expired', payment_status: 'unpaid' })
+      },
+    })
+
+    const view = await gateway.expireCheckoutSession('cs_open')
+
+    assert.deepEqual(calls, ['cs_open'])
+    assert.equal(view?.status, 'expired')
+  })
+
+  test('refus de Stripe car la session vient d’être payée : état réel relu', async ({ assert }) => {
+    const gateway = gatewayWith({
+      expire: async () => {
+        throw invalidRequest()
+      },
+      retrieve: async (id) => stripeSession({ id, status: 'complete', payment_status: 'paid' }),
+    })
+
+    const view = await gateway.expireCheckoutSession('cs_paid')
+
+    assert.equal(view?.status, 'complete')
+    assert.equal(view?.paymentStatus, 'paid')
+  })
+
+  test('session inconnue : null ; toujours ouverte malgré le refus, ou panne : l’erreur remonte', async ({
+    assert,
+  }) => {
+    const missing = invalidRequest('resource_missing')
+    const gone = gatewayWith({
+      expire: async () => {
+        throw missing
+      },
+      retrieve: async () => {
+        throw missing
+      },
+    })
+    assert.isNull(await gone.expireCheckoutSession('cs_gone'))
+
+    const refused = gatewayWith({
+      expire: async () => {
+        throw invalidRequest()
+      },
+      retrieve: async (id) => stripeSession({ id, status: 'open', payment_status: 'unpaid' }),
+    })
+    await assert.rejects(() => refused.expireCheckoutSession('cs_open'), 'refus simulé')
+
+    const down = gatewayWith({
+      expire: async () => {
+        throw new Error('réseau indisponible')
+      },
+    })
+    await assert.rejects(() => down.expireCheckoutSession('cs_open'), 'réseau indisponible')
   })
 })
 

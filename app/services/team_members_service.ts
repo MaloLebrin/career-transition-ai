@@ -4,6 +4,7 @@ import {
   TeamMemberNotFoundError,
   TeamReassignTargetInvalidError,
 } from '#exceptions/team_errors'
+import ChatConversation from '#models/chat_conversation'
 import Employee from '#models/employee'
 import Organization from '#models/organization'
 import User from '#models/user'
@@ -28,6 +29,10 @@ import { DateTime } from 'luxon'
  *
  * Concurrence (#173) : licences et règle du dernier admin se vérifient sous le
  * verrou de l'organisation (`lockOrganization`), dans la transaction qui écrit.
+ *
+ * Chat (#216) : un expert de la plateforme désactivé ou qui change de rôle rend
+ * ses conversations à la file, sous le même verrou que `ChatService` prend pour
+ * attribuer une conversation (docs/CHAT.md).
  */
 export class TeamMembersService {
   /** Licences conseiller occupées : comptes admin / conseiller non désactivés (invitations en attente comprises). */
@@ -74,7 +79,7 @@ export class TeamMembersService {
     role: OrganizationTeamRole
   ): Promise<User> {
     return db.transaction(async (trx) => {
-      await lockOrganization(trx, actor.organizationId)
+      const organization = await lockOrganization(trx, actor.organizationId)
       const member = await this.findMember(actor, memberId, trx)
       this.assertNotSelf(actor, member)
       if (member.role === role) return member
@@ -83,6 +88,7 @@ export class TeamMembersService {
       // Un membre désactivé change de rôle sans occuper de licence.
       member.role = role
       await member.useTransaction(trx).save()
+      await this.releaseConversations(organization, member, trx)
       return member
     })
   }
@@ -91,7 +97,7 @@ export class TeamMembersService {
   public async setDisabled(actor: User, memberId: number, disabled: boolean): Promise<User> {
     return db.transaction(async (trx) => {
       // Verrou d'abord : le membre est relu, puis les comptes faits, sous le verrou.
-      await lockOrganization(trx, actor.organizationId)
+      const organization = await lockOrganization(trx, actor.organizationId)
       const member = await this.findMember(actor, memberId, trx)
       this.assertNotSelf(actor, member)
 
@@ -107,6 +113,8 @@ export class TeamMembersService {
         member.disabledAt = null
       }
       await member.useTransaction(trx).save()
+      // À la réactivation aussi : une prise restée d'avant #216 ne lui revient pas.
+      await this.releaseConversations(organization, member, trx)
       return member
     })
   }
@@ -128,6 +136,7 @@ export class TeamMembersService {
         .where('organizationId', actor.organizationId)
         .whereIn('role', [USERS_ROLES.ADMIN, USERS_ROLES.ADVISOR, USERS_ROLES.EXPERT])
         .whereNull('disabledAt')
+        .whereNull('deletedAt')
         .first()
       if (!to) throw new TeamReassignTargetInvalidError()
 
@@ -137,6 +146,30 @@ export class TeamMembersService {
         .update({ advisorId: to.id })
       return Number(updated[0] ?? 0)
     })
+  }
+
+  /**
+   * Conversations tenues par `member`, prises ou suivies par la fiche : la prise
+   * est effacée, `employees.advisor_id` non (la fiche se réassigne, et l'expert
+   * réactivé la retrouve). Hors plateforme, le conseiller n'est jamais
+   * l'interlocuteur du chat : rien à libérer.
+   */
+  private async releaseConversations(
+    organization: Organization | null,
+    member: User,
+    trx: TransactionClientContract
+  ): Promise<void> {
+    if (!organization?.isPlatform) return
+    await ChatConversation.query({ client: trx })
+      .where((q) =>
+        q
+          .where('assignedExpertUserId', member.id)
+          .orWhereIn(
+            'employeeId',
+            Employee.query({ client: trx }).where('advisorId', member.id).select('id')
+          )
+      )
+      .update({ assignedExpertUserId: null })
   }
 
   private async findMember(

@@ -2,8 +2,16 @@ import { expect, test } from '../../fixtures.js'
 import { expectFlash } from '../../pages/flash.js'
 import { field } from '../../pages/forms.js'
 import { visit } from '../../pages/hydration.js'
+import {
+  AA_TEXT_CONTRAST,
+  contrastRatio,
+  expectUsableWithoutHover,
+  pageWidth,
+  phone,
+  textOverlaps,
+} from '../../pages/readability.js'
 import { uniqueEmail } from '../../support/data.js'
-import type { Locator, Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 const PROFILE = '/dashboard/candidat/profile'
 
@@ -13,41 +21,14 @@ async function fillMonth(page: Page, label: string, value: string) {
   await field(page, label).press('Escape')
 }
 
-/** Largeur réelle du document : au-delà de l'écran, la page défile de côté. */
-function pageWidth(page: Page) {
-  return page.evaluate(() => document.documentElement.scrollWidth)
-}
-
-/** Contraste WCAG entre la couleur d'un texte et le premier fond opaque derrière lui. */
-function contrastRatio(text: Locator) {
-  return text.evaluate((element) => {
-    const channels = (color: string) => (color.match(/[\d.]+/g) ?? []).map(Number)
-    const luminance = (color: string) => {
-      const [r, g, b] = channels(color)
-        .slice(0, 3)
-        .map((value) => value / 255)
-        .map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b
-    }
-    const backgroundBehind = (node: Element | null): string => {
-      if (!node) return 'rgb(255, 255, 255)'
-      const color = getComputedStyle(node).backgroundColor
-      return (channels(color)[3] ?? 1) === 1 ? color : backgroundBehind(node.parentElement)
-    }
-    const [dark, light] = [getComputedStyle(element).color, backgroundBehind(element)]
-      .map(luminance)
-      .sort((a, b) => a - b)
-    return (light + 0.05) / (dark + 0.05)
-  })
-}
-
 async function openProfile(
   page: Page,
   harness: import('../../support/harness_client.js').HarnessClient,
   loginAs: (account: { email: string }, redirect?: string) => Promise<void>,
-  params: Record<string, unknown> = {}
+  params: Record<string, unknown> = {},
+  scenario: 'b2b-candidate' | 'b2b-long-profile' = 'b2b-candidate'
 ) {
-  const { candidate } = await harness.scenario('b2b-candidate', params)
+  const { candidate } = await harness.scenario(scenario, params)
   await loginAs(candidate, PROFILE)
   await expect(page).toHaveURL(PROFILE)
 }
@@ -202,7 +183,75 @@ test.describe('profil du candidat', () => {
     await loginAs(candidate, PROFILE)
     const name = page.getByRole('heading', { level: 1, name: candidate.name! })
     await expect(name).toHaveCSS('color', 'rgb(255, 255, 255)')
-    expect(await contrastRatio(name)).toBeGreaterThanOrEqual(4.5)
+    expect(await contrastRatio(name)).toBeGreaterThanOrEqual(AA_TEXT_CONTRAST)
+  })
+
+  // Non-régression : corail foncé (`accent`) sur le bandeau sombre, environ 3:1.
+  test('son initiale et son objectif sont lisibles sur le bandeau sombre (contraste AA)', async ({
+    page,
+    harness,
+    loginAs,
+  }) => {
+    const { candidate } = await harness.scenario('b2b-long-profile')
+    await loginAs(candidate, PROFILE)
+    // Pastille voisine du nom : l'initiale seule peut aussi être celle d'un autre compte.
+    const initial = page
+      .getByRole('heading', { name: candidate.name! })
+      .locator('xpath=../preceding-sibling::div')
+    await expect(initial).toHaveText(candidate.name![0])
+    const texts = [initial, page.getByText('Objectif Directrice du développement international')]
+    for (const text of texts) {
+      await expect(text).toHaveCSS('color', 'rgb(255, 138, 110)')
+      expect(await contrastRatio(text)).toBeGreaterThanOrEqual(AA_TEXT_CONTRAST)
+    }
+  })
+
+  // Non-régression : « Modifier » et « Supprimer » n'apparaissaient qu'au survol.
+  for (const width of [390, 320]) {
+    test.describe(`au doigt, ${width} px`, () => {
+      test.use(phone(width))
+
+      test('modifier et supprimer se voient et se touchent sans survol', async ({
+        page,
+        harness,
+        loginAs,
+      }) => {
+        await openProfile(page, harness, loginAs, {}, 'b2b-long-profile')
+        const entries = ['Électromécanicienne-automaticienne', 'Licence professionnelle']
+        for (const entry of entries) {
+          const item = page.getByRole('listitem').filter({ hasText: entry })
+          for (const action of ['Modifier', 'Supprimer']) {
+            const button = item.getByRole('button', { name: new RegExp(`^${action} .*${entry}`) })
+            await expectUsableWithoutHover(button)
+            expect(await textOverlaps(item.getByRole('heading'), button)).toBe(false)
+          }
+        }
+        expect(await pageWidth(page)).toBe(width)
+
+        await page.getByRole('button', { name: /^Supprimer .*Licence professionnelle/ }).tap()
+        await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).tap()
+        await page.getByRole('button', { name: /^Modifier .*Électromécanicienne/ }).tap()
+        await expect(
+          page.getByRole('button', { name: 'Enregistrer les modifications' })
+        ).toBeVisible()
+      })
+    })
+  }
+
+  test('au clavier, modifier est visible au focus et s’active par Entrée', async ({
+    page,
+    harness,
+    loginAs,
+  }) => {
+    await openProfile(page, harness, loginAs, { withHistory: true })
+    await page.getByRole('button', { name: 'Ajouter une expérience' }).focus()
+    await page.keyboard.press('Tab')
+    const edit = page.getByRole('button', { name: /^Modifier .*Assistante comptable/ })
+    await expect(edit).toBeFocused()
+    await expectUsableWithoutHover(edit)
+    await expect(edit).toHaveCSS('outline-style', 'solid')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('button', { name: 'Enregistrer les modifications' })).toBeVisible()
   })
 
   test('un particulier corrige son adresse depuis le bandeau, puis la confirme par le lien', async ({

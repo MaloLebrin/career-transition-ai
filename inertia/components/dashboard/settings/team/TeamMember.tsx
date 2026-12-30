@@ -37,6 +37,8 @@ export const TeamMember = ({
   const [reassignTo, setReassignTo] = useState('')
   const disabled = Boolean(member.disabledAt)
   const manageable = canManage && !isMe
+  // Candidats restés sur un compte coupé (#216) : l'administrateur doit les confier à quelqu'un.
+  const toReassign = canManage && disabled ? (member.candidatesCount ?? 0) : 0
   const editableRole = (ORGANIZATION_TEAM_ROLES as readonly string[]).includes(member.role)
   const targets = colleagues.filter((c) => c.id !== member.id)
 
@@ -53,6 +55,11 @@ export const TeamMember = ({
               {isMe && <Badge variant="neutral">Moi</Badge>}
               <Badge variant="info">{TEAM_ROLE_LABELS[member.role] ?? 'Inconnu'}</Badge>
               {disabled && <Badge variant="warning">Accès retiré</Badge>}
+              {toReassign > 0 && (
+                <Badge variant="danger">
+                  {toReassign} {toReassign > 1 ? 'candidats' : 'candidat'} à réassigner
+                </Badge>
+              )}
             </div>
             <div className="text-xs text-muted">{member.email}</div>
           </div>

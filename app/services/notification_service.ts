@@ -1,4 +1,5 @@
 import Notification from '#models/notification'
+import User from '#models/user'
 import {
   NOTIFICATION_STATUSES,
   type NotificationStatus,
@@ -42,7 +43,20 @@ function serialize(n: Notification): SerializedNotification {
 
 @inject()
 export class NotificationService {
-  async notify(input: NotifyInput): Promise<Notification> {
+  /**
+   * Notifie un compte (cloche, temps réel, e-mail). Un compte désactivé ou
+   * supprimé ne reçoit rien (#216) : contrôle fait ici, une fois pour tous les
+   * appelants, et `null` rendu.
+   */
+  async notify(input: NotifyInput): Promise<Notification | null> {
+    const recipient = await User.query()
+      .where('id', input.userId)
+      .whereNull('disabledAt')
+      .whereNull('deletedAt')
+      .select('id')
+      .first()
+    if (!recipient) return null
+
     const notification = await Notification.create({
       userId: input.userId,
       type: input.type,

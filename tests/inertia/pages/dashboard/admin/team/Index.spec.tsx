@@ -28,6 +28,7 @@ describe('TeamAdmin page (#105)', () => {
             email: 'nadia@plateforme.test',
             role: 'advisor',
             onboardingCompleted: true,
+            disabled: false,
             assignedCandidatesCount: 2,
           },
           {
@@ -36,6 +37,7 @@ describe('TeamAdmin page (#105)', () => {
             email: 'omar@plateforme.test',
             role: 'expert',
             onboardingCompleted: false,
+            disabled: false,
             assignedCandidatesCount: 0,
           },
         ]}
@@ -54,6 +56,29 @@ describe('TeamAdmin page (#105)', () => {
     expect(rows[0]).toHaveTextContent('2')
     expect(rows[0]).toHaveTextContent('Activé')
     expect(rows[1]).toHaveTextContent('Invitation envoyée')
+  })
+
+  test('membre à l’accès retiré : jamais « Activé », candidats à réassigner signalés', () => {
+    render(
+      <TeamAdmin
+        members={[
+          {
+            id: 9,
+            name: 'Paul Parti',
+            email: 'paul@plateforme.test',
+            role: 'advisor',
+            onboardingCompleted: true,
+            disabled: true,
+            assignedCandidatesCount: 3,
+          },
+        ]}
+      />
+    )
+
+    const [, row] = screen.getAllByRole('row')
+    expect(row).toHaveTextContent('Accès retiré')
+    expect(row).toHaveTextContent('3 à réassigner')
+    expect(row).not.toHaveTextContent('Activé')
   })
 
   test('sans membre : état vide, formulaire présent', () => {

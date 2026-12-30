@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react'
-import { Pencil, Trash } from 'lucide-react'
 import { useState } from 'react'
+import { ProfileItemActions } from '~/components/dashboard/employee/profile/ProfileItemActions'
 import ConfirmModal, { type ConfirmModalState } from '~/components/ui/ConfirmModal'
 import type { EmployeeData } from '~/types/employee'
 import { formatDate } from '../../../../../../../shared/helpers/date'
@@ -18,7 +18,7 @@ export const ExperienceItem = ({ experience, isEditing, setIsEditing }: Experien
 
   return (
     <li
-      className={`relative pb-10 last:pb-0 border-b border-brand-navy/5 last:border-0 ${!isEditing ? 'flex flex-col gap-4 sm:flex-row sm:gap-6 group' : ''}`}
+      className={`relative pb-10 last:pb-0 border-b border-brand-navy/5 last:border-0 ${!isEditing ? 'flex flex-col gap-4 sm:flex-row sm:gap-6' : ''}`}
     >
       {isEditing ? (
         <div className="flex-1">
@@ -53,28 +53,13 @@ export const ExperienceItem = ({ experience, isEditing, setIsEditing }: Experien
             )}
           </div>
 
-          <div>
-            <button
-              type="button"
-              onClick={() => {
-                setIsEditing(true)
-              }}
-              className="opacity-0 group-hover:opacity-100 absolute top-0 right-10 p-2 text-brand-navy/20 hover:text-brand-sage transition-all cursor-pointer disabled:cursor-not-allowed"
-              title="Modifier"
-            >
-              <Pencil className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIsDeleteOpen(true)
-              }}
-              className="opacity-0 group-hover:opacity-100 absolute top-0 right-0 p-2 text-brand-navy/20 hover:text-rose-500 transition-all cursor-pointer disabled:cursor-not-allowed"
-              title="Supprimer"
-            >
-              <Trash className="w-4 h-4" />
-            </button>
-          </div>
+          {/* Sur mobile, à droite de la pastille « XP » : le titre garde toute la largeur. */}
+          <ProfileItemActions
+            itemLabel={`l’expérience ${experience.title}`}
+            onEdit={() => setIsEditing(true)}
+            onDelete={() => setIsDeleteOpen(true)}
+            className="absolute right-0 top-1 sm:static"
+          />
 
           <ConfirmModal
             isOpen={isDeleteOpen}

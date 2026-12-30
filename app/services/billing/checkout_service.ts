@@ -1,6 +1,8 @@
 import billingConfig from '#config/billing'
 import {
+  CheckoutProcessingError,
   CheckoutSessionNotFoundError,
+  CheckoutStartingError,
   EmailNotVerifiedError,
   EntitlementAlreadyGrantedError,
   PaymentsDisabledError,
@@ -31,8 +33,22 @@ import type {
   RetrievedCheckoutSession,
 } from '#shared/types/billing/checkout'
 import { appUrl } from '#utils/app_url'
+import { forNoKeyUpdate } from '#utils/row_lock'
 import { inject } from '@adonisjs/core'
+import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
+import { setTimeout as wait } from 'node:timers/promises'
+
+/** Âge au-delà duquel un `pending` sans session n'est plus un départ en cours. */
+const STARTING_WINDOW_SECONDS = 120
+
+const CONCURRENT_START_POLL_MS = 100
+
+/** Issue d'une session qui n'est plus ouverte (`closeSession`). */
+type SessionState = 'settled' | 'processing' | 'abandoned'
+
+/** Le candidat a déjà validé un paiement : ne plus en proposer d'autre. */
+const isEngaged = (state: SessionState) => state !== 'abandoned'
 
 /**
  * Achat du forfait par un particulier (#102).
@@ -49,6 +65,9 @@ import { DateTime } from 'luxon'
  */
 @inject()
 export class CheckoutService {
+  /** Attente maximale d'un départ simultané ; réduite en test. */
+  concurrentStartTimeoutMs = 10_000
+
   constructor(
     private gateway: StripePaymentGateway,
     private entitlements: EntitlementsService,
@@ -76,24 +95,25 @@ export class CheckoutService {
       throw new EntitlementAlreadyGrantedError()
     }
 
-    const reused = await this.reusePendingSession(employee)
+    const deadline = Date.now() + this.concurrentStartTimeoutMs
+    let reused = await this.reusePendingSession(employee)
+    let payment = reused ? null : await this.createPending(user, employee)
+    while (!reused && !payment) {
+      // Double clic : l'autre requête ouvre la session, on attend de rendre la même.
+      if (Date.now() >= deadline) throw new CheckoutStartingError()
+      await wait(CONCURRENT_START_POLL_MS)
+      reused = await this.reusePendingSession(employee)
+      payment = reused ? null : await this.createPending(user, employee)
+    }
     if (reused) return reused
+    return this.openSession(user, employee, payment!)
+  }
 
-    const payment = await CandidatePayment.create({
-      employeeId: employee.id,
-      userId: user.id,
-      organizationId: employee.organizationId,
-      productCode: PAYMENT_PRODUCTS.RESULTS_ACCESS,
-      provider: PAYMENT_PROVIDERS.STRIPE,
-      status: PAYMENT_STATUSES.PENDING,
-      amountCents: billingConfig.resultsPriceCents,
-      currency: billingConfig.currency,
-      stripeCheckoutSessionId: null,
-      stripePaymentIntentId: null,
-      // Renonciation expresse au droit de rétractation, cochée dans le formulaire.
-      withdrawalWaivedAt: DateTime.now(),
-    })
-
+  private async openSession(
+    user: User,
+    employee: Employee,
+    payment: CandidatePayment
+  ): Promise<CheckoutStartResult> {
     try {
       const session = await this.gateway.createCheckoutSession({
         paymentId: payment.id,
@@ -140,9 +160,11 @@ export class CheckoutService {
   }
 
   /**
-   * Un `pending` dont la session Stripe est encore ouverte est réutilisé (même
-   * URL) plutôt que doublé à chaque clic ; une session expirée ou disparue
-   * l'annule ; une session déjà payée est confirmée (le droit existe).
+   * Fait le point sur les sessions déjà créées (#211). Une session `open` est
+   * réutilisée (même URL) plutôt que doublée à chaque clic. Une session
+   * `complete` n'est jamais annulée et n'en laisse jamais créer une autre :
+   * réglée, elle est enregistrée ; en attente de règlement (ou incohérente,
+   * signalée par `sessionMatches`), le départ est refusé.
    */
   private async reusePendingSession(employee: Employee): Promise<CheckoutStartResult | null> {
     const pending = await CandidatePayment.query()
@@ -152,24 +174,94 @@ export class CheckoutService {
       .whereNotNull('stripeCheckoutSessionId')
       .orderBy('id', 'desc')
 
-    let reusable: CheckoutStartResult | null = null
+    const states: SessionState[] = []
+    const open: { payment: CandidatePayment; url: string | null }[] = []
     for (const payment of pending) {
       const session = await this.gateway.retrieveCheckoutSession(payment.stripeCheckoutSessionId!)
-      if (session && isCheckoutSettled(session.paymentStatus)) {
-        if (this.sessionMatches(payment, session)) {
-          await this.payments.markPaid(payment, await this.settlementFor(session))
-          throw new EntitlementAlreadyGrantedError()
-        }
-        continue
-      }
-      if (session?.status === 'open' && session.url && !reusable) {
-        reusable = { paymentId: payment.id, url: session.url }
-        continue
-      }
-      // Expirée, disparue ou doublon d'une session déjà réutilisable.
-      await this.payments.markCanceled(payment)
+      if (session?.status === 'open') open.push({ payment, url: session.url })
+      else states.push(await this.closeSession(payment, session))
     }
-    return reusable
+
+    // Une seule page de paiement reste ouverte, et aucune si un paiement est déjà engagé.
+    const reusable = states.some(isEngaged) ? undefined : open.find(({ url }) => url)
+    for (const { payment } of open.filter((candidate) => candidate !== reusable)) {
+      const session = await this.gateway.expireCheckoutSession(payment.stripeCheckoutSessionId!)
+      states.push(await this.closeSession(payment, session))
+    }
+
+    if (states.some(isEngaged)) {
+      // Payée pendant qu'on expirait l'autre : la page gardée ne doit plus encaisser.
+      if (reusable) {
+        const { payment } = reusable
+        const session = await this.gateway.expireCheckoutSession(payment.stripeCheckoutSessionId!)
+        states.push(await this.closeSession(payment, session))
+      }
+      if (states.includes('settled')) throw new EntitlementAlreadyGrantedError()
+      throw new CheckoutProcessingError()
+    }
+    return reusable?.url ? { paymentId: reusable.payment.id, url: reusable.url } : null
+  }
+
+  /**
+   * Répercute l'état d'une session qui n'est plus ouverte : réglée → `paid` ;
+   * expirée ou disparue → `canceled` ; tout autre état → laissée `pending`.
+   */
+  private async closeSession(
+    payment: CandidatePayment,
+    session: RetrievedCheckoutSession | null
+  ): Promise<SessionState> {
+    if (session && isCheckoutSettled(session.paymentStatus)) {
+      if (!this.sessionMatches(payment, session)) return 'processing'
+      await this.payments.markPaid(payment, await this.settlementFor(session))
+      return 'settled'
+    }
+    if (session && session.status !== 'expired') return 'processing'
+    await this.payments.markCanceled(payment)
+    return 'abandoned'
+  }
+
+  /**
+   * Crée le paiement `pending`, ou rend `null` si un autre départ du même
+   * candidat est en cours (double clic, #211). La fiche n'est verrouillée que
+   * le temps de cette écriture, jamais pendant un appel à Stripe.
+   */
+  private async createPending(user: User, employee: Employee): Promise<CandidatePayment | null> {
+    return db.transaction(async (trx) => {
+      await forNoKeyUpdate(Employee.query({ client: trx }).where('userId', user.id))
+
+      const payments = await CandidatePayment.query({ client: trx })
+        .where('employeeId', employee.id)
+        .whereIn('status', [PAYMENT_STATUSES.PAID, PAYMENT_STATUSES.PENDING])
+      if (payments.some((payment) => payment.grantsAccess)) {
+        throw new EntitlementAlreadyGrantedError()
+      }
+      // Un `pending` sans session plus ancien est un reliquat, pas un départ en cours.
+      const startingSince = DateTime.now().minus({ seconds: STARTING_WINDOW_SECONDS })
+      const concurrent = payments.some(
+        (payment) =>
+          payment.status === PAYMENT_STATUSES.PENDING &&
+          (payment.stripeCheckoutSessionId !== null || payment.createdAt > startingSince)
+      )
+      if (concurrent) return null
+
+      return CandidatePayment.create(
+        {
+          employeeId: employee.id,
+          userId: user.id,
+          organizationId: employee.organizationId,
+          productCode: PAYMENT_PRODUCTS.RESULTS_ACCESS,
+          provider: PAYMENT_PROVIDERS.STRIPE,
+          status: PAYMENT_STATUSES.PENDING,
+          amountCents: billingConfig.resultsPriceCents,
+          currency: billingConfig.currency,
+          stripeCheckoutSessionId: null,
+          stripePaymentIntentId: null,
+          // Renonciation expresse au droit de rétractation, cochée dans le formulaire.
+          withdrawalWaivedAt: DateTime.now(),
+        },
+        { client: trx }
+      )
+    })
   }
 
   /** Recoupement session, prix catalogue, devise et cohérence d'un règlement à 0 € (#139). */

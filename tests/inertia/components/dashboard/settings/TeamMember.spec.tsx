@@ -67,6 +67,20 @@ describe('TeamMember (#71)', () => {
     )
   })
 
+  test('membre désactivé : ses candidats à réassigner sont comptés, pour l’administrateur seulement', () => {
+    const gone = { ...claire, disabledAt: '2026-10-13T10:00:00.000Z', candidatesCount: 2 }
+    const { unmount } = renderWithUser(<TeamMember member={gone} canManage />)
+    expect(screen.getByText('2 candidats à réassigner')).toBeInTheDocument()
+    unmount()
+
+    const { unmount: unmountReader } = renderWithUser(<TeamMember member={gone} />)
+    expect(screen.queryByText(/à réassigner/)).not.toBeInTheDocument()
+    unmountReader()
+
+    renderWithUser(<TeamMember member={{ ...claire, candidatesCount: 2 }} canManage />)
+    expect(screen.queryByText(/à réassigner/)).not.toBeInTheDocument()
+  })
+
   test('changer le rôle envoie un PUT /role', () => {
     renderWithUser(<TeamMember member={claire} canManage />)
 

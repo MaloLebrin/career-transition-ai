@@ -182,7 +182,7 @@ disque par `playwright.config.ts`) :
 | `particulier` | B2C : inscription, paiement, expert, chat               |
 | `super-admin` | back-office                                             |
 
-Seules `public`, `auth`, `acces`, `candidat` et `conseiller` ont des specs pour l'instant ; une zone sans dossier ne tourne pas.
+Seules `public`, `auth`, `acces`, `candidat`, `conseiller` et `particulier` (chat côté équipe) ont des specs pour l'instant ; une zone sans dossier ne tourne pas.
 
 Pour économiser les minutes facturées, le job `plan` lance `scripts/ci_e2e_plan.mjs` sur les
 fichiers modifiés de la PR :
@@ -216,6 +216,6 @@ node scripts/ci_e2e_plan.mjs --all --explain                                # to
 | 3   | Candidat B2B : onboarding, profil, documents, 8 exercices, synthèse, RGPD                 | livré   |
 | 4   | Conseiller : candidats, plan d'étapes, notes, résultats, synthèse et PDF, réglages        | livré   |
 | 5   | Admin de cabinet : équipe, licences, organisation, isolement inter-organisations          | à faire |
-| 6   | B2C : inscription, vérification, verrouillage, paiement, expert, chat temps réel          | à faire |
+| 6   | B2C : inscription, vérification, verrouillage, paiement, expert, chat temps réel          | partiel |
 | 7   | Super admin : organisations, comptes, impersonation, contacts, usage, demandes, paiements | à faire |
 | 8   | Transverse : matrice d'accès, rate limiting, accessibilité (axe), mobile                  | à faire |
