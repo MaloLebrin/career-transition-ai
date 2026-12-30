@@ -72,14 +72,12 @@ const iso = (date: Date) => DateTime.fromJSDate(date).toISO()!
  * mémoire — quatre requêtes, quel que soit le nombre de candidats.
  */
 export class AdvisorHomeService {
-  /** Fiches suivies : même périmètre que la liste paginée (`followedEmployeesScope`). */
-  private scopedEmployees(user: AdvisorHomeViewer) {
-    return Employee.query().where(followedEmployeesScope(user))
-  }
-
-  /** Périmètre de l'accueil : fiches suivies non archivées (#220), filtre `unarchived` de la liste. */
+  /**
+   * Périmètre de l'accueil (#220) et de la barre latérale (#213) : fiches suivies
+   * non archivées, comme la liste filtrée sur `unarchived`.
+   */
   private homeEmployees(user: AdvisorHomeViewer) {
-    return this.scopedEmployees(user).where(unarchivedEmployeesScope)
+    return Employee.query().where(followedEmployeesScope(user)).where(unarchivedEmployeesScope)
   }
 
   /** Compteurs : définitions dans `AdvisorHomeStats`. `now` n'est fourni que par les tests. */
@@ -239,7 +237,7 @@ export class AdvisorHomeService {
   public async sidebarFor(user: AdvisorHomeViewer): Promise<SidebarEmployees | null> {
     if (!isConseillerDashboardRole(user.role)) return null
 
-    const rows = await this.scopedEmployees(user)
+    const rows = await this.homeEmployees(user)
       .pojo<SidebarRow>()
       .select('id', 'name', 'onboarded', db.raw('count(*) OVER ()::int AS total'))
       .orderByRaw(FRENCH_NAME_ORDER)

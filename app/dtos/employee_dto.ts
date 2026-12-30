@@ -1,3 +1,4 @@
+import type { AccountType } from '#shared/constants/b2c'
 import type { ExerciceResultStatus } from '#shared/constants/exercises'
 
 export type EmployeeStatus = 'active' | 'completed' | 'on-hold'
@@ -89,6 +90,7 @@ export type EmployeeDto = {
   educations: EducationDto[]
   status: EmployeeStatus
   onboarded: boolean
+  accountType: AccountType
   exercises: ExerciseResultDto[]
   plan: SupportPlanStepDto[]
 }

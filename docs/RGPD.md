@@ -104,6 +104,13 @@ archive depuis son profil (« Mes données » → « Télécharger mes données 
 l'équipe. La procédure ci-dessous reste pour une demande reçue par e-mail ou
 un candidat qui n'a plus accès à son compte.
 
+**Candidat archivé (#213).** L'archivage ferme son espace : il n'a plus le
+libre-service (export et demande d'effacement), mais garde ses droits. Sa
+demande se traite avec les commandes de cette procédure et de celle
+d'effacement (`candidate:export`, `candidate:purge`), qui fonctionnent sur une
+fiche archivée, sans la restaurer. Un particulier archivé garde sa connexion,
+donc le libre-service.
+
 1. Vérifier l'identité du demandeur (réponse depuis l'adresse e-mail du compte).
 2. Retrouver l'identifiant de la fiche candidat (`employees.id`) :
 

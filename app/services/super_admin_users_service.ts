@@ -1,3 +1,4 @@
+import { EMPLOYEE_ARCHIVED_MESSAGES, EmployeeArchivedError } from '#exceptions/employee_errors'
 import DomainException from '#exceptions/domain_exception'
 import {
   SuperAdminRoleLockedError,
@@ -9,6 +10,7 @@ import Employee from '#models/employee'
 import type Organization from '#models/organization'
 import OnboardingToken, { ONBOARDING_TOKEN_PURPOSES } from '#models/onboarding_token'
 import User from '#models/user'
+import { CandidateArchiveService } from '#services/candidate_archive_service'
 import { clientAccountsScope } from '#services/client_scope_service'
 import { OnboardingMailService } from '#services/onboarding_mail_service'
 import { PlatformOrganizationService } from '#services/platform_organization_service'
@@ -57,7 +59,8 @@ export class SuperAdminUsersService {
     private onboardingMailService: OnboardingMailService,
     private platformOrganizationService: PlatformOrganizationService = new PlatformOrganizationService(),
     private userEmails: UserEmailService = new UserEmailService(),
-    private teamMembers: TeamMembersService = new TeamMembersService()
+    private teamMembers: TeamMembersService = new TeamMembersService(),
+    private candidateArchive: CandidateArchiveService = new CandidateArchiveService()
   ) {}
 
   /**
@@ -159,10 +162,14 @@ export class SuperAdminUsersService {
   }
 
   /**
-   * Nouveau token + email. Refuse si l’utilisateur a déjà consommé un token.
+   * Nouveau token + email. Refuse si l’utilisateur a déjà consommé un token, ou si
+   * le candidat est archivé (#213 : ses liens en cours sont alors conservés).
    * Révoque les tokens non utilisés existants pour ce user.
    */
   public async resendOnboardingInvitation(user: User): Promise<void> {
+    if (await this.candidateArchive.isAccessClosed(user)) {
+      throw new EmployeeArchivedError(EMPLOYEE_ARCHIVED_MESSAGES.SUPER_ADMIN)
+    }
     const completed = await SuperAdminUsersService.hasCompletedOnboarding(user.id)
     if (completed) {
       throw new DomainException('Cet utilisateur a déjà activé son compte.', { status: 400 })

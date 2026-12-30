@@ -3,6 +3,7 @@ import { AccountDisabledError } from '#exceptions/auth_errors'
 import InvalidCredentialsException from '#exceptions/invalid_credentials_exception'
 import Employee from '#models/employee'
 import User from '#models/user'
+import { CandidateArchiveService } from '#services/candidate_archive_service'
 import { EmailVerificationService } from '#services/email_verification_service'
 import { EmailVerificationMailService } from '#services/mail/email_verification_mail_service'
 import { MailService } from '#services/mail/mail_service'
@@ -41,7 +42,8 @@ export class AuthService {
       new OnboardingTokensService(),
       new PasswordsService(new PasswordMailService(new MailService()))
     ),
-    private userEmails: UserEmailService = new UserEmailService()
+    private userEmails: UserEmailService = new UserEmailService(),
+    private candidateArchive: CandidateArchiveService = new CandidateArchiveService()
   ) {}
 
   /**
@@ -61,6 +63,7 @@ export class AuthService {
     if (user.disabledAt) {
       throw new AccountDisabledError()
     }
+    await this.candidateArchive.assertAccessOpen(user)
     return user
   }
 

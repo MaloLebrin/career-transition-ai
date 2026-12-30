@@ -1,3 +1,4 @@
+import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 import {
   EmailAlreadyVerifiedError,
   EmailChangeConflictError,
@@ -15,7 +16,7 @@ import { setErrorReporter, type ErrorContext } from '#services/error_tracking_se
 import type { PasswordMailService } from '#services/mail/password_mail_service'
 import { OnboardingTokensService } from '#services/onboarding_tokens_service'
 import { PasswordsService } from '#services/passwords_service'
-import { createAdvisor, createB2cCandidate } from '#tests/support/actors'
+import { createAdvisor, createB2cCandidate, createCandidate } from '#tests/support/actors'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { test } from '@japa/runner'
 import { DateTime } from 'luxon'
@@ -531,5 +532,27 @@ test.group('EmailVerificationService.verify — changement d’e-mail (#143)', (
     const unchanged = await User.findOrFail(advisor.id)
     assert.equal(unchanged.email, previous)
     assert.lengthOf(notices, 0)
+  })
+})
+
+test.group('EmailVerificationService.verify — candidat archivé (#213)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  test('rien n’est confirmé, le lien reste valable', async ({ assert }) => {
+    const { user, employee } = await createCandidate()
+    const { service } = makeService()
+    const token = await OnboardingToken.createForUser(user.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.EMAIL_CHANGE,
+      newEmail: 'nouvelle@example.com',
+    })
+    await employee.merge({ status: EMPLOYEES_STATUS.ARCHIVED }).save()
+
+    assert.deepEqual(await service.verify(token.plainToken!), { outcome: 'archived' })
+    const unchanged = await User.findOrFail(user.id)
+    assert.equal(unchanged.email, user.email)
+    assert.lengthOf(await activeTokens(user.id), 1)
+
+    await employee.merge({ status: EMPLOYEES_STATUS.ACTIVE }).save()
+    assert.deepEqual(await service.verify(token.plainToken!), { outcome: 'email_changed' })
   })
 })

@@ -1,9 +1,12 @@
 import DomainException from '#exceptions/domain_exception'
+import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 
 export const EMPLOYEE_ALREADY_EXISTS_MESSAGES = {
   ACTIVE: 'Un utilisateur avec cet email possède déjà un compte actif dans cette organisation.',
   PENDING:
     "Un candidat avec cet email existe déjà dans cette organisation. Renvoyez-lui le lien d'activation depuis sa fiche.",
+  ARCHIVED:
+    'Un candidat avec cet email est archivé dans cette organisation. Restaurez sa fiche depuis la liste des candidats archivés.',
 } as const
 
 /**
@@ -12,12 +15,21 @@ export const EMPLOYEE_ALREADY_EXISTS_MESSAGES = {
  * champ e-mail du formulaire.
  */
 export default class EmployeeAlreadyExistsException extends DomainException {
-  constructor(options: { onboarded: boolean }) {
-    super(
-      options.onboarded
-        ? EMPLOYEE_ALREADY_EXISTS_MESSAGES.ACTIVE
-        : EMPLOYEE_ALREADY_EXISTS_MESSAGES.PENDING,
-      { status: 409, code: 'E_EMPLOYEE_ALREADY_EXISTS', field: 'email' }
-    )
+  constructor(existing: { onboarded: boolean; status?: string }) {
+    super(messageFor(existing), {
+      status: 409,
+      code: 'E_EMPLOYEE_ALREADY_EXISTS',
+      field: 'email',
+    })
   }
+}
+
+/** Fiche archivée d'abord (#213) : le lien d'activation y serait refusé. */
+function messageFor(existing: { onboarded: boolean; status?: string }): string {
+  if (existing.status === EMPLOYEES_STATUS.ARCHIVED) {
+    return EMPLOYEE_ALREADY_EXISTS_MESSAGES.ARCHIVED
+  }
+  return existing.onboarded
+    ? EMPLOYEE_ALREADY_EXISTS_MESSAGES.ACTIVE
+    : EMPLOYEE_ALREADY_EXISTS_MESSAGES.PENDING
 }

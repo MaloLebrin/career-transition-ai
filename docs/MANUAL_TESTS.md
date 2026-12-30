@@ -123,6 +123,28 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
   - Après validation, le talent peut se connecter avec ses identifiants.
   - En utilisant un lien volontairement corrompu → affichage d’une page “lien invalide” (ou équivalent).
 
+### 4.2 bis. Archivage et restauration (#213)
+
+- **Préconditions**
+  - Un candidat du cabinet déjà activé, connecté dans un second navigateur.
+- **Étapes**
+  1. Sur sa fiche, cliquer sur « Archiver », lire la fenêtre de confirmation, puis confirmer.
+  2. Dans le second navigateur, changer de page.
+  3. Se reconnecter avec le bon mot de passe, puis avec un mauvais.
+  4. Demander « Mot de passe oublié » pour cette adresse.
+  5. Ouvrir la liste des candidats filtrée sur « Archivés », puis la fiche, et cliquer sur « Restaurer ».
+  6. Se reconnecter en tant que candidat.
+- **Vérifications**
+  - La fenêtre annonce la coupure de la connexion et des notifications, et que rien n’est supprimé.
+  - Étape 2 : retour à la page de connexion.
+  - Étape 3 : bon mot de passe → « Votre accompagnement est archivé… Contactez votre conseiller » ; mauvais → message d’identifiants habituel.
+  - Étape 4 : même réponse que d’habitude, aucun e-mail envoyé.
+  - Le candidat archivé n’est ni à l’accueil ni dans la barre latérale ; « Renvoyer l’invitation » est masqué sur sa fiche.
+  - Étape 6 : la connexion fonctionne, les données sont intactes.
+  - Candidat archivé avant son activation : son lien renvoie vers la connexion avec le même message, et refonctionne après restauration s’il n’a pas expiré.
+  - Compte désactivé puis fiche archivée et restaurée : le compte reste désactivé.
+  - Particulier (`b2c`) archivé : il se connecte toujours et reçoit ses notifications.
+
 ### 4.3. Fiche candidat
 
 - **Étapes**

@@ -56,6 +56,7 @@ export function EmployeeDetailHeader({ employeeId, employee }: EmployeeDetailHea
           employeeId={employeeId}
           status={employee.status}
           onboarded={employee.onboarded}
+          accountType={employee.accountType}
         />
         <a
           // eslint-disable-next-line no-restricted-syntax -- téléchargement du dossier (binaire), pas une page Inertia

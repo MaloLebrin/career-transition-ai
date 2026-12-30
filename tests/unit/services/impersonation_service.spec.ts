@@ -1,6 +1,7 @@
+import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 import { ImpersonationNotAllowedError, NotImpersonatingError } from '#exceptions/auth_errors'
 import { ImpersonationService, impersonationSession } from '#services/impersonation_service'
-import { createAdvisor, createSuperAdmin } from '#tests/support/actors'
+import { createAdvisor, createCandidate, createSuperAdmin } from '#tests/support/actors'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { test } from '@japa/runner'
 import { DateTime } from 'luxon'
@@ -41,6 +42,24 @@ test.group('ImpersonationService.findTarget (#143)', (group) => {
       () => service.findTarget(superAdmin, disabled.id),
       ImpersonationNotAllowedError
     )
+  })
+})
+
+test.group('ImpersonationService.findTarget — candidat archivé (#213)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  test('refusé tant que la fiche n’est pas restaurée', async ({ assert }) => {
+    const superAdmin = await createSuperAdmin()
+    const { user, employee } = await createCandidate()
+    await employee.merge({ status: EMPLOYEES_STATUS.ARCHIVED }).save()
+    await assert.rejects(
+      () => service.findTarget(superAdmin, user.id),
+      ImpersonationNotAllowedError
+    )
+
+    await employee.merge({ status: EMPLOYEES_STATUS.ACTIVE }).save()
+    const target = await service.findTarget(superAdmin, user.id)
+    assert.equal(target?.id, user.id)
   })
 })
 

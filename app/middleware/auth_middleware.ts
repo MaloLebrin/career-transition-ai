@@ -1,4 +1,6 @@
-import { AccountDisabledError } from '#exceptions/auth_errors'
+import { AccountDisabledError, CandidateArchivedError } from '#exceptions/auth_errors'
+import type User from '#models/user'
+import { CandidateArchiveService } from '#services/candidate_archive_service'
 import { IMPERSONATOR_SESSION_KEY } from '#services/impersonation_service'
 import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
@@ -23,13 +25,23 @@ export default class AuthMiddleware {
   ) {
     await ctx.auth.authenticateUsing(options.guards, { loginRoute: this.redirectTo })
 
-    // Compte désactivé par le super admin (#73) : la session en cours est coupée.
-    if (ctx.auth.user?.disabledAt) {
+    const refusal = ctx.auth.user ? await this.refusalFor(ctx.auth.user) : null
+    if (refusal) {
       await ctx.auth.use('web').logout()
       ctx.session.forget(IMPERSONATOR_SESSION_KEY)
-      ctx.session.flash('error', new AccountDisabledError().message)
+      ctx.session.flash('error', refusal.message)
       return ctx.response.redirect(this.redirectTo)
     }
     return next()
+  }
+
+  /**
+   * Compte qui n'a plus le droit d'être connecté : désactivé (#73) ou candidat
+   * archivé (#213). La session en cours est coupée à la première requête.
+   */
+  private async refusalFor(user: User) {
+    if (user.disabledAt) return new AccountDisabledError()
+    const archived = await new CandidateArchiveService().isAccessClosed(user)
+    return archived ? new CandidateArchivedError() : null
   }
 }

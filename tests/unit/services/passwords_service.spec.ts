@@ -1,3 +1,6 @@
+import { CandidateArchivedError } from '#exceptions/auth_errors'
+import { EmployeeArchivedError } from '#exceptions/employee_errors'
+import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 import { OnboardingTokenFactory } from '#database/factories/onboarding_token_factory'
 import { PasswordResetTokenFactory } from '#database/factories/password_reset_token_factory'
 import {
@@ -341,5 +344,52 @@ test.group('PasswordsService.assertCurrentPassword', (group) => {
       assert.equal((error as InvalidCurrentPasswordError).message, message)
       assert.equal((error as InvalidCurrentPasswordError).field, 'current_password')
     }
+  })
+})
+
+test.group('PasswordsService — candidat archivé (#213)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  async function archivedCandidate() {
+    const candidate = await createCandidate()
+    await candidate.employee.merge({ status: EMPLOYEES_STATUS.ARCHIVED }).save()
+    return candidate
+  }
+
+  test('mot de passe oublié : rien n’est créé ni envoyé, sans erreur', async ({ assert }) => {
+    const { user } = await archivedCandidate()
+    const { service, resetLinks } = makeService()
+
+    await service.requestReset(user.email)
+
+    assert.lengthOf(resetLinks, 0)
+    assert.lengthOf(await activeTokens(user.id), 0)
+  })
+
+  test('lien demandé par le super admin : refusé', async ({ assert }) => {
+    const { user } = await archivedCandidate()
+    const { service, resetLinks } = makeService()
+
+    await assert.rejects(() => service.sendResetLinkTo(user.id), EmployeeArchivedError)
+    assert.lengthOf(resetLinks, 0)
+  })
+
+  test('lien déjà reçu : refusé sans être consommé ni changer le mot de passe', async ({
+    assert,
+  }) => {
+    const { user } = await archivedCandidate()
+    const token = await PasswordResetToken.createForUser(user.id)
+    const before = user.password
+    const { service, changed } = makeService()
+
+    await assert.rejects(
+      () => service.resetWithToken(token.plainToken!, NEW_PASSWORD),
+      CandidateArchivedError
+    )
+
+    assert.lengthOf(await activeTokens(user.id), 1)
+    const unchanged = await User.findOrFail(user.id)
+    assert.equal(unchanged.password, before)
+    assert.lengthOf(changed, 0)
   })
 })

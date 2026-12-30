@@ -1,3 +1,4 @@
+import { CandidateArchivedError } from '#exceptions/auth_errors'
 import { SkillFactory } from '#database/factories/skill_factory'
 import Education from '#models/education'
 import Employee from '#models/employee'
@@ -91,6 +92,23 @@ test.group('CandidatProfileService.updateForUser — profil', (group) => {
     const fresh = await Employee.findOrFail(employee.id)
     assert.isTrue(fresh.onboarded)
     assert.equal(fresh.status, EMPLOYEES_STATUS.ACTIVE)
+  })
+
+  test('forceOnboarded sur une fiche archivée : refusé, rien n’est enregistré (#213)', async ({
+    assert,
+  }) => {
+    const { user, employee } = await createCandidate({ onboarded: false })
+    await employee.merge({ status: EMPLOYEES_STATUS.ARCHIVED, currentRole: 'Avant' }).save()
+
+    await assert.rejects(
+      () => makeService().updateForUser(user, { currentRole: 'Après' }, { forceOnboarded: true }),
+      new CandidateArchivedError().message
+    )
+
+    const fresh = await Employee.findOrFail(employee.id)
+    assert.isFalse(fresh.onboarded)
+    assert.equal(fresh.status, EMPLOYEES_STATUS.ARCHIVED)
+    assert.equal(fresh.currentRole, 'Avant')
   })
 
   /** Régression #214 : `onboarded` dans le profil réactivait une fiche archivée. */

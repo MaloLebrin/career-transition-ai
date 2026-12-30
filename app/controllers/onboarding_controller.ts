@@ -1,3 +1,5 @@
+import { CandidateArchivedError } from '#exceptions/auth_errors'
+import { CandidateArchiveService } from '#services/candidate_archive_service'
 import { IMPERSONATOR_SESSION_KEY } from '#services/impersonation_service'
 import { OnboardingTokensService } from '#services/onboarding_tokens_service'
 import { isConseillerDashboardRole } from '#shared/helpers/roles'
@@ -9,12 +11,15 @@ import { DateTime } from 'luxon'
 
 @inject()
 export default class OnboardingController {
-  constructor(private onboardingTokens: OnboardingTokensService) {}
+  constructor(
+    private onboardingTokens: OnboardingTokensService,
+    private candidateArchive: CandidateArchiveService
+  ) {}
 
   /**
    * GET /onboarding/:token — Show set-password page (guest).
    */
-  public async show({ params, inertia }: HttpContext) {
+  public async show({ params, inertia, response, session }: HttpContext) {
     const tokenRecord = await this.onboardingTokens.findForOnboarding(String(params.token))
 
     if (!tokenRecord) {
@@ -24,6 +29,12 @@ export default class OnboardingController {
     if (!tokenRecord.isValid()) {
       const expired = !tokenRecord.usedAt && tokenRecord.expiresAt < DateTime.now()
       return (inertia as any).render('onboarding/InvalidToken', { expired })
+    }
+
+    // Lien encore valable, mais fiche archivée (#213) : il resservira après la restauration.
+    if (await this.candidateArchive.isAccessClosed(tokenRecord.user)) {
+      session.flash('error', new CandidateArchivedError().message)
+      return response.redirect('/auth/login')
     }
 
     return (inertia as any).render('onboarding/SetPassword', {
@@ -45,6 +56,11 @@ export default class OnboardingController {
 
     if (!tokenRecord.isValid()) {
       session.flash('error', 'Ce lien a déjà été utilisé ou a expiré.')
+      return response.redirect('/auth/login')
+    }
+
+    if (await this.candidateArchive.isAccessClosed(tokenRecord.user)) {
+      session.flash('error', new CandidateArchivedError().message)
       return response.redirect('/auth/login')
     }
 

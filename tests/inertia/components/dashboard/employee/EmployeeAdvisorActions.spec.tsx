@@ -15,7 +15,12 @@ describe('EmployeeAdvisorActions (#72)', () => {
 
   test('renvoyer l’invitation : visible tant que le candidat n’est pas onboardé', async () => {
     const { user } = renderWithUser(
-      <EmployeeAdvisorActions employeeId="5" status="onboarding" onboarded={false} />
+      <EmployeeAdvisorActions
+        employeeId="5"
+        accountType="b2b"
+        status="onboarding"
+        onboarded={false}
+      />
     )
 
     await user.click(screen.getByRole('button', { name: 'Renvoyer l’invitation' }))
@@ -28,14 +33,16 @@ describe('EmployeeAdvisorActions (#72)', () => {
   })
 
   test('pas de renvoi d’invitation pour un candidat déjà onboardé', () => {
-    renderWithUser(<EmployeeAdvisorActions employeeId="5" status="active" onboarded />)
+    renderWithUser(
+      <EmployeeAdvisorActions employeeId="5" accountType="b2b" status="active" onboarded />
+    )
 
     expect(screen.queryByRole('button', { name: 'Renvoyer l’invitation' })).not.toBeInTheDocument()
   })
 
   test('archiver demande confirmation puis poste sur /archive', async () => {
     const { user } = renderWithUser(
-      <EmployeeAdvisorActions employeeId="5" status="active" onboarded />
+      <EmployeeAdvisorActions employeeId="5" accountType="b2b" status="active" onboarded />
     )
 
     await user.click(screen.getByRole('button', { name: 'Archiver' }))
@@ -52,7 +59,7 @@ describe('EmployeeAdvisorActions (#72)', () => {
 
   test('annuler l’archivage ne poste rien', async () => {
     const { user } = renderWithUser(
-      <EmployeeAdvisorActions employeeId="5" status="active" onboarded />
+      <EmployeeAdvisorActions employeeId="5" accountType="b2b" status="active" onboarded />
     )
 
     await user.click(screen.getByRole('button', { name: 'Archiver' }))
@@ -63,7 +70,7 @@ describe('EmployeeAdvisorActions (#72)', () => {
 
   test('une fiche archivée propose Restaurer, sans confirmation', async () => {
     const { user } = renderWithUser(
-      <EmployeeAdvisorActions employeeId="5" status="archived" onboarded />
+      <EmployeeAdvisorActions employeeId="5" accountType="b2b" status="archived" onboarded />
     )
 
     expect(screen.queryByRole('button', { name: 'Archiver' })).not.toBeInTheDocument()
@@ -74,5 +81,45 @@ describe('EmployeeAdvisorActions (#72)', () => {
       {},
       { preserveScroll: true }
     )
+  })
+
+  test('fiche archivée jamais activée : pas de renvoi d’invitation (#213)', () => {
+    renderWithUser(
+      <EmployeeAdvisorActions
+        employeeId="5"
+        accountType="b2b"
+        status="archived"
+        onboarded={false}
+      />
+    )
+
+    expect(screen.queryByRole('button', { name: 'Renvoyer l’invitation' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Restaurer' })).toBeInTheDocument()
+  })
+
+  test('la confirmation annonce la coupure d’accès et la restauration possible (#213)', async () => {
+    const { user } = renderWithUser(
+      <EmployeeAdvisorActions employeeId="5" accountType="b2b" status="active" onboarded />
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Archiver' }))
+
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent('ne pourra plus se connecter')
+    expect(dialog).toHaveTextContent('ni notification ni e-mail')
+    expect(dialog).toHaveTextContent('aucune donnée n’est supprimée')
+    expect(dialog).toHaveTextContent('s’il reste une licence libre')
+  })
+
+  test('particulier : la confirmation dit qu’il garde son accès (#213)', async () => {
+    const { user } = renderWithUser(
+      <EmployeeAdvisorActions employeeId="5" accountType="b2c" status="active" onboarded />
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Archiver' }))
+
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent('garde son accès à son espace et ses notifications')
+    expect(dialog).not.toHaveTextContent('ne pourra plus se connecter')
   })
 })

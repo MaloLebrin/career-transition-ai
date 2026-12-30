@@ -5,6 +5,7 @@ import {
 } from '#exceptions/email_verification_errors'
 import OnboardingToken, { ONBOARDING_TOKEN_PURPOSES } from '#models/onboarding_token'
 import User from '#models/user'
+import { CandidateArchiveService } from '#services/candidate_archive_service'
 import { reportError } from '#services/error_tracking_service'
 import {
   EMAIL_VERIFICATION_TOKEN_TTL_DAYS,
@@ -38,7 +39,8 @@ export class EmailVerificationService {
     private mails: EmailVerificationMailService,
     private tokens: OnboardingTokensService,
     private passwords: PasswordsService,
-    private userEmails: UserEmailService = new UserEmailService()
+    private userEmails: UserEmailService = new UserEmailService(),
+    private candidateArchive: CandidateArchiveService = new CandidateArchiveService()
   ) {}
 
   /**
@@ -150,6 +152,8 @@ export class EmailVerificationService {
   public async verify(plainToken: string): Promise<EmailVerificationResult> {
     const record = await this.tokens.findForEmailVerification(plainToken)
     if (!record || !record.isValid()) return { outcome: 'invalid' }
+    // Lien conservé : il resservira après la restauration de la fiche (#213).
+    if (await this.candidateArchive.isAccessClosed(record.user)) return { outcome: 'archived' }
     if (!record.newEmail) {
       await this.tokens.consumeForEmailVerification(record)
       return { outcome: 'verified' }

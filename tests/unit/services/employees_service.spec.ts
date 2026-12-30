@@ -18,8 +18,14 @@ import Employee from '#models/employee'
 import Organization from '#models/organization'
 import User from '#models/user'
 import EmailAlreadyUsedException from '#exceptions/email_already_used_exception'
-import EmployeeAlreadyExistsException from '#exceptions/employee_already_exists_exception'
-import { EmployeeAlreadyOnboardedError, EmployeeNotFoundError } from '#exceptions/employee_errors'
+import EmployeeAlreadyExistsException, {
+  EMPLOYEE_ALREADY_EXISTS_MESSAGES,
+} from '#exceptions/employee_already_exists_exception'
+import {
+  EmployeeAlreadyOnboardedError,
+  EmployeeArchivedError,
+  EmployeeNotFoundError,
+} from '#exceptions/employee_errors'
 import { CandidateLicenseLimitReachedError } from '#exceptions/team_errors'
 import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 import { MAX_LICENSES_CANDIDATES } from '#shared/constants/organisation'
@@ -586,6 +592,43 @@ test.group('EmployeesService — actions du conseiller (#72)', (group) => {
     await service.restore(active)
     await active.refresh()
     assert.notEqual(active.status, EMPLOYEES_STATUS.ARCHIVED)
+  })
+
+  test('resendOnboardingLink : fiche archivée refusée, particulier compris, aucun compte créé (#213)', async ({
+    assert,
+  }) => {
+    const mails: unknown[] = []
+    const mailer = new EmployeesService({
+      sendSetPasswordLink: async (mail: unknown) => void mails.push(mail),
+    } as any)
+    const withoutAccount = await createEmployeeFor(await createAdvisor())
+    const b2c = await createB2cCandidate({ onboarded: false })
+
+    for (const employee of [withoutAccount, b2c.employee]) {
+      await employee.merge({ status: EMPLOYEES_STATUS.ARCHIVED, onboarded: false }).save()
+      await assert.rejects(() => mailer.resendOnboardingLink(employee), EmployeeArchivedError)
+    }
+
+    await withoutAccount.refresh()
+    assert.isNull(withoutAccount.userId)
+    assert.lengthOf(mails, 0)
+  })
+
+  test('create : une fiche archivée existe déjà → message « restaurez sa fiche » (#213)', async ({
+    assert,
+  }) => {
+    const mailer = new EmployeesService({ sendSetPasswordLink: async () => {} } as any)
+    const { user, employee } = await createCandidate({ onboarded: false })
+    await employee.merge({ status: EMPLOYEES_STATUS.ARCHIVED }).save()
+
+    await assert.rejects(
+      () =>
+        mailer.create(
+          { organizationId: employee.organizationId, name: 'Doublon', email: user.email },
+          { sendInvite: true }
+        ),
+      EMPLOYEE_ALREADY_EXISTS_MESSAGES.ARCHIVED
+    )
   })
 
   test('resendOnboardingLink : refuse un candidat déjà onboardé (erreur de domaine 409)', async ({
