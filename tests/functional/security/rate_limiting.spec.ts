@@ -271,6 +271,27 @@ test.group('Rate limiting — POST /contact-requests (functional)', (group) => {
     assert.lengthOf(await ContactRequest.all(), CONTACT_LIMIT)
   })
 
+  test('utilisateur connecté : même quota', async ({ assert, client }) => {
+    const advisor = await createAdvisor()
+    const send = () =>
+      client
+        .post('/contact-requests')
+        .loginAs(advisor)
+        .header('X-Forwarded-For', '203.0.113.33')
+        .header('Accept', 'application/json')
+        .json(contactPayload())
+        .redirects(0)
+
+    for (let i = 0; i < CONTACT_LIMIT; i++) {
+      const accepted = await send()
+      accepted.assertStatus(302)
+    }
+
+    const refused = await send()
+    refused.assertStatus(429)
+    assert.lengthOf(await ContactRequest.all(), CONTACT_LIMIT)
+  })
+
   test('une autre IP garde son propre quota', async ({ client }) => {
     for (let i = 0; i <= CONTACT_LIMIT; i++) {
       await client

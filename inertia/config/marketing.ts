@@ -153,6 +153,8 @@ export const CABINETS_ACTION: ActionItem = { label: 'Vous êtes un cabinet ?', h
 export const INDIVIDUALS_ACTION: ActionItem = { label: 'Vous êtes un particulier ?', href: '/' }
 
 export const LOGIN_ACTION: ActionItem = { label: 'Se connecter', href: '/auth/login' }
+/** Remplace connexion et inscription pour un utilisateur connecté (#224) : `/dashboard` aiguille par rôle. */
+export const SPACE_ACTION: ActionItem = { label: 'Mon espace', href: '/dashboard' }
 export const HOME_ACTION: ActionItem = { label: "Retour à l'accueil", href: '/' }
 
 /** Action principale du parcours particulier, selon `b2cRegistrationEnabled`. */

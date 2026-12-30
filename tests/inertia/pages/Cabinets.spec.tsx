@@ -45,4 +45,20 @@ describe('Cabinets page', () => {
     expect(screen.queryByRole('link', { name: 'Créer un compte cabinet' })).not.toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'Se connecter' }).length).toBeGreaterThan(0)
   })
+
+  test('connecté : « Mon espace », ni connexion, ni création de compte, ni accueil invité', () => {
+    setPageProps({
+      registrationEnabled: true,
+      user: { id: 1, name: 'Camille Martin', email: 'camille@example.com', role: 'advisor' },
+    })
+    render(<Cabinets />)
+
+    const main = within(screen.getByRole('main'))
+    expect(main.getByRole('link', { name: 'Mon espace' })).toHaveAttribute('href', '/dashboard')
+    expect(main.getByRole('link', { name: /particulier/ })).toHaveAttribute('href', '/parcours')
+    const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'))
+    expect(hrefs).not.toContain('/')
+    expect(hrefs).not.toContain('/auth/login')
+    expect(hrefs).not.toContain('/auth/register')
+  })
 })
