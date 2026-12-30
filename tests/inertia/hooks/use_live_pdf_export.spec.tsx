@@ -67,10 +67,11 @@ describe('useLivePdfExport (#222)', () => {
       downloadUrl: '/dashboard/pdf-exports/9/download',
       outdated: false,
     })
-    expect(mocks.reload).toHaveBeenCalledWith({ only: ['latestPdfJob'] })
+    // Un rechargement consommerait le message flash de l'action en cours.
+    expect(mocks.reload).not.toHaveBeenCalled()
   })
 
-  test('échec : ancien fichier conservé, état relu au serveur', async () => {
+  test('échec : ancien fichier conservé', async () => {
     const { result, emit } = await setup({
       id: 8,
       status: 'completed',
@@ -81,7 +82,7 @@ describe('useLivePdfExport (#222)', () => {
     emit('failed')
 
     expect(result.current).toMatchObject({ id: 9, status: 'failed', downloadUrl: FILE })
-    expect(mocks.reload).toHaveBeenCalledOnce()
+    expect(mocks.reload).not.toHaveBeenCalled()
   })
 
   test('ignore les exports d’un autre candidat et suit les props du serveur', async () => {

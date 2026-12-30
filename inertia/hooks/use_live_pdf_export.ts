@@ -1,6 +1,5 @@
 import { PDF_EXPORT_STATUSES, type PdfExportStatus } from '#shared/constants/pdf_export'
 import type { LatestPdfJob } from '#shared/types/pdf_export/latest_job'
-import { router } from '@inertiajs/react'
 import { Transmit } from '@adonisjs/transmit-client'
 import { useEffect, useState } from 'react'
 import { useAuth } from './use_auth'
@@ -11,9 +10,11 @@ export type LivePdfExport = LatestPdfJob | null
  * Dernier export PDF de synthèse d'un candidat, mis à jour en temps réel par
  * le canal Transmit `users/:id/pdf-exports` (job `GenerateEmployeeSynthesisPdf`).
  * Partagé par les pages synthèse conseiller et candidat (#70). Le fichier
- * précédent reste proposé tant que le nouveau n'est pas prêt (#222) ; à la fin,
- * `latestPdfJob` est relu au serveur, seul à savoir si la synthèse a changé
- * pendant la génération et si le fichier est encore accessible.
+ * précédent reste proposé tant que le nouveau n'est pas prêt (#222).
+ *
+ * Pas de `router.reload` à la réception d'un événement : la requête consommerait
+ * le message flash de l'action en cours (« Génération PDF relancée. ») avant son
+ * affichage. `outdated` est recalculé par le serveur à la visite suivante.
  */
 export function useLivePdfExport(
   employeeId: string | number,
@@ -51,9 +52,6 @@ export function useLivePdfExport(
               : (previous?.downloadUrl ?? null),
             outdated: completed ? false : (previous?.outdated ?? false),
           }))
-          if (completed || status === PDF_EXPORT_STATUSES.FAILED) {
-            router.reload({ only: ['latestPdfJob'] })
-          }
         })
       })
       .catch(() => {})

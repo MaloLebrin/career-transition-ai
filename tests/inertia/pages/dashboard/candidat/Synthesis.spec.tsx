@@ -14,7 +14,7 @@ vi.mock('@inertiajs/react', async (importOriginal) => {
   return {
     ...actual,
     Head: () => null,
-    router: { post: vi.fn(), reload: vi.fn() },
+    router: { post: vi.fn() },
   }
 })
 
