@@ -35,6 +35,10 @@ export class StripePaymentGateway implements PaymentGateway {
       locale: 'fr',
       // Codes promo gérés dans Stripe (#139) : champ de saisie sur la page hébergée.
       allow_promotion_codes: true,
+      // Carte uniquement, comme l'annoncent les CGV (#211). `payment_method_types`
+      // est refusé depuis l'API 2026-09-30.endive ; Link n'est pas écarté par ce filtre.
+      allowed_payment_method_types: ['card'],
+      wallet_options: { link: { display: 'never' } },
       customer_email: input.customerEmail,
       client_reference_id: String(input.paymentId),
       metadata: { paymentId: String(input.paymentId), employeeId: String(input.employeeId) },
@@ -71,6 +75,19 @@ export class StripePaymentGateway implements PaymentGateway {
     } catch (error) {
       if ((error as Stripe.errors.StripeError).code === 'resource_missing') return null
       throw error
+    }
+  }
+
+  async expireCheckoutSession(sessionId: string): Promise<RetrievedCheckoutSession | null> {
+    try {
+      const session = await this.stripe().checkout.sessions.expire(sessionId)
+      return StripePaymentGateway.sessionView(session)
+    } catch (error) {
+      if (!(error instanceof Stripe.errors.StripeInvalidRequestError)) throw error
+      // Seule une session `open` expire : refus = payée ou expirée entre-temps, on relit.
+      const session = await this.retrieveCheckoutSession(sessionId)
+      if (session?.status === 'open') throw error
+      return session
     }
   }
 

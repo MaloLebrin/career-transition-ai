@@ -2,6 +2,7 @@ import { makeEntitlements } from '#tests/support/entitlements'
 import billingConfig from '#config/billing'
 import { CandidatePaymentFactory } from '#database/factories/candidate_payment_factory'
 import {
+  CheckoutProcessingError,
   CheckoutSessionNotFoundError,
   EmailNotVerifiedError,
   EntitlementAlreadyGrantedError,
@@ -13,7 +14,7 @@ import { CheckoutService } from '#services/billing/checkout_service'
 import { PaymentsService } from '#services/billing/payments_service'
 import { PromotionCodesService } from '#services/billing/promotion_codes_service'
 import { EntitlementsService } from '#services/entitlements_service'
-import { setErrorReporter } from '#services/error_tracking_service'
+import { setErrorReporter, type ErrorContext } from '#services/error_tracking_service'
 import {
   PAYMENT_PROVIDERS,
   PAYMENT_STATUSES,
@@ -122,7 +123,7 @@ test.group('CheckoutService.start (#102)', (group) => {
     assert.lengthOf(stripe.created, 1)
   })
 
-  test('session déjà réglée par un code à 100 % (#139) : réglée à 0 € puis 409 ; session réglée incohérente : laissée telle quelle', async ({
+  test('session déjà réglée par un code à 100 % (#139) : réglée à 0 € puis 409 ; session réglée incohérente : signalée, laissée telle quelle, sans nouvelle session (#211)', async ({
     assert,
   }) => {
     const { service, stripe } = makeService()
@@ -149,13 +150,18 @@ test.group('CheckoutService.start (#102)', (group) => {
     const otherStart = await withPayments(true, () => service.start(other.user))
     stripe.pay(stripe.lastSessionId()!)
     stripe.sessions.get(stripe.lastSessionId()!)!.amountSubtotal = 100
-    const previous = setErrorReporter({ capture: () => {} })
+    const reported: ErrorContext[] = []
+    const previous = setErrorReporter({ capture: (_error, context) => reported.push(context) })
+    const createdBefore = stripe.created.length
     try {
-      const retry = await withPayments(true, () => service.start(other.user))
-      assert.notEqual(retry.paymentId, otherStart.paymentId)
+      await withPayments(true, () =>
+        assert.rejects(() => service.start(other.user), CheckoutProcessingError)
+      )
     } finally {
       setErrorReporter(previous)
     }
+    assert.equal(reported[0].tags?.step, 'mismatch')
+    assert.lengthOf(stripe.created, createdBefore)
     const stale = await CandidatePayment.findOrFail(otherStart.paymentId)
     assert.equal(stale.status, PAYMENT_STATUSES.PENDING)
   })
@@ -232,6 +238,162 @@ test.group('CheckoutService.start (#102)', (group) => {
       await assert.rejects(() => service.start(b2b), CandidateProfileNotFoundError)
       await assert.rejects(() => service.start(advisor), CandidateProfileNotFoundError)
     })
+  })
+})
+
+test.group('CheckoutService.start — sessions en cours ou abandonnées (#211)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  /** Particulier avec un paiement `pending` par id de session, du plus ancien au plus récent. */
+  async function candidateWithPending(stripe: FakeStripeGateway, count: number) {
+    const { user, employee } = await createB2cCandidate({ emailVerified: true })
+    const payments: CandidatePayment[] = []
+    for (let i = 0; i < count; i++) {
+      const payment = await CandidatePaymentFactory.merge({
+        employeeId: employee.id,
+        userId: user.id,
+        organizationId: employee.organizationId,
+        amountCents: billingConfig.resultsPriceCents,
+      }).create()
+      const session = await stripe.createCheckoutSession({
+        paymentId: payment.id,
+        employeeId: employee.id,
+        amountCents: payment.amountCents,
+        currency: payment.currency,
+        productName: RESULTS_PRODUCT_NAME,
+        customerEmail: user.email,
+        successUrl: 'https://app.example.test/success',
+        cancelUrl: 'https://app.example.test/cancel',
+      })
+      payment.stripeCheckoutSessionId = session.id
+      await payment.save()
+      payments.push(payment)
+    }
+    stripe.created.length = 0
+    return { user, employee, payments }
+  }
+
+  test('session complete en attente de règlement : la ligne reste pending, aucune nouvelle session', async ({
+    assert,
+  }) => {
+    const { service, stripe } = makeService()
+    const { user, employee, payments } = await candidateWithPending(stripe, 1)
+    stripe.completeUnpaid(payments[0].stripeCheckoutSessionId!)
+
+    await withPayments(true, () =>
+      assert.rejects(() => service.start(user), CheckoutProcessingError)
+    )
+
+    const rows = await CandidatePayment.query().where('employeeId', employee.id)
+    assert.lengthOf(rows, 1)
+    assert.equal(rows[0].status, PAYMENT_STATUSES.PENDING)
+    assert.lengthOf(stripe.created, 0)
+    assert.lengthOf(stripe.expireRequests, 0)
+  })
+
+  test('session en attente de règlement et autre session ouverte : l’ouverte est expirée, jamais proposée', async ({
+    assert,
+  }) => {
+    const { service, stripe } = makeService()
+    const { user, payments } = await candidateWithPending(stripe, 2)
+    const [deferred, open] = payments
+    stripe.completeUnpaid(deferred.stripeCheckoutSessionId!)
+
+    await withPayments(true, () =>
+      assert.rejects(() => service.start(user), CheckoutProcessingError)
+    )
+
+    await deferred.refresh()
+    await open.refresh()
+    assert.equal(deferred.status, PAYMENT_STATUSES.PENDING)
+    assert.equal(open.status, PAYMENT_STATUSES.CANCELED)
+    assert.deepEqual(stripe.expireRequests, [open.stripeCheckoutSessionId])
+    assert.lengthOf(stripe.created, 0)
+  })
+
+  test('session ouverte en trop : expirée chez Stripe avant d’être annulée, la plus récente est réutilisée', async ({
+    assert,
+  }) => {
+    const { service, stripe } = makeService()
+    const { user, payments } = await candidateWithPending(stripe, 2)
+    const [older, latest] = payments
+
+    const result = await withPayments(true, () => service.start(user))
+
+    assert.equal(result.paymentId, latest.id)
+    assert.deepEqual(stripe.expireRequests, [older.stripeCheckoutSessionId])
+    assert.equal(stripe.sessions.get(older.stripeCheckoutSessionId!)?.status, 'expired')
+    await older.refresh()
+    assert.equal(older.status, PAYMENT_STATUSES.CANCELED)
+  })
+
+  test('expiration refusée car la session vient d’être payée : règlement enregistré, jamais annulé', async ({
+    assert,
+  }) => {
+    const { service, stripe, entitlements } = makeService()
+    const { user, employee, payments } = await candidateWithPending(stripe, 2)
+    const [older, latest] = payments
+    stripe.beforeExpire = (sessionId) => {
+      if (sessionId === older.stripeCheckoutSessionId) stripe.pay(sessionId)
+    }
+
+    await withPayments(true, () =>
+      assert.rejects(() => service.start(user), EntitlementAlreadyGrantedError)
+    )
+
+    await older.refresh()
+    await latest.refresh()
+    assert.equal(older.status, PAYMENT_STATUSES.PAID)
+    assert.isTrue(await entitlements.hasResultsAccess(employee.id))
+    // L'autre page de paiement ne doit plus pouvoir encaisser.
+    assert.equal(latest.status, PAYMENT_STATUSES.CANCELED)
+    assert.equal(stripe.sessions.get(latest.stripeCheckoutSessionId!)?.status, 'expired')
+  })
+
+  test('panne de Stripe à l’expiration : la ligne reste pending et l’erreur remonte', async ({
+    assert,
+  }) => {
+    const { service, stripe } = makeService()
+    const { user, payments } = await candidateWithPending(stripe, 2)
+    stripe.failNextExpire = true
+
+    await withPayments(true, () =>
+      assert.rejects(() => service.start(user), 'FakeStripeGateway : panne simulée (expiration)')
+    )
+
+    await payments[0].refresh()
+    assert.equal(payments[0].status, PAYMENT_STATUSES.PENDING)
+    assert.lengthOf(stripe.created, 0)
+  })
+
+  test('deux sessions réglées : un droit, l’autre paiement est signalé en doublon', async ({
+    assert,
+  }) => {
+    const { service, stripe, entitlements } = makeService()
+    const { user, employee, payments } = await candidateWithPending(stripe, 2)
+    payments.map((payment) => stripe.pay(payment.stripeCheckoutSessionId!))
+    const reported: ErrorContext[] = []
+    const previous = setErrorReporter({ capture: (_error, context) => reported.push(context) })
+
+    try {
+      await withPayments(true, () =>
+        assert.rejects(() => service.start(user), EntitlementAlreadyGrantedError)
+      )
+    } finally {
+      setErrorReporter(previous)
+    }
+
+    const rows = await CandidatePayment.query().where('employeeId', employee.id)
+    assert.isTrue(rows.every((row) => row.status === PAYMENT_STATUSES.PAID))
+    assert.lengthOf(
+      rows.filter((row) => row.grantsAccess),
+      1
+    )
+    assert.isTrue(await entitlements.hasResultsAccess(employee.id))
+    assert.deepEqual(
+      reported.map((context) => context.tags?.step),
+      ['duplicate_paid']
+    )
   })
 })
 

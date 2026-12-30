@@ -170,6 +170,8 @@ export type ScannedRoutes = {
     'conseiller.chat.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'conseiller.chat.claim': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'conseiller.chat.read': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'conseiller.chat.release': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'conseiller.chat.transfer': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'onboarding.show': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'onboarding.submit': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'contact_requests.store': { paramsTuple?: []; params?: {} }
@@ -375,6 +377,8 @@ export type ScannedRoutes = {
     'conseiller.chat.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'conseiller.chat.claim': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'conseiller.chat.read': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'conseiller.chat.release': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'conseiller.chat.transfer': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'onboarding.submit': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'contact_requests.store': { paramsTuple?: []; params?: {} }
   }

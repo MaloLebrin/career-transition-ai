@@ -55,7 +55,8 @@ describe('SupportPlanStepCard', () => {
     )
     const actions = screen.getByTitle('Supprimer').parentElement as HTMLElement
     expect(actions.className).not.toContain('absolute')
-    expect(actions.className).toContain('focus-within:opacity-100')
+    // Toujours visibles : un écran tactile n'a pas de survol.
+    expect(actions.className).not.toContain('opacity-0')
     expect(actions.parentElement).toContainElement(screen.getByText('Verrouillée'))
   })
 })

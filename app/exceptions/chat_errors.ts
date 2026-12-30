@@ -23,6 +23,15 @@ export class ChatForbiddenError extends DomainException {
   }
 }
 
+/** Libérer une conversation que l'expert actif de la fiche garde de droit → 422. */
+export class ChatConversationFollowsRecordError extends DomainException {
+  constructor(
+    message: string = 'Ce candidat est suivi par un expert : transférez la conversation à un autre expert.'
+  ) {
+    super(message, { status: 422, code: 'E_CHAT_CONVERSATION_FOLLOWS_RECORD' })
+  }
+}
+
 /** Message vide une fois nettoyé → 422. */
 export class ChatMessageEmptyError extends DomainException {
   constructor(message: string = 'Le message est vide.') {

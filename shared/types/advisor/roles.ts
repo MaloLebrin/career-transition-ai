@@ -17,4 +17,6 @@ export interface Advisor {
   role: UserRole
   /** ISO, `null`/absent tant que le compte est actif. */
   disabledAt?: string | null
+  /** Fiches dont il est le conseiller : à réassigner quand le compte est désactivé (#216). */
+  candidatesCount?: number
 }

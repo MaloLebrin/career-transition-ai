@@ -24,10 +24,10 @@ export function SupportPlanStepCard({
   return (
     <div className="group p-6 rounded-[32px] border border-brand-navy/5 bg-brand-ivory/30 hover:bg-white hover:border-brand-sage/30 hover:shadow-xl transition-all flex flex-col justify-between relative">
       <div className="mb-4">
-        <div className="flex items-start justify-between gap-3 mb-2">
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 mb-2">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <div
-              className={`px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest ${
+              className={`whitespace-nowrap px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest ${
                 step.completed ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'
               }`}
             >

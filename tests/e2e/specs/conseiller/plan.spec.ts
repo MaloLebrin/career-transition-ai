@@ -3,6 +3,7 @@ import { AdvisorRecord } from '../../pages/advisor_record.js'
 import { expectFlash } from '../../pages/flash.js'
 import { field } from '../../pages/forms.js'
 import { visit } from '../../pages/hydration.js'
+import { expectUsableWithoutHover, pageWidth, phone } from '../../pages/readability.js'
 import type { Page } from '@playwright/test'
 
 const CANDIDATE_EXERCISES = '/dashboard/candidat/exercises'
@@ -90,4 +91,33 @@ test.describe('feuille de route : conseiller et candidat', () => {
     await expectFlash(page, 'RDV supprimé')
     await expect(page.getByRole('heading', { name: 'RDV 1', exact: true })).toBeHidden()
   })
+
+  // Non-régression : les actions d'un RDV n'apparaissaient qu'au survol.
+  for (const width of [390, 320]) {
+    test.describe(`au doigt, ${width} px`, () => {
+      test.use(phone(width))
+
+      test('les actions d’un RDV se voient et se touchent sans survol', async ({
+        page,
+        harness,
+        loginAs,
+      }) => {
+        const { advisor, candidate } = await harness.scenario('b2b-with-plan', {
+          unlocked: ['motivation'],
+          locked: ['disc'],
+        })
+        await loginAs(advisor, AdvisorRecord.path(candidate.employeeId!))
+        const names = ['Verrouiller le RDV 1', 'Déverrouiller le RDV 2']
+          .concat(['Modifier le RDV 1', 'Supprimer le RDV 1'])
+          .concat(['Modifier le RDV 2', 'Supprimer le RDV 2'])
+        for (const name of names) {
+          await expectUsableWithoutHover(page.getByRole('button', { name, exact: true }))
+        }
+        expect(await pageWidth(page)).toBe(width)
+
+        await page.getByRole('button', { name: 'Modifier le RDV 1', exact: true }).tap()
+        await expect(page.getByRole('heading', { name: 'Modifier RDV 1' })).toBeVisible()
+      })
+    })
+  }
 })
