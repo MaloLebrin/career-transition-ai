@@ -51,7 +51,8 @@ Licences par cabinet : 50 candidats et 2 membres. Les ajouts au-delà sont refus
 - **Activation** par le lien reçu par e-mail, puis vérification du profil en étapes, pré-rempli par l'import du CV.
 - **Accueil** : feuille de route, progression, expertises.
 - **Exercices** : ouverts par le plan d'accompagnement ; ceux d'une étape verrouillée ne le sont pas.
-- **Synthèse** et PDF, une fois partagés par le conseiller.
+- **Résultats** : chaque exercice terminé a sa page, avec ses graphiques et son analyse IA. Elle suit les règles de l'exercice : étape verrouillée, page introuvable.
+- **Synthèse** à l'écran et en PDF, au même contenu, une fois partagée par le conseiller.
 - **Messagerie** avec un expert de la plateforme ([CHAT.md](CHAT.md)).
 - **Profil** : informations, parcours, compétences, documents, mot de passe, changement d'adresse confirmé par lien.
 - **Ses données** : export ZIP et demande d'effacement ([RGPD.md](RGPD.md)).
@@ -88,16 +89,16 @@ Les experts de la plateforme suivent les particuliers qui leur sont affectés, a
 
 ### Les huit exercices
 
-| Exercice                     | Ce que fait le candidat                                                                                         |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Motivations                  | Choisit entre deux motivations, paire par paire                                                                 |
-| Valeurs                      | Classe dix valeurs, puis décrit trois personnes marquantes                                                      |
-| Courbe de vie                | Place les événements de son parcours et leur ressenti                                                           |
-| Personnalité                 | Se situe sur les cinq traits du Big Five                                                                        |
-| DISC                         | Répond à 24 blocs de choix                                                                                      |
-| Cartographie des compétences | Raconte une expérience ; un tableau mission, activité, preuve en est tiré, avec l'aide de l'IA s'il le souhaite |
-| Ciblage                      | Liste ses postes cibles, avec des suggestions de l'IA                                                           |
-| Cercle de contrôle           | Trie vingt situations : ce qu'il contrôle, ce qu'il ne contrôle pas                                             |
+| Exercice                     | Ce que fait le candidat                                                                                                 |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Motivations                  | Choisit entre deux motivations, paire par paire                                                                         |
+| Valeurs                      | Classe dix valeurs, puis décrit trois personnes marquantes                                                              |
+| Courbe de vie                | Place les événements de son parcours et leur ressenti                                                                   |
+| Personnalité                 | Se situe sur les cinq traits du Big Five                                                                                |
+| DISC                         | Répond à 24 blocs de choix                                                                                              |
+| Cartographie des compétences | Raconte une expérience ; un tableau mission, activité, preuve en est tiré, avec l'aide de l'IA s'il le souhaite         |
+| Ciblage                      | Liste ses cibles (secteurs suggérés par l'IA compris), puis tient un plan d'action pour chacune sur la page de résultat |
+| Cercle de contrôle           | Trie vingt situations : ce qu'il contrôle, ce qu'il ne contrôle pas                                                     |
 
 La saisie est enregistrée au fil de l'eau dans les huit exercices. Refaire un exercice terminé garde l'ancien résultat jusqu'à la nouvelle validation.
 
