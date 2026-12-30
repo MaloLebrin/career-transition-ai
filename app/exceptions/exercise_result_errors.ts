@@ -15,12 +15,26 @@ export class ExerciseResultNotFoundError extends DomainException {
 }
 
 /**
- * Relance manuelle d'une analyse IA (#171) refusée : l'analyse n'est pas en
- * échec (`failed`), ou le candidat n'y a plus droit (exercice B2C verrouillé).
+ * Lancement manuel d'une analyse IA (#171, #225) refusé : l'analyse n'est ni en
+ * échec ni indisponible, le candidat n'y a pas droit, ou n'a plus de relance.
  */
 export class QualitativeAnalysisNotRetryableError extends DomainException {
   constructor(message: string = 'Cette analyse IA ne peut pas être relancée.') {
     super(message, { status: 409, code: 'E_QUALITATIVE_ANALYSIS_NOT_RETRYABLE' })
+  }
+}
+
+/** Analyse déjà en file ou en cours (#225), par exemple après un double clic. */
+export class QualitativeAnalysisInProgressError extends DomainException {
+  constructor(message: string = 'L’analyse IA est déjà en cours.') {
+    super(message, { status: 409, code: 'E_QUALITATIVE_ANALYSIS_IN_PROGRESS' })
+  }
+}
+
+/** Aucun fournisseur IA configuré (#225) : le détail technique n'est pas donné. */
+export class QualitativeAnalysisUnavailableError extends DomainException {
+  constructor(message: string = 'L’analyse IA n’est pas disponible pour le moment.') {
+    super(message, { status: 409, code: 'E_QUALITATIVE_ANALYSIS_UNAVAILABLE' })
   }
 }
 

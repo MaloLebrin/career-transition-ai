@@ -85,7 +85,6 @@ test.group('dossier_export_service', (group) => {
       date: null,
       duration: 60,
       data: { ranked: ['a', 'b'] },
-      quantitativeScore: 8,
       qualitativeAnalysis: 'Good',
     })
 

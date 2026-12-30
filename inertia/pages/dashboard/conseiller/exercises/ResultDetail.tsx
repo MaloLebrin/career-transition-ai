@@ -9,12 +9,15 @@ import Button from '~/components/ui/Button'
 import Card from '~/components/ui/Card'
 import type { ExerciseResult } from '~/types'
 import type { Note } from '~/types/note'
+import type { ExerciseAnalysisView } from '#shared/types/exercise/analysis'
 import { formatDurationSeconds, formatSessionDate } from '#shared/helpers/date'
 
 interface ExerciseResultDetailProps {
   employeeId: string
   employeeName: string
-  result: (Omit<ExerciseResult, 'type'> & { type: string }) | null
+  result:
+    | (Omit<ExerciseResult, 'type'> & { type: string; analysis?: ExerciseAnalysisView | null })
+    | null
   exerciseTitle: string
   notes?: Note[]
 }
@@ -59,9 +62,9 @@ export default function ExerciseResultDetail({
                 />
               </div>
               <QualitativeAnalysisStatusNotice
-                employeeId={employeeId}
-                type={result.type}
-                status={result.qualitativeAnalysisStatus}
+                analysis={result.analysis}
+                retryUrl={`/dashboard/conseiller/employees/${employeeId}/exercises/results/${result.type}/analysis/retry`}
+                only={['result']}
                 className="mt-4"
               />
             </div>

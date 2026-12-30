@@ -35,6 +35,7 @@ const ADVISOR_PAYLOAD = {
     executiveSummaryOverride: null,
   },
   latestCompletedByType: { values: 12 },
+  contentFingerprint: 'empreinte-conseiller',
 }
 
 const CANDIDATE_PAYLOAD = {
@@ -46,6 +47,7 @@ const CANDIDATE_PAYLOAD = {
     executiveSummaryOverride: null,
   },
   latestCompletedByType: { disc: 4 },
+  contentFingerprint: 'empreinte-candidat',
 }
 
 type ScopeInput = { organizationId: number; employeeId: number }
@@ -253,6 +255,7 @@ test.group('EmployeeSynthesesController.showAdvisor', (group) => {
       id: latest.id,
       status: PDF_EXPORT_STATUSES.COMPLETED,
       downloadUrl: `/dashboard/pdf-exports/${latest.id}/download`,
+      outdated: true,
     })
   })
 
@@ -272,6 +275,7 @@ test.group('EmployeeSynthesesController.showAdvisor', (group) => {
       id: pending.id,
       status: PDF_EXPORT_STATUSES.PENDING,
       downloadUrl: null,
+      outdated: false,
     })
   })
 
@@ -501,6 +505,7 @@ test.group('EmployeeSynthesesController.showCandidate', (group) => {
             id: pdf.id,
             status: PDF_EXPORT_STATUSES.COMPLETED,
             downloadUrl: `/dashboard/pdf-exports/${pdf.id}/download`,
+            outdated: true,
           },
         },
       },

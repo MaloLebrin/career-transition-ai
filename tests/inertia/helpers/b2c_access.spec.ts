@@ -122,7 +122,6 @@ describe('shared/helpers/b2c_access (épic #90)', () => {
         progressPercent: 100,
         data: { answers: [1, 2, 3] },
         qualitativeAnalysis: 'Profil dominant',
-        quantitativeScore: 42,
       }
 
       const redacted = redactLockedExercise(result)
@@ -134,7 +133,6 @@ describe('shared/helpers/b2c_access (épic #90)', () => {
         progressPercent: 100,
         data: {},
         qualitativeAnalysis: null,
-        quantitativeScore: 0,
         locked: true,
       })
       expect(result.data).toEqual({ answers: [1, 2, 3] })

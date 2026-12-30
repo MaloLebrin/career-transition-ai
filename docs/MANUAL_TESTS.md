@@ -86,7 +86,7 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
   1. Aller sur le Bureau.
 - **Vérifications**
   - La liste des candidats apparaît (au moins 1 entrée).
-  - Les compteurs “Total suivis”, “En attente”, “Étapes validées” sont cohérents avec les données.
+  - Les compteurs “Actifs”, “En attente d’onboarding” et “Étapes ce mois-ci” sont cohérents avec les données, fiches archivées exclues.
   - Les blocs “Dernières activités” / “Prochains rendez-vous” reflètent les dernières actions effectuées.
 
 ### 3.2. Navigation latérale
@@ -266,7 +266,7 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
   1. Se connecter en super admin.
   2. Ouvrir la page d’accueil super admin.
 - **Vérifications**
-  - Les compteurs d’organisations et d’utilisateurs sont cohérents.
+  - Les compteurs d’organisations et d’utilisateurs sont égaux aux totaux des listes correspondantes.
   - Depuis un compte non super admin, l’accès est refusé (page “Accès réservé” ou équivalent).
 
 ### 6.2. Usage des exercices par organisation
@@ -474,7 +474,8 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
   - **Étapes**
     1. Lancer une génération en restant sur la page **Exports PDF**.
   - **Vérifications**
-    - Le statut évolue sans rechargement complet (si SSE activé).
+    - Conseiller : le statut de ses propres exports évolue sans rechargement complet.
+    - Super admin : la page indique de la recharger pour voir les derniers changements.
 
 ---
 
@@ -513,6 +514,8 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
   - **Vérifications**
     - L’export PDF apparaît et passe en `En cours`, puis `Terminé` (ou `Erreur` avec message).
     - Une fois terminé, le candidat peut télécharger le PDF depuis sa page Synthèse.
+    - Conseiller : modifier les commentaires partageables ; « Régénérer » apparaît chez le candidat et le conseiller, l'ancien PDF reste téléchargeable.
+    - Conseiller : « Désactiver le partage » ; l'ancien lien du PDF renvoie 404 au candidat et reste lisible par le conseiller et l'admin.
 
 - **Confidentialité (essentiel)**
   - **Étapes**
@@ -572,7 +575,7 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
 
 - **Étapes**
   1. Accueil B2C : Motivations et Valeurs en premier, badge « Gratuit » ; les autres « Inclus dans le forfait ».
-  2. Terminer Motivations ; attendre la notification « Votre analyse IA est disponible » et l'ouvrir : l'analyse s'affiche au-dessus de l'exercice (#221).
+  2. Terminer Motivations ; attendre la notification « Votre analyse IA est disponible » et l'ouvrir : l'analyse s'affiche au-dessus de l'exercice (#221). Avec `AI_PROVIDER=none` : « L’analyse IA n’est pas disponible pour le moment », sans notification ; avec une clé Mistral invalide : échec affiché, bouton « Relancer l’analyse », 3 relances au plus (#225).
   3. Ouvrir un exercice du forfait (ex. DISC) et la synthèse.
 - **Vérifications**
   - Résultat et analyse IA de Motivations visibles ; exercice du forfait : page bloquée avec la carte « réservé au forfait » et le prix ; synthèse et export PDF refusés.
@@ -628,7 +631,7 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
 - **Vérifications**
   - Brouillon : synthèse ouverte, « Aucun commentaire partagé pour le moment. », ni résumé ni commentaires dans la page, les props Inertia (`null`) ou le PDF.
   - Partagée : les deux textes dans la page et dans le nouveau PDF.
-  - Partage désactivé : textes de nouveau absents, « Générer le PDF » proposé, l'ancien PDF renvoie 404 au particulier et reste accessible à l'expert.
+  - Partage désactivé : textes de nouveau absents, le premier PDF (sans les textes) est de nouveau proposé, celui qui les contient renvoie 404 au particulier et reste accessible à l'expert.
 
 ### 11.6. Droits RGPD (#106, #97)
 

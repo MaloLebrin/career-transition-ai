@@ -249,7 +249,7 @@ export class EmployeeSchema extends BaseModel {
 }
 
 export class ExerciseResultSchema extends BaseModel {
-  static $columns = ['analyzedAt', 'attemptData', 'attemptUpdatedAt', 'createdAt', 'data', 'date', 'duration', 'employeeId', 'id', 'progressPercent', 'qualitativeAnalysis', 'qualitativeAnalysisRequestId', 'qualitativeAnalysisStatus', 'quantitativeScore', 'status', 'type', 'updatedAt'] as const
+  static $columns = ['analyzedAt', 'attemptData', 'attemptUpdatedAt', 'createdAt', 'data', 'date', 'duration', 'employeeId', 'id', 'progressPercent', 'qualitativeAnalysis', 'qualitativeAnalysisRequestId', 'qualitativeAnalysisRetryCount', 'qualitativeAnalysisStatus', 'quantitativeScore', 'status', 'type', 'updatedAt'] as const
   $columns = ExerciseResultSchema.$columns
   @column.dateTime()
   declare analyzedAt: DateTime | null
@@ -275,6 +275,8 @@ export class ExerciseResultSchema extends BaseModel {
   declare qualitativeAnalysis: string | null
   @column()
   declare qualitativeAnalysisRequestId: string | null
+  @column()
+  declare qualitativeAnalysisRetryCount: number
   @column()
   declare qualitativeAnalysisStatus: string | null
   @column()
@@ -490,12 +492,14 @@ export class PasswordResetTokenSchema extends BaseModel {
 }
 
 export class PdfExportSchema extends BaseModel {
-  static $columns = ['advisorUserId', 'containsExpertTexts', 'createdAt', 'employeeId', 'errorMessage', 'fileName', 'filePath', 'finishedAt', 'id', 'mimeType', 'organizationId', 'size', 'startedAt', 'status', 'updatedAt', 'userId'] as const
+  static $columns = ['advisorUserId', 'containsExpertTexts', 'contentFingerprint', 'createdAt', 'employeeId', 'errorMessage', 'fileName', 'filePath', 'finishedAt', 'id', 'mimeType', 'organizationId', 'size', 'startedAt', 'status', 'updatedAt', 'userId'] as const
   $columns = PdfExportSchema.$columns
   @column()
   declare advisorUserId: number | null
   @column()
   declare containsExpertTexts: boolean
+  @column()
+  declare contentFingerprint: string | null
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
   @column()
@@ -672,12 +676,14 @@ export class SupportPlanStepExerciseSchema extends BaseModel {
 }
 
 export class SupportPlanStepSchema extends BaseModel {
-  static $columns = ['advisorId', 'completed', 'createdAt', 'description', 'dueDate', 'employeeId', 'endedAt', 'id', 'instructions', 'isLocked', 'locationOrLink', 'notes', 'scheduledAt', 'sortOrder', 'status', 'title', 'updatedAt'] as const
+  static $columns = ['advisorId', 'completed', 'completedAt', 'createdAt', 'description', 'dueDate', 'employeeId', 'endedAt', 'id', 'instructions', 'isLocked', 'locationOrLink', 'notes', 'scheduledAt', 'sortOrder', 'status', 'title', 'updatedAt'] as const
   $columns = SupportPlanStepSchema.$columns
   @column()
   declare advisorId: number | null
   @column()
   declare completed: boolean
+  @column.dateTime()
+  declare completedAt: DateTime | null
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
   @column()

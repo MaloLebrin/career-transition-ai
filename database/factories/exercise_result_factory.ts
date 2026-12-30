@@ -19,11 +19,11 @@ export const ExerciseResultFactory = factory
       data: {},
       attemptData: null,
       attemptUpdatedAt: null,
-      quantitativeScore: null,
       qualitativeAnalysis: null,
       analyzedAt: null,
       qualitativeAnalysisStatus: null,
       qualitativeAnalysisRequestId: null,
+      qualitativeAnalysisRetryCount: 0,
     }
   })
   // Résultat déjà analysé par le job IA (#168) : texte + marqueur.
@@ -32,10 +32,15 @@ export const ExerciseResultFactory = factory
     row.analyzedAt = DateTime.now()
     row.qualitativeAnalysisStatus = QUALITATIVE_ANALYSIS_STATUSES.DONE
   })
-  /** Analyse IA en échec définitif (#171) : relançable par le conseiller. */
+  /** Analyse IA en échec définitif (#171) : relançable par le conseiller et le candidat (#225). */
   .state('analysisFailed', (row) => {
     row.qualitativeAnalysis = null
     row.qualitativeAnalysisStatus = QUALITATIVE_ANALYSIS_STATUSES.FAILED
+  })
+  /** Analyse due sans fournisseur IA configuré (#225). */
+  .state('analysisUnavailable', (row) => {
+    row.qualitativeAnalysis = null
+    row.qualitativeAnalysisStatus = QUALITATIVE_ANALYSIS_STATUSES.UNAVAILABLE
   })
   /** Nouvelle tentative en cours sur un exercice terminé (#217). */
   .state('attempted', (row) => {

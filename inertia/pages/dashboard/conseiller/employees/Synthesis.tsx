@@ -12,7 +12,7 @@ import Card from '~/components/ui/Card'
 import { Textarea } from '~/components/ui/Textarea'
 import { EXERCISE_COLORS, EXERCISE_LIST, EXERCISE_SLUGS } from '~/config/exercises'
 import type { ExerciseType } from '~/types'
-import { useLivePdfExport } from '~/hooks/use_live_pdf_export'
+import { useLivePdfExport, type LivePdfExport } from '~/hooks/use_live_pdf_export'
 import type { Employee } from '~/types/employee'
 
 type SynthesisProps = {
@@ -26,11 +26,7 @@ type SynthesisProps = {
     executiveSummaryOverride: string | null
   }
   latestCompletedByType: Record<string, number>
-  latestPdfJob: null | {
-    id: number
-    status: string
-    downloadUrl: string | null
-  }
+  latestPdfJob: LivePdfExport
 }
 
 export default function EmployeeSynthesisPage({
@@ -57,6 +53,13 @@ export default function EmployeeSynthesisPage({
   )
 
   const isShared = synthesis.shareStatus === 'shared'
+  const pdfFailed = livePdfJob?.status === PDF_EXPORT_STATUSES.FAILED
+  const pdfInProgress =
+    livePdfJob?.status === PDF_EXPORT_STATUSES.PENDING ||
+    livePdfJob?.status === PDF_EXPORT_STATUSES.PROCESSING
+  // Fichier périmé et dernière demande en échec : « Relancer le PDF » suffit.
+  const canRegenerate = Boolean(livePdfJob?.downloadUrl && livePdfJob.outdated) && !pdfFailed
+  const canGenerate = !pdfInProgress && (!livePdfJob?.downloadUrl || canRegenerate)
 
   const latestResults = useMemo(() => {
     const byType = new Map<string, (typeof employee.exercises)[0]>()
@@ -145,7 +148,7 @@ export default function EmployeeSynthesisPage({
             >
               {isShared ? 'Désactiver le partage' : 'Partager au talent'}
             </Button>
-            {livePdfJob?.status === PDF_EXPORT_STATUSES.FAILED && (
+            {pdfFailed && (
               <>
                 <Button variant="outline" size="sm" onClick={() => handleFailedPdf('retry')}>
                   Relancer le PDF
@@ -155,7 +158,7 @@ export default function EmployeeSynthesisPage({
                 </Button>
               </>
             )}
-            {livePdfJob?.downloadUrl ? (
+            {livePdfJob?.downloadUrl && (
               <a
                 href={livePdfJob.downloadUrl}
                 className="inline-flex items-center justify-center font-bold transition-all active:scale-95 cursor-pointer border-2 border-brand-sage/20 text-brand-sage hover:border-brand-sage px-4 py-2 text-sm rounded-xl gap-2"
@@ -163,15 +166,24 @@ export default function EmployeeSynthesisPage({
               >
                 Télécharger PDF
               </a>
-            ) : (
+            )}
+            {pdfInProgress && (
+              <p role="status" className="text-sm text-ink-soft">
+                Génération du PDF en cours…
+              </p>
+            )}
+            {canGenerate && (
               <Button
                 variant="outline"
                 size="sm"
                 onClick={handleGeneratePdf}
                 isLoading={generatingPdf}
                 disabled={!isShared}
+                title={
+                  canRegenerate ? 'La synthèse a pu changer depuis le dernier PDF.' : undefined
+                }
               >
-                Générer PDF (async)
+                {canRegenerate ? 'Régénérer PDF' : 'Générer PDF (async)'}
               </Button>
             )}
             <Button variant="emphasis" size="sm" onClick={handleSave} isLoading={saving}>

@@ -17,7 +17,6 @@ const exercise = (overrides: Partial<Exercise>): Exercise => ({
   type: 'life_curve',
   status: 'completed',
   date: '2024-01-01',
-  quantitativeScore: null,
   progressPercent: 0,
   ...overrides,
 })

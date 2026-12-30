@@ -25,6 +25,7 @@ import {
 import { assertPage } from '#tests/support/inertia_page'
 import { assertFieldErrors } from '#tests/support/validation'
 import { truncateDb } from '#tests/utils/db'
+import { restoreAiProvider, swapFakeAiProvider } from '#tests/support/fake_ai_provider'
 import { DateTime } from 'luxon'
 
 /**
@@ -81,6 +82,10 @@ function resultPayload(overrides: Record<string, unknown> = {}) {
 
 test.group('Candidat — exercices : liste (GET)', (group) => {
   group.each.setup(() => truncateDb())
+  group.each.setup(() => {
+    swapFakeAiProvider()
+    return () => restoreAiProvider()
+  })
 
   test('liste le catalogue, les exercices déverrouillés et ceux terminés', async ({
     client,
@@ -148,6 +153,10 @@ test.group('Candidat — exercices : liste (GET)', (group) => {
 
 test.group('Candidat — exercices : page exercice (GET)', (group) => {
   group.each.setup(() => truncateDb())
+  group.each.setup(() => {
+    swapFakeAiProvider()
+    return () => restoreAiProvider()
+  })
 
   test('exercice verrouillé : page bloquée, sans brouillon', async ({ client, assert }) => {
     const { user, employee } = await createCandidate()
@@ -296,6 +305,10 @@ test.group('Candidat — exercices : page exercice (GET)', (group) => {
 
 test.group('Candidat — exercices : brouillon (POST)', (group) => {
   group.each.setup(() => truncateDb())
+  group.each.setup(() => {
+    swapFakeAiProvider()
+    return () => restoreAiProvider()
+  })
 
   test('enregistre le brouillon puis revient à la page précédente', async ({ client, assert }) => {
     const { user, employee } = await createCandidate()
@@ -497,6 +510,10 @@ test.group('Candidat — exercices : brouillon (POST)', (group) => {
 
 test.group('Candidat — exercices : résultat (POST)', (group) => {
   group.each.setup(() => truncateDb())
+  group.each.setup(() => {
+    swapFakeAiProvider()
+    return () => restoreAiProvider()
+  })
 
   test('enregistre le résultat terminé, notifie le conseiller et complète l’étape', async ({
     client,
@@ -526,7 +543,6 @@ test.group('Candidat — exercices : résultat (POST)', (group) => {
       .firstOrFail()
     assert.equal(result.status, exerciceResultStatusValues.COMPLETED)
     assert.equal(result.duration, 420)
-    assert.isNull(result.quantitativeScore)
     assert.equal(result.date?.toISODate(), '2026-01-15')
 
     const notification = await Notification.query()
@@ -645,10 +661,14 @@ test.group('Candidat — exercices : résultat (POST)', (group) => {
 /**
  * Particuliers B2C (#100) : Motivations et Valeurs gratuits sans plan
  * d'accompagnement, le reste verrouillé tant que le forfait n'est pas réglé.
- * L'analyse IA (queue `sync`, fournisseur `none`) n'est lancée que si autorisée.
+ * L'analyse IA (queue `sync`, fournisseur simulé) n'est lancée que si autorisée.
  */
 test.group('Candidat B2C — exercices (#100)', (group) => {
   group.each.setup(() => truncateDb())
+  group.each.setup(() => {
+    swapFakeAiProvider()
+    return () => restoreAiProvider()
+  })
 
   test('liste : gratuits d’abord, seuls déverrouillés sans paiement, verrou « payment »', async ({
     client,
@@ -804,7 +824,7 @@ test.group('Candidat B2C — exercices (#100)', (group) => {
       .where('type', EXERCICE_RESULTS_TYPES.MOTIVATION)
       .firstOrFail()
     assert.equal(stored.status, exerciceResultStatusValues.COMPLETED)
-    // Queue `sync` + fournisseur `none` : l'analyse est produite dans la foulée.
+    // Queue `sync` + fournisseur simulé : l'analyse est produite dans la foulée.
     assert.isNotNull(stored.qualitativeAnalysis)
     const firstAnalysis = stored.qualitativeAnalysis
     assert.lengthOf(
@@ -835,12 +855,12 @@ test.group('Candidat B2C — exercices (#100)', (group) => {
     )
   })
 
-  test('une analyse ou un score envoyés par le client sont ignorés et l’analyse gratuite a lieu (#168)', async ({
+  test('une analyse envoyée par le client est ignorée et l’analyse gratuite a lieu (#168)', async ({
     client,
     assert,
   }) => {
     const { user, employee } = await createB2cCandidate()
-    const forged = { qualitativeAnalysis: 'Analyse écrite par le candidat', quantitativeScore: 99 }
+    const forged = { qualitativeAnalysis: 'Analyse écrite par le candidat' }
 
     const response = await client
       .post(`${BASE}/${EXERCICE_RESULTS_TYPES.MOTIVATION}/result`)
@@ -854,9 +874,8 @@ test.group('Candidat B2C — exercices (#100)', (group) => {
       .where('employeeId', employee.id)
       .where('type', EXERCICE_RESULTS_TYPES.MOTIVATION)
       .firstOrFail()
-    assert.isNull(stored.quantitativeScore)
     // Le texte forgé aurait compté comme « analyse déjà faite » : le job IA
-    // (queue `sync`, fournisseur `none`) n'aurait pas tourné.
+    // (queue `sync`, fournisseur simulé) n'aurait pas tourné.
     assert.isNotNull(stored.qualitativeAnalysis)
     assert.notEqual(stored.qualitativeAnalysis, forged.qualitativeAnalysis)
     assert.lengthOf(
@@ -875,7 +894,6 @@ test.group('Candidat B2C — exercices (#100)', (group) => {
       .redirects(0)
     await stored.refresh()
     assert.equal(stored.qualitativeAnalysis, jobAnalysis)
-    assert.isNull(stored.quantitativeScore)
   })
 
   test('forfait payé : l’analyse IA est relancée à chaque résultat', async ({ client, assert }) => {

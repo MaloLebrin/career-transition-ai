@@ -1,5 +1,6 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest'
-import { act, render, screen, fireEvent } from '@testing-library/react'
+import { act, cleanup, render, screen, fireEvent } from '@testing-library/react'
+import type { LatestPdfJob } from '#shared/types/pdf_export/latest_job'
 import EmployeeSynthesisPage from '../../../../../../inertia/pages/dashboard/conseiller/employees/Synthesis'
 
 // ─── mocks ────────────────────────────────────────────────────────────────────
@@ -149,6 +150,7 @@ describe('EmployeeSynthesisPage — bouton PDF quand downloadUrl disponible', ()
           id: 99,
           status: 'completed',
           downloadUrl: '/dashboard/pdf-exports/99/download',
+          outdated: false,
         }}
       />
     )
@@ -161,19 +163,58 @@ describe('EmployeeSynthesisPage — bouton PDF quand downloadUrl disponible', ()
     expect(screen.queryByRole('button', { name: /Générer PDF/i })).not.toBeInTheDocument()
   })
 
-  test('affiche le bouton "Générer" si downloadUrl est null même avec latestPdfJob', () => {
+  function renderJob(latestPdfJob: LatestPdfJob, shareStatus: 'draft' | 'shared' = 'shared') {
     render(
       <EmployeeSynthesisPage
         employeeId="10"
         employee={baseEmployee}
-        synthesis={makeSynthesis('shared')}
+        synthesis={makeSynthesis(shareStatus)}
         latestCompletedByType={{}}
-        latestPdfJob={{ id: 88, status: 'processing', downloadUrl: null }}
+        latestPdfJob={latestPdfJob}
       />
     )
+  }
 
-    expect(screen.getByRole('button', { name: /Générer PDF \(async\)/i })).toBeInTheDocument()
+  const file = '/dashboard/pdf-exports/99/download'
+
+  test('génération en cours : message, aucun second export possible (#222)', () => {
+    renderJob({ id: 88, status: 'processing', downloadUrl: null, outdated: false })
+
+    expect(screen.getByRole('status')).toHaveTextContent('Génération du PDF en cours…')
+    expect(screen.queryByRole('button', { name: /générer PDF/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Télécharger PDF/i })).not.toBeInTheDocument()
+  })
+
+  test('PDF périmé : « Régénérer PDF » à côté de l’ancien fichier (#222)', async () => {
+    const { router } = await import('@inertiajs/react')
+    renderJob({ id: 99, status: 'completed', downloadUrl: file, outdated: true })
+
+    expect(screen.getByRole('link', { name: 'Télécharger PDF' })).toHaveAttribute('href', file)
+    fireEvent.click(screen.getByRole('button', { name: 'Régénérer PDF' }))
+    expect(router.post).toHaveBeenCalledWith(
+      '/dashboard/conseiller/employees/10/synthesis/pdf',
+      {},
+      expect.objectContaining({ preserveScroll: true })
+    )
+  })
+
+  test('PDF périmé, synthèse non partagée : régénération désactivée, fichier lisible (#222)', () => {
+    renderJob({ id: 99, status: 'completed', downloadUrl: file, outdated: true }, 'draft')
+
+    expect(screen.getByRole('button', { name: 'Régénérer PDF' })).toBeDisabled()
+    expect(screen.getByRole('link', { name: 'Télécharger PDF' })).toBeInTheDocument()
+  })
+
+  test('régénération en cours ou en échec : l’ancien fichier reste proposé (#222)', () => {
+    renderJob({ id: 100, status: 'pending', downloadUrl: file, outdated: true })
+    expect(screen.getByRole('link', { name: 'Télécharger PDF' })).toHaveAttribute('href', file)
+    expect(screen.queryByRole('button', { name: 'Régénérer PDF' })).not.toBeInTheDocument()
+    cleanup()
+
+    renderJob({ id: 100, status: 'failed', downloadUrl: file, outdated: true })
+    expect(screen.getByRole('link', { name: 'Télécharger PDF' })).toHaveAttribute('href', file)
+    expect(screen.getByRole('button', { name: 'Relancer le PDF' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Régénérer PDF' })).not.toBeInTheDocument()
   })
 })
 
@@ -208,7 +249,7 @@ describe('EmployeeSynthesisPage — informations de base', () => {
 })
 
 describe('EmployeeSynthesisPage — export PDF en échec (#72)', () => {
-  const failedJob = { id: 77, status: 'failed', downloadUrl: null }
+  const failedJob = { id: 77, status: 'failed' as const, downloadUrl: null, outdated: false }
 
   function renderFailed() {
     render(
@@ -247,7 +288,7 @@ describe('EmployeeSynthesisPage — export PDF en échec (#72)', () => {
         employee={baseEmployee}
         synthesis={makeSynthesis('shared')}
         latestCompletedByType={{}}
-        latestPdfJob={{ id: 5, status: 'completed', downloadUrl: '/x' }}
+        latestPdfJob={{ id: 5, status: 'completed', downloadUrl: '/x', outdated: false }}
       />
     )
 
@@ -269,14 +310,12 @@ describe('EmployeeSynthesisPage — score des résultats (#168)', () => {
                 type: 'MOTIVATION',
                 status: 'completed',
                 date: '2026-01-15',
-                quantitativeScore: 10,
               },
               {
                 id: 2,
                 type: 'VALUES',
                 status: 'completed',
                 date: '2026-01-15',
-                quantitativeScore: 0,
               },
             ],
           } as never

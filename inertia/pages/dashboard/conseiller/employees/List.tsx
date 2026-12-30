@@ -1,7 +1,8 @@
 import {
   EMPLOYEE_STATUS_TRANSLATIONS,
+  EMPLOYEE_STATUS_FILTERS,
   EMPLOYEES_STATUS,
-  type EmployeeStatus,
+  type EmployeeStatusFilter,
 } from '#shared/constants/employee'
 import type { PaginationMeta } from '#shared/types/pagination'
 import { Head } from '@inertiajs/react'
@@ -19,14 +20,15 @@ import type { Employee } from '~/types/employee'
 interface DashboardEmployeesProps {
   employees: Employee[]
   pagination: PaginationMeta
-  filters: { search: string; status: EmployeeStatus | 'all' }
+  filters: { search: string; status: EmployeeStatusFilter | 'all' }
 }
 
 const LIST_PATH = '/dashboard/conseiller/employees'
 const LIST_ONLY = ['employees']
 
-const STATUS_OPTIONS: SelectFieldOption<EmployeeStatus | 'all'>[] = [
+const STATUS_OPTIONS: SelectFieldOption<EmployeeStatusFilter | 'all'>[] = [
   { value: 'all', label: 'Tous les statuts' },
+  { value: EMPLOYEE_STATUS_FILTERS.UNARCHIVED, label: 'Hors archivés' },
   { value: EMPLOYEES_STATUS.ACTIVE, label: EMPLOYEE_STATUS_TRANSLATIONS[EMPLOYEES_STATUS.ACTIVE] },
   {
     value: EMPLOYEES_STATUS.ONBOARDING,
@@ -92,10 +94,10 @@ export default function DashboardEmployees({
                 placeholder="Rechercher par nom ou email…"
                 type="search"
               />
-              <SelectField<EmployeeStatus | 'all'>
+              <SelectField<EmployeeStatusFilter | 'all'>
                 aria-label="Filtrer par statut"
                 options={STATUS_OPTIONS}
-                value={values.status as EmployeeStatus | 'all'}
+                value={values.status as EmployeeStatusFilter | 'all'}
                 onChange={(v) => setFilter('status', v)}
                 className="shrink-0 w-full sm:min-w-[180px] sm:max-w-[240px]"
               />

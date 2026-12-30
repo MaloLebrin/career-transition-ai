@@ -55,9 +55,6 @@ export default class ExerciseResult extends BaseModel {
   declare attemptUpdatedAt: DateTime | null
 
   @column()
-  declare quantitativeScore: number | null
-
-  @column()
   declare qualitativeAnalysis: string | null
 
   /**
@@ -75,6 +72,10 @@ export default class ExerciseResult extends BaseModel {
   /** Dernière demande d'analyse (#171) : un job plus ancien ne modifie plus le statut. */
   @column()
   declare qualitativeAnalysisRequestId: string | null
+
+  /** Relances du candidat après un échec (#225), plafonnées par `CANDIDATE_ANALYSIS_MAX_RETRIES`. */
+  @column({ serializeAs: null })
+  declare qualitativeAnalysisRetryCount: number
 
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime

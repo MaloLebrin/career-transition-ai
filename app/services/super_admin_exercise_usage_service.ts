@@ -1,5 +1,7 @@
 import ExerciseResult from '#models/exercise_result'
 import Organization from '#models/organization'
+import { clientOrganizationsScope } from '#services/client_scope_service'
+import { PlatformOrganizationService } from '#services/platform_organization_service'
 import { exerciceResultStatusValues } from '#shared/constants/exercises'
 import type {
   ExerciseUsageParams,
@@ -11,14 +13,21 @@ import type { OrganizationOption } from '#shared/types/super_admin/lists'
 /**
  * Usage des exercices par organisation pour le super admin (page et export CSV,
  * #181 : requêtes sorties de `SuperAdminController`). Seuls les exercices
- * terminés de la période comptent ; agrégats calculés en base.
+ * terminés de la période comptent ; agrégats calculés en base. Cabinets clients
+ * seulement (`clientOrganizationsScope`, #220) : tableau, filtre et CSV.
  */
 export class SuperAdminExerciseUsageService {
+  constructor(
+    private platformOrganization: PlatformOrganizationService = new PlatformOrganizationService()
+  ) {}
+
   /** Une ligne par (organisation, type d'exercice). */
   public async rows(params: ExerciseUsageParams): Promise<ExerciseUsageRow[]> {
+    const platformId = await this.platformOrganization.getId()
     const query = ExerciseResult.query()
       .join('employees', 'employees.id', 'exercise_results.employee_id')
       .join('organizations', 'organizations.id', 'employees.organization_id')
+      .where(clientOrganizationsScope(platformId))
       .where('exercise_results.status', exerciceResultStatusValues.COMPLETED)
       .where('exercise_results.date', '>=', params.from)
       .where('exercise_results.date', '<=', params.to)
@@ -58,9 +67,13 @@ export class SuperAdminExerciseUsageService {
       .sort((a, b) => a.name.localeCompare(b.name))
   }
 
-  /** Toutes les organisations, pour le filtre de la page. */
+  /** Organisations clientes, pour le filtre de la page. */
   public async organizationOptions(): Promise<OrganizationOption[]> {
-    const organizations = await Organization.query().select('id', 'name').orderBy('name', 'asc')
+    const platformId = await this.platformOrganization.getId()
+    const organizations = await Organization.query()
+      .where(clientOrganizationsScope(platformId))
+      .select('id', 'name')
+      .orderBy('name', 'asc')
     return organizations.map((org) => ({ id: org.id, name: org.name }))
   }
 

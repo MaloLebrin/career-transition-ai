@@ -47,7 +47,7 @@ describe('Page conseiller/home/Home (#176)', () => {
     expect(screen.getByText('Alice Martin')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Voir les 30 candidats' })).toHaveAttribute(
       'href',
-      '/dashboard/conseiller/employees'
+      '/dashboard/conseiller/employees?status=unarchived'
     )
   })
 

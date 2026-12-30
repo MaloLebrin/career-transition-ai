@@ -42,6 +42,10 @@ export default class PdfExport extends BaseModel {
   @column()
   declare containsExpertTexts: boolean
 
+  /** Empreinte du contenu repris dans le PDF (#222) ; `null` : export antérieur, contenu inconnu. */
+  @column()
+  declare contentFingerprint: string | null
+
   @column.dateTime()
   declare startedAt: DateTime | null
 

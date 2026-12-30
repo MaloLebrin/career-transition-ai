@@ -1,4 +1,5 @@
 import type User from '#models/user'
+import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 
 /**
@@ -40,6 +41,11 @@ export function followedEmployeesScope(user: Pick<User, 'id' | 'role' | 'organiz
     query.whereNull('deletedAt')
     if (user.role === USERS_ROLES.ADVISOR) query.where('advisorId', user.id)
   }
+}
+
+/** Fiches non archivées : accueil conseiller et filtre `unarchived` de la liste (#220). */
+export function unarchivedEmployeesScope(query: any) {
+  query.whereNot('employees.status', EMPLOYEES_STATUS.ARCHIVED)
 }
 
 /**

@@ -40,6 +40,7 @@ describe('shared/constants/exercises', () => {
       'pending',
       'done',
       'failed',
+      'unavailable',
     ])
   })
 

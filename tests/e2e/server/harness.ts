@@ -4,6 +4,7 @@ import { installConfigOverrides } from './config_overrides.js'
 import { clearOutbox, captureOutgoingMails, mailsFor } from './mail_outbox.js'
 import { SCENARIOS, SCENARIO_NAMES } from './scenarios.js'
 import { swapFakeCloudinary } from '#tests/support/fake_cloudinary'
+import { swapFakeAiProvider } from '#tests/support/fake_ai_provider'
 import { type FakeStripeGateway, swapFakeStripe } from '#tests/support/fake_stripe'
 import app from '@adonisjs/core/services/app'
 import router from '@adonisjs/core/services/router'
@@ -135,6 +136,7 @@ function registerRoutes() {
 export async function installE2eHarness(): Promise<void> {
   stripe = swapFakeStripe()
   swapFakeCloudinary()
+  swapFakeAiProvider()
   captureOutgoingMails()
   await installConfigOverrides()
   registerRoutes()

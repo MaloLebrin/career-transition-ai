@@ -47,7 +47,6 @@ export type ExerciseResultDto = {
   progressPercent?: number
   /** Brouillon ou terminé (#219) : un brouillon ne s'affiche jamais comme un résultat. */
   status: ExerciceResultStatus
-  quantitativeScore: number
   qualitativeAnalysis?: string
   /** #101 : résultat réservé au forfait (B2C non payé) — `data` vidé, score à 0, analyse retirée. */
   locked?: true

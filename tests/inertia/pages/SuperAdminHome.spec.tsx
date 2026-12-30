@@ -36,7 +36,7 @@ describe('SuperAdminHome page', () => {
     )
 
     expect(screen.getByText(/Supervision de la plateforme/i)).toBeInTheDocument()
-    expect(screen.getByText(/Organisations actives/i)).toBeInTheDocument()
+    expect(screen.getByText('Organisations clientes')).toBeInTheDocument()
     expect(screen.getByText('3')).toBeInTheDocument()
     expect(screen.getAllByText(/Utilisateurs/i).length).toBeGreaterThanOrEqual(1)
   })

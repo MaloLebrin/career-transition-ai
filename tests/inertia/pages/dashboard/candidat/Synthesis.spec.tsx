@@ -98,12 +98,12 @@ describe('CandidateSynthesisPage — bouton PDF', () => {
         employeeId="1"
         employee={sharedEmployee}
         synthesis={sharedSynthesis}
-        latestPdfJob={{ id: 7, status: 'pending', downloadUrl: null }}
+        latestPdfJob={{ id: 7, status: 'pending', downloadUrl: null, outdated: false }}
       />
     )
 
     expect(screen.getByRole('status')).toHaveTextContent(/Génération du PDF en cours/i)
-    expect(screen.queryByRole('button', { name: /Générer/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /générer/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Télécharger le PDF/i })).not.toBeInTheDocument()
   })
 
@@ -114,7 +114,7 @@ describe('CandidateSynthesisPage — bouton PDF', () => {
         employeeId="1"
         employee={sharedEmployee}
         synthesis={sharedSynthesis}
-        latestPdfJob={{ id: 7, status: 'failed', downloadUrl: null }}
+        latestPdfJob={{ id: 7, status: 'failed', downloadUrl: null, outdated: false }}
       />
     )
 
@@ -129,7 +129,7 @@ describe('CandidateSynthesisPage — bouton PDF', () => {
         employeeId="1"
         employee={sharedEmployee}
         synthesis={sharedSynthesis}
-        latestPdfJob={{ id: 9, status: 'processing', downloadUrl: null }}
+        latestPdfJob={{ id: 9, status: 'processing', downloadUrl: null, outdated: false }}
       />
     )
     await act(async () => {})
@@ -157,6 +157,7 @@ describe('CandidateSynthesisPage — bouton PDF', () => {
           id: 42,
           status: 'completed',
           downloadUrl: '/dashboard/pdf-exports/42/download',
+          outdated: false,
         }}
       />
     )
@@ -164,7 +165,64 @@ describe('CandidateSynthesisPage — bouton PDF', () => {
     const link = screen.getByRole('link', { name: /Télécharger le PDF/i })
     expect(link).toBeInTheDocument()
     expect(link).toHaveAttribute('href', '/dashboard/pdf-exports/42/download')
-    expect(screen.queryByRole('button', { name: /Générer/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /générer/i })).not.toBeInTheDocument()
+  })
+
+  const file = '/dashboard/pdf-exports/42/download'
+
+  test('PDF périmé : l’ancien reste téléchargeable et « Régénérer » lance un nouvel export (#222)', async () => {
+    const { router } = await import('@inertiajs/react')
+    vi.mocked(router.post).mockClear()
+    render(
+      <Synthesis
+        shared={true}
+        employeeId="1"
+        employee={sharedEmployee}
+        synthesis={sharedSynthesis}
+        latestPdfJob={{ id: 42, status: 'completed', downloadUrl: file, outdated: true }}
+      />
+    )
+
+    expect(screen.getByRole('link', { name: 'Télécharger le PDF' })).toHaveAttribute('href', file)
+    expect(screen.getByText(/a pu changer depuis ce PDF/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Régénérer le PDF' }))
+    expect(router.post).toHaveBeenCalledWith(
+      '/dashboard/candidat/synthesis/pdf',
+      {},
+      { preserveScroll: true }
+    )
+  })
+
+  test('régénération en cours : ancien PDF conservé, pas de second export possible (#222)', () => {
+    render(
+      <Synthesis
+        shared={true}
+        employeeId="1"
+        employee={sharedEmployee}
+        synthesis={sharedSynthesis}
+        latestPdfJob={{ id: 43, status: 'processing', downloadUrl: file, outdated: true }}
+      />
+    )
+
+    expect(screen.getByRole('link', { name: 'Télécharger le PDF' })).toHaveAttribute('href', file)
+    expect(screen.getByRole('status')).toHaveTextContent(/le PDF précédent reste disponible/)
+    expect(screen.queryByRole('button', { name: /générer/i })).not.toBeInTheDocument()
+  })
+
+  test('régénération en échec : message, ancien PDF et nouvel essai (#222)', () => {
+    render(
+      <Synthesis
+        shared={true}
+        employeeId="1"
+        employee={sharedEmployee}
+        synthesis={sharedSynthesis}
+        latestPdfJob={{ id: 43, status: 'failed', downloadUrl: file, outdated: true }}
+      />
+    )
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/a échoué/)
+    expect(screen.getByRole('link', { name: 'Télécharger le PDF' })).toHaveAttribute('href', file)
+    expect(screen.getByRole('button', { name: 'Régénérer le PDF' })).toBeInTheDocument()
   })
 
   test('clic sur "Générer" appelle router.post avec la bonne URL', async () => {
@@ -204,7 +262,7 @@ describe('CandidateSynthesisPage — synthèse non partagée', () => {
     )
 
     expect(screen.getByText(/pas encore partagée/i)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Générer/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /générer/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Télécharger/i })).not.toBeInTheDocument()
   })
 })

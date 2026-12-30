@@ -120,7 +120,7 @@ test.group('TeamNotificationsService (#221)', (group) => {
     const admin = await createAdmin(organization)
     const { employee } = await createCandidate({ organization, advisor })
 
-    await service.pdfExportReady(employee, { id: 3, userId: admin.id })
+    await service.pdfExportReady(employee, { id: 3, userId: admin.id }, { candidateCanView: true })
 
     const rows = await Notification.query().where('type', NOTIFICATION_TYPES.PDF_EXPORT_COMPLETED)
     assert.deepEqual(
@@ -136,7 +136,7 @@ test.group('TeamNotificationsService (#221)', (group) => {
     const advisor = await createAdvisor(organization)
     const { user, employee } = await createCandidate({ organization, advisor })
 
-    await service.pdfExportReady(employee, { id: 3, userId: user.id })
+    await service.pdfExportReady(employee, { id: 3, userId: user.id }, { candidateCanView: true })
 
     const rows = await Notification.query().where('type', NOTIFICATION_TYPES.PDF_EXPORT_COMPLETED)
     assert.sameDeepMembers(
@@ -153,6 +153,22 @@ test.group('TeamNotificationsService (#221)', (group) => {
           href: `/dashboard/conseiller/employees/${employee.id}/synthesis`,
         },
       ]
+    )
+  })
+
+  test('PDF demandé par le candidat, partage retiré entre-temps : l’équipe seule (#222)', async ({
+    assert,
+  }) => {
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
+    const { user, employee } = await createCandidate({ organization, advisor })
+
+    await service.pdfExportReady(employee, { id: 3, userId: user.id }, { candidateCanView: false })
+
+    const rows = await Notification.query().where('type', NOTIFICATION_TYPES.PDF_EXPORT_COMPLETED)
+    assert.deepEqual(
+      rows.map(({ userId }) => userId),
+      [advisor.id]
     )
   })
 

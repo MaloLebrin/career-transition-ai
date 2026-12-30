@@ -1,5 +1,6 @@
 import { middleware } from '#start/kernel'
 import {
+  throttleAnalysisRetry,
   throttleDataExport,
   throttleDocumentUpload,
   throttleEmailVerification,
@@ -60,6 +61,12 @@ router
             'storeFromDashboardCandidat',
           ])
           .use(throttleExerciseResult)
+        router
+          .post('/exercises/:type/analysis/retry', [
+            ExerciseResultsController,
+            'retryAnalysisCandidat',
+          ])
+          .use(throttleAnalysisRetry)
       })
       .use(middleware.checkOnboarding())
 

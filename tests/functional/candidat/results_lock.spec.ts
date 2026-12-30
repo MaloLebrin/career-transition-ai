@@ -34,7 +34,6 @@ async function seedResults(employee: Employee) {
     type: EXERCICE_RESULTS_TYPES.DISC,
     status: exerciceResultStatusValues.COMPLETED,
     data: { profile: 'D', answer: SECRET_ANSWER },
-    quantitativeScore: 77,
     qualitativeAnalysis: SECRET_ANALYSIS,
   }).create()
   await ExerciseResultFactory.merge({
@@ -42,7 +41,6 @@ async function seedResults(employee: Employee) {
     type: EXERCICE_RESULTS_TYPES.MOTIVATION,
     status: exerciceResultStatusValues.COMPLETED,
     data: { answer: FREE_ANSWER },
-    quantitativeScore: 55,
     qualitativeAnalysis: FREE_ANALYSIS,
   }).create()
 }
@@ -50,7 +48,6 @@ async function seedResults(employee: Employee) {
 type ExercisePayload = {
   type: string
   data: Record<string, unknown>
-  quantitativeScore: number
   qualitativeAnalysis?: string | null
   locked?: boolean
 }
@@ -68,10 +65,8 @@ function assertLockedPayload(assert: any, props: unknown, exercises: ExercisePay
   assert.include(json, FREE_ANALYSIS)
   const map = byType(exercises)
   assert.deepEqual(map.disc.data, {})
-  assert.equal(map.disc.quantitativeScore, 0)
   assert.isTrue(map.disc.locked)
   assert.notProperty(map.disc, 'qualitativeAnalysis')
-  assert.equal(map.motivation.quantitativeScore, 55)
   assert.isUndefined(map.motivation.locked)
 }
 
@@ -80,7 +75,6 @@ function assertOpenPayload(assert: any, props: unknown, exercises: ExercisePaylo
   assert.include(json, SECRET_ANSWER)
   assert.include(json, SECRET_ANALYSIS)
   const map = byType(exercises)
-  assert.equal(map.disc.quantitativeScore, 77)
   assert.isUndefined(map.disc.locked)
 }
 

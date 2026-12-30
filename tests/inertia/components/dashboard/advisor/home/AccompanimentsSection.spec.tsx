@@ -40,7 +40,7 @@ describe('AccompanimentsSection (#176)', () => {
 
     expect(screen.getByRole('link', { name: 'Voir les 13 candidats' })).toHaveAttribute(
       'href',
-      '/dashboard/conseiller/employees'
+      '/dashboard/conseiller/employees?status=unarchived'
     )
   })
 })

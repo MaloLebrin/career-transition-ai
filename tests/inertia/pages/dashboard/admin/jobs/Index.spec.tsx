@@ -9,9 +9,12 @@ vi.mock('@inertiajs/react', async () => {
   return inertiaMock()
 })
 
+const { channels } = vi.hoisted(() => ({ channels: [] as string[] }))
+
 vi.mock('@adonisjs/transmit-client', () => ({
   Transmit: class {
-    subscription() {
+    subscription(channel: string) {
+      channels.push(channel)
       return {
         create: () => Promise.resolve(),
         onMessage: () => () => {},
@@ -30,6 +33,7 @@ vi.mock('../../../../../../inertia/components/dashboard/DashboardLayout', () => 
 describe('PdfExportsList page (#75)', () => {
   beforeEach(() => {
     resetInertiaMock()
+    channels.length = 0
     setPageProps({ user: { id: 1, role: 'admin' } })
   })
 
@@ -55,5 +59,23 @@ describe('PdfExportsList page (#75)', () => {
   test('sans pagination fournie, aucune navigation n’est affichée', () => {
     render(<PdfExportsList exports={[]} />)
     expect(screen.queryByRole('navigation', { name: 'Pagination' })).not.toBeInTheDocument()
+  })
+
+  test('super admin : la page ne promet pas de mise à jour automatique (#222)', () => {
+    setPageProps({ user: { id: 1, role: 'super_admin' } })
+    render(<PdfExportsList exports={[]} />)
+
+    expect(screen.getByText(/Rechargez la page pour voir les derniers changements/)).toBeVisible()
+    expect(screen.queryByText(/automatiquement/)).not.toBeInTheDocument()
+    expect(channels).toEqual([])
+  })
+
+  test('équipe : seuls ses propres exports sont annoncés en direct (#222)', () => {
+    setPageProps({ user: { id: 1, role: 'advisor' } })
+    render(<PdfExportsList exports={[]} />)
+
+    expect(screen.getByText(/Vos propres exports se mettent à jour automatiquement/)).toBeVisible()
+    expect(screen.queryByText(/SSE/)).not.toBeInTheDocument()
+    expect(channels).toEqual(['users/1/pdf-exports'])
   })
 })

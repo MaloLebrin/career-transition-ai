@@ -39,6 +39,11 @@ const ALLOWED: Record<string, { count: number; reason: string }> = {
     reason:
       'restore : fiche déjà résolue par findForTeam, relue sous verrou dans la transaction (#173)',
   },
+  'app/services/employee_synthesis_service.ts': {
+    count: 1,
+    reason:
+      'withoutActiveExport : fiche déjà résolue par l’appelant (findTeamEmployee, getCandidateEmployee, findFailedExport), relue sous verrou (#222)',
+  },
   'app/services/super_admin_payments_service.ts': {
     count: 1,
     reason: 'back-office super admin, borné à l’organisation plateforme',

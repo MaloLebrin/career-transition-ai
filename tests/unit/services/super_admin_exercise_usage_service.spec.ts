@@ -5,7 +5,7 @@ import { EmployeeFactory } from '#database/factories/employee_factory'
 import type Organization from '#models/organization'
 import { SuperAdminExerciseUsageService } from '#services/super_admin_exercise_usage_service'
 import { EXERCICE_RESULTS_TYPES } from '#shared/constants/exercises'
-import { createOrganization } from '#tests/support/actors'
+import { createOrganization, createPlatformOrganization } from '#tests/support/actors'
 import { DateTime } from 'luxon'
 
 /** Unit — usage des exercices du super admin (#181, sorti de `SuperAdminController`). */
@@ -33,6 +33,9 @@ async function completed(
 
 test.group('SuperAdminExerciseUsageService', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
+  group.each.setup(async () => {
+    await createPlatformOrganization()
+  })
 
   test('byOrganization : exercices terminés de la période, par type, triés par nom', async ({
     assert,
@@ -88,12 +91,36 @@ test.group('SuperAdminExerciseUsageService', (group) => {
     ])
   })
 
-  test('organizationOptions : toutes les organisations, id et nom', async ({ assert }) => {
+  test('organizationOptions : organisations clientes, id et nom, sans la plateforme (#220)', async ({
+    assert,
+  }) => {
     const org = await createOrganization()
+    const platform = await createPlatformOrganization()
 
     const options = await service.organizationOptions()
 
     assert.deepInclude(options, { id: org.id, name: org.name })
+    assert.notInclude(
+      options.map(({ id }) => id),
+      platform.id
+    )
+  })
+
+  test('plateforme exclue du tableau et du CSV, même filtrée par son identifiant (#220)', async ({
+    assert,
+  }) => {
+    const client = await createOrganization()
+    const platform = await createPlatformOrganization()
+    await completed(client, EXERCICE_RESULTS_TYPES.DISC, '2026-11-10')
+    await completed(platform, EXERCICE_RESULTS_TYPES.DISC, '2026-11-10')
+
+    const usage = await service.byOrganization(period)
+    const rows = await service.rows(period)
+
+    const ids = [...usage.map(({ id }) => id), ...rows.map((row) => row.organizationId)]
+    assert.include(ids, client.id)
+    assert.notInclude(ids, platform.id)
+    assert.isEmpty(await service.rows({ ...period, organizationId: platform.id }))
   })
 
   test('toCsv : en-tête et noms échappés', ({ assert }) => {

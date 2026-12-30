@@ -84,6 +84,7 @@ test.group('Conseiller — synthèse : page', (group) => {
       id: pdf.id,
       status: PDF_EXPORT_STATUSES.COMPLETED,
       downloadUrl: `/dashboard/pdf-exports/${pdf.id}/download`,
+      outdated: true,
     })
   })
 

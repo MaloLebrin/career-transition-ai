@@ -31,7 +31,6 @@ describe('EmployeeHome roadmap', () => {
           date: '2026-01-01T00:00:00.000Z',
           duration: 10,
           progressPercent: 100,
-          quantitativeScore: null,
           qualitativeAnalysis: null,
           data: {},
         },

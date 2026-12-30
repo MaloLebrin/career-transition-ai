@@ -96,6 +96,7 @@ export type ScannedRoutes = {
     'candidat.documents.destroy': { paramsTuple: [ParamValue]; params: {'mediaId': ParamValue} }
     'exercise_results.save_draft_from_dashboard_candidat': { paramsTuple: [ParamValue]; params: {'type': ParamValue} }
     'exercise_results.store_from_dashboard_candidat': { paramsTuple: [ParamValue]; params: {'type': ParamValue} }
+    'exercise_results.retry_analysis_candidat': { paramsTuple: [ParamValue]; params: {'type': ParamValue} }
     'dashboard.candidat_onboarding': { paramsTuple?: []; params?: {} }
     'candidat_onboarding.complete': { paramsTuple?: []; params?: {} }
     'auth.update_profile_candidat': { paramsTuple?: []; params?: {} }
@@ -340,6 +341,7 @@ export type ScannedRoutes = {
     'candidat.documents.store': { paramsTuple?: []; params?: {} }
     'exercise_results.save_draft_from_dashboard_candidat': { paramsTuple: [ParamValue]; params: {'type': ParamValue} }
     'exercise_results.store_from_dashboard_candidat': { paramsTuple: [ParamValue]; params: {'type': ParamValue} }
+    'exercise_results.retry_analysis_candidat': { paramsTuple: [ParamValue]; params: {'type': ParamValue} }
     'candidat.data.erasureRequest': { paramsTuple?: []; params?: {} }
     'candidat.emailVerification.resend': { paramsTuple?: []; params?: {} }
     'candidat.emailChange.store': { paramsTuple?: []; params?: {} }

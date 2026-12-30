@@ -4,6 +4,7 @@ import Employee from '#models/employee'
 import ExpertRequest from '#models/expert_request'
 import Organization from '#models/organization'
 import User from '#models/user'
+import { clientAccountsScope, clientOrganizationsScope } from '#services/client_scope_service'
 import { PlatformOrganizationService } from '#services/platform_organization_service'
 import { ACCOUNT_TYPES } from '#shared/constants/b2c'
 import {
@@ -21,9 +22,9 @@ import type {
   B2cStats,
   SuperAdminHomeStats,
 } from '#shared/types/billing/admin'
+import { startOfAppMonth } from '#utils/app_month'
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
-import { DateTime } from 'luxon'
 
 /**
  * Particuliers (B2C) vus du super admin (#107). Les listes « organisations »
@@ -101,7 +102,7 @@ export class SuperAdminB2cService {
 
   public async stats(): Promise<B2cStats> {
     const platformId = await this.platformOrganization.getId()
-    const startOfMonth = DateTime.now().startOf('month').toSQL()!
+    const startOfMonth = startOfAppMonth()
 
     const [candidates] = await db
       .from('employees')
@@ -141,10 +142,13 @@ export class SuperAdminB2cService {
     }
   }
 
-  /** Compteurs de l'accueil super admin (anciennement calculés dans le contrôleur). */
+  /** Compteurs de l'accueil super admin : définitions dans `SuperAdminHomeStats` (#220). */
   public async homeStats(): Promise<SuperAdminHomeStats> {
-    const [organizations] = await Organization.query().count('* as total')
-    const [users] = await User.query().count('* as total')
+    const platformId = await this.platformOrganization.getId()
+    const [organizations] = await Organization.query()
+      .where(clientOrganizationsScope(platformId))
+      .count('* as total')
+    const [users] = await User.query().where(clientAccountsScope(platformId)).count('* as total')
     return {
       organizations: Number(organizations.$extras.total || 0),
       users: Number(users.$extras.total || 0),

@@ -1,24 +1,29 @@
 import { MistralTextProvider } from '#services/ai/mistral_text_provider'
-import { NullAiTextProvider } from '#services/ai/null_ai_text_provider'
-import { resolveAiTextCompletionProvider } from '#services/ai/resolve_ai_text_provider'
-import env from '#start/env'
+import {
+  isAiAnalysisConfigured,
+  resolveAiTextCompletionProvider,
+} from '#services/ai/resolve_ai_text_provider'
+import { withEnv } from '#tests/utils/env'
 import { test } from '@japa/runner'
 
 test.group('resolveAiTextCompletionProvider', () => {
-  test('uses Mistral provider when AI_PROVIDER is mistral', ({ assert }) => {
-    const original = env.get
-    env.get = ((key: any) => {
-      if (key === 'AI_PROVIDER') return 'mistral'
-      return original.call(env, key)
-    }) as any
-    try {
+  test('AI_PROVIDER=mistral : fournisseur Mistral, même sans clé (erreur signalée)', async ({
+    assert,
+  }) => {
+    await withEnv({ AI_PROVIDER: 'mistral', MISTRAL_API_KEY: undefined }, () => {
       assert.instanceOf(resolveAiTextCompletionProvider(), MistralTextProvider)
-    } finally {
-      env.get = original
-    }
+      assert.isTrue(isAiAnalysisConfigured())
+    })
   })
 
-  test('uses Null provider when AI_PROVIDER is none (test .env)', ({ assert }) => {
-    assert.instanceOf(resolveAiTextCompletionProvider(), NullAiTextProvider)
+  test('AI_PROVIDER=none ou absent : aucun fournisseur, aucun texte de remplacement (#225)', async ({
+    assert,
+  }) => {
+    for (const mode of ['none', undefined]) {
+      await withEnv({ AI_PROVIDER: mode }, () => {
+        assert.isNull(resolveAiTextCompletionProvider())
+        assert.isFalse(isAiAnalysisConfigured())
+      })
+    }
   })
 })

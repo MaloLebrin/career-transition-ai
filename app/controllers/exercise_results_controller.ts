@@ -238,7 +238,7 @@ export default class ExerciseResultsController {
   }
 
   /**
-   * Inertia form: relance une analyse IA en échec définitif (#171).
+   * Inertia form: lance une analyse IA en échec ou indisponible (#171, #225).
    * POST /dashboard/conseiller/employees/:id/exercises/results/:type/analysis/retry
    */
   public async retryAnalysisConseiller({ auth, params, response, session }: HttpContext) {
@@ -247,7 +247,7 @@ export default class ExerciseResultsController {
 
     await this.service.retryFailedAnalysis(user, Number(params.id), String(params.type))
 
-    session.flash('success', 'Analyse IA relancée.')
+    session.flash('success', 'Analyse IA lancée.')
     return response.redirect().back()
   }
 
@@ -280,9 +280,8 @@ export default class ExerciseResultsController {
           date: latest.date ? latest.date.toISO()! : latest.updatedAt.toISO()!,
           duration: latest.duration ?? 0,
           data: latest.data ?? {},
-          quantitativeScore: latest.quantitativeScore ?? 0,
           qualitativeAnalysis: latest.qualitativeAnalysis ?? undefined,
-          qualitativeAnalysisStatus: this.service.analysisStatusForDisplay(latest),
+          analysis: await this.service.analysisViewForTeam(employee, latest),
         }
       : null
     const notes = latest
@@ -443,7 +442,24 @@ export default class ExerciseResultsController {
       accessGranted: true,
       exerciseProgressPercent,
       exerciseAccess: access,
+      analysis: await this.service.analysisViewForCandidate(employee, typeParam),
     })
+  }
+
+  /**
+   * Candidat : lance une analyse IA en échec ou indisponible (#225).
+   * POST /dashboard/candidat/exercises/:type/analysis/retry
+   */
+  public async retryAnalysisCandidat({ auth, params, response, session }: HttpContext) {
+    if (!auth.user) {
+      return response.unauthorized()
+    }
+
+    const employee = await this.employeesService.getEmployeeForUser(auth.user)
+    await this.service.retryAnalysisForCandidate(employee, String(params.type))
+
+    session.flash('success', 'Analyse IA lancée.')
+    return response.redirect().back()
   }
 
   /**

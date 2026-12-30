@@ -82,6 +82,8 @@ function SharedSynthesis({
   const pdfInProgress =
     pdfJob?.status === PDF_EXPORT_STATUSES.PENDING ||
     pdfJob?.status === PDF_EXPORT_STATUSES.PROCESSING
+  const pdfFailed = pdfJob?.status === PDF_EXPORT_STATUSES.FAILED
+  const canGenerate = !pdfInProgress && (!pdfJob?.downloadUrl || pdfJob.outdated || pdfFailed)
 
   return (
     <DashboardLayout>
@@ -93,35 +95,42 @@ function SharedSynthesis({
           </div>
           <div className="mt-2 text-2xl font-bold text-brand-navy">{employee.name}</div>
           <div className="text-sm text-brand-navy/60">{employee.currentRole}</div>
-          <div className="mt-4">
-            {pdfJob?.downloadUrl ? (
+          <div className="mt-4 space-y-3">
+            {pdfJob?.downloadUrl && (
               <a
                 href={pdfJob.downloadUrl}
                 className="inline-flex items-center justify-center rounded-xl bg-brand-sage px-4 py-2 text-sm font-semibold text-white hover:opacity-90 transition-opacity"
               >
                 Télécharger le PDF
               </a>
-            ) : pdfInProgress ? (
-              <p role="status" className="text-sm text-brand-navy/70">
-                Génération du PDF en cours… Le lien apparaîtra ici dès qu’il sera prêt.
+            )}
+            {pdfInProgress && (
+              <p role="status" className="text-sm text-ink-soft">
+                {pdfJob?.downloadUrl
+                  ? 'Génération d’un nouveau PDF en cours… En attendant, le PDF précédent reste disponible.'
+                  : 'Génération du PDF en cours… Le lien apparaîtra ici dès qu’il sera prêt.'}
               </p>
-            ) : (
-              <div className="space-y-2">
-                {pdfJob?.status === PDF_EXPORT_STATUSES.FAILED && (
-                  <p role="alert" className="text-sm text-rose-600 font-medium">
-                    La génération du PDF a échoué. Vous pouvez réessayer.
-                  </p>
-                )}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    router.post('/dashboard/candidat/synthesis/pdf', {}, { preserveScroll: true })
-                  }
-                >
-                  Générer le PDF
-                </Button>
-              </div>
+            )}
+            {pdfFailed && (
+              <p role="alert" className="text-sm text-danger font-medium">
+                La génération du PDF a échoué. Vous pouvez réessayer.
+              </p>
+            )}
+            {!pdfInProgress && pdfJob?.outdated && (
+              <p className="text-sm text-ink-soft">
+                Votre synthèse a pu changer depuis ce PDF. Régénérez-le pour l’avoir à jour.
+              </p>
+            )}
+            {canGenerate && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  router.post('/dashboard/candidat/synthesis/pdf', {}, { preserveScroll: true })
+                }
+              >
+                {pdfJob?.downloadUrl ? 'Régénérer le PDF' : 'Générer le PDF'}
+              </Button>
             )}
           </div>
         </Card>

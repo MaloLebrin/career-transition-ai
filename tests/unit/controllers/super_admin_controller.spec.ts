@@ -9,6 +9,7 @@ import User from '#models/user'
 import ExerciseResult from '#models/exercise_result'
 import Employee from '#models/employee'
 import { DateTime } from 'luxon'
+import { createPlatformOrganization } from '#tests/support/actors'
 
 function makeCtx(overrides: any = {}) {
   const flashes: Record<string, any> = {}
@@ -175,6 +176,7 @@ test.group('SuperAdminController.users', (group) => {
 test.group('SuperAdminController.exerciseUsage', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
   test('aggregates exercise results per organization and type', async ({ assert }) => {
+    await createPlatformOrganization()
     const org1 = await Organization.create({
       name: 'Org A',
       slug: `org-a-${Date.now()}`,
@@ -209,7 +211,6 @@ test.group('SuperAdminController.exerciseUsage', (group) => {
         date: DateTime.fromISO(today),
         duration: 10,
         data: {},
-        quantitativeScore: null,
         qualitativeAnalysis: null,
       },
       {
@@ -219,7 +220,6 @@ test.group('SuperAdminController.exerciseUsage', (group) => {
         date: DateTime.fromISO(today),
         duration: 5,
         data: {},
-        quantitativeScore: null,
         qualitativeAnalysis: null,
       },
       {
@@ -229,7 +229,6 @@ test.group('SuperAdminController.exerciseUsage', (group) => {
         date: DateTime.fromISO(today),
         duration: 8,
         data: {},
-        quantitativeScore: null,
         qualitativeAnalysis: null,
       },
     ])
@@ -271,6 +270,7 @@ test.group('SuperAdminController.exerciseUsage', (group) => {
 test.group('SuperAdminController.exerciseUsageExport', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
   test('returns CSV export for super admin', async ({ assert }) => {
+    await createPlatformOrganization()
     const org = await Organization.create({
       name: 'Org CSV',
       slug: `org-csv-${Date.now()}`,
@@ -293,7 +293,6 @@ test.group('SuperAdminController.exerciseUsageExport', (group) => {
       date: DateTime.fromISO(today),
       duration: 10,
       data: {},
-      quantitativeScore: null,
       qualitativeAnalysis: null,
     })
 
