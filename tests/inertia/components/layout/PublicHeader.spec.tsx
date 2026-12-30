@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import PublicHeader from '../../../../inertia/components/layout/PublicHeader'
 import { CABINET_HEADER } from '../../../../inertia/config/marketing'
 import { resetInertiaMock, setPageProps } from '../../support/inertia_mock'
@@ -10,8 +10,20 @@ vi.mock('@inertiajs/react', async () => {
   return inertiaMock()
 })
 
+const SIGNED_IN = {
+  user: { id: 1, name: 'Camille Martin', email: 'camille@example.com', role: 'employee' },
+}
+
 describe('PublicHeader', () => {
   beforeEach(() => resetInertiaMock())
+
+  /** Aucun lien vers une page réservée aux invités, qui renverrait un connecté sans explication. */
+  function expectNoGuestLink() {
+    const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'))
+    for (const href of ['/', '/#contact', '/auth/login', '/auth/register', '/inscription']) {
+      expect(hrefs).not.toContain(href)
+    }
+  }
 
   test('renders the mega-menu tabs, the current group flagged', () => {
     setPageProps({}, '/tarifs')
@@ -124,6 +136,51 @@ describe('PublicHeader', () => {
     expect(screen.getByRole('link', { name: "Retour à l'accueil" })).toHaveAttribute('href', '/')
     expect(screen.queryByRole('button', { name: 'Cabinets' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Ouvrir le menu' })).not.toBeInTheDocument()
+  })
+
+  // #224 : les pages publiques se lisent aussi connecté.
+  test.each([true, false])(
+    'signed in: « Mon espace » replaces login and registration (registration open: %s)',
+    (b2cRegistrationEnabled) => {
+      setPageProps({ ...SIGNED_IN, b2cRegistrationEnabled }, '/tarifs')
+      renderWithUser(<PublicHeader />)
+
+      expect(screen.getByRole('link', { name: 'Mon espace' })).toHaveAttribute('href', '/dashboard')
+      expect(screen.getByRole('link', { name: 'Accueil de mon espace' })).toHaveAttribute(
+        'href',
+        '/dashboard'
+      )
+      expectNoGuestLink()
+    }
+  )
+
+  test('signed in, cabinet header: the demo stays, « Mon espace » replaces login', () => {
+    setPageProps(SIGNED_IN, '/cabinets')
+    renderWithUser(<PublicHeader {...CABINET_HEADER} />)
+
+    expect(screen.getByRole('link', { name: 'Demander une démo' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Mon espace' })).toHaveAttribute('href', '/dashboard')
+    expectNoGuestLink()
+  })
+
+  test('signed in: the mobile menu offers « Mon espace » too', async () => {
+    setPageProps(SIGNED_IN, '/confidentialite')
+    const { user } = renderWithUser(<PublicHeader />)
+
+    await user.click(screen.getByRole('button', { name: 'Ouvrir le menu' }))
+
+    const menu = within(screen.getByRole('dialog'))
+    expect(menu.getByRole('link', { name: 'Mon espace' })).toHaveAttribute('href', '/dashboard')
+    expect(menu.queryByRole('link', { name: 'Se connecter' })).not.toBeInTheDocument()
+    expect(menu.queryByRole('link', { name: 'Être prévenu de l’ouverture' })).toBeNull()
+  })
+
+  test('signed in, minimal variant: « Mon espace » instead of the home link', () => {
+    setPageProps(SIGNED_IN)
+    renderWithUser(<PublicHeader minimal />)
+
+    expect(screen.getByRole('link', { name: 'Mon espace' })).toHaveAttribute('href', '/dashboard')
+    expectNoGuestLink()
   })
 
   test('actions can be hidden', () => {
