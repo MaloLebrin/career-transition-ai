@@ -126,6 +126,8 @@ Rappel :
 - Déclenché à la complétion d'un exercice (politique B2C : [AI_JOBS.md](AI_JOBS.md)) et,
   pour un particulier, au règlement du forfait (#104, `EntitlementsService.onResultsUnlocked`,
   via le webhook Stripe ou la réconciliation) : un job par exercice complété sans analyse.
+- Sans fournisseur (`AI_PROVIDER=none`), aucun job n'est enfilé : statut `unavailable` (#225). Relance d'un échec
+  par le conseiller ou le candidat : [AI_JOBS.md](AI_JOBS.md).
 
 ## Lancer un worker
 

@@ -38,7 +38,6 @@ const result = {
   date: '2024-03-15',
   duration: 125,
   data: {},
-  quantitativeScore: 10,
   qualitativeAnalysis: 'Profil orienté bienveillance',
 }
 
@@ -176,7 +175,7 @@ describe('Détail d’un résultat d’exercice (conseiller)', () => {
           {
             ...result,
             qualitativeAnalysis: undefined,
-            qualitativeAnalysisStatus: 'failed',
+            analysis: { status: 'failed', canLaunch: true },
           } as never
         }
       />
@@ -191,7 +190,7 @@ describe('Détail d’un résultat d’exercice (conseiller)', () => {
         employeeId="5"
         employeeName="Camille"
         exerciseTitle="Valeurs"
-        result={{ ...result, qualitativeAnalysisStatus: 'done' } as never}
+        result={{ ...result, analysis: null } as never}
       />
     )
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()

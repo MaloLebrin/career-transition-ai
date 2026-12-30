@@ -44,7 +44,6 @@ export default class MaloExercisesSeeder extends BaseSeeder {
           scores: {},
           matrix: [],
         },
-        quantitativeScore: 10,
         qualitativeAnalysis:
           "Malo est porté par des motivations intrinsèques liées à la transmission. La rémunération, bien qu'importante dans son passif de commercial, est devenue un facteur secondaire face au besoin de sens.",
       },
@@ -88,7 +87,6 @@ export default class MaloExercisesSeeder extends BaseSeeder {
               'Totalement. Le mentorat en 2023 puis le projet de formateur prolongent ce qui m’a toujours porté.',
           },
         },
-        quantitativeScore: 9,
         qualitativeAnalysis:
           "La courbe de vie de Malo dessine un fil rouge clair : ses pics de satisfaction correspondent aux périodes de transmission et d'accompagnement (management au Portique club, master, mentorat chez Zenika). Les creux de 2015 et 2019 suivent des phases de routine ou d'absence de projet, et chacun a déclenché une réorientation. Le projet de devenir formateur tech s'inscrit dans cette dynamique ascendante.",
       },
@@ -99,7 +97,6 @@ export default class MaloExercisesSeeder extends BaseSeeder {
         date: DateTime.fromISO('2024-06-02'),
         duration: 120,
         data: { D: 20, I: 85, S: 75, C: 25 },
-        quantitativeScore: 10,
         qualitativeAnalysis:
           "Profil 'Conseiller'. Très fort en Influence (I) et Stabilité (S). Malo est un communicant naturel qui sait créer un climat de sécurité. Idéal pour un formateur : captiver son auditoire tout en étant à l'écoute des besoins individuels.",
       },
@@ -126,7 +123,6 @@ export default class MaloExercisesSeeder extends BaseSeeder {
             'Événements extérieurs',
           ],
         },
-        quantitativeScore: 10,
         qualitativeAnalysis:
           'Malo possède un locus de contrôle interne très fort. Il identifie correctement que sa réussite dépend de son attitude et de son énergie plutôt que des événements extérieurs.',
       },
@@ -153,7 +149,6 @@ export default class MaloExercisesSeeder extends BaseSeeder {
             },
           ],
         },
-        quantitativeScore: 10,
         qualitativeAnalysis:
           'Malo cible des références du marché. Son profil combiné à son expérience lui ouvre les portes des organismes les plus prestigieux.',
       },
@@ -188,7 +183,6 @@ export default class MaloExercisesSeeder extends BaseSeeder {
             },
           ],
         },
-        quantitativeScore: 10,
         qualitativeAnalysis:
           'La cartographie des compétences de Malo révèle une transition naturelle vers la formation. Ses preuves de mentoring et de lead technique sont particulièrement solides pour un rôle de formateur tech.',
       },
@@ -229,7 +223,6 @@ export default class MaloExercisesSeeder extends BaseSeeder {
             },
           ],
         },
-        quantitativeScore: 10,
         qualitativeAnalysis:
           "Le profil de valeurs de Malo confirme une hiérarchie cohérente avec son projet de transition : la bienveillance et l'autonomie dominent, reflet d'un besoin de donner du sens tout en conservant une liberté d'action. Les figures d'inspiration choisies (transmission, générosité, partage) forment un fil rouge puissant vers le métier de formateur.",
       },
@@ -246,7 +239,6 @@ export default class MaloExercisesSeeder extends BaseSeeder {
           agreeableness: 9,
           neuroticism: 2,
         },
-        quantitativeScore: 10,
         qualitativeAnalysis:
           "Le profil Big Five de Malo est très favorable au métier de formateur : une ouverture d'esprit au-dessus de la moyenne (9/10) traduit une curiosité intellectuelle constante et une capacité à s'adapter à des contextes variés. L'extraversion élevée (8/10) combinée à une agréabilité forte (9/10) confirme l'aisance relationnelle observée en entretien. La stabilité émotionnelle exceptionnelle (névrosisme 2/10) est un atout majeur pour gérer des groupes sous tension. Seul point de vigilance : une conscience professionnelle de 7/10 solide mais perfectible sur l'aspect planification long terme.",
       },

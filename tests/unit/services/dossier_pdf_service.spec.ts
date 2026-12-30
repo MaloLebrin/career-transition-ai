@@ -33,7 +33,6 @@ test.group('resultMetaLine', () => {
     const result = {
       date: DateTime.fromISO('2026-01-15'),
       duration: 680,
-      quantitativeScore: 10,
     } as unknown as ExerciseResult
 
     const line = resultMetaLine(result)

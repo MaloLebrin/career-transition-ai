@@ -35,7 +35,6 @@ describe('PlanStepsTimeline', () => {
               type: 'disc',
               status: 'draft',
               date: '2026-01-01T00:00:00.000Z',
-              quantitativeScore: null,
               progressPercent: 50,
             },
           ] as any

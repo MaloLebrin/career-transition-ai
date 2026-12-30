@@ -8,7 +8,7 @@ import type { ExerciseAccess } from '#shared/types/exercise/access'
  * Expurgation des résultats d'exercices avant envoi au navigateur (#101).
  *
  * Un particulier B2C qui n'a pas réglé le forfait ne doit recevoir **aucune**
- * donnée payante : ni réponses (`data`), ni score, ni analyse IA. Un flou CSS
+ * donnée payante : ni réponses (`data`), ni analyse IA. Un flou CSS
  * ne suffirait pas, les props Inertia restent lisibles dans l'onglet réseau.
  * Les B2B ne sont jamais expurgés (`canSeeExerciseResults` vaut `true`).
  *
@@ -23,11 +23,10 @@ export interface RedactableResult {
   type: string
   data: unknown
   qualitativeAnalysis?: string | null
-  quantitativeScore?: number | null
 }
 
 export type RedactedResult<T extends RedactableResult> = T & {
-  /** Résultat verrouillé : `data` vidé, score à 0, analyse retirée. */
+  /** Résultat verrouillé : `data` vidé, analyse retirée. */
   locked?: true
   /** Résultat visible mais analyse IA réservée au forfait. */
   analysisLocked?: true

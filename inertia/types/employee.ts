@@ -52,7 +52,6 @@ export type EmployeeData = {
     type: string
     status: string
     date: string | null
-    quantitativeScore: number | null
     progressPercent?: number | null
   }>
   plan: Array<{

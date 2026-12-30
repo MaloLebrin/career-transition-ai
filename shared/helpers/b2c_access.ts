@@ -91,7 +91,6 @@ export function orderExercisesForB2c<T extends Pick<ExerciseListEntry, 'slug'>>(
 export interface RedactableExerciseResult {
   data: Record<string, unknown>
   qualitativeAnalysis?: string | null
-  quantitativeScore?: number | null
 }
 
 /**
@@ -105,7 +104,6 @@ export function redactLockedExercise<T extends RedactableExerciseResult>(
     ...result,
     data: {},
     qualitativeAnalysis: null,
-    quantitativeScore: 0,
     locked: true,
   }
 }

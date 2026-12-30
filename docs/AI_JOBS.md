@@ -14,12 +14,13 @@ Le job charge l’`ExerciseResult`, vérifie que le statut est **terminé** (`co
 
 `exercise_results.qualitative_analysis_status` (`QUALITATIVE_ANALYSIS_STATUSES` de `shared/constants/exercises.ts`, contrainte `CHECK` synchronisée) :
 
-| Statut    | Sens                                                                                                        |
-| --------- | ----------------------------------------------------------------------------------------------------------- |
-| `null`    | Aucune analyse demandée (brouillon, exercice B2C verrouillé, résultats antérieurs sans analyse)             |
-| `pending` | Posé à la mise en file (`ExerciseResultsService`, `EntitlementsService.dispatchAnalysis`) et à chaque essai |
-| `done`    | Texte enregistré dans `qualitative_analysis`                                                                |
-| `failed`  | Tous les essais ont échoué : relance manuelle possible par le conseiller                                    |
+| Statut        | Sens                                                                                                               |
+| ------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `null`        | Aucune analyse demandée (brouillon, exercice B2C verrouillé, résultats antérieurs sans analyse)                    |
+| `pending`     | Posé à la mise en file (`ExerciseResultsService`, `EntitlementsService.dispatchAnalysis`) et à chaque essai        |
+| `done`        | Texte enregistré dans `qualitative_analysis`                                                                       |
+| `failed`      | Tous les essais ont échoué : relance manuelle possible par le conseiller ou par le candidat                        |
+| `unavailable` | Aucun fournisseur IA configuré (`AI_PROVIDER=none`) : rien n’a été lancé, l’analyse pourra l’être plus tard (#225) |
 
 Chaque mise en file passe par `requestQualitativeAnalysis(exerciseResultId)` (exporté par le job) : statut `pending` et nouvel identifiant `qualitative_analysis_request_id`, repris dans le payload (`requestId`). Un job **dépassé** par une demande plus récente (nouvelle soumission, déverrouillage B2C, relance) ne fait rien : il s’arrête au démarrage, écarte une analyse obtenue entre-temps, et son `failed()` ne touche pas au statut de la nouvelle demande.
 
@@ -31,6 +32,15 @@ Si le job ignore le résultat à l’exécution (brouillon, droit B2C retiré), 
 - Après le dernier essai, le hook `failed()` du job pose `qualitative_analysis_status = 'failed'` (seulement si la demande traitée est toujours `pending` ; une analyse précédente éventuelle reste affichée) et envoie l’erreur d’origine à `reportError` (tags `queue`/`job`, `extra.exerciseResultId` — ni nom, ni payload). `watchQueueFailures` voit aussi l’échec définitif ; c’est le même objet d’erreur, que Sentry ne capture qu’une fois.
 - **Aucun texte d’erreur** n’est écrit dans `qualitative_analysis` : il compterait comme « analyse existante » pour la politique B2C (un exercice gratuit en échec reste donc analysable).
 - **Relance manuelle** : sur la page de résultat conseiller (`/dashboard/conseiller/employees/:id/exercises/results/:type`), le bandeau `QualitativeAnalysisStatusNotice` affiche « en cours » (`pending`) ou l’échec avec un bouton **Relancer l’analyse** → `POST …/results/:type/analysis/retry` (`ExerciseResultsService.retryFailedAnalysis`). La relance vise la même ligne que la page (dernier résultat du type, `findLatestResult`) ; seule une analyse `failed` d’un résultat terminé est relançable, et le droit B2C est revérifié (`QualitativeAnalysisNotRetryableError`, 409) ; candidat hors périmètre → 404.
+- **Relance par le candidat** (#225) : même bandeau sur la page de l’exercice, `POST /dashboard/candidat/exercises/:type/analysis/retry` (`ExerciseResultsService.retryAnalysisForCandidate`, toujours sur sa propre fiche). Conditions : accès à l’exercice et `ExerciseAccessService.shouldRunAiAnalysis` ; au plus `CANDIDATE_ANALYSIS_MAX_RETRIES` (3) relances d’une analyse `failed` (`exercise_results.qualitative_analysis_retry_count`, remis à zéro quand les réponses changent) et `throttleAnalysisRetry` (10/h par compte). La relance du conseiller n’est ni comptée ni bloquée par ce plafond.
+- **Double clic** : `claimQualitativeAnalysis` prend l’analyse par un seul `UPDATE … WHERE qualitative_analysis_status = <statut lu>` ; la requête perdante reçoit `QualitativeAnalysisInProgressError` (409).
+- Le motif technique de l’échec n’est jamais envoyé au navigateur. Un échec ne pose pas `analyzed_at` : il ne consomme pas l’analyse gratuite du particulier.
+
+### Aucun fournisseur configuré : `unavailable` (#225)
+
+`resolveAiTextCompletionProvider()` rend `null` et `isAiAnalysisConfigured()` est faux : aucun job n’est enfilé (`saveResult`, déblocage du forfait), le résultat passe en `unavailable` (`markAnalysisUnavailable` ; une analyse encore valable reste `done`). Aucun texte, `analyzed_at` nul, aucune notification, rien dans le PDF, analyse gratuite intacte. Un job déjà en file à ce moment s’arrête de la même façon. L’écran indique « L’analyse IA n’est pas disponible pour le moment. ».
+
+Une fois un fournisseur configuré, le bandeau propose **Lancer l’analyse** (conseiller et candidat, sans compter comme une relance) ; aucun lancement en masse n’est fait automatiquement.
 
 ---
 
@@ -39,7 +49,7 @@ Si le job ignore le résultat à l’exécution (brouillon, droit B2C retiré), 
 Aujourd’hui, le job est enfilé **sans action manuelle** lorsqu’un résultat d’exercice est sauvegardé en statut **complété** :
 
 - Fichier : [`app/services/exercise_results_service.ts`](../app/services/exercise_results_service.ts) (`saveResult`)
-- Condition : `input.status === exerciceResultStatusValues.COMPLETED`
+- Condition : `input.status === exerciceResultStatusValues.COMPLETED`, et un fournisseur IA configuré (sinon statut `unavailable`, aucun job)
 - Appel :
 
 ```ts
@@ -123,7 +133,7 @@ Le job utilise [`resolveAiTextCompletionProvider()`](../app/services/ai/resolve_
 | `AI_PROVIDER`    | Prérequis         | Comportement                                                                            |
 | ---------------- | ----------------- | --------------------------------------------------------------------------------------- |
 | `mistral`        | `MISTRAL_API_KEY` | API Chat Completions Mistral (`MISTRAL_MODEL` optionnel, défaut `mistral-small-latest`) |
-| `none` ou absent | —                 | Texte de substitution, **sans** appel réseau                                            |
+| `none` ou absent | —                 | Aucune analyse lancée, statut `unavailable` (voir plus haut)                            |
 
 En cas d’exception (clé invalide, erreur HTTP, réseau) ou de réponse vide, le job **n’écrit rien** (ni texte ni `analyzed_at`) : il échoue et réessaie, puis passe l’analyse en `failed` (voir « Échec du fournisseur IA » plus haut). Le SDK Mistral ne réessaie pas lui-même (stratégie `none`) : les essais sont ceux de la queue.
 

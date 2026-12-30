@@ -99,7 +99,7 @@ describe('Dashboard conseiller employees StepDetail page', () => {
 
   test('un brouillon est signalé comme tel, avec son avancement (#219)', () => {
     setAuthUser({ id: 1, role: 'advisor' })
-    const result = { type: 'DISC', date: '2026-03-18', duration: 0, data: {}, quantitativeScore: 0 }
+    const result = { type: 'DISC', date: '2026-03-18', duration: 0, data: {} }
     render(
       <StepDetail
         employeeId="42"

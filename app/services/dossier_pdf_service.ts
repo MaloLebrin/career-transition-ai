@@ -212,9 +212,7 @@ export async function generateProfilPdf(employee: Employee): Promise<Buffer> {
 }
 
 /**
- * Ligne « date · durée » sous le titre d'un résultat (durée en secondes). Jamais de score (#168) :
- * `quantitative_score` ne contient que la constante envoyée autrefois par le
- * front, sans lien avec les réponses.
+ * Ligne « date · durée » sous le titre d'un résultat (durée en secondes). Jamais de score (#168).
  */
 export function resultMetaLine(result: Pick<ExerciseResult, 'date' | 'duration'>): string | null {
   const meta: string[] = []

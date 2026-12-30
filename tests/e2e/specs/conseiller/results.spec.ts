@@ -61,5 +61,10 @@ test.describe('résultats d’exercices côté conseiller', () => {
     expect(response.status()).toBeLessThan(400)
     // Le statut d'échec n'est plus affiché une fois l'analyse relancée.
     await expect(failure).toBeHidden()
+    // L'analyse s'écrit en arrière-plan : on relit la page jusqu'à la voir.
+    await expect(async () => {
+      await page.reload()
+      await expect(page.getByText(/Analyse simulée/).first()).toBeVisible({ timeout: 2000 })
+    }).toPass()
   })
 })

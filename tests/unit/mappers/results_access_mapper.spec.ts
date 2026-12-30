@@ -33,7 +33,6 @@ const serialized = {
   type: 'disc',
   status: 'completed',
   data: { profile: 'D', answers: [1, 2, 3] },
-  quantitativeScore: 42,
   qualitativeAnalysis: 'Analyse secrète',
 }
 const mapped = {
@@ -42,7 +41,6 @@ const mapped = {
   date: '2026-01-01T00:00:00.000Z',
   duration: 10,
   data: { profile: 'D' },
-  quantitativeScore: 42,
   qualitativeAnalysis: 'Analyse secrète',
 }
 
@@ -63,7 +61,6 @@ test.group('results_access_mapper (#101)', () => {
     const redacted = redactExerciseResult(serialized, b2cUnpaid)
 
     assert.deepEqual(redacted.data, {})
-    assert.equal(redacted.quantitativeScore, 0)
     assert.notProperty(redacted, 'qualitativeAnalysis')
     assert.isTrue(redacted.locked)
     assert.equal(redacted.id, 1)

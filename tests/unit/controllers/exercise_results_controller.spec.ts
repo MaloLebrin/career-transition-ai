@@ -192,7 +192,6 @@ test.group('ExerciseResultsController.storeFromDashboard', (group) => {
           date: '2025-01-01',
           duration: 120,
           data: {},
-          quantitativeScore: null,
           qualitativeAnalysis: null,
           plan: [],
         }),

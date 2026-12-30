@@ -11,13 +11,13 @@ import {
 import { APPOINTMENTS_STATUSES } from '#shared/constants/appointment'
 import { B2C_FREE_EXERCISE_TYPES } from '#shared/constants/b2c'
 import {
+  CANDIDATE_ANALYSIS_MAX_RETRIES,
   EXERCICE_RESULTS_TYPES,
   EXERCISE_DRAFT_ORIGINS,
   exerciceResultStatusValues,
   QUALITATIVE_ANALYSIS_STATUSES,
 } from '#shared/constants/exercises'
 import { getExerciseProgressByType } from '#shared/helpers/exercise_progress'
-import { NullAiTextProvider } from '#services/ai/null_ai_text_provider'
 import { ExerciseResultFactory } from '#database/factories/exercise_result_factory'
 import { SupportPlanStepExerciseFactory } from '#database/factories/support_plan_step_exercise_factory'
 import { SupportPlanStepFactory } from '#database/factories/support_plan_step_factory'
@@ -25,7 +25,9 @@ import { EmployeeNotFoundError } from '#exceptions/employee_errors'
 import {
   ExerciseAlreadyCompletedError,
   ExerciseResultNotFoundError,
+  QualitativeAnalysisInProgressError,
   QualitativeAnalysisNotRetryableError,
+  QualitativeAnalysisUnavailableError,
 } from '#exceptions/exercise_result_errors'
 import {
   createAdvisor,
@@ -35,11 +37,20 @@ import {
   createInHouseExpert,
   createOrganization,
 } from '#tests/support/actors'
+import {
+  FAKE_ANALYSIS,
+  restoreAiProvider,
+  swapFakeAiProvider,
+} from '#tests/support/fake_ai_provider'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { test } from '@japa/runner'
 import { DateTime } from 'luxon'
 
 test.group('ExerciseResultsService', (group) => {
+  group.each.setup(() => {
+    swapFakeAiProvider()
+    return () => restoreAiProvider()
+  })
   group.each.setup(() => testUtils.db().withGlobalTransaction())
 
   test("l'analyse synchrone n'est pas attendue hors des tests", ({ assert }) => {
@@ -114,7 +125,7 @@ test.group('ExerciseResultsService', (group) => {
     assert.lengthOf(dto.exercises, 1)
     assert.equal(dto.exercises[0].type, 'MOTIVATION')
     // Le score n'est plus fourni par le client (#168) : rien n'est enregistré.
-    assert.equal(dto.exercises[0].quantitativeScore, 0)
+    assert.notProperty(dto.exercises[0], 'quantitativeScore')
     assert.lengthOf(dto.plan, 1)
     assert.isTrue(dto.plan[0].completed)
 
@@ -202,7 +213,6 @@ test.group('ExerciseResultsService', (group) => {
       date: '2025-01-06',
       duration: 20,
       data: { answers: [] },
-      quantitativeScore: 8,
       qualitativeAnalysis: '',
       plan: [{ id: step.id, completed: true }],
     })
@@ -348,7 +358,6 @@ test.group('ExerciseResultsService', (group) => {
       date: DateTime.fromISO('2026-03-01'),
       duration: 60,
       data: completedData,
-      quantitativeScore: 10,
       qualitativeAnalysis: 'Analyse',
     })
 
@@ -479,7 +488,6 @@ test.group('ExerciseResultsService', (group) => {
       date: '2025-01-05',
       duration: 20,
       data: { answers: [] },
-      quantitativeScore: 8,
       qualitativeAnalysis: '',
       plan: [{ id: step.id, completed: true }],
     })
@@ -496,10 +504,14 @@ test.group('ExerciseResultsService', (group) => {
 })
 
 /**
- * Politique d'analyse IA B2C (#100). Queue `sync` + `AI_PROVIDER=none` : quand
+ * Politique d'analyse IA B2C (#100). Queue `sync` + fournisseur simulé : quand
  * le job est lancé, `qualitativeAnalysis` est rempli dans la foulée.
  */
 test.group('ExerciseResultsService.saveResult — politique IA B2C (#100)', (group) => {
+  group.each.setup(() => {
+    swapFakeAiProvider()
+    return () => restoreAiProvider()
+  })
   group.each.setup(() => testUtils.db().withGlobalTransaction())
 
   function completed(type: string) {
@@ -594,6 +606,10 @@ test.group('ExerciseResultsService.saveResult — politique IA B2C (#100)', (gro
 })
 
 test.group('ExerciseResultsService.saveResult — champs réservés au serveur (#168)', (group) => {
+  group.each.setup(() => {
+    swapFakeAiProvider()
+    return () => restoreAiProvider()
+  })
   group.each.setup(() => testUtils.db().withGlobalTransaction())
 
   /** Entrée non typée : simule un appelant qui ferait passer les champs retirés. */
@@ -604,12 +620,11 @@ test.group('ExerciseResultsService.saveResult — champs réservés au serveur (
       status: exerciceResultStatusValues.COMPLETED,
       data: { step: 2 },
       plan: [],
-      quantitativeScore: 99,
       qualitativeAnalysis: 'Analyse forgée',
     } as Parameters<ExerciseResultsService['saveResult']>[0]
   }
 
-  test('création : ni score ni analyse forgés, l’analyse gratuite est produite par le job', async ({
+  test('création : analyse forgée ignorée, l’analyse gratuite est produite par le job', async ({
     assert,
   }) => {
     const service = await app.container.make(ExerciseResultsService)
@@ -621,12 +636,11 @@ test.group('ExerciseResultsService.saveResult — champs réservés au serveur (
       .where('employeeId', employee.id)
       .where('type', EXERCICE_RESULTS_TYPES.VALUES)
       .firstOrFail()
-    assert.isNull(row.quantitativeScore)
     assert.isNotNull(row.qualitativeAnalysis)
     assert.notEqual(row.qualitativeAnalysis, 'Analyse forgée')
   })
 
-  test('mise à jour, mêmes réponses : analyse et score existants conservés', async ({ assert }) => {
+  test('mise à jour, mêmes réponses : analyse existante conservée', async ({ assert }) => {
     const service = await app.container.make(ExerciseResultsService)
     const { employee } = await createB2cCandidate()
     const row = await ExerciseResultFactory.merge({
@@ -634,7 +648,6 @@ test.group('ExerciseResultsService.saveResult — champs réservés au serveur (
       type: EXERCICE_RESULTS_TYPES.VALUES,
       status: exerciceResultStatusValues.COMPLETED,
       data: { step: 2 },
-      quantitativeScore: 7,
       qualitativeAnalysis: 'Analyse du job',
     })
       .apply('analyzed')
@@ -644,7 +657,6 @@ test.group('ExerciseResultsService.saveResult — champs réservés au serveur (
 
     await row.refresh()
     assert.equal(row.qualitativeAnalysis, 'Analyse du job')
-    assert.equal(row.quantitativeScore, 7)
   })
 
   test('B2C gratuit, réponses modifiées : ancienne analyse effacée, pas de seconde analyse', async ({
@@ -726,7 +738,6 @@ test.group('ExerciseResultsService.saveResult — champs réservés au serveur (
       .where('type', EXERCICE_RESULTS_TYPES.DISC)
       .firstOrFail()
     assert.isNull(row.qualitativeAnalysis)
-    assert.isNull(row.quantitativeScore)
   })
 })
 
@@ -786,6 +797,10 @@ test.group('ExerciseResultsService.findSavedState (#100)', (group) => {
 })
 
 test.group('ExerciseResultsService — contournement de l’analyse gratuite (M5)', (group) => {
+  group.each.setup(() => {
+    swapFakeAiProvider()
+    return () => restoreAiProvider()
+  })
   group.each.setup(() => testUtils.db().withGlobalTransaction())
 
   test('completed → draft → saveDraft ne rouvre pas le droit à une analyse', async ({ assert }) => {
@@ -1027,6 +1042,10 @@ test.group('ExerciseResultsService.resetForEmployee (#72)', (group) => {
 })
 
 test.group('ExerciseResultsService.retryFailedAnalysis (#171)', (group) => {
+  group.each.setup(() => {
+    swapFakeAiProvider()
+    return () => restoreAiProvider()
+  })
   group.each.setup(() => testUtils.db().withGlobalTransaction())
 
   async function advisorWithCandidate() {
@@ -1051,7 +1070,7 @@ test.group('ExerciseResultsService.retryFailedAnalysis (#171)', (group) => {
 
     await result.refresh()
     assert.equal(result.qualitativeAnalysisStatus, QUALITATIVE_ANALYSIS_STATUSES.DONE)
-    assert.equal(result.qualitativeAnalysis, await new NullAiTextProvider().completeText(''))
+    assert.equal(result.qualitativeAnalysis, FAKE_ANALYSIS)
   })
 
   test('analyse non en échec (terminée, en cours ou jamais demandée) → refus', async ({
@@ -1077,10 +1096,12 @@ test.group('ExerciseResultsService.retryFailedAnalysis (#171)', (group) => {
       }))
     ).createMany(3)
 
-    for (const type of types) {
+    for (const [index, type] of types.entries()) {
       await assert.rejects(
         () => service.retryFailedAnalysis(advisor, employee.id, type),
-        QualitativeAnalysisNotRetryableError
+        statuses[index] === QUALITATIVE_ANALYSIS_STATUSES.PENDING
+          ? QualitativeAnalysisInProgressError
+          : QualitativeAnalysisNotRetryableError
       )
     }
   })
@@ -1133,7 +1154,7 @@ test.group('ExerciseResultsService.retryFailedAnalysis (#171)', (group) => {
 
     await result.refresh()
     assert.equal(result.qualitativeAnalysisStatus, QUALITATIVE_ANALYSIS_STATUSES.DONE)
-    assert.equal(result.qualitativeAnalysis, await new NullAiTextProvider().completeText(''))
+    assert.equal(result.qualitativeAnalysis, FAKE_ANALYSIS)
     assert.isNotNull(result.qualitativeAnalysisRequestId)
   })
 
@@ -1194,5 +1215,128 @@ test.group('ExerciseResultsService.retryFailedAnalysis (#171)', (group) => {
     )
     await result.refresh()
     assert.equal(result.qualitativeAnalysisStatus, QUALITATIVE_ANALYSIS_STATUSES.FAILED)
+  })
+})
+
+test.group('ExerciseResultsService — analyse indisponible et relances (#225)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+  group.each.setup(() => () => restoreAiProvider())
+  const type = EXERCICE_RESULTS_TYPES.VALUES
+
+  async function followed() {
+    const advisor = await createAdvisor()
+    const { employee } = await createCandidate({
+      organization: await advisor.related('organization').query().firstOrFail(),
+      advisor,
+    })
+    const step = await SupportPlanStepFactory.merge({
+      employeeId: employee.id,
+      advisorId: advisor.id,
+      isLocked: false,
+    }).create()
+    await SupportPlanStepExerciseFactory.merge({
+      supportPlanStepId: step.id,
+      exerciseType: type,
+    }).create()
+    const service = await app.container.make(ExerciseResultsService)
+    return { advisor, employee, service }
+  }
+
+  function completed(employeeId: number, data: Record<string, unknown>) {
+    return { employeeId, type, status: exerciceResultStatusValues.COMPLETED, data, plan: [] }
+  }
+
+  test('saveResult sans fournisseur : aucune analyse enfilée, statut `unavailable`', async ({
+    assert,
+  }) => {
+    const { employee, service } = await followed()
+
+    const saved = await service.saveResult(completed(employee.id, { step: 2 }))
+
+    assert.isFalse(saved.analysisQueued)
+    const result = await ExerciseResult.findByOrFail('employeeId', employee.id)
+    assert.equal(result.qualitativeAnalysisStatus, QUALITATIVE_ANALYSIS_STATUSES.UNAVAILABLE)
+    assert.isNull(result.qualitativeAnalysis)
+    assert.isNull(result.analyzedAt)
+    assert.isNull(result.qualitativeAnalysisRequestId)
+  })
+
+  test('sans fournisseur, une analyse toujours valable reste `done` ; périmée, elle devient indisponible', async ({
+    assert,
+  }) => {
+    const { employee, service } = await followed()
+    const result = await ExerciseResultFactory.apply('analyzed')
+      .merge({ employeeId: employee.id, type, data: { step: 2 }, qualitativeAnalysis: 'Vraie' })
+      .create()
+
+    await service.saveResult(completed(employee.id, { step: 2 }))
+    await result.refresh()
+    assert.equal(result.qualitativeAnalysis, 'Vraie')
+    assert.equal(result.qualitativeAnalysisStatus, QUALITATIVE_ANALYSIS_STATUSES.DONE)
+
+    await service.saveResult(completed(employee.id, { step: 2, answers: [1] }))
+    await result.refresh()
+    assert.isNull(result.qualitativeAnalysis)
+    assert.equal(result.qualitativeAnalysisStatus, QUALITATIVE_ANALYSIS_STATUSES.UNAVAILABLE)
+  })
+
+  test('conseiller : refus sans fournisseur, lancement une fois configuré', async ({ assert }) => {
+    const { advisor, employee, service } = await followed()
+    const result = await ExerciseResultFactory.apply('analysisUnavailable')
+      .merge({ employeeId: employee.id, type })
+      .create()
+
+    assert.deepEqual(await service.analysisViewForTeam(employee, result), {
+      status: QUALITATIVE_ANALYSIS_STATUSES.UNAVAILABLE,
+      canLaunch: false,
+    })
+    await assert.rejects(
+      () => service.retryFailedAnalysis(advisor, employee.id, type),
+      QualitativeAnalysisUnavailableError
+    )
+
+    swapFakeAiProvider()
+    await service.retryFailedAnalysis(advisor, employee.id, type)
+    await result.refresh()
+    assert.equal(result.qualitativeAnalysis, FAKE_ANALYSIS)
+    assert.isNull(await service.analysisViewForTeam(employee, result))
+  })
+
+  test('plafond du candidat : le conseiller peut encore relancer, de nouvelles réponses le remettent à zéro', async ({
+    assert,
+  }) => {
+    const ai = swapFakeAiProvider()
+    ai.respond = () => {
+      throw new Error('panne')
+    }
+    const { advisor, employee, service } = await followed()
+    const result = await ExerciseResultFactory.apply('analysisFailed')
+      .merge({
+        employeeId: employee.id,
+        type,
+        data: { step: 2 },
+        qualitativeAnalysisRetryCount: CANDIDATE_ANALYSIS_MAX_RETRIES,
+      })
+      .create()
+
+    assert.deepEqual(await service.analysisViewForCandidate(employee, type), {
+      status: QUALITATIVE_ANALYSIS_STATUSES.FAILED,
+      canLaunch: false,
+    })
+    const teamView = await service.analysisViewForTeam(employee, result)
+    assert.isTrue(teamView?.canLaunch)
+    await assert.rejects(
+      () => service.retryAnalysisForCandidate(employee, type),
+      QualitativeAnalysisNotRetryableError
+    )
+    await service.retryFailedAnalysis(advisor, employee.id, type)
+    await result.refresh()
+    assert.equal(result.qualitativeAnalysisRetryCount, CANDIDATE_ANALYSIS_MAX_RETRIES)
+
+    await service.saveResult(completed(employee.id, { step: 2, answers: [1] }))
+    await result.refresh()
+    assert.equal(result.qualitativeAnalysisRetryCount, 0)
+    const reopened = await service.analysisViewForCandidate(employee, type)
+    assert.isTrue(reopened?.canLaunch)
   })
 })

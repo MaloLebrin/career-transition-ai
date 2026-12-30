@@ -286,4 +286,27 @@ test.describe('brouillons et accès', () => {
       page.getByText('Cette étape est verrouillée. Contactez votre conseiller pour la débloquer.')
     ).toBeVisible()
   })
+
+  test('une analyse IA en échec est relancée par le candidat (#225)', async ({
+    page,
+    harness,
+    loginAs,
+  }) => {
+    const { candidate } = await harness.scenario('advisor-candidate-results')
+    await loginAs(candidate, '/dashboard/candidat')
+    await new CandidateExercises(page).open('personality')
+    const failure = page
+      .getByRole('alert')
+      .filter({ hasText: 'L’analyse IA n’a pas pu être générée' })
+    await expect(failure).toBeVisible()
+
+    await page.getByRole('button', { name: 'Relancer l’analyse' }).click()
+
+    await expect(failure).toBeHidden()
+    // L'analyse s'écrit en arrière-plan : on relit la page jusqu'à la voir.
+    await expect(async () => {
+      await page.reload()
+      await expect(page.getByText(/Analyse simulée/)).toBeVisible({ timeout: 2000 })
+    }).toPass()
+  })
 })

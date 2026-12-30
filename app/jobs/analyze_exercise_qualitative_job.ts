@@ -10,6 +10,7 @@ import { reportError } from '#services/error_tracking_service'
 import {
   exerciceResultStatusValues,
   QUALITATIVE_ANALYSIS_STATUSES,
+  type QualitativeAnalysisStatus,
 } from '#shared/constants/exercises'
 import { buildEmployeeAiProfile, pseudonymizeForAi } from '#shared/helpers/ai/exercise_profile'
 import { buildQualitativePromptForExerciseType } from '#shared/helpers/ai/prompts/exercises/index'
@@ -17,6 +18,7 @@ import { QUEUE_NAMES } from '#utils/queues/queue_names'
 import { randomUUID } from 'node:crypto'
 import app from '@adonisjs/core/services/app'
 import logger from '@adonisjs/core/services/logger'
+import db from '@adonisjs/lucid/services/db'
 import { exponentialBackoff, fixedBackoff, Job } from '@adonisjs/queue'
 import type { JobOptions } from '@adonisjs/queue/types'
 import { DateTime } from 'luxon'
@@ -57,6 +59,46 @@ export async function requestQualitativeAnalysis(
     qualitative_analysis_request_id: requestId,
   })
   return { exerciseResultId, requestId }
+}
+
+/**
+ * Ouvre une demande seulement si la ligne est encore au statut attendu (#225) :
+ * de deux lancements simultanés, un seul obtient un payload, l'autre `null`.
+ */
+export async function claimQualitativeAnalysis(
+  exerciseResultId: number,
+  expectedStatus: QualitativeAnalysisStatus,
+  { countRetry }: { countRetry: boolean }
+): Promise<AnalyzeExerciseQualitativePayload | null> {
+  const requestId = randomUUID()
+  const [claimed] = await ExerciseResult.query()
+    .where('id', exerciseResultId)
+    .where('qualitative_analysis_status', expectedStatus)
+    .update({
+      qualitative_analysis_status: QUALITATIVE_ANALYSIS_STATUSES.PENDING,
+      qualitative_analysis_request_id: requestId,
+      ...(countRetry && {
+        qualitative_analysis_retry_count: db.raw('qualitative_analysis_retry_count + 1'),
+      }),
+    })
+  return claimed ? { exerciseResultId, requestId } : null
+}
+
+/**
+ * Analyse due sans fournisseur IA configuré (#225) : aucun job, statut
+ * `unavailable` (`done` si une analyse toujours valable est enregistrée). La
+ * demande en cours est effacée : un job plus ancien n'écrit plus rien.
+ */
+export async function markAnalysisUnavailable(exerciseResultId: number): Promise<void> {
+  await ExerciseResult.query()
+    .where('id', exerciseResultId)
+    .update({
+      qualitative_analysis_status: db.raw(
+        'CASE WHEN qualitative_analysis IS NULL THEN ? ELSE ? END',
+        [QUALITATIVE_ANALYSIS_STATUSES.UNAVAILABLE, QUALITATIVE_ANALYSIS_STATUSES.DONE]
+      ),
+      qualitative_analysis_request_id: null,
+    })
 }
 
 /** Vrai si une demande plus récente a remplacé celle de ce job. */
@@ -132,7 +174,18 @@ export default class AnalyzeExerciseQualitativeJob extends Job<AnalyzeExerciseQu
       return
     }
 
+    // Fournisseur retiré après la mise en file (#225) : ni texte, ni échec, ni
+    // notification ; l'analyse pourra être lancée une fois un fournisseur configuré.
     const provider = resolveAiTextCompletionProvider()
+    if (!provider) {
+      logger.info(
+        { exerciseResultId },
+        'AnalyzeExerciseQualitativeJob: ignoré (aucun fournisseur IA configuré)'
+      )
+      await markAnalysisUnavailable(result.id)
+      return
+    }
+
     // Données pseudonymisées avant envoi au fournisseur IA (RGPD, docs/RGPD.md) :
     // ni nom ni e-mail du candidat dans le prompt, y compris dans le texte libre.
     const identity = { name: employee.name, email: employee.email }
@@ -204,8 +257,8 @@ export default class AnalyzeExerciseQualitativeJob extends Job<AnalyzeExerciseQu
   }
 
   /**
-   * Essais épuisés (#171) : statut `failed` (relance manuelle par le conseiller
-   * depuis la fiche) et envoi au suivi des erreurs. On transmet l'erreur
+   * Essais épuisés (#171) : statut `failed` (relance manuelle par le
+   * conseiller ou le candidat) et envoi au suivi des erreurs. On transmet l'erreur
    * d'origine — le même objet que `watchQueueFailures`, que Sentry ne capture
    * qu'une fois — avec l'id du résultat seulement (ni nom ni payload).
    */

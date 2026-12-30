@@ -211,7 +211,6 @@ test.group('SuperAdminController.exerciseUsage', (group) => {
         date: DateTime.fromISO(today),
         duration: 10,
         data: {},
-        quantitativeScore: null,
         qualitativeAnalysis: null,
       },
       {
@@ -221,7 +220,6 @@ test.group('SuperAdminController.exerciseUsage', (group) => {
         date: DateTime.fromISO(today),
         duration: 5,
         data: {},
-        quantitativeScore: null,
         qualitativeAnalysis: null,
       },
       {
@@ -231,7 +229,6 @@ test.group('SuperAdminController.exerciseUsage', (group) => {
         date: DateTime.fromISO(today),
         duration: 8,
         data: {},
-        quantitativeScore: null,
         qualitativeAnalysis: null,
       },
     ])
@@ -296,7 +293,6 @@ test.group('SuperAdminController.exerciseUsageExport', (group) => {
       date: DateTime.fromISO(today),
       duration: 10,
       data: {},
-      quantitativeScore: null,
       qualitativeAnalysis: null,
     })
 

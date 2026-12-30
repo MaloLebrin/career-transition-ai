@@ -25,6 +25,9 @@ export const EXERCISE_DRAFT_LIMIT = 60
 /** Quota de `throttleExerciseResult` (résultats finaux, requêtes par minute et par compte). */
 export const EXERCISE_RESULT_LIMIT = 20
 
+/** Quota de `throttleAnalysisRetry` (relances d'analyse IA par le candidat, par heure et par compte, #225). */
+export const ANALYSIS_RETRY_LIMIT = 10
+
 /** Quota de `throttlePdfExport` (génération de PDF, requêtes par minute et par compte, #177). */
 export const PDF_EXPORT_LIMIT = 10
 
@@ -241,6 +244,22 @@ export const throttleExerciseResult = limiter.define(
     return limiter
       .allowRequests(EXERCISE_RESULT_LIMIT)
       .every('1 minute')
+      .usingKey(auth.user ? `user_${auth.user.id}` : clientIp(request))
+      .limitExceeded(frenchMessage)
+  }
+)
+
+/**
+ * Relance d'une analyse IA par le candidat (#225) : chaque relance appelle un
+ * fournisseur facturé. 10/h par compte, en plus du plafond par résultat
+ * `CANDIDATE_ANALYSIS_MAX_RETRIES`.
+ */
+export const throttleAnalysisRetry = limiter.define(
+  'analysis_retry',
+  ({ auth, request }: HttpContext) => {
+    return limiter
+      .allowRequests(ANALYSIS_RETRY_LIMIT)
+      .every('1 hour')
       .usingKey(auth.user ? `user_${auth.user.id}` : clientIp(request))
       .limitExceeded(frenchMessage)
   }

@@ -21,6 +21,7 @@ import { fakeMail, restoreMail } from './helpers.js'
 import { EmployeeSynthesisFactory } from '#database/factories/employee_synthesis_factory'
 import { EMPLOYEE_SYNTHESIS_SHARE_STATUSES } from '#models/employee_synthesis'
 import { restoreCloudinary, swapFakeCloudinary } from '#tests/support/fake_cloudinary'
+import { restoreAiProvider, swapFakeAiProvider } from '#tests/support/fake_ai_provider'
 
 /**
  * Actions du conseiller sur une fiche candidat (#72) : archiver / restaurer,
@@ -334,6 +335,10 @@ test.group('Conseiller — exports PDF en échec', (group) => {
 })
 
 test.group('Conseiller — relancer une analyse IA en échec (#171)', (group) => {
+  group.each.setup(() => {
+    swapFakeAiProvider()
+    return () => restoreAiProvider()
+  })
   group.each.setup(() => truncateDb())
 
   const retryUrl = (employeeId: number, type: string) =>
@@ -356,7 +361,7 @@ test.group('Conseiller — relancer une analyse IA en échec (#171)', (group) =>
 
     response.assertStatus(302)
     response.assertHeader('location', detail)
-    assert.equal(response.flashMessage('success'), 'Analyse IA relancée.')
+    assert.equal(response.flashMessage('success'), 'Analyse IA lancée.')
     await result.refresh()
     assert.equal(result.qualitativeAnalysisStatus, QUALITATIVE_ANALYSIS_STATUSES.DONE)
     assert.isNotNull(result.qualitativeAnalysis)
@@ -416,7 +421,7 @@ test.group('Conseiller — relancer une analyse IA en échec (#171)', (group) =>
 
     response.assertStatus(200)
     response.assertInertiaPropsContains({
-      result: { qualitativeAnalysisStatus: QUALITATIVE_ANALYSIS_STATUSES.FAILED },
+      result: { analysis: { status: QUALITATIVE_ANALYSIS_STATUSES.FAILED, canLaunch: true } },
     })
   })
 })
