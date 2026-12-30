@@ -6,7 +6,7 @@ import { renderWithUser } from '../../support/render'
 
 describe('PersonalityTool', () => {
   test('affiche les 5 traits du Big Five positionnés à 5/10 par défaut', () => {
-    renderWithUser(<PersonalityTool onSave={vi.fn()} />)
+    renderWithUser(<PersonalityTool onSave={vi.fn()} onSaveDraft={vi.fn()} />)
     expect(screen.getByText('Questionnaire de Personnalité (Big Five)')).toBeInTheDocument()
     expect(screen.getAllByRole('slider')).toHaveLength(5)
     expect(screen.getAllByText('5 / 10')).toHaveLength(5)
@@ -22,7 +22,7 @@ describe('PersonalityTool', () => {
   })
 
   test('déplacer un curseur met à jour le score affiché', () => {
-    renderWithUser(<PersonalityTool onSave={vi.fn()} />)
+    renderWithUser(<PersonalityTool onSave={vi.fn()} onSaveDraft={vi.fn()} />)
     const [openness] = screen.getAllByRole('slider')
     fireEvent.change(openness, { target: { value: '9' } })
     expect(screen.getByText('9 / 10')).toBeInTheDocument()
@@ -31,7 +31,7 @@ describe('PersonalityTool', () => {
 
   test('finaliser transmet les scores et la durée', async () => {
     const onSave = vi.fn()
-    const { user } = renderWithUser(<PersonalityTool onSave={onSave} />)
+    const { user } = renderWithUser(<PersonalityTool onSave={onSave} onSaveDraft={vi.fn()} />)
     const sliders = screen.getAllByRole('slider')
     fireEvent.change(sliders[1], { target: { value: '8' } })
     fireEvent.change(sliders[4], { target: { value: '2' } })

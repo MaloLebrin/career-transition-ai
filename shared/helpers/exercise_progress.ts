@@ -2,7 +2,10 @@ import {
   DISC_BLOCK_COUNT,
   EXERCISE_LIST,
   EXERCICE_RESULTS_TYPES,
+  exerciceResultStatusValues,
 } from '#shared/constants/exercises'
+
+const MAX_DRAFT_PROGRESS = 99
 
 type ResultLike = {
   type: string
@@ -148,8 +151,18 @@ function circleOfControlProgress(data: any): number {
 }
 
 export function getExerciseProgress(type: string, data: any, status?: string | null): number {
-  if (String(status ?? '').toLowerCase() === 'completed') return 100
+  const normalized = String(status ?? '').toLowerCase()
+  if (normalized === exerciceResultStatusValues.COMPLETED) return 100
 
+  const progress = dataProgress(type, data)
+  // 100 % est réservé à un exercice validé (#217) : les curseurs de Personnalité,
+  // toujours remplis, donneraient 100 % dès le premier brouillon.
+  return normalized === exerciceResultStatusValues.DRAFT
+    ? Math.min(progress, MAX_DRAFT_PROGRESS)
+    : progress
+}
+
+function dataProgress(type: string, data: any): number {
   switch (String(type).toLowerCase()) {
     case EXERCICE_RESULTS_TYPES.MOTIVATION:
       return motivationProgress(data)

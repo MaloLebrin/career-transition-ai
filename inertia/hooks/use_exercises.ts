@@ -51,6 +51,11 @@ export function inertiaPost(
   })
 }
 
+export type SaveExerciseDraftOptions = {
+  /** Exercice terminé : ouvre une nouvelle tentative, à part du résultat (#217). */
+  newAttempt?: boolean
+}
+
 export type UseExercisesOptions = {
   employee: Employee | null
   /** Ex. `/dashboard/candidat/exercises` ou `/dashboard/conseiller/employees/:id/exercises`. */
@@ -69,7 +74,11 @@ export function useExercises({ employee, basePath, onComplete }: UseExercisesOpt
   const draftsInFlight = useRef(0)
 
   const saveDraft = useCallback(
-    async (type: ExerciseType, data: unknown): Promise<boolean> => {
+    async (
+      type: ExerciseType,
+      data: unknown,
+      options: SaveExerciseDraftOptions = {}
+    ): Promise<boolean> => {
       const slug = EXERCISE_SLUGS[type]
       if (!employee || !slug || !EXERCISES_WITH_INERTIA_DRAFT.has(type)) return false
 
@@ -84,7 +93,7 @@ export function useExercises({ employee, basePath, onComplete }: UseExercisesOpt
       // Visite asynchrone : un brouillon n'interrompt jamais le résultat final ni une navigation.
       const outcome = await inertiaPost(
         buildExerciseEndpoint(basePath, slug, 'draft'),
-        { ...draft },
+        { ...draft, ...(options.newAttempt ? { newAttempt: true } : {}) },
         { async: true, preserveScroll: true, preserveState: true }
       )
       draftsInFlight.current -= 1

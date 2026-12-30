@@ -17,6 +17,8 @@ export const ExerciseResultFactory = factory
       duration: null,
       progressPercent: 100,
       data: {},
+      attemptData: null,
+      attemptUpdatedAt: null,
       quantitativeScore: null,
       qualitativeAnalysis: null,
       analyzedAt: null,
@@ -34,5 +36,10 @@ export const ExerciseResultFactory = factory
   .state('analysisFailed', (row) => {
     row.qualitativeAnalysis = null
     row.qualitativeAnalysisStatus = QUALITATIVE_ANALYSIS_STATUSES.FAILED
+  })
+  /** Nouvelle tentative en cours sur un exercice terminé (#217). */
+  .state('attempted', (row) => {
+    row.attemptData = row.attemptData ?? { step: 1 }
+    row.attemptUpdatedAt = DateTime.now()
   })
   .build()

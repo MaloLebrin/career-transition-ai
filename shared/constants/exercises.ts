@@ -46,6 +46,20 @@ export type ExerciceResultStatus =
 export const exerciceResultStatusValuesValues = Object.values(exerciceResultStatusValues)
 
 /**
+ * Provenance des réponses avec lesquelles un exercice s'ouvre (#217) :
+ * brouillon d'un premier passage, nouvelle tentative commencée après un
+ * résultat terminé, ou résultat terminé lui-même.
+ */
+export const EXERCISE_DRAFT_ORIGINS = {
+  DRAFT: 'draft',
+  ATTEMPT: 'attempt',
+  COMPLETED: 'completed',
+} as const
+
+export type ExerciseDraftOrigin =
+  (typeof EXERCISE_DRAFT_ORIGINS)[keyof typeof EXERCISE_DRAFT_ORIGINS]
+
+/**
  * Statut de l'analyse IA qualitative d'un résultat (#171). `null` : aucune
  * analyse demandée (brouillon, exercice verrouillé). `pending` : job en file ou
  * en cours d'essais ; `done` : texte enregistré ; `failed` : tous les essais du

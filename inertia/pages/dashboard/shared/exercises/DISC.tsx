@@ -3,6 +3,7 @@ import 'react-datepicker/dist/react-datepicker.css'
 import DashboardLayout from '~/components/dashboard/DashboardLayout'
 import DISCTool from '~/components/exercises/DISCTool'
 import { ExerciseSaveOverlay } from '~/components/exercises/ExerciseSaveOverlay'
+import { ExerciseSession } from '~/components/exercises/ExerciseSession'
 import AppLink from '~/components/ui/AppLink'
 import Button from '~/components/ui/Button'
 import { EXERCISE_SLUGS } from '~/config/exercises'
@@ -59,8 +60,8 @@ export default function DISCExercise({
               </Button>
             </AppLink>
             {isSavingDraft && (
-              <div className="flex items-center space-x-2 text-slate-400">
-                <div className="w-3 h-3 border-2 border-slate-300 border-t-transparent rounded-full animate-spin" />
+              <div className="flex items-center space-x-2 text-muted">
+                <div className="w-3 h-3 border-2 border-hairline-strong border-t-transparent rounded-full animate-spin" />
                 <span className="text-[10px] font-black uppercase tracking-widest italic">
                   Sauvegarde auto...
                 </span>
@@ -69,11 +70,13 @@ export default function DISCExercise({
           </div>
           <ExerciseSaveOverlay open={isAnalyzing} />
           <div className="w-full">
-            <DISCTool
-              onSave={(data, duration) => saveResult(ExerciseType.DISC, data, duration)}
-              onSaveDraft={(data) => saveDraft(ExerciseType.DISC, data)}
-              initialDraftPromise={Promise.resolve(getInitialDraft())}
-            />
+            <ExerciseSession
+              initialDraft={getInitialDraft()}
+              saveDraft={(data, options) => saveDraft(ExerciseType.DISC, data, options)}
+              saveResult={(data, duration) => saveResult(ExerciseType.DISC, data, duration)}
+            >
+              {(tool) => <DISCTool {...tool} />}
+            </ExerciseSession>
           </div>
         </div>
       </DashboardLayout>

@@ -3,26 +3,37 @@ import { useEffect } from 'react'
 import 'react-datepicker/dist/react-datepicker.css'
 import DashboardLayout from '~/components/dashboard/DashboardLayout'
 import { ExerciseSaveOverlay } from '~/components/exercises/ExerciseSaveOverlay'
+import { ExerciseSession } from '~/components/exercises/ExerciseSession'
 import PersonalityTool from '~/components/exercises/PersonalityTool'
 import AppLink from '~/components/ui/AppLink'
 import Button from '~/components/ui/Button'
+import { EXERCISE_SLUGS } from '~/config/exercises'
 import { useExercises } from '~/hooks/use_exercises'
 import { useAuth } from '~/hooks/use_auth'
 import { useEmployee } from '~/hooks/use_employee'
 import type { Employee } from '~/types/employee'
-import { ExerciseType } from '~/types'
+import { ExerciseType, type ExerciseDraft } from '~/types'
 
 interface PersonalityExerciseProps {
   employeeId?: string
   /** Fiche du candidat (côté conseiller) : nécessaire pour enregistrer (#170). */
   employee?: Employee | null
-  initialDraftsByType?: Record<string, unknown>
+  initialDraftsByType?: Record<string, ExerciseDraft | null>
 }
 
-export default function PersonalityExercise({ employeeId, employee }: PersonalityExerciseProps) {
+export default function PersonalityExercise({
+  employeeId,
+  employee,
+  initialDraftsByType,
+}: PersonalityExerciseProps) {
   const { user } = useAuth()
   const targetId = employeeId || user?.id || '1'
   const { employee: selectedEmployee, refreshEmployee } = useEmployee(targetId, employee ?? null)
+  const draftsByType = initialDraftsByType ?? {}
+  const getInitialDraft = (): ExerciseDraft | null => {
+    const slug = EXERCISE_SLUGS[ExerciseType.PERSONALITY]
+    return slug ? (draftsByType[slug] ?? null) : null
+  }
   const isCandidat = !employeeId
   const exercisesBasePath = isCandidat
     ? '/dashboard/candidat/exercises'
@@ -31,7 +42,7 @@ export default function PersonalityExercise({ employeeId, employee }: Personalit
     ? '/dashboard/candidat'
     : `/dashboard/conseiller/employees/${employeeId}`
 
-  const { isAnalyzing, saveResult } = useExercises({
+  const { isAnalyzing, isSavingDraft, saveResult, saveDraft } = useExercises({
     employee: selectedEmployee,
     basePath: exercisesBasePath,
     onComplete: async () => {
@@ -65,12 +76,24 @@ export default function PersonalityExercise({ employeeId, employee }: Personalit
                 ← Retour
               </Button>
             </AppLink>
+            {isSavingDraft && (
+              <div className="flex items-center space-x-2 text-muted">
+                <div className="w-3 h-3 border-2 border-hairline-strong border-t-transparent rounded-full animate-spin" />
+                <span className="text-[10px] font-black uppercase tracking-widest italic">
+                  Sauvegarde auto...
+                </span>
+              </div>
+            )}
           </div>
           <ExerciseSaveOverlay open={isAnalyzing} />
           <div className="w-full">
-            <PersonalityTool
-              onSave={(data, duration) => saveResult(ExerciseType.PERSONALITY, data, duration)}
-            />
+            <ExerciseSession
+              initialDraft={getInitialDraft()}
+              saveDraft={(data, options) => saveDraft(ExerciseType.PERSONALITY, data, options)}
+              saveResult={(data, duration) => saveResult(ExerciseType.PERSONALITY, data, duration)}
+            >
+              {(tool) => <PersonalityTool {...tool} />}
+            </ExerciseSession>
           </div>
         </div>
       </DashboardLayout>

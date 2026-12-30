@@ -423,6 +423,24 @@ test.group('candidate_data_service | export', (group) => {
     assert.notInclude(json, user.password)
   })
 
+  test('l’export contient la nouvelle tentative non validée d’un exercice (#217)', async ({
+    assert,
+  }) => {
+    const { employee } = await createCandidate()
+    await ExerciseResultFactory.merge({
+      employeeId: employee.id,
+      data: { openness: 8 },
+      attemptData: { openness: 3 },
+    })
+      .apply('attempted')
+      .create()
+
+    const { exerciseResults } = candidateDataSnapshot((await loadCandidateForExport(employee.id))!)
+    assert.deepEqual(exerciseResults[0].data, { openness: 8 })
+    assert.deepEqual(exerciseResults[0].attemptData, { openness: 3 })
+    assert.isString(exerciseResults[0].attemptUpdatedAt)
+  })
+
   test('l’export d’un particulier liste ses paiements du forfait (#94)', async ({ assert }) => {
     const { employee } = await createB2cCandidate({ paid: true })
 
