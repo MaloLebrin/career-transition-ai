@@ -21,7 +21,10 @@ test.group('Conseiller — statut de suivi (#228)', (group) => {
     return { admin, advisor, user, employee }
   }
 
-  const statusOf = async (employee: Employee) => (await Employee.findOrFail(employee.id)).status
+  const statusOf = async (employee: Employee) => {
+    const { status } = await Employee.findOrFail(employee.id)
+    return status
+  }
 
   test('le conseiller puis l’admin changent le statut', async ({ client, assert }) => {
     const { admin, advisor, employee } = await setup()

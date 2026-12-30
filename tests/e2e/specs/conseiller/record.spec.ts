@@ -54,6 +54,35 @@ test.describe('fiche candidat du conseiller', () => {
     await expect(page.getByRole('button', { name: 'Archiver', exact: true })).toBeVisible()
   })
 
+  /** #228 : simple étiquette de suivi, rendue par la restauration. */
+  test('mettre en pause : statut conservé après archivage, accès du candidat intact', async ({
+    page,
+    harness,
+    loginAs,
+    otherBrowser,
+  }) => {
+    const { advisor, candidate } = await harness.scenario('b2b-candidate')
+    await loginAs(advisor, record(candidate.employeeId!))
+    const status = page.getByRole('combobox', { name: 'Statut du suivi' })
+
+    await status.selectOption('En pause')
+    await page.getByRole('button', { name: 'Enregistrer le statut' }).click()
+    await expectFlash(page, 'Statut mis à jour.')
+    await otherBrowser.loginAs(candidate, '/dashboard/candidat')
+
+    await page.getByRole('button', { name: 'Archiver', exact: true }).click()
+    await page
+      .getByRole('dialog', { name: 'Archiver ce candidat' })
+      .getByRole('button', { name: 'Archiver' })
+      .click()
+    await expectFlash(page, 'Candidat archivé.')
+    await expect(status).toBeHidden()
+
+    await page.getByRole('button', { name: 'Restaurer' }).click()
+    await expectFlash(page, 'Candidat restauré.')
+    await expect(status).toHaveValue('on-hold')
+  })
+
   /** #213 : archiver ferme l'espace du candidat, restaurer le rouvre avec le même mot de passe. */
   test('archiver coupe l’accès du candidat, restaurer le lui rend', async ({
     page,

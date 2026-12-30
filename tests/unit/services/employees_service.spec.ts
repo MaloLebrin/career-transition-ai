@@ -591,7 +591,8 @@ test.group('EmployeesService — actions du conseiller (#72)', (group) => {
       EMPLOYEES_STATUS.ACTIVE,
     ] as const) {
       await service.changeTrackingStatus(employee, status)
-      assert.equal((await Employee.findOrFail(employee.id)).status, status)
+      const saved = await Employee.findOrFail(employee.id)
+      assert.equal(saved.status, status)
     }
   })
 
@@ -612,8 +613,10 @@ test.group('EmployeesService — actions du conseiller (#72)', (group) => {
         EmployeeStatusLockedError
       )
     }
-    assert.equal((await Employee.findOrFail(pending.id)).status, EMPLOYEES_STATUS.ONBOARDING)
-    assert.equal((await Employee.findOrFail(archived.id)).status, EMPLOYEES_STATUS.ARCHIVED)
+    await pending.refresh()
+    await archived.refresh()
+    assert.equal(pending.status, EMPLOYEES_STATUS.ONBOARDING)
+    assert.equal(archived.status, EMPLOYEES_STATUS.ARCHIVED)
   })
 
   test('restore : refuse de sortir une fiche des archives au plafond de licences (#173)', async ({
