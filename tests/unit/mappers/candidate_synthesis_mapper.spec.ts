@@ -91,7 +91,6 @@ test.group('mapCandidateSynthesis (#236)', () => {
       shownData('LIFE_CURVE', { points: [], reflection: {}, step: HIDDEN }),
       shownData('CIRCLE_OF_CONTROL', { inControl: ['a'], outControl: [], step: HIDDEN }),
       shownData('SKILL_MAPPING', { jobTitle: 'x', mapping: [], step: HIDDEN }),
-      shownData('CV_ANALYSIS', { texte: HIDDEN }),
     ]
     assert.deepEqual(others[0], { D: 1, I: 2, S: 3, C: 4 })
     assert.notInclude(JSON.stringify([motivation, values, others]), HIDDEN)

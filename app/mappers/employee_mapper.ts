@@ -14,8 +14,7 @@ import type {
   SkillDto,
   SupportPlanStepDto,
 } from '#dtos/employee_dto'
-
-type ExerciseModelType = ExerciseResult['type']
+import { isExerciceResultType, type ExerciceResultType } from '#shared/constants/exercises'
 
 /**
  * Niveau (1..5) d'une compétence chargée via la relation `employee.skills`.
@@ -80,31 +79,17 @@ const mapEducation = (education: Education): EducationDto => {
   }
 }
 
-export const exerciceTypeToFront = (type: ExerciseModelType): ExerciseResultDto['type'] => {
-  switch (type) {
-    case 'motivation':
-      return 'MOTIVATION'
-    case 'values':
-      return 'VALUES'
-    case 'personality':
-      return 'PERSONALITY'
-    case 'competencies':
-      return 'COMPETENCIES'
-    case 'life_curve':
-      return 'LIFE_CURVE'
-    case 'cv_analysis':
-      return 'CV_ANALYSIS'
-    case 'targeting':
-      return 'TARGETING'
-    case 'disc':
-      return 'DISC'
-    case 'circle_of_control':
-      return 'CIRCLE_OF_CONTROL'
-    case 'skill_mapping':
-      return 'SKILL_MAPPING'
-    default:
-      return 'MOTIVATION'
-  }
+/** Un type retiré n'a pas d'équivalent à l'écran : le filtrer avant (`isExerciceResultType`, #228). */
+export const exerciceTypeToFront = (type: ExerciceResultType): ExerciseResultDto['type'] =>
+  type.toUpperCase() as Uppercase<ExerciceResultType>
+
+/** Exercices associés à une étape, types retirés exclus ; `undefined` s'il n'en reste aucun. */
+export const associatedExercisesToFront = (
+  exercises: Array<{ exerciseType: string }> | undefined
+): ExerciseResultDto['type'][] | undefined => {
+  const types = (exercises ?? []).map((exercise) => exercise.exerciseType)
+  const mapped = types.filter(isExerciceResultType).map(exerciceTypeToFront)
+  return mapped.length > 0 ? mapped : undefined
 }
 
 export const mapExerciseResult = (result: ExerciseResult): ExerciseResultDto => {
@@ -121,7 +106,6 @@ export const mapExerciseResult = (result: ExerciseResult): ExerciseResultDto => 
 }
 
 export const mapSupportPlanStep = (step: SupportPlanStep): SupportPlanStepDto => {
-  const exercises = step.exercises || []
   return {
     id: step.id,
     title: step.title ?? undefined,
@@ -134,8 +118,7 @@ export const mapSupportPlanStep = (step: SupportPlanStep): SupportPlanStepDto =>
     locationOrLink: step.locationOrLink ?? undefined,
     completed: step.completed,
     notes: step.notes ?? undefined,
-    associatedExercises:
-      exercises.length > 0 ? exercises.map((e) => exerciceTypeToFront(e.exerciseType)) : undefined,
+    associatedExercises: associatedExercisesToFront(step.exercises),
     lastUpdated: step.updatedAt.toISO() || undefined,
     isLocked: step.isLocked,
     sortOrder: step.sortOrder ?? undefined,
@@ -154,7 +137,9 @@ export const mapEmployee = (employee: Employee): EmployeeDto => {
   const experiences = (employee.experiences || []).map(mapExperience)
   const educations = (employee.educations || []).map(mapEducation)
   const skills = (employee.skills || []).map(mapSkill)
-  const exercises = (employee.exerciseResults || []).map(mapExerciseResult)
+  const exercises = (employee.exerciseResults || [])
+    .filter((result) => isExerciceResultType(result.type))
+    .map(mapExerciseResult)
   const steps = (employee.supportPlanSteps || []).map(mapSupportPlanStep)
 
   return {
@@ -170,7 +155,7 @@ export const mapEmployee = (employee: Employee): EmployeeDto => {
     advisorNotes: employee.advisorNotes ?? undefined,
     experiences,
     educations,
-    status: employee.status as EmployeeDto['status'],
+    status: employee.status,
     onboarded: employee.onboarded,
     accountType: employee.accountType,
     exercises,

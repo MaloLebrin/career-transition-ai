@@ -40,7 +40,7 @@ async function seedFullEmployee() {
   const withExercises = await createStep(employee.id, 'Bilan', 1)
   await SupportPlanStepExercise.createMany([
     { supportPlanStepId: withExercises.id, exerciseType: EXERCICE_RESULTS_TYPES.VALUES },
-    { supportPlanStepId: withExercises.id, exerciseType: EXERCICE_RESULTS_TYPES.CV_ANALYSIS },
+    { supportPlanStepId: withExercises.id, exerciseType: EXERCICE_RESULTS_TYPES.TARGETING },
   ])
   await createStep(employee.id, 'Suivi', 2)
 
@@ -109,7 +109,7 @@ test.group('EmployeeTransformer', () => {
     assert.lengthOf(output.plan, 2)
     const [bilan, suivi] = output.plan
     assert.equal(bilan.title, 'Bilan')
-    assert.sameMembers(bilan.associatedExercises, ['VALUES', 'CV_ANALYSIS'])
+    assert.sameMembers(bilan.associatedExercises, ['VALUES', 'TARGETING'])
     // Une étape sans exercice n'expose pas de tableau vide.
     assert.equal(suivi.title, 'Suivi')
     assert.isUndefined(suivi.associatedExercises)

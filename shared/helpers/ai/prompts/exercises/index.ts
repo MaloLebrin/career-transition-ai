@@ -2,8 +2,6 @@ import { EXERCICE_RESULTS_TYPES, type ExerciceResultType } from '#shared/constan
 import type { EmployeeAiProfile } from '#shared/helpers/ai/exercise_profile'
 import { buildAnalyzeExercisePrompt } from '#shared/helpers/ai/prompts/analyze_exercise'
 import { buildCircleOfControlQualitativePrompt } from './circle_of_control.js'
-import { buildCompetenciesQualitativePrompt } from './competencies.js'
-import { buildCvAnalysisQualitativePrompt } from './cv_analysis.js'
 import { buildDiscQualitativePrompt } from './disc.js'
 import { buildLifeCurveQualitativePrompt } from './life_curve.js'
 import { buildMotivationQualitativePrompt } from './motivation.js'
@@ -33,10 +31,6 @@ export function buildQualitativePromptForExerciseType(
       return buildLifeCurveQualitativePrompt(input)
     case EXERCICE_RESULTS_TYPES.PERSONALITY:
       return buildPersonalityQualitativePrompt(input)
-    case EXERCICE_RESULTS_TYPES.COMPETENCIES:
-      return buildCompetenciesQualitativePrompt(input)
-    case EXERCICE_RESULTS_TYPES.CV_ANALYSIS:
-      return buildCvAnalysisQualitativePrompt(input)
     // Fallback: conserver un prompt générique
     default:
       return buildAnalyzeExercisePrompt(type, input.exerciseData)

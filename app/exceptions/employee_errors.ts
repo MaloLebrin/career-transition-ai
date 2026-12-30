@@ -38,3 +38,15 @@ export class EmployeeArchivedError extends DomainException {
     super(message, { status: 409, code: 'E_EMPLOYEE_ARCHIVED' })
   }
 }
+
+export const EMPLOYEE_STATUS_LOCKED_MESSAGES = {
+  ARCHIVED: 'Ce candidat est archivé : restaurez sa fiche avant de changer son statut.',
+  ONBOARDING: 'Ce candidat n’a pas terminé son onboarding : son statut changera à ce moment-là.',
+} as const
+
+/** Statut de suivi demandé pour une fiche archivée ou en onboarding (#228) → 409. */
+export class EmployeeStatusLockedError extends DomainException {
+  constructor(message: string) {
+    super(message, { status: 409, code: 'E_EMPLOYEE_STATUS_LOCKED' })
+  }
+}

@@ -8,6 +8,8 @@ import {
   EmployeeAlreadyOnboardedError,
   EmployeeArchivedError,
   EmployeeNotFoundError,
+  EmployeeStatusLockedError,
+  EMPLOYEE_STATUS_LOCKED_MESSAGES,
 } from '#exceptions/employee_errors'
 import { CandidateLicenseLimitReachedError } from '#exceptions/team_errors'
 import Employee from '#models/employee'
@@ -27,8 +29,14 @@ import {
   EMPLOYEE_ADVISOR_FILTERS,
   EMPLOYEE_STATUS_FILTERS,
   EMPLOYEES_STATUS,
+  type EmployeeTrackingStatus,
 } from '#shared/constants/employee'
 import { isAccessClosedByArchive } from '#shared/helpers/employee/archive'
+import {
+  canChangeTrackingStatus,
+  isTrackingStatus,
+  restoredStatus,
+} from '#shared/helpers/employee/tracking_status'
 import { MAX_LICENSES_CANDIDATES } from '#shared/constants/organisation'
 import { LIST_PAGE_SIZE } from '#shared/constants/pagination'
 import type { EmployeeListParams, EmployeeListPage } from '#shared/types/employee/list'
@@ -73,12 +81,42 @@ export class EmployeesService {
    * (`CandidateArchiveService`, #213) : le statut suffit, le compte n'est pas touché.
    */
   public async archive(employee: Employee): Promise<void> {
-    employee.status = EMPLOYEES_STATUS.ARCHIVED
-    await employee.save()
+    await db.transaction(async (trx) => {
+      const fresh = await this.lockSheet(employee, trx)
+      // Archiver deux fois n'efface pas le statut à rendre (#228).
+      if (fresh.status === EMPLOYEES_STATUS.ARCHIVED) return
+      const statusBeforeArchive = isTrackingStatus(fresh.status) ? fresh.status : null
+      await fresh.merge({ status: EMPLOYEES_STATUS.ARCHIVED, statusBeforeArchive }).save()
+    })
+    await employee.refresh()
   }
 
   /**
-   * Sort la fiche des archives : `onboarding` tant que le compte n'est pas activé, sinon `active`.
+   * Statut de suivi choisi par l'équipe : actif, en pause ou terminé (#228). Simple
+   * étiquette : ni accès, ni notifications, ni licence. Fiche archivée ou en
+   * onboarding → `EmployeeStatusLockedError`.
+   */
+  public async changeTrackingStatus(
+    employee: Employee,
+    status: EmployeeTrackingStatus
+  ): Promise<void> {
+    await db.transaction(async (trx) => {
+      const fresh = await this.lockSheet(employee, trx)
+      if (!canChangeTrackingStatus(fresh)) {
+        throw new EmployeeStatusLockedError(
+          fresh.status === EMPLOYEES_STATUS.ARCHIVED
+            ? EMPLOYEE_STATUS_LOCKED_MESSAGES.ARCHIVED
+            : EMPLOYEE_STATUS_LOCKED_MESSAGES.ONBOARDING
+        )
+      }
+      await fresh.merge({ status }).save()
+    })
+    await employee.refresh()
+  }
+
+  /**
+   * Sort la fiche des archives : `onboarding` tant que le compte n'est pas activé,
+   * sinon le statut qu'elle avait (`restoredStatus`, #228).
    */
   public async restore(employee: Employee): Promise<void> {
     await db.transaction(async (trx) => {
@@ -86,11 +124,7 @@ export class EmployeesService {
       // la fiche déjà sortie des archives (#173).
       const fresh = await this.lockSheet(employee, trx)
       if (fresh.status !== EMPLOYEES_STATUS.ARCHIVED) return
-      await this.openSheet(
-        fresh,
-        fresh.onboarded ? EMPLOYEES_STATUS.ACTIVE : EMPLOYEES_STATUS.ONBOARDING,
-        trx
-      )
+      await this.openSheet(fresh, restoredStatus(fresh), trx)
     })
     await employee.refresh()
   }
@@ -123,20 +157,20 @@ export class EmployeesService {
   }
 
   /**
-   * Seul passage d'une fiche existante vers `active` ou `onboarding` (#214). Une fiche
+   * Seule sortie des archives ou de l'onboarding pour une fiche existante (#214). Une fiche
    * archivée ne compte pas dans `MAX_LICENSES_CANDIDATES` : l'en sortir reprend une
    * licence. `sheet` vient de `lockSheet`, dans la même transaction.
    */
   private async openSheet(
     sheet: Employee,
-    status: typeof EMPLOYEES_STATUS.ACTIVE | typeof EMPLOYEES_STATUS.ONBOARDING,
+    status: EmployeeTrackingStatus | typeof EMPLOYEES_STATUS.ONBOARDING,
     trx: TransactionClientContract,
     changes: { onboarded?: true } = {}
   ): Promise<void> {
     if (sheet.status === EMPLOYEES_STATUS.ARCHIVED) {
       await this.assertCandidateSeatAvailable(sheet.organizationId, trx)
     }
-    await sheet.merge({ ...changes, status }).save()
+    await sheet.merge({ ...changes, status, statusBeforeArchive: null }).save()
   }
 
   /**

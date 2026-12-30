@@ -1,9 +1,16 @@
 import { SupportPlanStepCompletionComputedError } from '#exceptions/support_plan_step_errors'
 import ExerciseResult from '#models/exercise_result'
 import SupportPlanStep from '#models/support_plan_step'
-import { type ExerciceResultType, exerciceResultStatusValues } from '#shared/constants/exercises'
+import {
+  type ExerciceResultType,
+  exerciceResultStatusValues,
+  isExerciceResultType,
+} from '#shared/constants/exercises'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { DateTime } from 'luxon'
+
+const exerciseTypes = (step: SupportPlanStep): ExerciceResultType[] =>
+  step.exercises.map((exercise) => exercise.exerciseType).filter(isExerciceResultType)
 
 /**
  * Validation des étapes du plan d'accompagnement (#219). Seul endroit qui écrit
@@ -12,6 +19,8 @@ import { DateTime } from 'luxon'
  * - Étape avec exercices : validée si et seulement si chaque exercice associé a
  *   un résultat terminé. Calculé, jamais forcé, verrouillée ou non.
  * - Étape sans exercice : validée ou rouverte à la main par le conseiller.
+ * - Un exercice retiré du catalogue (#228), que personne ne peut plus terminer,
+ *   ne compte pas.
  *
  * Chaque méthode s'exécute dans la transaction de l'écriture qui la déclenche,
  * sous le verrou de la fiche pris par l'appelant (`forNoKeyUpdate`) : un
@@ -42,7 +51,7 @@ export class SupportPlanCompletionService {
     trx: TransactionClientContract
   ): Promise<void> {
     await step.useTransaction(trx).load('exercises')
-    if (step.exercises.length > 0) return this.recompute(step.employeeId, [step], trx)
+    if (exerciseTypes(step).length > 0) return this.recompute(step.employeeId, [step], trx)
     if (hadExercises) await this.write(step, false, trx)
   }
 
@@ -53,7 +62,7 @@ export class SupportPlanCompletionService {
     trx: TransactionClientContract
   ): Promise<void> {
     await step.useTransaction(trx).load('exercises')
-    if (step.exercises.length > 0) throw new SupportPlanStepCompletionComputedError()
+    if (exerciseTypes(step).length > 0) throw new SupportPlanStepCompletionComputedError()
     await this.write(step, completed, trx)
   }
 
@@ -62,7 +71,7 @@ export class SupportPlanCompletionService {
     steps: SupportPlanStep[],
     trx: TransactionClientContract
   ): Promise<void> {
-    const types = steps.flatMap((step) => step.exercises.map((exercise) => exercise.exerciseType))
+    const types = steps.flatMap(exerciseTypes)
     if (types.length === 0) return
 
     const results = await ExerciseResult.query({ client: trx })
@@ -73,7 +82,7 @@ export class SupportPlanCompletionService {
     const done = new Set(results.map((result) => result.type))
 
     for (const step of steps) {
-      const completed = step.exercises.every((exercise) => done.has(exercise.exerciseType))
+      const completed = exerciseTypes(step).every((type) => done.has(type))
       await this.write(step, completed, trx)
     }
   }

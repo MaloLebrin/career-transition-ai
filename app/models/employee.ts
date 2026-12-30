@@ -9,7 +9,7 @@ import Skill from '#models/skill'
 import SupportPlanStep from '#models/support_plan_step'
 import User from '#models/user'
 import type { AccountType } from '#shared/constants/b2c'
-import type { EmployeeStatus } from '#shared/constants/employee'
+import type { EmployeeStatus, EmployeeTrackingStatus } from '#shared/constants/employee'
 import { BaseModel, belongsTo, column, hasMany, hasOne, manyToMany } from '@adonisjs/lucid/orm'
 import type { BelongsTo, HasMany, HasOne, ManyToMany } from '@adonisjs/lucid/types/relations'
 import { DateTime } from 'luxon'
@@ -51,6 +51,10 @@ export default class Employee extends BaseModel {
 
   @column()
   declare status: EmployeeStatus
+
+  /** Statut rendu par la restauration (#228) ; écrit par `EmployeesService`, `null` hors archives. */
+  @column({ serializeAs: null })
+  declare statusBeforeArchive: EmployeeTrackingStatus | null
 
   /** `b2b` : invité par un cabinet ; `b2c` : particulier inscrit seul (#92). */
   @column()

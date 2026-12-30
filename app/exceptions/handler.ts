@@ -68,6 +68,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     'E_EMPLOYEE_NOT_FOUND',
     'E_EMPLOYEE_ALREADY_ONBOARDED',
     'E_EMPLOYEE_ARCHIVED',
+    'E_EMPLOYEE_STATUS_LOCKED',
     'E_EXERCISE_RESULT_NOT_FOUND',
     'E_TARGET_NOT_FOUND',
     'E_EXERCISE_ALREADY_COMPLETED',

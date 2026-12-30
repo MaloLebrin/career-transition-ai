@@ -1,8 +1,8 @@
 import type { EmployeeAdvisor } from '#shared/types/employee/advisor'
 import type { AccountType } from '#shared/constants/b2c'
-import type { ExerciceResultStatus } from '#shared/constants/exercises'
-
-export type EmployeeStatus = 'active' | 'completed' | 'on-hold'
+import type { AppointmentStatus } from '#shared/constants/appointment'
+import type { EmployeeStatus } from '#shared/constants/employee'
+import type { ExerciceResultStatus, ExerciceResultType } from '#shared/constants/exercises'
 
 export type SkillDto = {
   name: string
@@ -32,17 +32,7 @@ export type EducationDto = {
 
 export type ExerciseResultDto = {
   id: number
-  type:
-    | 'MOTIVATION'
-    | 'VALUES'
-    | 'PERSONALITY'
-    | 'COMPETENCIES'
-    | 'LIFE_CURVE'
-    | 'CV_ANALYSIS'
-    | 'TARGETING'
-    | 'DISC'
-    | 'CIRCLE_OF_CONTROL'
-    | 'SKILL_MAPPING'
+  type: Uppercase<ExerciceResultType>
   date: string
   duration: number
   data: unknown
@@ -56,8 +46,6 @@ export type ExerciseResultDto = {
   analysisLocked?: true
 }
 
-export type SupportPlanStepStatus = 'scheduled' | 'completed' | 'cancelled' | 'no_show'
-
 export type SupportPlanStepDto = {
   id: number
   title?: string
@@ -66,7 +54,7 @@ export type SupportPlanStepDto = {
   dueDate?: string
   scheduledAt?: string
   endedAt?: string
-  status: SupportPlanStepStatus
+  status: AppointmentStatus
   locationOrLink?: string
   completed: boolean
   notes?: string

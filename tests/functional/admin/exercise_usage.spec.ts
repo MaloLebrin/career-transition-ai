@@ -5,6 +5,7 @@ import { EXERCICE_RESULTS_TYPES, exerciceResultStatusValues } from '#shared/cons
 import { createAdmin, createOrganization, createSuperAdmin } from '#tests/support/actors'
 import { assertPage } from '#tests/support/inertia_page'
 import { truncateDb } from '#tests/utils/db'
+import logger from '@adonisjs/core/services/logger'
 import { test } from '@japa/runner'
 import { DateTime } from 'luxon'
 
@@ -145,6 +146,29 @@ test.group('Super admin — usage des exercices', (group) => {
       'organization_id,organization_name,type,count',
       `${org.id},"Cabinet ""Le Phare""",${EXERCICE_RESULTS_TYPES.MOTIVATION},1`,
     ])
+  })
+
+  test('trace la demande d’export sans nom ni e-mail (#228)', async ({
+    client,
+    assert,
+    cleanup,
+  }) => {
+    const calls: unknown[][] = []
+    const original = logger.info
+    logger.info = ((...args: unknown[]) => {
+      calls.push(args)
+    }) as typeof logger.info
+    cleanup(() => {
+      logger.info = original
+    })
+    const superAdmin = await createSuperAdmin()
+
+    await client.get(`${USAGE}/export`).qs(RANGE).loginAs(superAdmin)
+
+    const [payload] =
+      calls.find(([, message]) => /exercise usage export/.test(String(message))) ?? []
+    assert.containSubset(payload, { userId: superAdmin.id, ...RANGE })
+    assert.sameMembers(Object.keys(payload as object), ['userId', 'from', 'to', 'organizationId'])
   })
 
   test('un admin est refusé sur la page et l’export (403)', async ({ client }) => {

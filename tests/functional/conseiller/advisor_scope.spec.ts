@@ -92,6 +92,11 @@ const ROUTES: ScopedRoute[] = [
     prepare: ({ employee }) =>
       employee.merge({ onboarded: false, status: EMPLOYEES_STATUS.ONBOARDING }).save(),
   },
+  {
+    method: 'put',
+    pattern: '/status',
+    body: { status: EMPLOYEES_STATUS.ON_HOLD },
+  },
   { method: 'post', pattern: '/archive' },
   {
     method: 'post',
