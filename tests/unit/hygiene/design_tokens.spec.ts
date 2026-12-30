@@ -46,7 +46,8 @@ const BASELINE: Record<string, number> = {
   // 209 → 207 : initiale et objectif du profil lisibles sur le bandeau sombre.
   // 207 → 195 (#217) : indicateur « Sauvegarde auto... » des pages d'exercice.
   // 195 → 193 (#222) : états de l'export PDF de la synthèse candidat.
-  'inertia/pages': 193,
+  // 193 → 192 (#229) : bouton « Supprimer » d'une organisation.
+  'inertia/pages': 192,
 }
 
 const REMOVED_TOKENS = [
