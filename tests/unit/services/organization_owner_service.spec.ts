@@ -1,10 +1,11 @@
 import { organizationOwnerIds } from '#services/organization_owner_service'
+import { USERS_ROLES } from '#shared/types/advisor/roles'
 import {
   createAdmin,
   createAdvisor,
   createCandidate,
-  createExpert,
   createOrganization,
+  createUser,
 } from '#tests/support/actors'
 import { countQueries } from '#tests/utils/query_counter'
 import db from '@adonisjs/lucid/services/db'
@@ -38,7 +39,7 @@ test.group('organizationOwnerIds (#229)', (group) => {
     const organization = await createOrganization()
     await createCandidate({ organization })
     await createAdvisor(organization)
-    await createExpert(organization)
+    await createUser(USERS_ROLES.EXPERT, organization)
 
     const owners = await organizationOwnerIds([organization.id])
     assert.equal(owners.size, 0)
