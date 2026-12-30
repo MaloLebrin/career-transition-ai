@@ -154,6 +154,13 @@ test.describe('exercices du candidat', () => {
     await expect(action).toBeChecked()
     await visit(page, resultPage)
     await expect(action).toBeChecked()
+
+    // Ni la page de résultat ni l'outil ne débordent sur un petit écran.
+    await page.setViewportSize({ width: 320, height: 640 })
+    for (const url of [resultPage, '/dashboard/candidat/exercises/targeting']) {
+      await visit(page, url)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+    }
   })
 
   test('Cartographie : récit restructuré puis tableau des acquis', async ({

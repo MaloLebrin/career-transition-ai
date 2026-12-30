@@ -184,7 +184,7 @@ const TargetingTool: React.FC<Props> = ({
       )}
 
       <div className="space-y-6">
-        <div className="flex justify-between items-center px-4">
+        <div className="flex flex-wrap justify-between gap-3 items-center px-4">
           <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
             Ma liste de cibles ({targets.length})
           </h4>
