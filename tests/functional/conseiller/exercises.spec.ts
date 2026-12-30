@@ -15,6 +15,8 @@ import { createAdvisor, createEmployeeFor } from '#tests/support/actors'
 import { assertPage } from '#tests/support/inertia_page'
 import { assertFieldErrors } from '#tests/support/validation'
 import { truncateDb } from '#tests/utils/db'
+import { restoreAiProvider, swapFakeAiProvider } from '#tests/support/fake_ai_provider'
+import database from '@adonisjs/lucid/services/db'
 import { test } from '@japa/runner'
 import { DateTime } from 'luxon'
 
@@ -27,6 +29,10 @@ const exercisesUrl = (employeeId: number) =>
 
 test.group('Conseiller — exercices : pages', (group) => {
   group.each.setup(() => truncateDb())
+  group.each.setup(() => {
+    swapFakeAiProvider()
+    return () => restoreAiProvider()
+  })
 
   test('la liste ne garde que le dernier résultat par type, du plus récent au plus ancien', async ({
     client,
@@ -73,9 +79,13 @@ test.group('Conseiller — exercices : pages', (group) => {
     const result = await ExerciseResultFactory.merge({
       employeeId: employee.id,
       type: EXERCICE_RESULTS_TYPES.MOTIVATION,
-      quantitativeScore: 42,
       data: { answers: [1, 2] },
     }).create()
+    // Colonne historique (#225) : plus écrite ni lue, jamais envoyée au navigateur.
+    await database
+      .from('exercise_results')
+      .where('id', result.id)
+      .update({ quantitative_score: 42 })
     const note = await NoteFactory.merge({
       organizationId: advisor.organizationId,
       employeeId: employee.id,
@@ -96,9 +106,9 @@ test.group('Conseiller — exercices : pages', (group) => {
       'exerciseTitle',
       'notes',
     ])
-    const payload = props.result as { id: number; quantitativeScore: number; data: unknown }
+    const payload = props.result as { id: number; data: unknown }
     assert.equal(payload.id, result.id)
-    assert.equal(payload.quantitativeScore, 42)
+    assert.notProperty(payload, 'quantitativeScore')
     assert.deepEqual(payload.data, { answers: [1, 2] })
     assert.deepEqual(
       (props.notes as Array<{ id: number }>).map((n) => n.id),
@@ -229,6 +239,10 @@ test.group('Conseiller — exercices : pages', (group) => {
 
 test.group('Conseiller — exercices : enregistrement', (group) => {
   group.each.setup(() => truncateDb())
+  group.each.setup(() => {
+    swapFakeAiProvider()
+    return () => restoreAiProvider()
+  })
 
   test('enregistre un brouillon puis le met à jour sans doublon', async ({ client, assert }) => {
     const advisor = await createAdvisor()
@@ -299,7 +313,7 @@ test.group('Conseiller — exercices : enregistrement', (group) => {
     await step.refresh()
     assert.isTrue(step.completed)
 
-    // Le job d'analyse IA (queue sync, AI_PROVIDER=none) notifie aussi le conseiller
+    // Le job d'analyse IA (queue sync, fournisseur simulé) notifie aussi le conseiller
     const notifications = await Notification.query().where('userId', advisor.id)
     assert.include(
       notifications.map((n) => n.type),
@@ -307,10 +321,7 @@ test.group('Conseiller — exercices : enregistrement', (group) => {
     )
   })
 
-  test('ignore une analyse ou un score envoyés par le client (#168)', async ({
-    client,
-    assert,
-  }) => {
+  test('ignore une analyse envoyée par le client (#168)', async ({ client, assert }) => {
     const advisor = await createAdvisor()
     const employee = await createEmployeeFor(advisor)
 
@@ -320,7 +331,6 @@ test.group('Conseiller — exercices : enregistrement', (group) => {
         type: EXERCICE_RESULTS_TYPES.DISC,
         status: exerciceResultStatusValues.COMPLETED,
         data: { profile: 'D' },
-        quantitativeScore: 99,
         qualitativeAnalysis: 'Analyse écrite à la main',
         plan: [],
       })
@@ -330,7 +340,6 @@ test.group('Conseiller — exercices : enregistrement', (group) => {
     response.assertStatus(302)
 
     const result = await ExerciseResult.query().where('employeeId', employee.id).firstOrFail()
-    assert.isNull(result.quantitativeScore)
     assert.notEqual(result.qualitativeAnalysis, 'Analyse écrite à la main')
   })
 
@@ -373,6 +382,10 @@ test.group('Conseiller — exercices : enregistrement', (group) => {
  */
 test.group('Conseiller — exercices : isolation entre organisations', (group) => {
   group.each.setup(() => truncateDb())
+  group.each.setup(() => {
+    swapFakeAiProvider()
+    return () => restoreAiProvider()
+  })
 
   test("n'enregistre pas de brouillon sur le candidat d'une autre organisation (404)", async ({
     client,
@@ -419,6 +432,10 @@ test.group(
   'Conseiller — exercices sans candidat (/dashboard/conseiller/exercises/:type)',
   (group) => {
     group.each.setup(() => truncateDb())
+    group.each.setup(() => {
+      swapFakeAiProvider()
+      return () => restoreAiProvider()
+    })
 
     // Non-régression : la route passait par `getEmployeeForUser`, qui lève pour
     // tout utilisateur sans fiche candidat — donc pour tout conseiller (500).

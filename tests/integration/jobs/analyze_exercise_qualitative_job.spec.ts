@@ -11,7 +11,7 @@ import ExerciseResult from '#models/exercise_result'
 import Notification from '#models/notification'
 import { NotificationService } from '#services/notification_service'
 import { B2C_FREE_EXERCISE_TYPES } from '#shared/constants/b2c'
-import { NullAiTextProvider } from '#services/ai/null_ai_text_provider'
+import { MistralTextProvider } from '#services/ai/mistral_text_provider'
 import {
   EXERCICE_RESULTS_TYPES,
   exerciceResultStatusValues,
@@ -26,14 +26,11 @@ import {
   createInHouseExpert,
   createOrganization,
 } from '#tests/support/actors'
-import env from '#start/env'
-
-/**
- * `.env.test` fixe `AI_PROVIDER=none` : le job passe par `NullAiTextProvider`,
- * dont la réponse est stable et sans réseau. `QUEUE_DRIVER=sync` exécute le job
- * au `dispatch()`.
- */
-const NULL_ANALYSIS = await new NullAiTextProvider().completeText('')
+import {
+  FAKE_ANALYSIS,
+  restoreAiProvider,
+  swapFakeAiProvider,
+} from '#tests/support/fake_ai_provider'
 
 async function run(exerciseResultId: number) {
   await AnalyzeExerciseQualitativeJob.dispatch({ exerciseResultId }).toQueue('ai')
@@ -49,18 +46,16 @@ async function createResult(employeeId: number, status: string) {
   })
 }
 
-/** Force `AI_PROVIDER=mistral` sans clé : le fournisseur échoue avant tout appel réseau. */
+/** Panne du fournisseur IA simulé le temps du callback. */
 async function withFailingProvider(callback: () => Promise<void>) {
-  const original = env.get
-  env.get = ((key: any, ...rest: any[]) => {
-    if (key === 'AI_PROVIDER') return 'mistral'
-    if (key === 'MISTRAL_API_KEY') return undefined
-    return (original as any).call(env, key, ...rest)
-  }) as any
+  const original = MistralTextProvider.prototype.completeText
+  MistralTextProvider.prototype.completeText = async () => {
+    throw new Error('Fournisseur IA en panne')
+  }
   try {
     await callback()
   } finally {
-    env.get = original
+    MistralTextProvider.prototype.completeText = original
   }
 }
 
@@ -78,7 +73,13 @@ async function captureReports(callback: () => Promise<void>) {
   return reports
 }
 
-test.group('AnalyzeExerciseQualitativeJob', () => {
+/** Fournisseur IA simulé ; sans fournisseur : `analysis_without_provider.spec.ts` (#225). */
+test.group('AnalyzeExerciseQualitativeJob', (group) => {
+  group.each.setup(() => {
+    swapFakeAiProvider()
+    return () => restoreAiProvider()
+  })
+
   test("enregistre l'analyse et notifie le conseiller du candidat", async ({ assert }) => {
     const organization = await createOrganization()
     const advisor = await createAdvisor(organization)
@@ -88,7 +89,7 @@ test.group('AnalyzeExerciseQualitativeJob', () => {
     await run(result.id)
 
     await result.refresh()
-    assert.equal(result.qualitativeAnalysis, NULL_ANALYSIS)
+    assert.equal(result.qualitativeAnalysis, FAKE_ANALYSIS)
     assert.isNotNull(result.analyzedAt)
 
     const notifications = await Notification.query().where('user_id', advisor.id)
@@ -111,10 +112,10 @@ test.group('AnalyzeExerciseQualitativeJob', () => {
     await result.save()
 
     const originalNow = Date.now
-    const original = NullAiTextProvider.prototype.completeText
+    const original = MistralTextProvider.prototype.completeText
     let now = 1_000_000
     Date.now = () => now
-    NullAiTextProvider.prototype.completeText = async function (prompt: string) {
+    MistralTextProvider.prototype.completeText = async function (prompt: string) {
       now += 12_000
       return original.call(this, prompt)
     }
@@ -122,11 +123,11 @@ test.group('AnalyzeExerciseQualitativeJob', () => {
       await run(result.id)
     } finally {
       Date.now = originalNow
-      NullAiTextProvider.prototype.completeText = original
+      MistralTextProvider.prototype.completeText = original
     }
 
     await result.refresh()
-    assert.equal(result.qualitativeAnalysis, NULL_ANALYSIS)
+    assert.equal(result.qualitativeAnalysis, FAKE_ANALYSIS)
     assert.equal(result.duration, 40)
   })
 
@@ -140,7 +141,7 @@ test.group('AnalyzeExerciseQualitativeJob', () => {
     await run(result.id)
 
     await result.refresh()
-    assert.equal(result.qualitativeAnalysis, NULL_ANALYSIS)
+    assert.equal(result.qualitativeAnalysis, FAKE_ANALYSIS)
     const after = await Notification.query().count('* as total')
     assert.equal(Number(after[0].$extras.total), Number(before[0].$extras.total))
   })
@@ -152,7 +153,7 @@ test.group('AnalyzeExerciseQualitativeJob', () => {
     await run(result.id)
 
     await result.refresh()
-    assert.equal(result.qualitativeAnalysis, NULL_ANALYSIS)
+    assert.equal(result.qualitativeAnalysis, FAKE_ANALYSIS)
     const notifications = await Notification.query().where('user_id', user.id)
     assert.lengthOf(notifications, 1)
     assert.equal(notifications[0].type, NOTIFICATION_TYPES.AI_ANALYSIS_READY_CANDIDATE)
@@ -227,8 +228,8 @@ test.group('AnalyzeExerciseQualitativeJob', () => {
     const result = await createResult(employee.id, exerciceResultStatusValues.COMPLETED)
 
     let calls = 0
-    const original = NullAiTextProvider.prototype.completeText
-    NullAiTextProvider.prototype.completeText = async function (prompt: string) {
+    const original = MistralTextProvider.prototype.completeText
+    MistralTextProvider.prototype.completeText = async function (prompt: string) {
       calls++
       if (calls === 1) throw new Error('Mistral 503')
       return original.call(this, prompt)
@@ -237,12 +238,12 @@ test.group('AnalyzeExerciseQualitativeJob', () => {
       const reports = await captureReports(() => run(result.id))
       assert.lengthOf(reports, 0)
     } finally {
-      NullAiTextProvider.prototype.completeText = original
+      MistralTextProvider.prototype.completeText = original
     }
 
     assert.equal(calls, 2)
     await result.refresh()
-    assert.equal(result.qualitativeAnalysis, NULL_ANALYSIS)
+    assert.equal(result.qualitativeAnalysis, FAKE_ANALYSIS)
     assert.equal(result.qualitativeAnalysisStatus, QUALITATIVE_ANALYSIS_STATUSES.DONE)
   })
 
@@ -254,8 +255,8 @@ test.group('AnalyzeExerciseQualitativeJob', () => {
 
     const failure = new Error('Mistral 503')
     let calls = 0
-    const original = NullAiTextProvider.prototype.completeText
-    NullAiTextProvider.prototype.completeText = async function () {
+    const original = MistralTextProvider.prototype.completeText
+    MistralTextProvider.prototype.completeText = async function () {
       calls++
       throw failure
     }
@@ -263,7 +264,7 @@ test.group('AnalyzeExerciseQualitativeJob', () => {
     try {
       reports = await captureReports(() => run(result.id))
     } finally {
-      NullAiTextProvider.prototype.completeText = original
+      MistralTextProvider.prototype.completeText = original
     }
 
     assert.equal(calls, 1 + ANALYSIS_MAX_RETRIES)
@@ -289,7 +290,7 @@ test.group('AnalyzeExerciseQualitativeJob', () => {
 
     await run(result.id)
     await result.refresh()
-    assert.equal(result.qualitativeAnalysis, NULL_ANALYSIS)
+    assert.equal(result.qualitativeAnalysis, FAKE_ANALYSIS)
     assert.equal(result.qualitativeAnalysisStatus, QUALITATIVE_ANALYSIS_STATUSES.DONE)
   })
 
@@ -337,15 +338,15 @@ test.group('AnalyzeExerciseQualitativeJob', () => {
     const fresh = await requestQualitativeAnalysis(result.id)
 
     const prompts: string[] = []
-    const original = NullAiTextProvider.prototype.completeText
-    NullAiTextProvider.prototype.completeText = async function (prompt: string) {
+    const original = MistralTextProvider.prototype.completeText
+    MistralTextProvider.prototype.completeText = async function (prompt: string) {
       prompts.push(prompt)
       return original.call(this, prompt)
     }
     try {
       await AnalyzeExerciseQualitativeJob.dispatch(stale).toQueue('ai')
     } finally {
-      NullAiTextProvider.prototype.completeText = original
+      MistralTextProvider.prototype.completeText = original
     }
 
     assert.lengthOf(prompts, 0)
@@ -364,15 +365,15 @@ test.group('AnalyzeExerciseQualitativeJob', () => {
 
     // Une nouvelle demande arrive pendant les essais du premier job.
     let fresh: Awaited<ReturnType<typeof requestQualitativeAnalysis>> | null = null
-    const original = NullAiTextProvider.prototype.completeText
-    NullAiTextProvider.prototype.completeText = async function () {
+    const original = MistralTextProvider.prototype.completeText
+    MistralTextProvider.prototype.completeText = async function () {
       fresh ??= await requestQualitativeAnalysis(result.id)
       throw new Error('Mistral 503')
     }
     try {
       await captureReports(() => AnalyzeExerciseQualitativeJob.dispatch(stale).toQueue('ai'))
     } finally {
-      NullAiTextProvider.prototype.completeText = original
+      MistralTextProvider.prototype.completeText = original
     }
 
     await result.refresh()
@@ -385,15 +386,15 @@ test.group('AnalyzeExerciseQualitativeJob', () => {
     const result = await createResult(employee.id, exerciceResultStatusValues.COMPLETED)
     const stale = await requestQualitativeAnalysis(result.id)
 
-    const original = NullAiTextProvider.prototype.completeText
-    NullAiTextProvider.prototype.completeText = async function (prompt: string) {
+    const original = MistralTextProvider.prototype.completeText
+    MistralTextProvider.prototype.completeText = async function (prompt: string) {
       await requestQualitativeAnalysis(result.id)
       return original.call(this, prompt)
     }
     try {
       await AnalyzeExerciseQualitativeJob.dispatch(stale).toQueue('ai')
     } finally {
-      NullAiTextProvider.prototype.completeText = original
+      MistralTextProvider.prototype.completeText = original
     }
 
     await result.refresh()
@@ -449,7 +450,7 @@ test.group('AnalyzeExerciseQualitativeJob', () => {
     }
 
     await result.refresh()
-    assert.equal(result.qualitativeAnalysis, NULL_ANALYSIS)
+    assert.equal(result.qualitativeAnalysis, FAKE_ANALYSIS)
   })
 
   test('B2C : exercice verrouillé (forfait non réglé) → aucune analyse à l’exécution', async ({
@@ -507,15 +508,15 @@ test.group('AnalyzeExerciseQualitativeJob', () => {
     const result = await createResult(employee.id, exerciceResultStatusValues.COMPLETED)
 
     let calls = 0
-    const original = NullAiTextProvider.prototype.completeText
-    NullAiTextProvider.prototype.completeText = async () => {
+    const original = MistralTextProvider.prototype.completeText
+    MistralTextProvider.prototype.completeText = async () => {
       calls++
       return '   '
     }
     try {
       await captureReports(() => run(result.id))
     } finally {
-      NullAiTextProvider.prototype.completeText = original
+      MistralTextProvider.prototype.completeText = original
     }
 
     assert.equal(calls, 1 + ANALYSIS_MAX_RETRIES)
@@ -540,15 +541,15 @@ test.group('AnalyzeExerciseQualitativeJob', () => {
     })
 
     const prompts: string[] = []
-    const original = NullAiTextProvider.prototype.completeText
-    NullAiTextProvider.prototype.completeText = async function (prompt: string) {
+    const original = MistralTextProvider.prototype.completeText
+    MistralTextProvider.prototype.completeText = async function (prompt: string) {
       prompts.push(prompt)
       return original.call(this, prompt)
     }
     try {
       await run(result.id)
     } finally {
-      NullAiTextProvider.prototype.completeText = original
+      MistralTextProvider.prototype.completeText = original
     }
 
     assert.lengthOf(prompts, 1)

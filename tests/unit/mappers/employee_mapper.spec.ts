@@ -84,7 +84,6 @@ test.group('Employee mapper', (group) => {
       duration: 30,
       progressPercent: 100,
       data: { foo: 'bar' },
-      quantitativeScore: 10,
       qualitativeAnalysis: 'Analyse',
     })
 
@@ -144,7 +143,7 @@ test.group('Employee mapper', (group) => {
 
     assert.lengthOf(dto.exercises, 1)
     assert.equal(dto.exercises[0].type, 'MOTIVATION')
-    assert.equal(dto.exercises[0].quantitativeScore, 10)
+    assert.notProperty(dto.exercises[0], 'quantitativeScore')
     assert.equal(dto.exercises[0].progressPercent, 100)
 
     assert.lengthOf(dto.plan, 1)

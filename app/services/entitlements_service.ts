@@ -2,6 +2,7 @@ import billingConfig from '#config/billing'
 import { EntitlementAlreadyGrantedError, PaymentNotFoundError } from '#exceptions/billing_errors'
 import { CandidateProfileNotFoundError } from '#exceptions/candidate_data_errors'
 import AnalyzeExerciseQualitativeJob, {
+  markAnalysisUnavailable,
   requestQualitativeAnalysis,
 } from '#jobs/analyze_exercise_qualitative_job'
 import CandidatePayment from '#models/candidate_payment'
@@ -9,6 +10,7 @@ import Employee from '#models/employee'
 import ExpertRequest from '#models/expert_request'
 import ExerciseResult from '#models/exercise_result'
 import type User from '#models/user'
+import { isAiAnalysisConfigured } from '#services/ai/resolve_ai_text_provider'
 import { CandidateNotificationsService } from '#services/candidate_notifications_service'
 import { reportError } from '#services/error_tracking_service'
 import { ACCOUNT_TYPES, B2C_FREE_EXERCISE_TYPES } from '#shared/constants/b2c'
@@ -292,6 +294,11 @@ export class EntitlementsService {
 
   /** Isolé pour être observé en test (le driver `sync` exécuterait le job inline). */
   protected async dispatchAnalysis(exerciseResultId: number): Promise<void> {
+    // Aucun fournisseur IA (#225) : pas de job, analyse à lancer plus tard.
+    if (!isAiAnalysisConfigured()) {
+      await markAnalysisUnavailable(exerciseResultId)
+      return
+    }
     // Statut `pending` et nouvelle demande dès la mise en file (#171).
     const payload = await requestQualitativeAnalysis(exerciseResultId)
     await AnalyzeExerciseQualitativeJob.dispatch(payload).toQueue(QUEUE_NAMES.ai)

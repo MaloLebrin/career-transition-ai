@@ -249,7 +249,7 @@ export class EmployeeSchema extends BaseModel {
 }
 
 export class ExerciseResultSchema extends BaseModel {
-  static $columns = ['analyzedAt', 'attemptData', 'attemptUpdatedAt', 'createdAt', 'data', 'date', 'duration', 'employeeId', 'id', 'progressPercent', 'qualitativeAnalysis', 'qualitativeAnalysisRequestId', 'qualitativeAnalysisStatus', 'quantitativeScore', 'status', 'type', 'updatedAt'] as const
+  static $columns = ['analyzedAt', 'attemptData', 'attemptUpdatedAt', 'createdAt', 'data', 'date', 'duration', 'employeeId', 'id', 'progressPercent', 'qualitativeAnalysis', 'qualitativeAnalysisRequestId', 'qualitativeAnalysisRetryCount', 'qualitativeAnalysisStatus', 'quantitativeScore', 'status', 'type', 'updatedAt'] as const
   $columns = ExerciseResultSchema.$columns
   @column.dateTime()
   declare analyzedAt: DateTime | null
@@ -275,6 +275,8 @@ export class ExerciseResultSchema extends BaseModel {
   declare qualitativeAnalysis: string | null
   @column()
   declare qualitativeAnalysisRequestId: string | null
+  @column()
+  declare qualitativeAnalysisRetryCount: number
   @column()
   declare qualitativeAnalysisStatus: string | null
   @column()

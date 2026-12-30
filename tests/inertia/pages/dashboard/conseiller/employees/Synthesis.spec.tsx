@@ -269,14 +269,12 @@ describe('EmployeeSynthesisPage — score des résultats (#168)', () => {
                 type: 'MOTIVATION',
                 status: 'completed',
                 date: '2026-01-15',
-                quantitativeScore: 10,
               },
               {
                 id: 2,
                 type: 'VALUES',
                 status: 'completed',
                 date: '2026-01-15',
-                quantitativeScore: 0,
               },
             ],
           } as never

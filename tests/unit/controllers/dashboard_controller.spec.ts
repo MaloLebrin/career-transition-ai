@@ -338,7 +338,6 @@ test.group('DashboardController.candidatHome completion stats', (group) => {
       date: DateTime.fromISO('2026-01-01'),
       duration: 120,
       data: {},
-      quantitativeScore: null,
       qualitativeAnalysis: null,
     })
     await ExerciseResult.create({
@@ -348,7 +347,6 @@ test.group('DashboardController.candidatHome completion stats', (group) => {
       date: null,
       duration: null,
       data: {},
-      quantitativeScore: null,
       qualitativeAnalysis: null,
     })
     await ExerciseResult.create({
@@ -358,7 +356,6 @@ test.group('DashboardController.candidatHome completion stats', (group) => {
       date: DateTime.fromISO('2026-02-01'),
       duration: 90,
       data: {},
-      quantitativeScore: null,
       qualitativeAnalysis: null,
     })
 
@@ -405,7 +402,6 @@ test.group('DashboardController.candidatHome completion stats', (group) => {
         date: DateTime.fromISO('2026-03-01'),
         duration: 60,
         data: {},
-        quantitativeScore: null,
         qualitativeAnalysis: null,
       })
     }

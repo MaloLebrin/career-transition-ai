@@ -108,7 +108,6 @@ describe('Dashboard candidat StepDetail page', () => {
             date: '2026-03-18T10:00:00.000Z',
             duration: 120,
             data: {},
-            quantitativeScore: 0,
             locked: true,
           } as any,
         ]}

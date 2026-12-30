@@ -3,6 +3,7 @@ import { CandidatePaymentFactory } from '#database/factories/candidate_payment_f
 import { ExpertRequestFactory } from '#database/factories/expert_request_factory'
 import { ExerciseResultFactory } from '#database/factories/exercise_result_factory'
 import Notification from '#models/notification'
+import { QUALITATIVE_ANALYSIS_STATUSES } from '#shared/constants/exercises'
 import { NOTIFICATION_TYPES } from '#shared/constants/notifications'
 import { EntitlementAlreadyGrantedError, PaymentNotFoundError } from '#exceptions/billing_errors'
 import CandidatePayment from '#models/candidate_payment'
@@ -313,6 +314,27 @@ test.group('EntitlementsService — déblocage et retrait (#104)', (group) => {
     assert.equal(notification.type, NOTIFICATION_TYPES.RESULTS_UNLOCKED)
     assert.deepEqual(notification.meta, { employeeId: employee.id, href: '/dashboard/candidat' })
     assert.lengthOf(await Notification.query().where('userId', other.user.id), 0)
+  })
+
+  test('déblocage sans fournisseur IA : analyses `unavailable`, aucun texte enregistré (#225)', async ({
+    assert,
+  }) => {
+    const service = new EntitlementsService(testNotifications())
+    const { employee } = await createB2cCandidate()
+    const result = await ExerciseResultFactory.merge({ employeeId: employee.id }).create()
+    const payment = await CandidatePaymentFactory.merge({
+      employeeId: employee.id,
+      organizationId: employee.organizationId,
+    })
+      .apply('paid')
+      .create()
+
+    await service.unlockResults(employee, payment)
+
+    await result.refresh()
+    assert.isNull(result.qualitativeAnalysis)
+    assert.isNull(result.analyzedAt)
+    assert.equal(result.qualitativeAnalysisStatus, QUALITATIVE_ANALYSIS_STATUSES.UNAVAILABLE)
   })
 
   test('unlockResults relance un exercice gratuit refait (texte effacé, déjà analysé) (#168)', async ({

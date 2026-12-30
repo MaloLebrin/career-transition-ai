@@ -23,7 +23,9 @@ pic. Les jobs IA s'exécutent dans le process web (`QUEUE_DRIVER=sync`), sans bl
 ## Sans IA
 
 Mettre `AI_PROVIDER=none` dans Render (et laisser `MISTRAL_API_KEY` vide) : les écrans IA
-sont désactivés.
+sont désactivés et aucune analyse d'exercice n'est lancée (statut `unavailable`, message « L’analyse IA
+n’est pas disponible pour le moment »). Une fois Mistral configuré, le conseiller ou le candidat lance
+l'analyse depuis la page de l'exercice.
 
 ## RGPD
 

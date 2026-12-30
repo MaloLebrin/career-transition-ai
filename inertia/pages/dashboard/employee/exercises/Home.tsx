@@ -3,8 +3,10 @@ import { Lock } from 'lucide-react'
 import type { ExerciseLockReason } from '#shared/constants/b2c'
 import { latestExerciseAnalysis } from '#shared/helpers/exercises'
 import type { ExerciseAccess } from '#shared/types/exercise/access'
+import type { ExerciseAnalysisView } from '#shared/types/exercise/analysis'
 import 'react-datepicker/dist/react-datepicker.css'
 import DashboardLayout from '~/components/dashboard/DashboardLayout'
+import { QualitativeAnalysisStatusNotice } from '~/components/dashboard/exercises/QualitativeAnalysisStatusNotice'
 import { ResultsLockedCard } from '~/components/dashboard/b2c/ResultsLockedCard'
 import ExerciseQualitativeAnalysisCard from '~/components/dashboard/steps/ExerciseQualitativeAnalysisCard'
 import CircleOfControlTool from '~/components/exercises/CircleOfControlTool'
@@ -39,6 +41,8 @@ interface CandidatExerciseProps {
   lockedReason?: ExerciseLockReason
   exerciseAccess?: ExerciseAccess
   exerciseProgressPercent?: number
+  /** État de l'analyse IA quand elle n'est pas affichée (#225). */
+  analysis?: ExerciseAnalysisView | null
 }
 
 const EXERCISE_TYPES: Record<string, ExerciseType> = {
@@ -61,6 +65,7 @@ export default function CandidatExercise({
   lockedReason = 'plan',
   exerciseAccess: _exerciseAccess,
   exerciseProgressPercent = 0,
+  analysis: analysisState,
 }: CandidatExerciseProps) {
   const { employee: selectedEmployee, refreshEmployee } = useEmployee(
     employeeFromPage?.id ?? null,
@@ -170,6 +175,13 @@ export default function CandidatExercise({
               <ExerciseQualitativeAnalysisCard markdown={analysis} />
             </div>
           )}
+          <QualitativeAnalysisStatusNotice
+            analysis={analysisState}
+            retryUrl={`/dashboard/candidat/exercises/${type}/analysis/retry`}
+            only={['employee', 'analysis']}
+            exhaustedHint="Terminez de nouveau l’exercice pour demander une nouvelle analyse."
+            className="mb-8"
+          />
           <div className="w-full">
             {exerciseType === ExerciseType.MOTIVATION && (
               <ExerciseSession

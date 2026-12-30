@@ -30,7 +30,6 @@ const baseResult = {
   id: 1,
   date: '2024-05-10',
   duration: 300,
-  quantitativeScore: 80,
 }
 
 describe('ExerciseResultVisualization', () => {

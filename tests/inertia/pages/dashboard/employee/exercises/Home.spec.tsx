@@ -1,10 +1,11 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 
 import ExerciseHome from '../../../../../../inertia/pages/dashboard/employee/exercises/Home'
 import type { Employee } from '../../../../../../inertia/types'
 
 const { useEmployeeSpy } = vi.hoisted(() => ({ useEmployeeSpy: vi.fn() }))
+const { routerPost } = vi.hoisted(() => ({ routerPost: vi.fn() }))
 const { lifeCurveToolSpy } = vi.hoisted(() => ({ lifeCurveToolSpy: vi.fn() }))
 
 vi.mock('../../../../../../inertia/hooks/use_employee', () => ({
@@ -13,7 +14,7 @@ vi.mock('../../../../../../inertia/hooks/use_employee', () => ({
 
 vi.mock('@inertiajs/react', () => ({
   Head: () => null,
-  router: { visit: vi.fn() },
+  router: { visit: vi.fn(), post: routerPost },
   Link: ({ href, className, children }: any) => (
     <a href={href} className={className}>
       {children}
@@ -130,7 +131,6 @@ describe('Dashboard candidat - Exercise Home', () => {
       status: 'completed',
       duration: 1,
       data: {},
-      quantitativeScore: 0,
       qualitativeAnalysis,
     })
     const employee = {
@@ -160,6 +160,50 @@ describe('Dashboard candidat - Exercise Home', () => {
       />
     )
     expect(screen.queryByText('Analyse IA')).not.toBeInTheDocument()
+  })
+
+  test('analyse en échec : le candidat peut la relancer (#225)', () => {
+    render(
+      <ExerciseHome
+        type="values"
+        employee={minimalEmployee()}
+        initialDraftsByType={{}}
+        analysis={{ status: 'failed', canLaunch: true }}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Relancer l’analyse' }))
+
+    expect(routerPost).toHaveBeenCalledWith(
+      '/dashboard/candidat/exercises/values/analysis/retry',
+      {},
+      expect.objectContaining({ only: ['employee', 'analysis'] })
+    )
+  })
+
+  test('plus de relance possible : le candidat sait quoi faire (#225)', () => {
+    render(
+      <ExerciseHome
+        type="values"
+        employee={minimalEmployee()}
+        initialDraftsByType={{}}
+        analysis={{ status: 'failed', canLaunch: false }}
+      />
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent(/Terminez de nouveau l’exercice/)
+    expect(screen.queryByRole('button', { name: /analyse/ })).not.toBeInTheDocument()
+  })
+
+  test('aucun fournisseur IA : analyse annoncée indisponible, sans attente (#225)', () => {
+    render(
+      <ExerciseHome
+        type="values"
+        employee={minimalEmployee()}
+        initialDraftsByType={{}}
+        analysis={{ status: 'unavailable', canLaunch: false }}
+      />
+    )
+    expect(screen.getByText('L’analyse IA n’est pas disponible pour le moment.')).toBeVisible()
+    expect(screen.queryByText(/en cours de génération/)).not.toBeInTheDocument()
   })
 
   test('shows inline message and does not render tools when accessGranted=false', () => {

@@ -113,7 +113,6 @@ test.group('employee_mapper — conversions', () => {
       data: { a: 1 },
       status: 'draft',
       progressPercent: null,
-      quantitativeScore: null,
       qualitativeAnalysis: null,
     } as any)
 
@@ -125,7 +124,6 @@ test.group('employee_mapper — conversions', () => {
       data: { a: 1 },
       progressPercent: undefined,
       status: 'draft',
-      quantitativeScore: 0,
       qualitativeAnalysis: undefined,
     })
   })

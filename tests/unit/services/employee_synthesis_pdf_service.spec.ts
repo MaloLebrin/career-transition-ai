@@ -74,7 +74,6 @@ test.group('EmployeeSynthesisPdfService.generateShareablePdf — structure', () 
         date: '2026-01-10T00:00:00.000Z',
         duration: 30,
         data: {},
-        quantitativeScore: 7,
         qualitativeAnalysis:
           'Analyse qualitative motivation très détaillée avec de nombreuses observations sur le profil motivationnel du candidat',
       },
@@ -105,7 +104,6 @@ test.group('EmployeeSynthesisPdfService.generateShareablePdf — structure', () 
             })),
             reflection: { form: 'En vagues.', coherence: 'Oui.' },
           },
-          quantitativeScore: 0,
           qualitativeAnalysis: 'Analyse de la courbe de vie.',
         },
       ]
@@ -172,7 +170,6 @@ test.group('EmployeeSynthesisPdfService.generateShareablePdf — structure', () 
         date: '2026-01-10T00:00:00.000Z',
         duration: 30,
         data: {},
-        quantitativeScore: 7,
         qualitativeAnalysis:
           'Analyse qualitative motivation détaillée servant à augmenter la taille du fichier',
       },
@@ -199,7 +196,6 @@ test.group('EmployeeSynthesisPdfService.generateShareablePdf — structure', () 
         date: '2026-01-10T00:00:00.000Z',
         duration: 20,
         data: {},
-        quantitativeScore: 5,
         qualitativeAnalysis: 'Analyse disc non incluse',
       },
     ]
@@ -220,7 +216,6 @@ test.group('EmployeeSynthesisPdfService.generateShareablePdf — structure', () 
         date: '2026-02-01T00:00:00.000Z',
         duration: 45,
         data: {},
-        quantitativeScore: 8,
         qualitativeAnalysis: undefined,
       },
     ]
@@ -243,7 +238,6 @@ test.group('EmployeeSynthesisPdfService.generateShareablePdf — structure', () 
         type: 'DISC',
         date: '2026-01-10T09:00:00.000Z',
         duration: 30,
-        quantitativeScore: 0,
         qualitativeAnalysis: 'Profil très dominant avec forte influence.',
         data: { D: 8, I: 6, S: 4, C: 7 },
       } as any,
@@ -273,7 +267,6 @@ test.group('EmployeeSynthesisPdfService.generateShareablePdf — structure', () 
           type: 'DISC',
           date: '2026-01-10T09:00:00.000Z',
           duration: 30,
-          quantitativeScore: 0,
           qualitativeAnalysis: 'Analyse DISC.',
           data,
         } as any,
@@ -341,7 +334,6 @@ test.group('EmployeeSynthesisPdfService.generateShareablePdf — intégration BD
       date: null,
       duration: 45,
       data: {},
-      quantitativeScore: 8,
       qualitativeAnalysis: 'Analyse qualitative motivation intégrée dans le PDF',
     })
 

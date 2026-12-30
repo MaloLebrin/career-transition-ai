@@ -1,23 +1,30 @@
 import { isDeepStrictEqual } from 'node:util'
 import AnalyzeExerciseQualitativeJob, {
+  type AnalyzeExerciseQualitativePayload,
+  claimQualitativeAnalysis,
+  markAnalysisUnavailable,
   requestQualitativeAnalysis,
 } from '#jobs/analyze_exercise_qualitative_job'
 import { EmployeeNotFoundError } from '#exceptions/employee_errors'
 import {
   ExerciseAlreadyCompletedError,
   ExerciseResultNotFoundError,
+  QualitativeAnalysisInProgressError,
   QualitativeAnalysisNotRetryableError,
+  QualitativeAnalysisUnavailableError,
 } from '#exceptions/exercise_result_errors'
 import { mapEmployee } from '#mappers/employee_mapper'
 import Employee from '#models/employee'
 import ExerciseResult from '#models/exercise_result'
 import type User from '#models/user'
+import { isAiAnalysisConfigured } from '#services/ai/resolve_ai_text_provider'
 import { ExerciseAccessService } from '#services/exercise_access_service'
 import { SupportPlanCompletionService } from '#services/support_plan_completion_service'
 import { teamEmployeeScope } from '#services/team_employee_scope_service'
 import { NotificationService } from '#services/notification_service'
 import { TeamNotificationsService } from '#services/team_notifications_service'
 import {
+  CANDIDATE_ANALYSIS_MAX_RETRIES,
   EXERCISE_DRAFT_ORIGINS,
   exerciceResultStatusValues,
   exerciceResultTypesValues,
@@ -26,6 +33,7 @@ import {
 } from '#shared/constants/exercises'
 import { getExerciseProgress } from '#shared/helpers/exercise_progress'
 import type { ExerciseSavedState } from '#shared/types/exercise/access'
+import type { ExerciseAnalysisView } from '#shared/types/exercise/analysis'
 import type { SavedExerciseResult } from '#shared/types/exercise/saved_result'
 import { QUEUE_NAMES } from '#utils/queues/queue_names'
 import { forNoKeyUpdate } from '#utils/row_lock'
@@ -124,7 +132,7 @@ export class ExerciseResultsService {
   }
 
   /**
-   * Statut d'analyse montré au conseiller (#171) : seulement pour un résultat
+   * Statut d'analyse montré à l'écran (#171) : seulement pour un résultat
    * terminé, le seul que l'on peut analyser ou relancer.
    */
   public analysisStatusForDisplay(
@@ -136,37 +144,132 @@ export class ExerciseResultsService {
   }
 
   /**
-   * Relance manuelle d'une analyse IA en échec définitif (#171), depuis la
-   * page de résultat du conseiller : vise la même ligne que la page
-   * (`findLatestResult`). Le droit B2C est revérifié (exercice verrouillé →
-   * refus) ; le job revérifie encore à l'exécution.
+   * Lancement manuel d'une analyse en échec ou indisponible par le conseiller
+   * (#171, #225), depuis la page de résultat : vise la même ligne que la page
+   * (`findLatestResult`). Ni compté ni plafonné.
    */
   public async retryFailedAnalysis(user: User, employeeId: number, type: string): Promise<void> {
     const employee = await this.findTeamEmployee(user, employeeId)
     if (!employee) throw new EmployeeNotFoundError()
+    await this.launchAnalysis(employee, type, { byCandidate: false })
+  }
+
+  /**
+   * Lancement par le candidat, sur sa propre fiche (#225) : mêmes règles, plus la
+   * lecture de l'analyse (étape ouverte ou exercice accessible) et le plafond
+   * `CANDIDATE_ANALYSIS_MAX_RETRIES` après un échec.
+   */
+  public async retryAnalysisForCandidate(employee: Employee, type: string): Promise<void> {
+    await this.launchAnalysis(employee, type, { byCandidate: true })
+  }
+
+  /** État de l'analyse pour la page de résultat du conseiller (#225). */
+  public async analysisViewForTeam(
+    employee: Employee,
+    result: ExerciseResult
+  ): Promise<ExerciseAnalysisView | null> {
+    return this.analysisView(employee, result, false)
+  }
+
+  /**
+   * État de l'analyse pour la page d'exercice du candidat (#225) : rien sans droit
+   * à cette analyse, ni quand une analyse valable est déjà affichée.
+   */
+  public async analysisViewForCandidate(
+    employee: Employee,
+    type: string
+  ): Promise<ExerciseAnalysisView | null> {
+    const result = await this.findLatestResult(employee.id, type)
+    if (!result || result.qualitativeAnalysis) return null
+    if (!(await this.mayAnalyze(employee, result, true))) return null
+    return this.analysisView(employee, result, true)
+  }
+
+  private async analysisView(
+    employee: Employee,
+    result: ExerciseResult,
+    byCandidate: boolean
+  ): Promise<ExerciseAnalysisView | null> {
+    const status = this.analysisStatusForDisplay(result)
+    if (!status || status === QUALITATIVE_ANALYSIS_STATUSES.DONE) return null
+    if (status === QUALITATIVE_ANALYSIS_STATUSES.PENDING) return { status, canLaunch: false }
+    // Sans fournisseur, relancer ne mènerait à rien : l'échec passé n'est pas montré.
+    if (!isAiAnalysisConfigured()) {
+      return { status: QUALITATIVE_ANALYSIS_STATUSES.UNAVAILABLE, canLaunch: false }
+    }
+    const canLaunch =
+      !(byCandidate && retriesExhausted(result)) &&
+      (await this.mayAnalyze(employee, result, byCandidate))
+    return { status, canLaunch }
+  }
+
+  /**
+   * Droit à l'analyse : politique B2C « une analyse », jugée sur le marqueur
+   * `analyzedAt` (#168) et non sur le texte. Le job revérifie à l'exécution.
+   */
+  private async mayAnalyze(
+    employee: Employee,
+    result: ExerciseResult,
+    byCandidate: boolean
+  ): Promise<boolean> {
+    if (byCandidate && !(await this.access.canReadAnalysis(employee, result.type))) return false
+    return this.access.shouldRunAiAnalysis(employee, result.type, Boolean(result.analyzedAt))
+  }
+
+  private async launchAnalysis(
+    employee: Employee,
+    type: string,
+    { byCandidate }: { byCandidate: boolean }
+  ): Promise<void> {
     const result = await this.findLatestResult(employee.id, type)
     if (!result) throw new ExerciseResultNotFoundError()
-    if (this.analysisStatusForDisplay(result) !== QUALITATIVE_ANALYSIS_STATUSES.FAILED) {
+    if (!(await this.mayAnalyze(employee, result, byCandidate))) {
       throw new QualitativeAnalysisNotRetryableError()
     }
-    const allowed = await this.access.shouldRunAiAnalysis(
-      employee,
-      result.type,
-      // Marqueur `analyzedAt` (#168), pas le texte : politique B2C « une analyse ».
-      Boolean(result.analyzedAt)
-    )
-    if (!allowed) throw new QualitativeAnalysisNotRetryableError()
+    const status = this.analysisStatusForDisplay(result)
+    if (status === QUALITATIVE_ANALYSIS_STATUSES.PENDING) {
+      throw new QualitativeAnalysisInProgressError()
+    }
+    if (
+      status !== QUALITATIVE_ANALYSIS_STATUSES.FAILED &&
+      status !== QUALITATIVE_ANALYSIS_STATUSES.UNAVAILABLE
+    ) {
+      throw new QualitativeAnalysisNotRetryableError()
+    }
+    if (!isAiAnalysisConfigured()) throw new QualitativeAnalysisUnavailableError()
+    if (byCandidate && retriesExhausted(result)) {
+      throw new QualitativeAnalysisNotRetryableError(
+        'Vous avez atteint le nombre maximal de relances pour cette analyse.'
+      )
+    }
 
-    await this.queueQualitativeAnalysis(result)
+    // Double clic (#225) : une seule requête fait passer la ligne à `pending`.
+    const payload = await claimQualitativeAnalysis(result.id, status, {
+      countRetry: byCandidate && status === QUALITATIVE_ANALYSIS_STATUSES.FAILED,
+    })
+    if (!payload) throw new QualitativeAnalysisInProgressError()
+    await this.dispatchAnalysis(payload)
   }
 
   /**
    * Ouvre une demande d'analyse (`pending`, nouvel identifiant de demande) puis
-   * enfile le job (#171). Avec le driver `sync` hors test, le job tourne en
-   * arrière-plan (cf. `awaitsQualitativeAnalysisInline`).
+   * enfile le job (#171). Sans fournisseur IA configuré, aucun job : l'analyse est
+   * marquée indisponible (#225). Renvoie `true` si le job est enfilé.
    */
-  private async queueQualitativeAnalysis(result: ExerciseResult): Promise<void> {
-    const payload = await requestQualitativeAnalysis(result.id)
+  private async queueQualitativeAnalysis(exerciseResultId: number): Promise<boolean> {
+    if (!isAiAnalysisConfigured()) {
+      await markAnalysisUnavailable(exerciseResultId)
+      return false
+    }
+    await this.dispatchAnalysis(await requestQualitativeAnalysis(exerciseResultId))
+    return true
+  }
+
+  /**
+   * Enfile le job. Avec le driver `sync` hors test, il tourne en arrière-plan
+   * (cf. `awaitsQualitativeAnalysisInline`).
+   */
+  private async dispatchAnalysis(payload: AnalyzeExerciseQualitativePayload): Promise<void> {
     const analysis = AnalyzeExerciseQualitativeJob.dispatch(payload).toQueue(QUEUE_NAMES.ai)
     if (awaitsQualitativeAnalysisInline()) {
       await analysis
@@ -174,7 +277,7 @@ export class ExerciseResultsService {
       void Promise.resolve(analysis).catch((error: unknown) => {
         logger.error(
           {
-            exerciseResultId: result.id,
+            exerciseResultId: payload.exerciseResultId,
             message: error instanceof Error ? error.message : String(error),
           },
           'Analyse qualitative : lancement en arrière-plan échoué'
@@ -241,8 +344,8 @@ export class ExerciseResultsService {
       // Le marqueur `analyzedAt` (#168) survit à l'effacement du texte ci-dessous.
       const analyzed = Boolean(existing?.analyzedAt)
 
-      // `quantitativeScore` et `qualitativeAnalysis` ne viennent jamais du client
-      // (#168) : seul `AnalyzeExerciseQualitativeJob` écrit l'analyse.
+      // `qualitativeAnalysis` ne vient jamais du client (#168) : seul
+      // `AnalyzeExerciseQualitativeJob` écrit l'analyse.
       let row: ExerciseResult
       if (existing) {
         existing.merge({
@@ -259,6 +362,7 @@ export class ExerciseResultsService {
         // effacée (relancée ci-dessous si la politique IA le permet).
         if (!isDeepStrictEqual(existing.$original.data ?? {}, input.data ?? {})) {
           existing.qualitativeAnalysis = null
+          existing.qualitativeAnalysisRetryCount = 0
         }
         await existing.useTransaction(trx).save()
         row = existing
@@ -284,8 +388,9 @@ export class ExerciseResultsService {
 
     let analysisQueued = false
     if (resultRow.status === exerciceResultStatusValues.COMPLETED) {
-      analysisQueued = await this.access.shouldRunAiAnalysis(employee, input.type, hadAnalysis)
-      if (analysisQueued) await this.queueQualitativeAnalysis(resultRow)
+      analysisQueued =
+        (await this.access.shouldRunAiAnalysis(employee, input.type, hadAnalysis)) &&
+        (await this.queueQualitativeAnalysis(resultRow.id))
 
       await new TeamNotificationsService(new NotificationService()).exerciseCompleted(
         employee,
@@ -338,7 +443,6 @@ export class ExerciseResultsService {
         duration: null,
         progressPercent,
         data: input.data,
-        quantitativeScore: null,
       }
       // Brouillon en cours : mis à jour (cas le plus fréquent).
       const draft = latest.find((r) => r.status === exerciceResultStatusValues.DRAFT)
@@ -378,6 +482,14 @@ export class ExerciseResultsService {
   ): Promise<Employee> {
     return forNoKeyUpdate(Employee.query({ client: trx }).where('id', employeeId)).firstOrFail()
   }
+}
+
+/** Plus de relance possible par le candidat ; un premier lancement (`unavailable`) n'est pas compté. */
+function retriesExhausted(result: ExerciseResult): boolean {
+  return (
+    result.qualitativeAnalysisStatus === QUALITATIVE_ANALYSIS_STATUSES.FAILED &&
+    result.qualitativeAnalysisRetryCount >= CANDIDATE_ANALYSIS_MAX_RETRIES
+  )
 }
 
 function savedState(

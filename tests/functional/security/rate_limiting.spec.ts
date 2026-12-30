@@ -4,6 +4,7 @@ import { USERS_ROLES } from '#shared/types/advisor/roles'
 import { RATE_LIMIT_ERROR_KEY, rateLimitMessage } from '#shared/helpers/rate_limit'
 import ExerciseResult from '#models/exercise_result'
 import {
+  ANALYSIS_RETRY_LIMIT,
   DOCUMENT_UPLOAD_LIMIT,
   DOSSIER_DOWNLOAD_LIMIT,
   EXERCISE_DRAFT_LIMIT,
@@ -547,6 +548,30 @@ test.group('Rate limiting — sauvegarde d’exercice, M5 (functional)', (group)
     }
     const blocked = await client.post(url).loginAs(user).json(body).redirects(0)
     blocked.assertStatus(429)
+  })
+
+  test(`la ${ANALYSIS_RETRY_LIMIT + 1}ᵉ relance d’analyse en une heure renvoie 429, par compte (#225)`, async ({
+    assert,
+    client,
+  }) => {
+    const { user } = await createCandidate()
+    const { user: other } = await createCandidate()
+    // Aucun résultat à relancer : le limiteur compte avant le contrôleur.
+    const relaunch = (account: User) =>
+      client
+        .post(`/dashboard/candidat/exercises/${EXERCICE_RESULTS_TYPES.VALUES}/analysis/retry`)
+        .header('Accept', 'application/json')
+        .loginAs(account)
+        .redirects(0)
+
+    for (let i = 0; i < ANALYSIS_RETRY_LIMIT; i++) {
+      const attempt = await relaunch(user)
+      attempt.assertStatus(404)
+    }
+    const blocked = await relaunch(user)
+    blocked.assertStatus(429)
+    const untouched = await relaunch(other)
+    assert.equal(untouched.status(), 404)
   })
 })
 

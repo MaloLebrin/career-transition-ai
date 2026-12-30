@@ -27,6 +27,7 @@ import {
 import { restoreCloudinary, swapFakeCloudinary } from '#tests/support/fake_cloudinary'
 import { truncateDb } from '#tests/utils/db'
 import { withEnv } from '#tests/utils/env'
+import { restoreAiProvider, swapFakeAiProvider } from '#tests/support/fake_ai_provider'
 import type { ApiClient } from '@japa/api-client'
 import { test } from '@japa/runner'
 import { DateTime } from 'luxon'
@@ -88,6 +89,10 @@ const notificationsOf = (userId: number) =>
 const hrefOf = (notification: Notification) => (notification.meta as { href?: string } | null)?.href
 
 test.group('Notifications — équipe (#221)', (group) => {
+  group.each.setup(() => {
+    swapFakeAiProvider()
+    return () => restoreAiProvider()
+  })
   group.each.setup(() => truncateDb())
   group.each.setup(() => captureMails())
   group.each.setup(() => {
@@ -239,6 +244,10 @@ test.group('Notifications — équipe (#221)', (group) => {
 })
 
 test.group('Notifications — analyse IA et candidat (#221)', (group) => {
+  group.each.setup(() => {
+    swapFakeAiProvider()
+    return () => restoreAiProvider()
+  })
   group.each.setup(() => truncateDb())
   group.each.setup(() => captureMails())
 
