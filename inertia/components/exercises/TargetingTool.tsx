@@ -78,6 +78,15 @@ const TargetingTool: React.FC<Props> = ({
     setTargets([newItem, ...targets])
   }
 
+  /** Suggestion de l'IA (entreprise ou secteur, #236) : jamais deux fois la même cible. */
+  const addSuggestion = (name: string, type: TargetType) => {
+    const alreadyListed = targets.some(
+      (target) =>
+        target.type === type && target.name.trim().toLowerCase() === name.trim().toLowerCase()
+    )
+    if (!alreadyListed) addTarget(name, type)
+  }
+
   const updateTarget = (id: string, field: keyof TargetItem, value: string) => {
     if (field === 'name') setSaveError(null)
     setTargets(targets.map((t) => (t.id === id ? { ...t, [field]: value } : t)))
@@ -104,7 +113,8 @@ const TargetingTool: React.FC<Props> = ({
           Ciblage & Plan d'Action
         </h3>
         <p className="text-slate-500 leading-relaxed">
-          Identifiez les structures qui correspondent à votre projet professionnel.
+          Identifiez les structures qui correspondent à votre projet professionnel. Une fois votre
+          ciblage validé, vous planifierez vos actions pour chaque cible.
         </p>
 
         {employeeProfile && (
@@ -149,7 +159,7 @@ const TargetingTool: React.FC<Props> = ({
             {suggestions.companies.map((c, i) => (
               <Button
                 key={i}
-                onClick={() => addTarget(c, TARGET_TYPES.COMPANY)}
+                onClick={() => addSuggestion(c, TARGET_TYPES.COMPANY)}
                 variant="outline"
                 size="sm"
                 className="bg-white"
@@ -158,19 +168,23 @@ const TargetingTool: React.FC<Props> = ({
               </Button>
             ))}
             {suggestions.sectors.map((s, i) => (
-              <span
+              <Button
                 key={i}
-                className="px-4 py-2 bg-indigo-100/50 rounded-xl text-xs font-bold text-indigo-700 border border-indigo-200"
+                onClick={() => addSuggestion(s, TARGET_TYPES.SECTOR)}
+                variant="outline"
+                size="sm"
+                wrapOnMobile
+                className="bg-white"
               >
-                Secteur: {s}
-              </span>
+                + Secteur : {s}
+              </Button>
             ))}
           </div>
         </div>
       )}
 
       <div className="space-y-6">
-        <div className="flex justify-between items-center px-4">
+        <div className="flex flex-wrap justify-between gap-3 items-center px-4">
           <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
             Ma liste de cibles ({targets.length})
           </h4>
@@ -200,8 +214,12 @@ const TargetingTool: React.FC<Props> = ({
               className="bg-slate-50 p-8 rounded-[40px] border border-slate-100 relative group animate-slideUp"
             >
               <button
+                type="button"
+                aria-label={
+                  target.name ? `Supprimer la cible ${target.name}` : 'Supprimer la cible'
+                }
                 onClick={() => removeTarget(target.id)}
-                className="absolute top-8 right-8 text-slate-300 hover:text-red-500 transition-all opacity-0 group-hover:opacity-100 cursor-pointer disabled:cursor-not-allowed"
+                className="absolute top-8 right-8 text-muted hover:text-danger transition-colors cursor-pointer"
               >
                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path

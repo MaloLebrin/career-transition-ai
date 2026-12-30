@@ -5,6 +5,8 @@ import type { CandidateSynthesisEmployee } from '#shared/types/employee_synthesi
 import { Head, router } from '@inertiajs/react'
 import DashboardLayout from '~/components/dashboard/DashboardLayout'
 import { ResultsLockedCard } from '~/components/dashboard/b2c/ResultsLockedCard'
+import { CandidateSynthesisProfile } from '~/components/dashboard/synthesis/CandidateSynthesisProfile'
+import { CandidateSynthesisResults } from '~/components/dashboard/synthesis/CandidateSynthesisResults'
 import Card from '~/components/ui/Card'
 import { Companion } from '~/components/ui/Companion'
 import Button from '~/components/ui/Button'
@@ -94,7 +96,7 @@ function SharedSynthesis({
             {synthesis.shareStatus === 'shared' ? 'Synthèse partagée' : 'Votre synthèse'}
           </div>
           <div className="mt-2 text-2xl font-bold text-brand-navy">{employee.name}</div>
-          <div className="text-sm text-brand-navy/60">{employee.currentRole}</div>
+          <div className="text-sm text-brand-navy/60">{employee.roleText}</div>
           <div className="mt-4 space-y-3">
             {pdfJob?.downloadUrl && (
               <a
@@ -172,6 +174,9 @@ function SharedSynthesis({
             </p>
           )}
         </Card>
+
+        <CandidateSynthesisProfile employee={employee} />
+        <CandidateSynthesisResults results={employee.results} />
       </div>
     </DashboardLayout>
   )

@@ -10,7 +10,7 @@ const STEPS = [
   },
   {
     title: 'Faites les exercices offerts',
-    description: 'Vos motivations et vos valeurs : résultats visibles immédiatement.',
+    description: 'Vos motivations et vos valeurs : résultats affichés dès que vous avez terminé.',
   },
   {
     title: 'Débloquez la suite si elle vous parle',

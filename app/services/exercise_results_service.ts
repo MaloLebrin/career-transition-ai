@@ -12,6 +12,7 @@ import {
   QualitativeAnalysisInProgressError,
   QualitativeAnalysisNotRetryableError,
   QualitativeAnalysisUnavailableError,
+  TargetNotFoundError,
 } from '#exceptions/exercise_result_errors'
 import { mapEmployee } from '#mappers/employee_mapper'
 import Employee from '#models/employee'
@@ -26,16 +27,23 @@ import { NotificationService } from '#services/notification_service'
 import { TeamNotificationsService } from '#services/team_notifications_service'
 import {
   CANDIDATE_ANALYSIS_MAX_RETRIES,
+  EXERCICE_RESULTS_TYPES,
   EXERCISE_DRAFT_ORIGINS,
   exerciceResultStatusValues,
   exerciceResultTypesValues,
   type ExerciseDraftOrigin,
   QUALITATIVE_ANALYSIS_STATUSES,
 } from '#shared/constants/exercises'
+import {
+  keepTargetActions,
+  replaceTargetActions,
+  withoutTargetActions,
+} from '#shared/helpers/exercise/target_actions'
 import { getExerciseProgress } from '#shared/helpers/exercise_progress'
 import type { ExerciseSavedState } from '#shared/types/exercise/access'
 import type { ExerciseAnalysisView } from '#shared/types/exercise/analysis'
 import type { SavedExerciseResult } from '#shared/types/exercise/saved_result'
+import type { TargetAction } from '#shared/types/exercise/tool'
 import { QUEUE_NAMES } from '#utils/queues/queue_names'
 import { forNoKeyUpdate } from '#utils/row_lock'
 import { inject } from '@adonisjs/core'
@@ -45,6 +53,11 @@ import logger from '@adonisjs/core/services/logger'
 import db from '@adonisjs/lucid/services/db'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { DateTime } from 'luxon'
+
+/** Réponses sans le plan d'action du ciblage (#236), qui ne s'écrit que par `updateTargetActions`. */
+function answersOnly<T>(type: string, data: T): T {
+  return type === EXERCICE_RESULTS_TYPES.TARGETING ? withoutTargetActions(data) : data
+}
 
 /**
  * Le driver `sync` exécute le job dans le processus de la requête.
@@ -331,7 +344,7 @@ export class ExerciseResultsService {
       : savedState(
           completed,
           EXERCISE_DRAFT_ORIGINS.COMPLETED,
-          { ...(completed.data ?? {}), step: 2 },
+          { ...answersOnly(type, completed.data ?? {}), step: 2 },
           completed.updatedAt
         )
   }
@@ -364,14 +377,19 @@ export class ExerciseResultsService {
           date: input.date ? DateTime.fromISO(input.date) : existing.date,
           duration: input.duration ?? existing.duration,
           progressPercent,
-          data: input.data,
+          // Plan d'action conservé d'un ciblage à l'autre (#236).
+          data:
+            input.type === EXERCICE_RESULTS_TYPES.TARGETING
+              ? keepTargetActions(input.data, existing.data)
+              : input.data,
           // La tentative validée devient le résultat (#217).
           attemptData: null,
           attemptUpdatedAt: null,
         })
         // Réponses modifiées : l'analyse décrivait les anciennes, elle est
         // effacée (relancée ci-dessous si la politique IA le permet).
-        if (!isDeepStrictEqual(existing.$original.data ?? {}, input.data ?? {})) {
+        const previousAnswers = answersOnly(input.type, existing.$original.data ?? {})
+        if (!isDeepStrictEqual(previousAnswers, answersOnly(input.type, input.data ?? {}))) {
           existing.qualitativeAnalysis = null
           existing.qualitativeAnalysisRetryCount = 0
         }
@@ -386,7 +404,7 @@ export class ExerciseResultsService {
             date: input.date ? DateTime.fromISO(input.date) : null,
             duration: input.duration ?? null,
             progressPercent,
-            data: input.data,
+            data: answersOnly(input.type, input.data),
           },
           { client: trx }
         )
@@ -435,6 +453,7 @@ export class ExerciseResultsService {
       input.data ?? {},
       exerciceResultStatusValues.DRAFT
     )
+    const data = answersOnly(input.type, input.data)
 
     // Sous le verrou de la fiche, comme `saveResult` (#173) : deux brouillons
     // simultanés ne créent qu'une ligne, et un brouillon lu avant un « Terminer »
@@ -453,7 +472,7 @@ export class ExerciseResultsService {
         date: null,
         duration: null,
         progressPercent,
-        data: input.data,
+        data,
       }
       // Brouillon en cours : mis à jour (cas le plus fréquent).
       const draft = latest.find((r) => r.status === exerciceResultStatusValues.DRAFT)
@@ -473,7 +492,7 @@ export class ExerciseResultsService {
         await ExerciseResult.query({ client: trx })
           .where('id', completed.id)
           .update({
-            attemptData: JSON.stringify(input.data),
+            attemptData: JSON.stringify(data),
             attemptUpdatedAt: DateTime.now().toSQL(),
           })
         return
@@ -483,6 +502,49 @@ export class ExerciseResultsService {
         { employeeId: employee.id, type: input.type, ...fields, qualitativeAnalysis: null },
         { client: trx }
       )
+    })
+  }
+
+  /** Dernier résultat terminé du candidat (#236) ; type inconnu, brouillon ou rien → 404. */
+  public async findCompletedResultOrFail(
+    employeeId: number,
+    type: string
+  ): Promise<ExerciseResult> {
+    return ExerciseResult.query()
+      .where('employeeId', employeeId)
+      .where('type', type)
+      .where('status', exerciceResultStatusValues.COMPLETED)
+      .orderBy('date', 'desc')
+      .orderBy('updatedAt', 'desc')
+      .firstOrFail()
+  }
+
+  /**
+   * Remplace les actions d'une cible du ciblage terminé (#236). Seul `data`
+   * change, par `update` de requête : ni analyse IA relancée ou effacée, ni
+   * notification, ni date, et une tentative en cours reste intacte.
+   */
+  public async updateTargetActions(input: {
+    employeeId: number
+    target: string
+    actions: TargetAction[]
+  }): Promise<void> {
+    await db.transaction(async (trx) => {
+      const employee = await this.lockEmployee(input.employeeId, trx)
+      const result = await ExerciseResult.query({ client: trx })
+        .where('employeeId', employee.id)
+        .where('type', EXERCICE_RESULTS_TYPES.TARGETING)
+        .where('status', exerciceResultStatusValues.COMPLETED)
+        .orderBy('date', 'desc')
+        .orderBy('updatedAt', 'desc')
+        .first()
+      if (!result) throw new ExerciseResultNotFoundError()
+
+      const data = replaceTargetActions(result.data ?? {}, input.target, input.actions)
+      if (!data) throw new TargetNotFoundError()
+      await ExerciseResult.query({ client: trx })
+        .where('id', result.id)
+        .update({ data: JSON.stringify(data) })
     })
   }
 

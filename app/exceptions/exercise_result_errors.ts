@@ -14,6 +14,13 @@ export class ExerciseResultNotFoundError extends DomainException {
   }
 }
 
+/** Plan d'action (#236) : la cible n'est plus dans le ciblage enregistré. */
+export class TargetNotFoundError extends DomainException {
+  constructor(message: string = 'Cette cible n’existe plus. Rechargez la page.') {
+    super(message, { status: 404, code: 'E_TARGET_NOT_FOUND' })
+  }
+}
+
 /**
  * Lancement manuel d'une analyse IA (#171, #225) refusé : l'analyse n'est ni en
  * échec ni indisponible, le candidat n'y a pas droit, ou n'a plus de relance.

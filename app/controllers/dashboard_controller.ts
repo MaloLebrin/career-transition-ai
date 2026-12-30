@@ -1,3 +1,4 @@
+import { isExerciceResultType } from '#shared/constants/exercises'
 import { CandidateProfileNotFoundError } from '#exceptions/candidate_data_errors'
 import { redactEmployeePayload } from '#mappers/results_access_mapper'
 import { AdvisorHomeService } from '#services/advisor_home_service'
@@ -83,6 +84,7 @@ export default class DashboardController {
       employee: redactEmployeePayload(employeeToObject(employee), exerciseAccess),
       ...exerciseCompletion(exerciseAccess, completedTypes),
       exerciseProgressByType,
+      completedExerciseSlugs: [...completedTypes].filter(isExerciceResultType),
       advisor: employee.advisor ? { name: employee.advisor.name } : null,
       exerciseAccess,
     })

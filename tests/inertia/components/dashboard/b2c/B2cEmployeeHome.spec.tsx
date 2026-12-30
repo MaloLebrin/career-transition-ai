@@ -34,6 +34,7 @@ const baseProps = {
   totalExercises: 8,
   exerciseCompletionPercent: 12,
   exerciseProgressByType: { motivation: 100 },
+  completedExerciseSlugs: ['motivation'],
 }
 
 describe('B2cEmployeeHome (#100)', () => {

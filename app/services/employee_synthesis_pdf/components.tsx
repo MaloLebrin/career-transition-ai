@@ -16,19 +16,7 @@ export function formatDate(iso: string | null | undefined): string {
   })
 }
 
-/**
- * Séparateur « poste actuel › poste visé ». Les polices standard du PDF
- * (Helvetica, encodage WinAnsi) n'ont pas de glyphe « → » : il sortait en « ' ».
- */
-export const ROLE_SEPARATOR = ' › '
-
-export function synthesisRoleText(employee: {
-  currentRole: string
-  targetRole?: string | null
-}): string {
-  const target = employee.targetRole?.trim()
-  return target ? `${employee.currentRole}${ROLE_SEPARATOR}${target}` : employee.currentRole
-}
+export { ROLE_SEPARATOR, synthesisRoleText } from '#shared/helpers/employee/synthesis_role'
 
 // ─── SectionTitle ─────────────────────────────────────────────────────────────
 

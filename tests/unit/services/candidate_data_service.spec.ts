@@ -442,6 +442,20 @@ test.group('candidate_data_service | export', (group) => {
     assert.isString(exerciseResults[0].attemptUpdatedAt)
   })
 
+  test('l’export contient le plan d’action du ciblage (#236)', async ({ assert }) => {
+    const { employee } = await createCandidate()
+    const targets = [
+      { id: 't1', name: 'AFPA', actions: [{ id: 'a1', label: 'Appeler', done: true }] },
+    ]
+    await ExerciseResultFactory.merge({
+      employeeId: employee.id,
+      data: { targets } as any,
+    }).create()
+
+    const { exerciseResults } = candidateDataSnapshot((await loadCandidateForExport(employee.id))!)
+    assert.deepEqual(exerciseResults[0].data, { targets } as any)
+  })
+
   test('l’export d’un particulier liste ses paiements du forfait (#94)', async ({ assert }) => {
     const { employee } = await createB2cCandidate({ paid: true })
 

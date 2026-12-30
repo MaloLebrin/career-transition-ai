@@ -4,7 +4,6 @@ type ParamValue = string | number | bigint | boolean
 
 export type ScannedRoutes = {
   ALL: {
-    'webhooks.stripe': { paramsTuple?: []; params?: {} }
     'super_admin.home': { paramsTuple?: []; params?: {} }
     'super_admin.organizations': { paramsTuple?: []; params?: {} }
     'super_admin.store_organization': { paramsTuple?: []; params?: {} }
@@ -67,6 +66,7 @@ export type ScannedRoutes = {
     'event_stream': { paramsTuple?: []; params?: {} }
     'subscribe': { paramsTuple?: []; params?: {} }
     'unsubscribe': { paramsTuple?: []; params?: {} }
+    'webhooks.stripe': { paramsTuple?: []; params?: {} }
     'auth.login': { paramsTuple?: []; params?: {} }
     'auth.register': { paramsTuple?: []; params?: {} }
     'auth.register_candidate': { paramsTuple?: []; params?: {} }
@@ -89,6 +89,8 @@ export type ScannedRoutes = {
     'employees.show_step_detail_candidat': { paramsTuple: [ParamValue]; params: {'stepId': ParamValue} }
     'exercise_results.exercise_list_candidat': { paramsTuple?: []; params?: {} }
     'exercise_results.show_dashboard_candidat': { paramsTuple: [ParamValue]; params: {'type': ParamValue} }
+    'exercise_results.show_result_candidat': { paramsTuple: [ParamValue]; params: {'type': ParamValue} }
+    'exercise_results.update_target_actions_candidat': { paramsTuple?: []; params?: {} }
     'employee_syntheses.show_candidate': { paramsTuple?: []; params?: {} }
     'employee_syntheses.generate_shareable_pdf_candidate': { paramsTuple?: []; params?: {} }
     'candidat.documents.store': { paramsTuple?: []; params?: {} }
@@ -213,6 +215,7 @@ export type ScannedRoutes = {
     'employees.show_step_detail_candidat': { paramsTuple: [ParamValue]; params: {'stepId': ParamValue} }
     'exercise_results.exercise_list_candidat': { paramsTuple?: []; params?: {} }
     'exercise_results.show_dashboard_candidat': { paramsTuple: [ParamValue]; params: {'type': ParamValue} }
+    'exercise_results.show_result_candidat': { paramsTuple: [ParamValue]; params: {'type': ParamValue} }
     'employee_syntheses.show_candidate': { paramsTuple?: []; params?: {} }
     'candidat.documents.download': { paramsTuple: [ParamValue]; params: {'mediaId': ParamValue} }
     'dashboard.candidat_onboarding': { paramsTuple?: []; params?: {} }
@@ -269,6 +272,7 @@ export type ScannedRoutes = {
     'employees.show_step_detail_candidat': { paramsTuple: [ParamValue]; params: {'stepId': ParamValue} }
     'exercise_results.exercise_list_candidat': { paramsTuple?: []; params?: {} }
     'exercise_results.show_dashboard_candidat': { paramsTuple: [ParamValue]; params: {'type': ParamValue} }
+    'exercise_results.show_result_candidat': { paramsTuple: [ParamValue]; params: {'type': ParamValue} }
     'employee_syntheses.show_candidate': { paramsTuple?: []; params?: {} }
     'candidat.documents.download': { paramsTuple: [ParamValue]; params: {'mediaId': ParamValue} }
     'dashboard.candidat_onboarding': { paramsTuple?: []; params?: {} }
@@ -298,7 +302,6 @@ export type ScannedRoutes = {
     'sitemap': { paramsTuple?: []; params?: {} }
   }
   POST: {
-    'webhooks.stripe': { paramsTuple?: []; params?: {} }
     'super_admin.store_organization': { paramsTuple?: []; params?: {} }
     'super_admin.store_user': { paramsTuple?: []; params?: {} }
     'super_admin.disable_user': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -327,6 +330,7 @@ export type ScannedRoutes = {
     'organization_logos.store': { paramsTuple?: []; params?: {} }
     'subscribe': { paramsTuple?: []; params?: {} }
     'unsubscribe': { paramsTuple?: []; params?: {} }
+    'webhooks.stripe': { paramsTuple?: []; params?: {} }
     'auth.login': { paramsTuple?: []; params?: {} }
     'auth.register': { paramsTuple?: []; params?: {} }
     'auth.register_candidate': { paramsTuple?: []; params?: {} }
@@ -401,6 +405,7 @@ export type ScannedRoutes = {
     'organizations.update_from_dashboard': { paramsTuple?: []; params?: {} }
     'organization_team.update_role': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'passwords.update': { paramsTuple?: []; params?: {} }
+    'exercise_results.update_target_actions_candidat': { paramsTuple?: []; params?: {} }
     'candidat_onboarding.complete': { paramsTuple?: []; params?: {} }
     'auth.update_profile_candidat': { paramsTuple?: []; params?: {} }
     'auth.update_from_dashboard': { paramsTuple?: []; params?: {} }

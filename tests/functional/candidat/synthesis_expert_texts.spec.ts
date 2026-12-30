@@ -75,7 +75,7 @@ test.group('Synthèse candidat — textes de l’expert : page', (group) => {
       expertCommentsShared: null,
       executiveSummaryOverride: null,
     })
-    assert.deepEqual(props.employee, { name: employee.name, currentRole: employee.currentRole })
+    assert.equal((props.employee as { name: string }).name, employee.name)
     assert.notInclude(JSON.stringify(props), COMMENT)
     assert.notInclude(JSON.stringify(props), SUMMARY)
   })

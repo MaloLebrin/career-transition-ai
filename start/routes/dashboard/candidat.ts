@@ -33,6 +33,14 @@ router
         router.get('/steps/:stepId', [EmployeesController, 'showStepDetailCandidat'])
         router.get('/exercises', [ExerciseResultsController, 'exerciseListCandidat'])
         router.get('/exercises/:type', [ExerciseResultsController, 'showDashboardCandidat'])
+        router.get('/exercises/:type/result', [ExerciseResultsController, 'showResultCandidat'])
+        // Plan d'action du ciblage (#236) : même quota que l'enregistrement automatique.
+        router
+          .put('/exercises/targeting/actions', [
+            ExerciseResultsController,
+            'updateTargetActionsCandidat',
+          ])
+          .use(throttleExerciseDraft)
         router.get('/synthesis', [EmployeeSynthesesController, 'showCandidate'])
         router
           .post('/synthesis/pdf', [EmployeeSynthesesController, 'generateShareablePdfCandidate'])

@@ -1,5 +1,7 @@
+import { exerciceResultStatusValues } from '#shared/constants/exercises'
 import { formatDateTimeFR } from '#shared/helpers/date'
 import { getExerciseTitle } from '#shared/helpers/exercises'
+import { ExerciseResultLink } from './exercises/ExerciseResultLink'
 import AppLink from '../ui/AppLink'
 import Button from '../ui/Button'
 import type { EmployeeData } from '../../types/employee'
@@ -36,6 +38,14 @@ function latestProgressPercentForType(exercises: Exercise[], type: string): numb
 
   return best
 }
+
+/** Un brouillon rempli à 100 % n'a pas encore de page de résultat (#236). */
+const hasCompletedResult = (exercises: Exercise[], slug: string) =>
+  (exercises ?? []).some(
+    (exercise) =>
+      exercise.type.toLowerCase() === slug &&
+      exercise.status === exerciceResultStatusValues.COMPLETED
+  )
 
 function PlanStepExercises({
   isLocked,
@@ -82,41 +92,46 @@ function PlanStepExercises({
         }
 
         return (
-          <AppLink key={exerciseType} href={`/dashboard/candidat/exercises/${slug}`}>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={
-                  exerciseComplete ? (
-                    <span className="text-brand-sage font-black" aria-hidden>
-                      ✓
-                    </span>
-                  ) : (
-                    <svg
-                      className="w-4 h-4 stroke-2"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M13 10V3L4 14h7v7l9-11h-7z"
-                      />
-                    </svg>
-                  )
-                }
-              >
-                {exerciseLabel}
-              </Button>
-              <span
-                className={`text-[10px] font-bold uppercase tracking-wider ${exerciseComplete ? 'text-emerald-600' : 'text-brand-amber'}`}
-              >
-                {exerciseComplete ? 'Complété' : `${pct}%`}
-              </span>
-            </div>
-          </AppLink>
+          <div key={exerciseType} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <AppLink href={`/dashboard/candidat/exercises/${slug}`}>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={
+                    exerciseComplete ? (
+                      <span className="text-brand-sage font-black" aria-hidden>
+                        ✓
+                      </span>
+                    ) : (
+                      <svg
+                        className="w-4 h-4 stroke-2"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M13 10V3L4 14h7v7l9-11h-7z"
+                        />
+                      </svg>
+                    )
+                  }
+                >
+                  {exerciseLabel}
+                </Button>
+                <span
+                  className={`text-[10px] font-bold uppercase tracking-wider ${exerciseComplete ? 'text-emerald-600' : 'text-brand-amber'}`}
+                >
+                  {exerciseComplete ? 'Complété' : `${pct}%`}
+                </span>
+              </div>
+            </AppLink>
+            {hasCompletedResult(exercises, slug) && (
+              <ExerciseResultLink type={slug} title={exerciseLabel} />
+            )}
+          </div>
         )
       })}
     </div>
