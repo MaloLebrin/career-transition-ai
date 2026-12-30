@@ -1,49 +1,76 @@
+import {
+  TARGET_TYPES,
+  type ExerciseToolProps,
+  type TargetingResult,
+  type TargetItem,
+  type TargetType,
+} from '#shared/types/exercise/tool'
 import React, { useState } from 'react'
+import { useExerciseDraft } from '../../hooks/use_exercise_draft'
 import { useExerciseTimer } from '../../hooks/use_exercise_timer'
 import { suggestTargets } from '../../helpers/ai'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
+import { restoreEmptyTexts } from '#shared/helpers/exercise/saved_texts'
 
-interface TargetItem {
-  id: string
-  name: string
-  type: 'Entreprise' | 'Organisme de formation'
-  comment: string
-}
-
-interface Props {
-  onSave: (data: { targets: TargetItem[] }, duration: number) => void
+type Props = ExerciseToolProps<TargetingResult> & {
   employeeProfile?: { skills: string[]; targetRole: string }
 }
 
-const TargetingTool: React.FC<Props> = ({ onSave, employeeProfile }) => {
+const newTargetId = () => Math.random().toString(36).slice(2, 11)
+
+const TargetingTool: React.FC<Props> = ({
+  onSave,
+  onSaveDraft,
+  initialDraftPromise,
+  employeeProfile,
+}) => {
   const [targets, setTargets] = useState<TargetItem[]>([])
   const [suggestions, setSuggestions] = useState<{ companies: string[]; sectors: string[] } | null>(
     null
   )
   const [isSuggesting, setIsSuggesting] = useState(false)
+  const [aiNotice, setAiNotice] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const timer = useExerciseTimer()
+  const draft = useExerciseDraft<TargetingResult>({ targets }, onSaveDraft, {
+    initialDraftPromise,
+    onHydrate: (data) => {
+      if (!Array.isArray(data?.targets)) return
+      setTargets(
+        data.targets.map((target) => ({
+          ...restoreEmptyTexts(target),
+          id: target.id || newTargetId(),
+        }))
+      )
+    },
+  })
 
   const handleAISuggest = async () => {
     if (!employeeProfile) return
     setIsSuggesting(true)
+    setAiNotice(null)
     try {
       const res = await suggestTargets(employeeProfile)
+      if (res.companies.length === 0 && res.sectors.length === 0) {
+        setAiNotice(
+          'L’IA n’a aucune suggestion pour votre profil. Ajoutez vos cibles à la main ci-dessous.'
+        )
+        return
+      }
       setSuggestions(res)
-    } catch (err) {
-      console.error(err)
+    } catch {
+      setAiNotice(
+        'L’assistance IA ne répond pas pour le moment. Réessayez plus tard, ou ajoutez vos cibles à la main ci-dessous.'
+      )
     } finally {
       setIsSuggesting(false)
     }
   }
 
-  const addTarget = (
-    name: string = '',
-    type: 'Entreprise' | 'Organisme de formation' = 'Entreprise'
-  ) => {
+  const addTarget = (name: string = '', type: TargetType = TARGET_TYPES.COMPANY) => {
     const newItem: TargetItem = {
-      id: Math.random().toString(36).substr(2, 9),
+      id: newTargetId(),
       name,
       type,
       comment: '',
@@ -67,8 +94,7 @@ const TargetingTool: React.FC<Props> = ({ onSave, employeeProfile }) => {
       return
     }
     setSaveError(null)
-    const duration = timer.elapsedSeconds()
-    onSave({ targets: validTargets }, duration)
+    void draft.submit(() => onSave({ targets: validTargets }, timer.elapsedSeconds()))
   }
 
   return (
@@ -105,6 +131,15 @@ const TargetingTool: React.FC<Props> = ({ onSave, employeeProfile }) => {
         )}
       </div>
 
+      {aiNotice && (
+        <p
+          role="alert"
+          className="mb-12 rounded-xl bg-danger-soft p-4 text-sm font-bold text-danger"
+        >
+          {aiNotice}
+        </p>
+      )}
+
       {suggestions && (
         <div className="mb-12 p-8 bg-violet-50 rounded-[32px] border border-violet-100 animate-slideUp">
           <h4 className="text-[10px] font-black text-violet-600 uppercase tracking-widest mb-4">
@@ -114,7 +149,7 @@ const TargetingTool: React.FC<Props> = ({ onSave, employeeProfile }) => {
             {suggestions.companies.map((c, i) => (
               <Button
                 key={i}
-                onClick={() => addTarget(c, 'Entreprise')}
+                onClick={() => addTarget(c, TARGET_TYPES.COMPANY)}
                 variant="outline"
                 size="sm"
                 className="bg-white"
@@ -199,8 +234,11 @@ const TargetingTool: React.FC<Props> = ({ onSave, employeeProfile }) => {
                     value={target.type}
                     onChange={(e) => updateTarget(target.id, 'type', e.target.value as any)}
                   >
-                    <option value="Entreprise">Entreprise</option>
-                    <option value="Organisme de formation">Organisme de formation</option>
+                    {Object.values(TARGET_TYPES).map((type) => (
+                      <option key={type} value={type}>
+                        {type}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>

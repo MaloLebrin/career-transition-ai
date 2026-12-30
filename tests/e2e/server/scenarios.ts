@@ -279,7 +279,8 @@ export const SCENARIOS: Record<string, Scenario> = {
   /**
    * Candidat B2B onboardé avec un plan d'accompagnement : une étape ouverte
    * portant `unlocked` (types d'exercice) et, si `locked` est fourni, une étape
-   * verrouillée portant ces exercices-là.
+   * verrouillée portant ces exercices-là. `completed` (`{ type: données }`) :
+   * résultats déjà terminés et analysés (#217).
    */
   async 'b2b-with-plan'(params) {
     const organization = await createOrganization()
@@ -305,6 +306,20 @@ export const SCENARIOS: Record<string, Scenario> = {
     }
     await addStep('Bilan de départ', params.unlocked, false, 0)
     await addStep('Projet professionnel', params.locked, true, 1)
+    const completed = Object.entries(
+      (params.completed ?? {}) as Record<string, Record<string, unknown>>
+    )
+    if (completed.length > 0) {
+      await ExerciseResultFactory.merge(
+        completed.map(([type, data]) => ({
+          employeeId: candidate.employee.id,
+          type: type as never,
+          data,
+        }))
+      )
+        .apply('analyzed')
+        .createMany(completed.length)
+    }
     return {
       advisor: account(advisor),
       candidate: account(candidate.user, candidate.employee.id),

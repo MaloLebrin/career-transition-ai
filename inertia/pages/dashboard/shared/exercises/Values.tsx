@@ -2,6 +2,7 @@ import { Head, router } from '@inertiajs/react'
 import 'react-datepicker/dist/react-datepicker.css'
 import DashboardLayout from '~/components/dashboard/DashboardLayout'
 import { ExerciseSaveOverlay } from '~/components/exercises/ExerciseSaveOverlay'
+import { ExerciseSession } from '~/components/exercises/ExerciseSession'
 import ValuesTool from '~/components/exercises/ValuesTool'
 import AppLink from '~/components/ui/AppLink'
 import Button from '~/components/ui/Button'
@@ -61,8 +62,8 @@ export default function ValuesExercise({
               </Button>
             </AppLink>
             {isSavingDraft && (
-              <div className="flex items-center space-x-2 text-slate-400">
-                <div className="w-3 h-3 border-2 border-slate-300 border-t-transparent rounded-full animate-spin" />
+              <div className="flex items-center space-x-2 text-muted">
+                <div className="w-3 h-3 border-2 border-hairline-strong border-t-transparent rounded-full animate-spin" />
                 <span className="text-[10px] font-black uppercase tracking-widest italic">
                   Sauvegarde auto...
                 </span>
@@ -71,11 +72,13 @@ export default function ValuesExercise({
           </div>
           <ExerciseSaveOverlay open={isAnalyzing} />
           <div className="w-full">
-            <ValuesTool
-              onSave={(data, duration) => saveResult(ExerciseType.VALUES, data, duration)}
-              onSaveDraft={(data) => saveDraft(ExerciseType.VALUES, data)}
-              initialDraftPromise={Promise.resolve(getInitialDraft())}
-            />
+            <ExerciseSession
+              initialDraft={getInitialDraft()}
+              saveDraft={(data, options) => saveDraft(ExerciseType.VALUES, data, options)}
+              saveResult={(data, duration) => saveResult(ExerciseType.VALUES, data, duration)}
+            >
+              {(tool) => <ValuesTool {...tool} />}
+            </ExerciseSession>
           </div>
         </div>
       </DashboardLayout>

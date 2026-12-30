@@ -1,3 +1,4 @@
+import { EXERCISE_DRAFT_ORIGINS, type ExerciseDraftOrigin } from '#shared/constants/exercises'
 import type { InitialDraftPromise } from '#shared/types/exercise/tool'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
@@ -21,7 +22,13 @@ export type ExerciseDraftOptions<T> = {
    * Appelée une seule fois quand le brouillon initial est connu (`null` sans brouillon).
    * L'état produit devient la référence : il n'est pas renvoyé au serveur.
    */
-  onHydrate?: (data: Partial<T> | null) => void
+  onHydrate?: (data: Partial<T> | null, origin?: ExerciseDraftOrigin) => void
+  /**
+   * Champs de position (étape, question affichée). Dans un exercice terminé, les
+   * parcourir ne commence pas une nouvelle tentative : rien n'est enregistré tant
+   * qu'aucune réponse ne change (#217).
+   */
+  navigationKeys?: readonly (keyof T)[]
 }
 
 export type ExerciseDraftControls = {
@@ -48,6 +55,13 @@ export type SaveExerciseDraft<T> = (data: T) => void | boolean | Promise<void | 
 
 type Pending<T> = { data: T; key: string }
 
+/** Clé des réponses seules, sans les champs de position. */
+function answersKeyOf<T>(data: T, navigationKeys: readonly (keyof T)[]): string {
+  return JSON.stringify(data, (key, value) =>
+    (navigationKeys as readonly string[]).includes(key) ? undefined : value
+  )
+}
+
 /**
  * Enregistrement automatique d'un brouillon d'exercice (#170) : envoi différé
  * (`debounceMs`, plafonné par `maxWaitMs`), dédoublonné par clé JSON, hydratation
@@ -63,6 +77,7 @@ export function useExerciseDraft<T>(
     debounceMs = EXERCISE_DRAFT_DEBOUNCE_MS,
     maxWaitMs = EXERCISE_DRAFT_MAX_WAIT_MS,
     enabled = true,
+    navigationKeys = [],
   } = options
 
   const saveRef = useRef(save)
@@ -79,6 +94,9 @@ export function useExerciseDraft<T>(
   const pendingSinceRef = useRef<number | null>(null)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pausedRef = useRef(false)
+  /** Réponses d'un exercice terminé, tant qu'aucune n'a changé depuis l'ouverture. */
+  const untouchedAnswersRef = useRef<string | null>(null)
+  const openedCompletedRef = useRef(false)
 
   // Déclaré avant l'effet de planification : les refs sont à jour quand il s'exécute.
   useEffect(() => {
@@ -161,13 +179,11 @@ export function useExerciseDraft<T>(
     }
     let cancelled = false
     initialDraftPromise
-      .then(
-        (draft) => draft?.data ?? null,
-        () => null
-      )
-      .then((draftData) => {
+      .catch(() => null)
+      .then((draft) => {
         if (cancelled) return
-        onHydrateRef.current?.(draftData)
+        openedCompletedRef.current = draft?.origin === EXERCISE_DRAFT_ORIGINS.COMPLETED
+        onHydrateRef.current?.(draft?.data ?? null, draft?.origin)
         setHydrated(true)
       })
     return () => {
@@ -181,9 +197,16 @@ export function useExerciseDraft<T>(
     // Premier état après hydratation : il reflète ce que le serveur connaît déjà.
     if (confirmedKeyRef.current === null) {
       confirmedKeyRef.current = key
+      if (openedCompletedRef.current) {
+        untouchedAnswersRef.current = answersKeyOf(dataRef.current, navigationKeys)
+      }
       return
     }
     if (!enabled) return
+    if (untouchedAnswersRef.current !== null) {
+      if (untouchedAnswersRef.current === answersKeyOf(dataRef.current, navigationKeys)) return
+      untouchedAnswersRef.current = null
+    }
     if (key === expectedKey()) {
       dropPending()
       return
