@@ -48,7 +48,7 @@ export default class Organization extends BaseModel {
     await assignUniqueSlugForModel(Organization, organization, {
       sourceField: 'name',
       targetField: 'slug',
-      allowNull: false,
+      fallback: 'organisation',
     })
   }
 }

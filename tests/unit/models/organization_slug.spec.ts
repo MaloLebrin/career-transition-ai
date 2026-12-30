@@ -30,4 +30,33 @@ test.group('Organization slug hook', (group) => {
 
     assert.equal(org.slug, explicitSlug)
   })
+
+  test('nom sans caractère de slug : base de repli, jamais une chaîne vide (#223)', async ({
+    assert,
+  }) => {
+    const first = await Organization.create({ name: '株式会社' })
+    const second = await Organization.create({ name: '???' })
+
+    assert.equal(first.slug, 'organisation')
+    assert.equal(second.slug, 'organisation-2')
+  })
+
+  test('nom long : slug tronqué à la taille de la colonne, suffixe compris (#223)', async ({
+    assert,
+  }) => {
+    const name = 'a'.repeat(255)
+    const first = await Organization.create({ name })
+    const second = await Organization.create({ name })
+
+    assert.equal(second.slug, `${first.slug}-2`)
+    assert.isAtMost(second.slug.length, 100)
+  })
+
+  test('la base libre est prise même si un slug plus long commence pareil (#223)', async ({
+    assert,
+  }) => {
+    await Organization.create({ name: 'Cabinet Horizon Lyon' })
+    const org = await Organization.create({ name: 'Cabinet Horizon' })
+    assert.equal(org.slug, 'cabinet-horizon')
+  })
 })

@@ -26,6 +26,7 @@ import { test } from '@japa/runner'
  * GET/POST /dashboard/super-admin/organizations, DELETE /dashboard/super-admin/organizations/:id
  */
 const ORGS = '/dashboard/super-admin/organizations'
+const SLUG_TAKEN = 'Ce slug est déjà utilisé par une autre organisation.'
 
 type OrgItem = { id: number; ownerId: number | null; usersCount: number; employeesCount: number }
 
@@ -152,6 +153,57 @@ test.group('Super admin — organisations : création', (group) => {
     const count = await Organization.query().where('name', taken.name).count('* as n')
     assert.equal(Number(count[0].$extras.n), 1)
     assert.isNull(await User.findBy('email', 'nouveau@example.com'))
+  })
+
+  test('refuse un nom qui ne diffère que par la casse ou les espaces de bord (#223)', async ({
+    client,
+    assert,
+  }) => {
+    const superAdmin = await createSuperAdmin()
+    await Organization.create({ name: 'Cabinet Élan' })
+
+    const response = await client
+      .post(ORGS)
+      .json({ name: '  cabinet élan ', ownerName: 'X', ownerEmail: 'nouveau@example.com' })
+      .loginAs(superAdmin)
+      .withInertia()
+      .redirects(0)
+
+    response.assertStatus(302)
+    assert.deepEqual(inertiaErrors(response), {
+      name: ['Une organisation avec ce nom existe déjà.'],
+    })
+    assert.isNull(await User.findBy('email', 'nouveau@example.com'))
+  })
+
+  test('refuse un slug déjà pris : erreur sous le champ, rien de créé (#223)', async ({
+    client,
+    assert,
+    db,
+  }) => {
+    const superAdmin = await createSuperAdmin()
+    await Organization.create({ name: 'Cabinet Est', slug: 'slug-pris' })
+
+    const response = await client
+      .post(ORGS)
+      .header('referer', ORGS)
+      .json({
+        name: 'Cabinet Ouest',
+        slug: 'slug-pris',
+        ownerName: 'X',
+        ownerEmail: 'nouveau@example.com',
+      })
+      .loginAs(superAdmin)
+      .withInertia()
+      .redirects(0)
+
+    response.assertStatus(302)
+    response.assertHeader('location', ORGS)
+    assert.deepEqual(inertiaErrors(response), { slug: [SLUG_TAKEN] })
+    assert.equal(response.flashMessage('error'), SLUG_TAKEN)
+    await db.assertMissing('organizations', { name: 'Cabinet Ouest' })
+    assert.isNull(await User.findBy('email', 'nouveau@example.com'))
+    assert.deepEqual(mails.sent, [])
   })
 
   test('en JSON, une erreur métier répond 409 avec le message', async ({ client }) => {

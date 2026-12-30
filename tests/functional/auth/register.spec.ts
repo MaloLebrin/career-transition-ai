@@ -4,11 +4,12 @@ import { USERS_ROLES } from '#shared/types/advisor/roles'
 import { SESSION_KEY } from '#tests/functional/auth/helpers'
 import { createAdvisor, createOrganization } from '#tests/support/actors'
 import { assertPage } from '#tests/support/inertia_page'
-import { assertFieldErrors } from '#tests/support/validation'
+import { assertFieldErrors, inertiaErrors } from '#tests/support/validation'
 import { truncateDb } from '#tests/utils/db'
 import { REGISTRATION_CLOSED_MESSAGE } from '#middleware/registration_open_middleware'
 import config from '@adonisjs/core/services/config'
 import hash from '@adonisjs/core/services/hash'
+import limiter from '@adonisjs/limiter/services/main'
 import { test } from '@japa/runner'
 
 /**
@@ -168,6 +169,51 @@ test.group('Auth — inscription (functional)', (group) => {
       .redirects(0)
 
     assertFieldErrors(assert, response, ['organizationName'])
+  })
+
+  test('POST /auth/register : un nom qui ne diffère que par la casse est refusé, même message (#223)', async ({
+    assert,
+    client,
+  }) => {
+    await Organization.create({ name: 'Cabinet Élan' })
+
+    const response = await client
+      .post('/auth/register')
+      .withInertia()
+      .form(validPayload({ organizationName: ' cabinet ÉLAN ' }))
+      .redirects(0)
+
+    assert.deepEqual(inertiaErrors(response), {
+      organizationName: ['Une organisation avec ce nom existe déjà.'],
+    })
+    assert.lengthOf(await User.all(), 0)
+  })
+
+  test('POST /auth/register : slug généré déjà pris, vide ou trop long → valeur libre (#223)', async ({
+    assert,
+    client,
+  }) => {
+    await Organization.create({ name: 'Autre', slug: 'cabinet-nouveau' })
+    await Organization.create({ name: 'Ancien', slug: '' })
+    const names = ['Cabinet Nouveau', '株式会社', 'Кабинет', `Cabinet ${'long '.repeat(40)}`]
+
+    for (const [index, organizationName] of names.entries()) {
+      await limiter.clear()
+      const response = await client
+        .post('/auth/register')
+        .withInertia()
+        .form(validPayload({ organizationName, email: `conseiller${index}@example.com` }))
+        .redirects(0)
+      response.assertStatus(303)
+      assert.isNotNull(await User.findBy('email', `conseiller${index}@example.com`))
+    }
+
+    const created = await Promise.all(
+      names.map((name) => Organization.findByOrFail('name', name.trim()))
+    )
+    const slugs = created.map((organization) => organization.slug)
+    assert.deepEqual(slugs.slice(0, 3), ['cabinet-nouveau-2', 'organisation', 'organisation-2'])
+    assert.isAtMost(slugs[3].length, 100)
   })
 
   test('POST /auth/register (JSON) avec un nom d’organisation déjà pris renvoie 409', async ({

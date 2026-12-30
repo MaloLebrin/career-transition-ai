@@ -3,12 +3,12 @@ import {
   OrganizationNotFoundError,
   PlatformOrganizationLockedError,
 } from '#exceptions/organization_errors'
-import OrganizationNameAlreadyUsedException from '#exceptions/organization_name_already_used_exception'
 import Employee from '#models/employee'
 import OnboardingToken, { ONBOARDING_TOKEN_PURPOSES } from '#models/onboarding_token'
 import Organization from '#models/organization'
 import User from '#models/user'
 import { OnboardingMailService } from '#services/onboarding_mail_service'
+import { createOrganization, updateOrganization } from '#services/organization_identity_service'
 import { UserEmailService } from '#services/user_email_service'
 import { LIST_PAGE_SIZE } from '#shared/constants/pagination'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
@@ -25,6 +25,7 @@ import { lockOrganization } from '#utils/organization_lock'
 import { containsPattern, paginationMeta } from '#utils/pagination'
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import crypto from 'node:crypto'
 
 /** Plus grand identifiant PostgreSQL `integer` : au-delà, une recherche par id ferait échouer la requête. */
@@ -129,19 +130,9 @@ export class SuperAdminOrganizationsService {
     id: number,
     input: OrganizationUpdateInput
   ): Promise<Organization> {
-    const organization = await this.findClient(platformOrganizationId, id)
-    const name = input.name.trim()
-
-    const sameName = await Organization.query()
-      .whereRaw('LOWER(name) = ?', [name.toLowerCase()])
-      .whereNot('id', organization.id)
-      .first()
-    if (sameName) throw new OrganizationNameAlreadyUsedException()
-
-    organization.name = name
-    if (input.slug?.trim()) organization.slug = input.slug.trim()
-    await organization.save()
-    return organization
+    return db.transaction((trx) =>
+      updateOrganization(trx, () => this.findClient(platformOrganizationId, id, trx), input)
+    )
   }
 
   /** Organisations clientes (hors plateforme) pour un sélecteur, triées par nom. */
@@ -185,8 +176,12 @@ export class SuperAdminOrganizationsService {
     }
   }
 
-  private async findClient(platformOrganizationId: number, id: number): Promise<Organization> {
-    const organization = await Organization.query()
+  private async findClient(
+    platformOrganizationId: number,
+    id: number,
+    trx?: TransactionClientContract
+  ): Promise<Organization> {
+    const organization = await Organization.query({ client: trx })
       .where('id', id)
       .where('id', '!=', platformOrganizationId)
       .first()
@@ -218,17 +213,11 @@ export class SuperAdminOrganizationsService {
     owner: User
     token: OnboardingToken
   }> {
-    const organizationName = input.organizationName.trim()
     const ownerName = input.ownerName.trim()
     const ownerEmail = input.ownerEmail.trim()
 
     const emailField = { field: 'ownerEmail' }
     await this.userEmails.assertAvailable(ownerEmail, emailField)
-
-    const existingOrg = await Organization.findBy('name', organizationName)
-    if (existingOrg) {
-      throw new OrganizationNameAlreadyUsedException()
-    }
 
     const trx = await db.transaction()
     let organization!: Organization
@@ -236,13 +225,10 @@ export class SuperAdminOrganizationsService {
     let token!: OnboardingToken
 
     try {
-      organization = await Organization.create(
-        {
-          name: organizationName,
-          slug: input.organizationSlug?.trim() || undefined,
-        },
-        { client: trx }
-      )
+      organization = await createOrganization(trx, {
+        name: input.organizationName,
+        slug: input.organizationSlug,
+      })
 
       const temporaryPassword = crypto.randomBytes(32).toString('hex')
       owner = await this.userEmails.guardWrite(
