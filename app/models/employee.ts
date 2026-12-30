@@ -100,7 +100,12 @@ export default class Employee extends BaseModel {
   @hasMany(() => ExerciseResult)
   declare exerciseResults: HasMany<typeof ExerciseResult>
 
-  @hasMany(() => SupportPlanStep)
+  /** Préchargé dans l'ordre du plan : l'affichage et la numérotation en dépendent (#219). */
+  @hasMany(() => SupportPlanStep, {
+    onQuery: (query) => {
+      if (query.isRelatedPreloadQuery) query.orderBy('sortOrder').orderBy('id')
+    },
+  })
   declare supportPlanSteps: HasMany<typeof SupportPlanStep>
 
   @hasMany(() => Note)

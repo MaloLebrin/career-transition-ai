@@ -92,6 +92,74 @@ test.describe('feuille de route : conseiller et candidat', () => {
     await expect(page.getByRole('heading', { name: 'RDV 1', exact: true })).toBeHidden()
   })
 
+  // Non-régression (#219) : validation figée, numéros en trou après une suppression.
+  test('valider et rouvrir un RDV sans exercice, puis supprimer sans trou de numérotation', async ({
+    page,
+    harness,
+    loginAs,
+    otherBrowser,
+  }) => {
+    test.setTimeout(60_000)
+    const { advisor, candidate } = await harness.scenario('b2b-with-plan', {
+      unlocked: ['motivation'],
+      locked: ['disc'],
+    })
+    const record = new AdvisorRecord(page)
+    await loginAs(advisor, AdvisorRecord.path(candidate.employeeId!))
+
+    await page.getByRole('button', { name: 'Ajouter un RDV' }).click()
+    await expect(page.getByRole('heading', { name: 'Nouveau RDV 3' })).toBeVisible()
+    await fillAppointment(page)
+    await page.getByRole('button', { name: 'Créer', exact: true }).click()
+    await expectFlash(page, 'RDV créé')
+
+    // Seul le RDV sans exercice se valide à la main.
+    await expect(page.getByRole('button', { name: /^Valider le RDV/ })).toHaveCount(1)
+    await page.getByRole('button', { name: 'Valider le RDV 3' }).click()
+    await expectFlash(page, 'RDV validé')
+    await page.getByRole('button', { name: 'Rouvrir le RDV 3' }).click()
+    await expectFlash(page, 'RDV rouvert')
+    await expect(page.getByRole('button', { name: 'Valider le RDV 3' })).toBeVisible()
+
+    // Le RDV 2 est verrouillé : le candidat ne l'ouvre pas, même par son adresse.
+    const stepLinks = page.getByRole('link', { name: /Détail et notes du RDV/ })
+    const lockedStep = (await stepLinks.nth(1).getAttribute('href'))!
+    const stepId = lockedStep.split('/').at(-1)
+    await otherBrowser.loginAs(candidate, '/dashboard/candidat')
+    const response = await otherBrowser.page.request.get(`/dashboard/candidat/steps/${stepId}`)
+    expect(response.status()).toBe(404)
+
+    await record.step(1).getByTitle('Supprimer').click()
+    await page
+      .getByRole('dialog', { name: "Supprimer l'étape" })
+      .getByRole('button', { name: 'Supprimer' })
+      .click()
+    await expectFlash(page, 'RDV supprimé')
+    // Le RDV 2 est devenu le RDV 1, le RDV 3 le RDV 2.
+    await expect(stepLinks).toHaveCount(2)
+    await expect(stepLinks.first()).toHaveAttribute('href', lockedStep)
+    await expect(page.getByRole('heading', { name: 'RDV 2', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'RDV 3', exact: true })).toBeHidden()
+    await page.getByRole('button', { name: 'Ajouter un RDV' }).click()
+    await expect(page.getByRole('heading', { name: 'Nouveau RDV 3' })).toBeVisible()
+  })
+
+  test('la vue d’un RDV propose les notes de l’exercice et celles du RDV (#219)', async ({
+    page,
+    harness,
+    loginAs,
+  }) => {
+    const { advisor, candidate } = await harness.scenario('b2b-with-plan', {
+      unlocked: ['values', 'motivation'],
+      completed: { values: { selectedValues: ['Autonomie'] } },
+    })
+    await loginAs(advisor, AdvisorRecord.path(candidate.employeeId!))
+
+    await page.getByRole('link', { name: 'Voir les résultats →' }).click()
+    await expect(page.getByRole('heading', { name: /^Notes : / })).toHaveCount(1)
+    await expect(page.getByRole('heading', { name: 'Notes du RDV' })).toBeVisible()
+  })
+
   // Non-régression : les actions d'un RDV n'apparaissaient qu'au survol.
   for (const width of [390, 320]) {
     test.describe(`au doigt, ${width} px`, () => {

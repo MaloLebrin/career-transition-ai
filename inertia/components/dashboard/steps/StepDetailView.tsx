@@ -1,3 +1,4 @@
+import { exerciceResultStatusValues } from '#shared/constants/exercises'
 import { formatDateTimeFR, formatSessionDate } from '#shared/helpers/date'
 import { getExerciseTitle } from '#shared/helpers/exercises'
 import React, { memo } from 'react'
@@ -59,6 +60,10 @@ const StepDetailView = memo(function StepDetailView({
         {results.map((result) => (
           <div key={result.id} className="space-y-6">
             <h4 className="text-lg font-bold text-slate-800">{getExerciseTitle(result.type)}</h4>
+            {result.status === exerciceResultStatusValues.DRAFT && (
+              // #219 : vue de l'équipe seulement, le candidat ne reçoit aucun brouillon ici.
+              <Badge variant="warning">Brouillon en cours, {result.progressPercent ?? 0} %</Badge>
+            )}
             {result.locked ? (
               // #101 : résultat réservé au forfait — le serveur n'a envoyé ni réponses ni analyse.
               <p
@@ -218,4 +223,3 @@ const StepDetailView = memo(function StepDetailView({
 StepDetailView.displayName = 'StepDetailView'
 
 export default StepDetailView
-

@@ -1,7 +1,7 @@
 import { isUrl } from '#shared/helpers/url'
 import { Head } from '@inertiajs/react'
 import DashboardLayout from '~/components/dashboard/DashboardLayout'
-import NotesSection from '~/components/dashboard/NotesSection'
+import { StepNotes } from '~/components/dashboard/advisor/employees/detail/StepNotes'
 import StepDetailView from '~/components/dashboard/steps/StepDetailView'
 import LinkActions from '~/components/ui/LinkActions'
 import type { ExerciseResult, SupportPlanStep } from '~/types'
@@ -15,12 +15,15 @@ interface StepDetailProps {
   notes?: Note[]
 }
 
+/** Référence stable : une liste recréée à chaque rendu relancerait les effets de `NotesSection`. */
+const NO_NOTES: Note[] = []
+
 export default function StepDetail({
   employeeId,
   employeeName,
   step,
   results,
-  notes = [],
+  notes = NO_NOTES,
 }: StepDetailProps) {
   const stepNumber = (step.sortOrder ?? 0) + 1
   const stepTitle = `RDV ${stepNumber}`
@@ -51,16 +54,12 @@ export default function StepDetail({
           ) : null
         }
         afterSidebarCard={
-          results.length > 0 ? (
-            <NotesSection
-              employeeId={Number(employeeId)}
-              context="exercise"
-              exerciseResultId={results[0].id}
-              title="Notes sur cet exercice"
-              isAdvisor={true}
-              initialNotes={notes}
-            />
-          ) : null
+          <StepNotes
+            employeeId={Number(employeeId)}
+            stepId={step.id}
+            results={results}
+            notes={notes}
+          />
         }
       />
     </DashboardLayout>

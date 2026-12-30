@@ -26,6 +26,9 @@ export default function EmployeeHome({
     )
   }
 
+  // Plan vide ou entièrement verrouillé : rien à mesurer (#219).
+  const hasExercises = totalExercises > 0
+
   return (
     <div className="space-y-8 animate-fadeIn w-full">
       <div className="bg-brand-navy p-10 md:p-14 rounded-[48px] text-white shadow-2xl relative overflow-hidden">
@@ -73,24 +76,33 @@ export default function EmployeeHome({
                 <h3 className="text-sm font-bold text-brand-navy/40 uppercase tracking-[0.2em]">
                   Ma Feuille de Route
                 </h3>
-                <span className="text-xs font-bold text-brand-sage uppercase tracking-[0.15em]">
-                  Progression exercices: {exerciseCompletionPercent}% ({completedExercises}/
-                  {totalExercises})
-                </span>
+                {hasExercises && (
+                  <span className="text-xs font-bold text-brand-sage uppercase tracking-[0.15em]">
+                    Progression exercices: {exerciseCompletionPercent}% ({completedExercises}/
+                    {totalExercises})
+                  </span>
+                )}
               </div>
-              <div
-                className="h-2 w-full rounded-full bg-brand-navy/10 overflow-hidden"
-                aria-label="Progression des exercices"
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={exerciseCompletionPercent}
-              >
+              {hasExercises ? (
                 <div
-                  className="h-full rounded-full bg-emerald-500 transition-all"
-                  style={{ width: `${exerciseCompletionPercent}%` }}
-                />
-              </div>
+                  className="h-2 w-full rounded-full bg-brand-navy/10 overflow-hidden"
+                  aria-label="Progression des exercices"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={exerciseCompletionPercent}
+                >
+                  <div
+                    className="h-full rounded-full bg-emerald-500 transition-all"
+                    style={{ width: `${exerciseCompletionPercent}%` }}
+                  />
+                </div>
+              ) : (
+                <p className="text-sm text-muted">
+                  Aucun exercice ouvert pour le moment. Votre conseiller les ouvre au fil des
+                  rendez-vous.
+                </p>
+              )}
             </div>
             <PlanStepsTimeline plan={employee.plan} exercises={employee.exercises ?? []} />
             <div className="mt-8 pt-8 border-t border-brand-navy/5">

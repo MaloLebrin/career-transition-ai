@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'vitest'
+import { EXERCISE_LIST } from '#shared/constants/exercises'
 import {
   canAccessExercise,
   canSeeExerciseAiAnalysis,
   canSeeExerciseResults,
+  exerciseCompletion,
   isExerciseLocked,
   isFreeExercise,
 } from '#shared/helpers/exercise_access'
@@ -61,5 +63,25 @@ describe('shared/helpers/exercise_access (#100)', () => {
   test('B2C payé : tout est visible', () => {
     expect(canSeeExerciseResults(b2cPaid, 'disc')).toBe(true)
     expect(canSeeExerciseAiAnalysis(b2cPaid, 'disc')).toBe(true)
+  })
+
+  test('exerciseCompletion B2B : seuls les exercices ouverts comptent (#219)', () => {
+    const access = { ...b2b, unlockedExerciseSlugs: ['motivation', 'disc'] as never }
+    expect(exerciseCompletion(access, new Set(['motivation', 'values']))).toEqual({
+      completedExercises: 1,
+      totalExercises: 2,
+      exerciseCompletionPercent: 50,
+    })
+  })
+
+  test('exerciseCompletion B2B : plan vide, 0 sur 0 et jamais 100 % (#219)', () => {
+    expect(
+      exerciseCompletion({ ...b2b, unlockedExerciseSlugs: [] }, new Set(['motivation']))
+    ).toEqual({ completedExercises: 0, totalExercises: 0, exerciseCompletionPercent: 0 })
+  })
+
+  test('exerciseCompletion B2C : tout le catalogue, payé ou non (#219)', () => {
+    const { totalExercises } = exerciseCompletion(b2cFree, new Set())
+    expect(totalExercises).toBe(EXERCISE_LIST.length)
   })
 })

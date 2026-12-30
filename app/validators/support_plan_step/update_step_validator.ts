@@ -16,7 +16,6 @@ export const updateStepValidator = vine.create(
     associatedExercises: vine.array(vine.enum(exerciceResultTypesValues)).distinct().optional(),
     sortOrder: vine.number().optional(),
     isLocked: vine.boolean().optional(),
-    completed: vine.boolean().optional(),
     notes: vine.string().nullable().optional(),
   })
 )

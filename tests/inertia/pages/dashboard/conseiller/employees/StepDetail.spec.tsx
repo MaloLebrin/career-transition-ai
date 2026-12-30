@@ -91,6 +91,33 @@ describe('Dashboard conseiller employees StepDetail page', () => {
     expect(screen.queryByTestId('link-actions')).not.toBeInTheDocument()
   })
 
+  test('sans résultat : les notes du RDV restent proposées (#219)', () => {
+    setAuthUser({ id: 1, role: 'advisor' })
+    render(<StepDetail employeeId="42" employeeName="Jean" step={stepBase as any} results={[]} />)
+    expect(screen.getByTestId('notes')).toBeInTheDocument()
+  })
+
+  test('un brouillon est signalé comme tel, avec son avancement (#219)', () => {
+    setAuthUser({ id: 1, role: 'advisor' })
+    const result = { type: 'DISC', date: '2026-03-18', duration: 0, data: {}, quantitativeScore: 0 }
+    render(
+      <StepDetail
+        employeeId="42"
+        employeeName="Jean"
+        step={{ ...stepBase, associatedExercises: ['DISC', 'VALUES'] } as any}
+        results={
+          [
+            { ...result, id: 1, status: 'draft', progressPercent: 40 },
+            { ...result, id: 2, type: 'VALUES', status: 'completed' },
+          ] as any
+        }
+      />
+    )
+    expect(screen.getAllByText(/Brouillon en cours/)).toHaveLength(1)
+    expect(screen.getByText('Brouillon en cours, 40 %')).toBeInTheDocument()
+    expect(screen.getAllByTestId('notes')).toHaveLength(3)
+  })
+
   test('shows LinkActions when locationOrLink is a URL', () => {
     setAuthUser({ id: 1, role: 'advisor' })
     render(

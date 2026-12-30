@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import {
   latestResultPerType,
+  nextStepNumber,
   normalizeExerciseType,
   resultsForStep,
 } from '#shared/helpers/support_plan'
@@ -15,6 +16,15 @@ describe('normalizeExerciseType', () => {
   test('type absent : chaîne vide', () => {
     expect(normalizeExerciseType(undefined)).toBe('')
     expect(normalizeExerciseType(null)).toBe('')
+  })
+})
+
+describe('nextStepNumber (#219)', () => {
+  test('suit le plus grand numéro, pas le nombre d’étapes', () => {
+    expect(nextStepNumber([])).toBe(1)
+    expect(nextStepNumber([{ sortOrder: 0 }, { sortOrder: 1 }])).toBe(3)
+    expect(nextStepNumber([{ sortOrder: 0 }, { sortOrder: 4 }])).toBe(6)
+    expect(nextStepNumber([{ sortOrder: null }])).toBe(2)
   })
 })
 

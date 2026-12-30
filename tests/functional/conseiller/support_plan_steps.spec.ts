@@ -169,7 +169,6 @@ test.group('Conseiller — étapes : modification, suppression, verrouillage', (
       .json({
         title: 'Après',
         status: APPOINTMENTS_STATUSES.COMPLETED,
-        completed: true,
         notes: 'Compte rendu',
         endedAt: '2030-02-01T10:00:00.000Z',
         associatedExercises: [EXERCICE_RESULTS_TYPES.TARGETING],
@@ -185,7 +184,6 @@ test.group('Conseiller — étapes : modification, suppression, verrouillage', (
     await step.refresh()
     assert.equal(step.title, 'Après')
     assert.equal(step.status, APPOINTMENTS_STATUSES.COMPLETED)
-    assert.isTrue(step.completed)
     assert.equal(step.notes, 'Compte rendu')
     assert.equal(step.endedAt?.toUTC().toISO(), '2030-02-01T10:00:00.000Z')
     assert.deepEqual(await exerciseTypesOf(step.id), [EXERCICE_RESULTS_TYPES.TARGETING])
@@ -221,13 +219,13 @@ test.group('Conseiller — étapes : modification, suppression, verrouillage', (
 
     const response = await client
       .put(`${stepsUrl(employee.id)}/${step.id}`)
-      .json({ status: 'done', completed: 'peut-être' })
+      .json({ status: 'done', isLocked: 'peut-être' })
       .loginAs(advisor)
       .withInertia()
       .redirects(0)
 
     response.assertStatus(303)
-    assert.deepEqual(Object.keys(inertiaErrors(response)).sort(), ['completed', 'status'])
+    assert.deepEqual(Object.keys(inertiaErrors(response)).sort(), ['isLocked', 'status'])
     await step.refresh()
     assert.equal(step.status, APPOINTMENTS_STATUSES.SCHEDULED)
   })

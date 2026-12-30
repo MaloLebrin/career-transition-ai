@@ -3,6 +3,7 @@ import { SupportPlanStepFactory } from '#database/factories/support_plan_step_fa
 import { OrganizationNotEmptyError } from '#exceptions/organization_errors'
 import EmployeeSynthesis from '#models/employee_synthesis'
 import Organization from '#models/organization'
+import SupportPlanStep from '#models/support_plan_step'
 import SupportPlanStepExercise from '#models/support_plan_step_exercise'
 import { EmployeeSynthesisService } from '#services/employee_synthesis_service'
 import { SuperAdminOrganizationsService } from '#services/super_admin_organizations_service'
@@ -51,6 +52,31 @@ test.group('Concurrence — rendez-vous du plan (#181)', (group) => {
     assert.deepEqual(
       rows.map((r) => r.exerciseType),
       exercises
+    )
+  })
+})
+
+test.group('Concurrence — numérotation du plan (#219)', (group) => {
+  group.each.setup(() => truncateDb())
+
+  test('créations et suppression simultanées : ni trou ni doublon', async ({ assert }) => {
+    const advisor = await createAdvisor()
+    const employee = await createEmployeeFor(advisor)
+    const steps = await SupportPlanStepFactory.merge(
+      [0, 1, 2].map((sortOrder) => ({ employeeId: employee.id, sortOrder }))
+    ).createMany(3)
+    const service = new SupportPlanStepsService(silentNotifications as any)
+
+    await Promise.all([
+      service.create(advisor, employee.id, {}),
+      service.destroy(advisor, employee.id, steps[0].id),
+      service.create(advisor, employee.id, {}),
+    ])
+
+    const plan = await SupportPlanStep.query().where('employeeId', employee.id).orderBy('sortOrder')
+    assert.deepEqual(
+      plan.map((step) => step.sortOrder),
+      [0, 1, 2, 3]
     )
   })
 })

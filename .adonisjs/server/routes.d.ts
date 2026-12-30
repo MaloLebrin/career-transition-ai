@@ -138,6 +138,8 @@ export type ScannedRoutes = {
     'support_plan_steps.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'support_plan_steps.update': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'stepId': ParamValue} }
     'support_plan_steps.destroy': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'stepId': ParamValue} }
+    'support_plan_steps.complete': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'stepId': ParamValue} }
+    'support_plan_steps.reopen': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'stepId': ParamValue} }
     'support_plan_steps.unlock': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'stepId': ParamValue} }
     'support_plan_steps.lock': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'stepId': ParamValue} }
     'conseiller.employees.documents.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -353,6 +355,8 @@ export type ScannedRoutes = {
     'employee_syntheses.generate_shareable_pdf_advisor': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'employee_syntheses.retry_pdf_advisor': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'exportId': ParamValue} }
     'support_plan_steps.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'support_plan_steps.complete': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'stepId': ParamValue} }
+    'support_plan_steps.reopen': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'stepId': ParamValue} }
     'support_plan_steps.unlock': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'stepId': ParamValue} }
     'support_plan_steps.lock': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'stepId': ParamValue} }
     'conseiller.employees.documents.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

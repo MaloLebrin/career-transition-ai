@@ -2,53 +2,11 @@ import { describe, expect, test } from 'vitest'
 import { render, screen } from '@testing-library/react'
 
 import EmployeeHome from '../../../../inertia/components/dashboard/EmployeeHome'
-import { stepCompletionFromProgress } from '../../../../inertia/components/dashboard/PlanStepsTimeline'
 import type { EmployeeData } from '../../../../inertia/types/employee'
 import { makeEmployee } from '../../support/factories'
 
-describe('stepCompletionFromProgress', () => {
-  test('returns true when support step is already completed in DB', () => {
-    expect(
-      stepCompletionFromProgress(
-        {
-          id: 1,
-          completed: true,
-          associatedExercises: ['LIFE_CURVE'],
-        } as EmployeeData['plan'][number],
-        { life_curve: 0 }
-      )
-    ).toBe(true)
-  })
-
-  test('returns true when all associated exercises reach 100% progress (slug case-insensitive)', () => {
-    expect(
-      stepCompletionFromProgress(
-        {
-          id: 1,
-          completed: false,
-          associatedExercises: ['LIFE_CURVE'],
-        } as EmployeeData['plan'][number],
-        { life_curve: 100 }
-      )
-    ).toBe(true)
-  })
-
-  test('returns false when an associated exercise is below 100%', () => {
-    expect(
-      stepCompletionFromProgress(
-        {
-          id: 1,
-          completed: false,
-          associatedExercises: ['LIFE_CURVE', 'motivation'],
-        } as EmployeeData['plan'][number],
-        { life_curve: 100, motivation: 40 }
-      )
-    ).toBe(false)
-  })
-})
-
 describe('EmployeeHome roadmap', () => {
-  test('shows step checkmark when life_curve progress is 100% though step.completed is false', () => {
+  test('étape validée seulement si le serveur le dit : un brouillon à 100 % reste à finir (#219)', () => {
     const employee: EmployeeData = {
       id: 1,
       organizationId: 1,
@@ -69,7 +27,7 @@ describe('EmployeeHome roadmap', () => {
           id: 1,
           employeeId: 1,
           type: 'life_curve',
-          status: 'completed',
+          status: 'draft',
           date: '2026-01-01T00:00:00.000Z',
           duration: 10,
           progressPercent: 100,
@@ -94,16 +52,18 @@ describe('EmployeeHome roadmap', () => {
     render(
       <EmployeeHome
         employee={employee}
-        completedExercises={1}
-        totalExercises={8}
-        exerciseCompletionPercent={12}
+        completedExercises={0}
+        totalExercises={1}
+        exerciseCompletionPercent={0}
         exerciseProgressByType={{ life_curve: 100 }}
       />
     )
 
-    expect(screen.getByText('✓')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /life curve/i })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /voir le résultat/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /life curve|courbe de vie/i })).toHaveAttribute(
+      'href',
+      '/dashboard/candidat/exercises/life_curve'
+    )
+    expect(screen.queryByRole('link', { name: /voir le résultat/i })).not.toBeInTheDocument()
   })
 })
 
@@ -120,6 +80,23 @@ describe('EmployeeHome — contenu', () => {
       <EmployeeHome {...baseProps} employee={null as unknown as EmployeeData} />
     )
     expect(container.querySelector('.animate-spin')).toBeInTheDocument()
+  })
+
+  test('aucun exercice accessible : un message, ni pourcentage ni barre (#219)', () => {
+    render(
+      <EmployeeHome
+        {...baseProps}
+        completedExercises={0}
+        totalExercises={0}
+        exerciseCompletionPercent={0}
+        employee={makeEmployee()}
+      />
+    )
+    expect(screen.getByText(/Aucun exercice ouvert pour le moment/)).toBeInTheDocument()
+    expect(screen.queryByText(/Progression exercices/)).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('progressbar', { name: 'Progression des exercices' })
+    ).not.toBeInTheDocument()
   })
 
   test('salue par le prénom, affiche la cible, la progression, les conseils et 5 compétences max', () => {

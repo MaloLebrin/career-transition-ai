@@ -50,6 +50,20 @@ describe('useSupportPlanSteps', () => {
     )
   })
 
+  test('validation manuelle : complete pour une étape à faire, reopen sinon (#219)', () => {
+    const { result } = renderHook(() => useSupportPlanSteps('5'))
+    const url = '/dashboard/conseiller/employees/5/steps/7'
+
+    result.current.toggleCompleted(step({ completed: false }))
+    expect(routerSpies.post).toHaveBeenLastCalledWith(
+      `${url}/complete`,
+      {},
+      { preserveScroll: true }
+    )
+    result.current.toggleCompleted(step({ completed: true }))
+    expect(routerSpies.post).toHaveBeenLastCalledWith(`${url}/reopen`, {}, { preserveScroll: true })
+  })
+
   test('suppression : confirmation puis DELETE, fermée au succès', () => {
     setInertiaOutcome('success')
     const { result } = renderHook(() => useSupportPlanSteps('5'))

@@ -2,6 +2,7 @@ import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { EmployeeNotFoundError } from '#exceptions/employee_errors'
 import {
+  SupportPlanStepCompletionComputedError,
   SupportPlanStepInvalidDateError,
   SupportPlanStepNotFoundError,
 } from '#exceptions/support_plan_step_errors'
@@ -11,6 +12,7 @@ import SupportPlanStepExercise from '#models/support_plan_step_exercise'
 import type User from '#models/user'
 import { SupportPlanStepsService } from '#services/support_plan_steps_service'
 import { SupportPlanStepFactory } from '#database/factories/support_plan_step_factory'
+import { ExerciseResultFactory } from '#database/factories/exercise_result_factory'
 import { SupportPlanStepExerciseFactory } from '#database/factories/support_plan_step_exercise_factory'
 import { APPOINTMENTS_STATUSES } from '#shared/constants/appointment'
 import { EXERCICE_RESULTS_TYPES } from '#shared/constants/exercises'
@@ -183,7 +185,6 @@ test.group('SupportPlanStepsService.update', (group) => {
       title: 'Après',
       endedAt: '2026-10-02T09:30:00.000Z',
       status: APPOINTMENTS_STATUSES.COMPLETED,
-      completed: true,
       isLocked: false,
       notes: 'RAS',
       associatedExercises: [EXERCICE_RESULTS_TYPES.TARGETING],
@@ -193,7 +194,6 @@ test.group('SupportPlanStepsService.update', (group) => {
     assert.equal(step.title, 'Après')
     assert.equal(step.description, 'Garder')
     assert.equal(step.status, APPOINTMENTS_STATUSES.COMPLETED)
-    assert.isTrue(step.completed)
     assert.isFalse(step.isLocked)
     assert.equal(step.notes, 'RAS')
     assert.equal(step.endedAt?.toUTC().toISO(), '2026-10-02T09:30:00.000Z')
@@ -211,6 +211,23 @@ test.group('SupportPlanStepsService.update', (group) => {
 
     await service.update(advisor, employee.id, step.id, { associatedExercises: [] })
     assert.deepEqual(await exerciseTypesOf(step), [])
+  })
+
+  test('valide ou rouvre l’étape selon ses nouveaux exercices (#219)', async ({ assert }) => {
+    const { DISC, VALUES } = EXERCICE_RESULTS_TYPES
+    await ExerciseResultFactory.merge({ employeeId: employee.id, type: DISC }).create()
+    const created = await service.create(advisor, employee.id, { associatedExercises: [DISC] })
+    const completed = async () => {
+      await created.refresh()
+      return created.completed
+    }
+    assert.isTrue(await completed())
+
+    await service.update(advisor, employee.id, created.id, { associatedExercises: [DISC, VALUES] })
+    assert.isFalse(await completed())
+
+    await service.update(advisor, employee.id, created.id, { associatedExercises: [DISC] })
+    assert.isTrue(await completed())
   })
 
   test('rollback : un échec pendant la recréation des exercices conserve l’étape et ses exercices', async ({
@@ -284,6 +301,21 @@ test.group('SupportPlanStepsService.destroy', (group) => {
     assert.deepEqual(await exerciseTypesOf(step), [])
   })
 
+  test('renumérote les RDV suivants, puis crée à la suite (#219)', async ({ assert }) => {
+    const steps = [
+      await createStep({ sortOrder: 0 }),
+      await createStep({ sortOrder: 1 }),
+      await createStep({ sortOrder: 2 }),
+    ]
+
+    await service.destroy(advisor, employee.id, steps[1].id)
+
+    await steps[2].refresh()
+    assert.equal(steps[2].sortOrder, 1)
+    const next = await service.create(advisor, employee.id, {})
+    assert.equal(next.sortOrder, 2)
+  })
+
   test("404 sur un candidat d'une autre organisation ou un RDV inexistant", async ({ assert }) => {
     const step = await createStep()
 
@@ -296,6 +328,37 @@ test.group('SupportPlanStepsService.destroy', (group) => {
       SupportPlanStepNotFoundError
     )
     assert.isNotNull(await SupportPlanStep.find(step.id))
+  })
+})
+
+test.group('SupportPlanStepsService.setCompleted (#219)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+  group.each.setup(seed)
+
+  test('valide puis rouvre un RDV sans exercice', async ({ assert }) => {
+    const step = await createStep()
+
+    await service.setCompleted(advisor, employee.id, step.id, true)
+    await step.refresh()
+    assert.isTrue(step.completed)
+
+    await service.setCompleted(advisor, employee.id, step.id, false)
+    await step.refresh()
+    assert.isFalse(step.completed)
+  })
+
+  test('refusé avec des exercices, 404 hors de l’organisation', async ({ assert }) => {
+    const step = await createStep()
+    await addExercise(step, EXERCICE_RESULTS_TYPES.DISC)
+
+    await assert.rejects(
+      () => service.setCompleted(advisor, employee.id, step.id, true),
+      SupportPlanStepCompletionComputedError
+    )
+    await assert.rejects(
+      async () => service.setCompleted(await createAdvisor(), employee.id, step.id, true),
+      EmployeeNotFoundError
+    )
   })
 })
 

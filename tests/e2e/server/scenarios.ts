@@ -17,6 +17,7 @@ import { SupportPlanStepExerciseFactory } from '#database/factories/support_plan
 import { SupportPlanStepFactory } from '#database/factories/support_plan_step_factory'
 import BlockedContactEmail from '#models/blocked_contact_email'
 import { EmployeesService } from '#services/employees_service'
+import { SupportPlanCompletionService } from '#services/support_plan_completion_service'
 import type User from '#models/user'
 import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 import { EXPERIENCES_TYPES } from '#shared/constants/experience'
@@ -34,6 +35,7 @@ import {
   createSuperAdmin,
 } from '#tests/support/actors'
 import app from '@adonisjs/core/services/app'
+import db from '@adonisjs/lucid/services/db'
 import { randomUUID } from 'node:crypto'
 import { DateTime } from 'luxon'
 
@@ -319,6 +321,13 @@ export const SCENARIOS: Record<string, Scenario> = {
       )
         .apply('analyzed')
         .createMany(completed.length)
+      // Comme l'application : un exercice terminé recalcule ses étapes (#219).
+      const completion = new SupportPlanCompletionService()
+      await db.transaction(async (trx) => {
+        for (const [type] of completed) {
+          await completion.recomputeForExercise(candidate.employee.id, type as never, trx)
+        }
+      })
     }
     return {
       advisor: account(advisor),
