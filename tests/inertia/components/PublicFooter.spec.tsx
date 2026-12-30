@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { PRIVACY_CONTACT_EMAIL } from '#shared/constants/legal'
 import PublicFooter from '../../../inertia/components/layout/PublicFooter'
-import { resetInertiaMock } from '../support/inertia_mock'
+import { resetInertiaMock, setPageProps } from '../support/inertia_mock'
 
 vi.mock('@inertiajs/react', async () => {
   const { inertiaMock } = await import('../support/inertia_mock')
@@ -58,6 +58,17 @@ describe('PublicFooter', () => {
       '/auth/login'
     )
     expect(screen.queryAllByRole('button')).toHaveLength(0)
+  })
+
+  test('signed in: « Mon espace » instead of the login link (#224)', () => {
+    setPageProps({
+      user: { id: 1, name: 'Camille Martin', email: 'camille@example.com', role: 'employee' },
+    })
+    render(<PublicFooter />)
+
+    expect(screen.getByRole('link', { name: 'Mon espace' })).toHaveAttribute('href', '/dashboard')
+    expect(screen.queryByRole('link', { name: 'Se connecter' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Mentions légales' })).toBeInTheDocument()
   })
 
   test('gives the contact e-mail and the copyright on a dark surface', () => {

@@ -91,19 +91,43 @@ test.group('Demandes de contact — POST /contact-requests (functional)', (group
     assert.lengthOf(await ContactRequest.all(), 0)
   })
 
-  test('reste accessible à un utilisateur connecté (pas de guest())', async ({ client }) => {
+  test('utilisateur connecté : même envoi, même message de succès', async ({ assert, client }) => {
     const advisor = await createAdvisor()
 
     const response = await client
       .post('/contact-requests')
       .loginAs(advisor)
       .withInertia()
-      .header('referer', ORIGIN)
+      .header('referer', '/contact')
       .json(validPayload())
       .redirects(0)
 
     response.assertStatus(302)
-    response.assertHeader('location', ORIGIN)
+    response.assertHeader('location', '/contact')
+    assert.equal(response.flashMessage('success'), 'Votre message a bien été envoyé.')
+    const saved = await ContactRequest.findByOrFail('email', 'jeanne.martin@example.com')
+    assert.equal(saved.status, CONTACT_REQUEST_STATUSES.PENDING)
+  })
+
+  test('utilisateur connecté, adresse bloquée : même message, rien n’est enregistré', async ({
+    assert,
+    client,
+  }) => {
+    const advisor = await createAdvisor()
+    await BlockedContactEmailFactory.merge({ email: 'jeanne.martin@example.com' }).create()
+
+    const response = await client
+      .post('/contact-requests')
+      .loginAs(advisor)
+      .withInertia()
+      .header('referer', '/contact')
+      .json(validPayload())
+      .redirects(0)
+
+    response.assertStatus(302)
+    response.assertHeader('location', '/contact')
+    assert.equal(response.flashMessage('success'), 'Votre message a bien été envoyé.')
+    assert.lengthOf(await ContactRequest.all(), 0)
   })
 
   test('rejette (422) un payload invalide sans rien enregistrer', async ({ assert, client }) => {

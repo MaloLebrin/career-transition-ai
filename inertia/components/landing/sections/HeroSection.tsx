@@ -8,7 +8,8 @@ import { buttonClassName } from '~/components/ui/Button'
 import { Container } from '~/components/ui/Container'
 import { Parallax } from '~/components/ui/motion/Parallax'
 import { SectionHeading } from '~/components/ui/SectionHeading'
-import { INDIVIDUALS_ACTION, LOGIN_ACTION } from '~/config/marketing'
+import { useAuth } from '~/hooks/use_auth'
+import { INDIVIDUALS_ACTION, JOURNEY_PATH, LOGIN_ACTION, SPACE_ACTION } from '~/config/marketing'
 
 const PROOF_POINTS: Array<{ icon: LucideIcon; label: string }> = [
   { icon: Brain, label: 'Huit exercices issus des sciences comportementales' },
@@ -45,6 +46,8 @@ const enter = (delayMs: number): React.CSSProperties => ({ animationDelay: `${de
  */
 export const HeroSection: React.FC = () => {
   const { props } = usePage<{ registrationEnabled?: boolean }>()
+  const { user } = useAuth()
+  const accountAction = user ? SPACE_ACTION : LOGIN_ACTION
 
   return (
     <section className="relative isolate -mt-16 overflow-hidden pt-16">
@@ -77,24 +80,25 @@ export const HeroSection: React.FC = () => {
               style={enter(200)}
             >
               <span>
-                Déjà client ?{' '}
+                {user ? 'Vous êtes connecté.' : 'Déjà client ?'}{' '}
                 <AppLink
-                  href={LOGIN_ACTION.href}
+                  href={accountAction.href}
                   className="font-medium text-accent hover:underline"
                 >
-                  {LOGIN_ACTION.label}
+                  {accountAction.label}
                 </AppLink>
               </span>
-              {props.registrationEnabled && (
+              {props.registrationEnabled && !user && (
                 <AppLink href="/auth/register" className="font-medium text-accent hover:underline">
                   Créer un compte cabinet
                 </AppLink>
               )}
             </p>
-            {/* Les particuliers ont l'accueil du site, sans brouiller le message cabinet. */}
+            {/* Les particuliers ont l'accueil du site (réservé aux invités : le parcours sinon),
+                sans brouiller le message cabinet. */}
             <p className="animate-slide-up text-sm text-muted" style={enter(260)}>
               <AppLink
-                href={INDIVIDUALS_ACTION.href}
+                href={user ? JOURNEY_PATH : INDIVIDUALS_ACTION.href}
                 className="font-medium text-accent hover:underline"
               >
                 {INDIVIDUALS_ACTION.label}

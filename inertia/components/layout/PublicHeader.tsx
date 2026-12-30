@@ -7,10 +7,12 @@ import {
   LOGIN_ACTION,
   MARKETING_MENU,
   REGISTER_ACTION,
+  SPACE_ACTION,
   WAITLIST_ACTION,
   type ActionItem,
   type MenuGroup,
 } from '~/config/marketing'
+import { useAuth } from '~/hooks/use_auth'
 import { useScrolled } from '~/hooks/use_scrolled'
 import AppLink from '~/components/ui/AppLink'
 import { buttonClassName } from '~/components/ui/Button'
@@ -24,10 +26,14 @@ export interface PublicHeaderProps {
   menu?: MenuGroup[]
   /**
    * Action principale ; `null` pour la masquer. Par défaut : « Commencer gratuitement »
-   * quand l'inscription des particuliers est ouverte, « Être prévenu de l'ouverture » sinon.
+   * quand l'inscription des particuliers est ouverte, « Être prévenu de l'ouverture » sinon ;
+   * « Mon espace » pour un utilisateur connecté (#224).
    */
   primaryAction?: ActionItem | null
-  /** Action secondaire (défaut : se connecter) ; `null` pour la masquer. */
+  /**
+   * Action secondaire ; `null` pour la masquer. Par défaut : « Se connecter » ; connecté,
+   * « Mon espace » à côté d'une action principale propre à la page (démo), rien sinon.
+   */
   secondaryAction?: ActionItem | null
   /** En-tête réduit (auth, onboarding) : logo + retour à l'accueil, sans menu. */
   minimal?: boolean
@@ -38,16 +44,17 @@ const NAV_LINK_CLASS = 'text-sm font-medium text-ink-soft hover:text-ink transit
 const PublicHeader: React.FC<PublicHeaderProps> = ({
   menu = MARKETING_MENU,
   primaryAction,
-  secondaryAction = LOGIN_ACTION,
+  secondaryAction,
   minimal = false,
 }) => {
   const { url, props } = usePage<{ b2cRegistrationEnabled?: boolean }>()
+  const { user } = useAuth()
+  const guestAction = props.b2cRegistrationEnabled ? REGISTER_ACTION : WAITLIST_ACTION
   const mainAction =
-    primaryAction === undefined
-      ? props.b2cRegistrationEnabled
-        ? REGISTER_ACTION
-        : WAITLIST_ACTION
-      : primaryAction
+    primaryAction === undefined ? (user ? SPACE_ACTION : guestAction) : primaryAction
+  const accountAction = user ? (mainAction === SPACE_ACTION ? null : SPACE_ACTION) : LOGIN_ACTION
+  const sideAction = secondaryAction === undefined ? accountAction : secondaryAction
+  const minimalAction = user ? SPACE_ACTION : HOME_ACTION
   const [menuOpen, setMenuOpen] = useState(false)
   const closeMenu = useCallback(() => setMenuOpen(false), [])
   const scrolled = useScrolled()
@@ -66,13 +73,18 @@ const PublicHeader: React.FC<PublicHeaderProps> = ({
         aria-label="Navigation principale"
         className="flex h-16 items-center justify-between gap-6"
       >
-        <AppLink href="/" className="shrink-0" aria-label="Accueil">
+        {/* `/` renvoie un utilisateur connecté vers son espace : le lien l'annonce. */}
+        <AppLink
+          href={user ? SPACE_ACTION.href : '/'}
+          className="shrink-0"
+          aria-label={user ? 'Accueil de mon espace' : 'Accueil'}
+        >
           <Logo size="md" />
         </AppLink>
 
         {minimal ? (
-          <AppLink href={HOME_ACTION.href} className={NAV_LINK_CLASS}>
-            {HOME_ACTION.label}
+          <AppLink href={minimalAction.href} className={NAV_LINK_CLASS}>
+            {minimalAction.label}
           </AppLink>
         ) : (
           <>
@@ -83,12 +95,12 @@ const PublicHeader: React.FC<PublicHeaderProps> = ({
             </PopoverGroup>
 
             <div className="hidden items-center gap-3 lg:flex">
-              {secondaryAction && (
+              {sideAction && (
                 <AppLink
-                  href={secondaryAction.href}
+                  href={sideAction.href}
                   className={buttonClassName({ variant: 'outline', size: 'sm' })}
                 >
-                  {secondaryAction.label}
+                  {sideAction.label}
                 </AppLink>
               )}
               {mainAction && (
@@ -116,7 +128,7 @@ const PublicHeader: React.FC<PublicHeaderProps> = ({
               groups={menu}
               url={url}
               primaryAction={mainAction}
-              secondaryAction={secondaryAction}
+              secondaryAction={sideAction}
             />
           </>
         )}
