@@ -22,6 +22,7 @@ describe('B2cAdmin page (#107)', () => {
   test('indicateurs et tableau des particuliers', () => {
     render(
       <B2cAdmin
+        experts={[]}
         candidates={{
           page: 1,
           total: 1,
@@ -67,6 +68,7 @@ describe('B2cAdmin page (#107)', () => {
   test('pagination des particuliers via router.get', async () => {
     const { user } = renderWithUser(
       <B2cAdmin
+        experts={[]}
         candidates={{ items: [], page: 2, total: 120, lastPage: 3 }}
         stats={{
           candidates: 120,

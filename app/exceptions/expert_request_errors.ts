@@ -67,6 +67,15 @@ export class ExpertAlreadyAssignedError extends DomainException {
   }
 }
 
+/** L'expert affiché à l'écran n'est plus celui de la fiche (changement simultané, #236) → 409. */
+export class ExpertAssignmentChangedError extends DomainException {
+  constructor(
+    message: string = 'L’expert de ce particulier a changé entre-temps : rien n’a été modifié. Vérifiez la liste avant de recommencer.'
+  ) {
+    super(message, { status: 409, code: 'E_EXPERT_ASSIGNMENT_CHANGED' })
+  }
+}
+
 /** Le droit du particulier a été retiré ou remboursé depuis sa demande → 409, demande clôturée. */
 export class ExpertRequestAccessRevokedError extends DomainException {
   constructor(

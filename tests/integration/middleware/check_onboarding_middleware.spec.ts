@@ -20,13 +20,14 @@ test.group('CheckOnboardingMiddleware', () => {
 
   test("redirige un candidat non onboardé vers la page d'onboarding", async ({ assert }) => {
     const { user } = await createCandidate({ onboarded: false })
-    const { ctx, redirects } = makeCtx({ user })
+    const { ctx, redirects, reflashes } = makeCtx({ user })
     const { next, calls } = makeNext()
 
     await new CheckOnboardingMiddleware().handle(ctx, next)
 
     assert.equal(calls.count, 0)
     assert.deepEqual(redirects, ['/dashboard/candidat/onboarding'])
+    assert.equal(reflashes.count, 1, 'le message destiné à la page est conservé')
   })
 
   test('un candidat sans fiche Employee est refusé, sans redirection (#226)', async ({

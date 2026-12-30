@@ -261,7 +261,7 @@ test.describe('profil du candidat', () => {
   }) => {
     const { candidate } = await harness.scenario('b2c-candidate', { emailVerified: false })
     await loginAs(candidate, '/dashboard/candidat')
-    await page.getByRole('link', { name: 'Modifier mon adresse' }).click()
+    await page.getByRole('link', { name: 'La corriger' }).click()
     await expect(page).toHaveURL(`${PROFILE}#adresse-e-mail`)
     const form = page.getByRole('form', { name: 'Changer mon adresse e-mail' })
     await expect(form).toBeInViewport()

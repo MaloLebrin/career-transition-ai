@@ -198,6 +198,7 @@ test.group('Accès — onboarding candidat (checkOnboarding)', (group) => {
 
     const props = assertPage(assert, response, 'dashboard/employee/onboarding/Onboarding', [
       'employee',
+      'pendingEmail',
     ])
     assert.equal((props.employee as { id: number }).id, employee.id)
   })

@@ -174,6 +174,8 @@ export const BILLING_ADMIN_PATHS = {
   b2c: '/dashboard/super-admin/b2c',
   payments: '/dashboard/super-admin/payments',
   grant: (employeeId: number) => `/dashboard/super-admin/b2c/${employeeId}/entitlement/grant`,
+  /** Expert d'un particulier (#236) : `PUT` le remplace, `DELETE` le retire. */
+  expert: (employeeId: number) => `/dashboard/super-admin/b2c/${employeeId}/expert`,
   revoke: (paymentId: number) => `/dashboard/super-admin/payments/${paymentId}/revoke`,
 } as const
 

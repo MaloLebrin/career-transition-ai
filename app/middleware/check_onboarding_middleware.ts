@@ -26,7 +26,9 @@ export default class CheckOnboardingMiddleware {
     }
 
     if (!employee.onboarded) {
-      // Redirect to onboarding page if not onboarded
+      // Redirect to onboarding page if not onboarded, keeping the flash meant for the first
+      // page (« adresse confirmée » after an e-mail link, #236).
+      ctx.session.reflash()
       return ctx.response.redirect('/dashboard/candidat/onboarding')
     }
 

@@ -43,7 +43,8 @@ test.group('Candidat — onboarding : page (GET)', (group) => {
 
     const response = await client.get(URL).loginAs(user).withInertia()
 
-    const props = assertPage(assert, response, PAGE, ['employee'])
+    const props = assertPage(assert, response, PAGE, ['employee', 'pendingEmail'])
+    assert.isNull(props.pendingEmail)
     assert.equal((props.employee as { id: number }).id, employee.id)
   })
 

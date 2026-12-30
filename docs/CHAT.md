@@ -60,6 +60,21 @@ conversations ayant au moins un message sont listées.
   l'éligibilité sous le verrou de l'organisation plateforme (`lockEligibleExpertIds`), le même que
   la désactivation. Une prise ne peut donc pas aboutir au nom d'un compte coupé.
 
+### Changer ou retirer l'expert d'un particulier (super admin, #236)
+
+`ExpertAssignmentService` (`/dashboard/super-admin/b2c`) écrit dans une seule transaction l'expert
+de la fiche et la prise de la conversation :
+
+- **remplacement** : la conversation et son historique suivent le nouvel expert ;
+- **retrait** : elle revient dans la file commune, et le particulier peut refaire une demande ;
+- l'ancien expert reçoit 404 sur la fiche et la conversation ; ses notes privées restent lisibles de
+  lui seul, rien n'est supprimé.
+
+Réservé aux particuliers de l'organisation plateforme : un candidat de cabinet → 404. Le formulaire
+envoie l'expert affiché (`currentExpertUserId`) : s'il a changé entre-temps, l'action est refusée
+(`E_EXPERT_ASSIGNMENT_CHANGED`, 409). Le nouvel expert est prévenu du candidat, pas des messages
+déjà en attente : ils sont signalés dans sa liste.
+
 ### Libérer et transférer (admin de la plateforme)
 
 - `POST /dashboard/conseiller/chat/:id/release` remet une conversation prise dans la file. Refusé

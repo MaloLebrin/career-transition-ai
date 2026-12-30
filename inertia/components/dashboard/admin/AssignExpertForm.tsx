@@ -1,9 +1,9 @@
 import { useForm } from '@inertiajs/react'
 import { EXPERT_REQUEST_PATHS } from '#shared/constants/expert_request'
-import { ROLE_LABELS } from '#shared/helpers/roles'
 import type { PlatformTeamMember } from '#shared/types/expert_request/admin'
+import { expertOptions } from '~/helpers/expert_options'
 import Button from '~/components/ui/Button'
-import SelectField, { type SelectFieldOption } from '~/components/ui/SelectField'
+import SelectField from '~/components/ui/SelectField'
 
 interface AssignExpertFormProps {
   requestId: number
@@ -24,14 +24,6 @@ export function AssignExpertForm({ requestId, experts }: AssignExpertFormProps) 
     )
   }
 
-  const options: SelectFieldOption<string>[] = experts.map((expert) => ({
-    value: String(expert.id),
-    label: `${expert.name} — ${ROLE_LABELS[expert.role]}`,
-    description: `${expert.assignedCandidatesCount} candidat(s) suivi(s)${
-      expert.onboardingCompleted ? '' : ' · compte non activé'
-    }`,
-  }))
-
   return (
     <form
       className="flex flex-col gap-3 sm:flex-row sm:items-end"
@@ -45,7 +37,7 @@ export function AssignExpertForm({ requestId, experts }: AssignExpertFormProps) 
         label="Expert"
         name="expertUserId"
         className="flex-1"
-        options={options}
+        options={expertOptions(experts)}
         value={data.expertUserId}
         onChange={(value) => setData('expertUserId', value)}
         error={errors.expertUserId}

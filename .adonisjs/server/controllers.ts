@@ -39,6 +39,7 @@ export const controllers = {
   SuperAdminBilling: () => import('#controllers/super_admin_billing_controller'),
   SuperAdminContactRequests: () => import('#controllers/super_admin_contact_requests_controller'),
   SuperAdmin: () => import('#controllers/super_admin_controller'),
+  SuperAdminExpertAssignments: () => import('#controllers/super_admin_expert_assignments_controller'),
   SuperAdminExpertRequests: () => import('#controllers/super_admin_expert_requests_controller'),
   SuperAdminSkills: () => import('#controllers/super_admin_skills_controller'),
   SupportPlanSteps: () => import('#controllers/support_plan_steps_controller'),

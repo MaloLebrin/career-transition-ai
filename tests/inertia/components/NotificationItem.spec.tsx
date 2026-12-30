@@ -115,6 +115,8 @@ describe('NotificationItem', () => {
     for (const [type, title] of [
       ['expert_assigned', 'Votre expert : Nadia Experte'],
       ['candidate_assigned', 'Nouveau candidat à accompagner'],
+      ['expert_unassigned', 'Votre expert ne suit plus votre parcours'],
+      ['candidate_unassigned', 'Un candidat ne vous est plus confié'],
       ['expert_request_declined', 'Votre demande d’accompagnement n’a pas pu aboutir'],
     ] as const) {
       const { container, unmount } = render(

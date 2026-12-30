@@ -3,6 +3,7 @@ import { Lock } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { BILLING_PATHS } from '#shared/constants/billing'
 import { WITHDRAWAL_NOTICE } from '#shared/constants/legal'
+import { EDIT_EMAIL_URL } from '~/components/dashboard/EmailVerificationBanner'
 import AppLink from '~/components/ui/AppLink'
 import Button from '~/components/ui/Button'
 
@@ -109,6 +110,13 @@ export function CheckoutConsentForm({
       {!emailVerified && (
         <p role="status" className="text-sm text-warning">
           Confirmez d’abord votre adresse e-mail : le lien vous a été envoyé à l’inscription.
+          Adresse incorrecte ?{' '}
+          <AppLink
+            href={EDIT_EMAIL_URL}
+            className="font-medium text-accent underline hover:text-ink"
+          >
+            La corriger
+          </AppLink>
         </p>
       )}
 

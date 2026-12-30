@@ -4,6 +4,8 @@ const SuperAdminController = () => import('#controllers/super_admin_controller')
 const PdfExportsController = () => import('#controllers/pdf_exports_controller')
 const SuperAdminExpertRequestsController = () =>
   import('#controllers/super_admin_expert_requests_controller')
+const SuperAdminExpertAssignmentsController = () =>
+  import('#controllers/super_admin_expert_assignments_controller')
 const SuperAdminContactRequestsController = () =>
   import('#controllers/super_admin_contact_requests_controller')
 const SuperAdminSkillsController = () => import('#controllers/super_admin_skills_controller')
@@ -114,6 +116,15 @@ router
       .post('/b2c/:employeeId/entitlement/grant', [SuperAdminBillingController, 'grant'])
       .where('employeeId', router.matchers.number())
       .as('super_admin.b2c.grant')
+    // Expert d'un particulier : remplacement et retrait (#236)
+    router
+      .put('/b2c/:employeeId/expert', [SuperAdminExpertAssignmentsController, 'update'])
+      .where('employeeId', router.matchers.number())
+      .as('super_admin.b2c.expert.update')
+    router
+      .delete('/b2c/:employeeId/expert', [SuperAdminExpertAssignmentsController, 'destroy'])
+      .where('employeeId', router.matchers.number())
+      .as('super_admin.b2c.expert.destroy')
     router.get('/payments', [SuperAdminBillingController, 'index']).as('super_admin.payments.index')
     router
       .post('/payments/:id/revoke', [SuperAdminBillingController, 'revoke'])

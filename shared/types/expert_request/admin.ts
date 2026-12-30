@@ -33,6 +33,18 @@ export interface AssignExpertInput {
   expertUserId: number
 }
 
+/** Retrait de l'expert d'un particulier (#236). */
+export interface RemoveExpertInput {
+  employeeId: number
+  /** Expert affiché à l'écran : le changement est refusé si la fiche en a changé depuis. */
+  currentExpertUserId: number
+}
+
+/** Remplacement de l'expert d'un particulier (#236). */
+export interface ReplaceExpertInput extends RemoveExpertInput {
+  expertUserId: number
+}
+
 export interface DeclineExpertRequestInput {
   requestId: number
   reason: string

@@ -27,6 +27,36 @@ import { DateTime } from 'luxon'
  */
 const service = new CandidateNotificationsService(new NotificationService())
 
+test.group('CandidateNotificationsService — expert retiré ou remplacé (#236)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  test('expertUnassigned mène le particulier à la demande d’un nouvel expert', async ({
+    assert,
+  }) => {
+    const { user, employee } = await createB2cCandidate()
+    await service.expertUnassigned(employee)
+    const [notification] = await Notification.query().where('userId', user.id)
+    assert.equal(notification.type, NOTIFICATION_TYPES.EXPERT_UNASSIGNED)
+    assert.deepEqual(notification.meta, {
+      employeeId: employee.id,
+      href: EXPERT_REQUEST_PATHS.page,
+    })
+  })
+
+  test('candidateUnassigned : id du candidat seulement, jamais de lien vers la fiche fermée', async ({
+    assert,
+  }) => {
+    const expert = await createInHouseExpert()
+    const { employee } = await createB2cCandidate()
+    await service.candidateUnassigned(expert.id, employee)
+    const [notification] = await Notification.query().where('userId', expert.id)
+    assert.equal(notification.type, NOTIFICATION_TYPES.CANDIDATE_UNASSIGNED)
+    assert.include(notification.body!, `candidat #${employee.id}`)
+    assert.notInclude(JSON.stringify(notification.serialize()), employee.name)
+    assert.equal(notification.meta?.href, '/dashboard/conseiller/employees')
+  })
+})
+
 test.group('CandidateNotificationsService — parcours du candidat', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
 

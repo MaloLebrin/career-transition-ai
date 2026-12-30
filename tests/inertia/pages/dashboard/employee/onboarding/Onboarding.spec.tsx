@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import CandidatOnboarding from '~/pages/dashboard/employee/onboarding/Onboarding'
@@ -57,7 +57,7 @@ describe('Onboarding candidat (page)', () => {
 
   test('à la fin du parcours : PUT du profil, la redirection vient du serveur', async () => {
     setInertiaOutcome('success')
-    render(<CandidatOnboarding employee={makeEmployee({ onboarded: false })} />)
+    render(<CandidatOnboarding employee={makeEmployee({ onboarded: false })} pendingEmail={null} />)
 
     await userEvent
       .setup()
@@ -79,7 +79,7 @@ describe('Onboarding candidat (page)', () => {
   })
 
   const finish = async () => {
-    render(<CandidatOnboarding employee={makeEmployee({ onboarded: false })} />)
+    render(<CandidatOnboarding employee={makeEmployee({ onboarded: false })} pendingEmail={null} />)
     const button = screen.getByRole('button', { name: /Terminer l’onboarding/ })
     await userEvent.setup().click(button)
     return button
@@ -111,5 +111,33 @@ describe('Onboarding candidat (page)', () => {
 
   test('signale l’envoi en cours', async () => {
     expect(await finish()).toHaveAttribute('data-saving', 'true')
+  })
+
+  test('particulier non vérifié : son adresse se corrige sans quitter le parcours (#236)', async () => {
+    setPageProps({
+      user: {
+        id: 7,
+        name: 'Camille Martin',
+        email: 'camile@example.com',
+        role: 'employee',
+        accountType: 'b2c',
+        emailVerified: false,
+      },
+    })
+    render(<CandidatOnboarding employee={makeEmployee({ onboarded: false })} pendingEmail={null} />)
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('button', { name: 'La corriger' }))
+    const dialog = screen.getByRole('dialog', { name: 'Corriger mon adresse e-mail' })
+    expect(within(dialog).getByText(/camile@example.com/)).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Fermer' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Terminer l’onboarding/ })).toBeInTheDocument()
+  })
+
+  test('sans adresse à vérifier : pas de bandeau', () => {
+    render(<CandidatOnboarding employee={makeEmployee({ onboarded: false })} pendingEmail={null} />)
+    expect(screen.queryByRole('button', { name: 'La corriger' })).not.toBeInTheDocument()
   })
 })
