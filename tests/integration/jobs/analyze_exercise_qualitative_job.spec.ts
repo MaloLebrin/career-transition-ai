@@ -24,6 +24,7 @@ import {
   createB2cCandidate,
   createCandidate,
   createInHouseExpert,
+  createOrganization,
 } from '#tests/support/actors'
 import env from '#start/env'
 
@@ -79,8 +80,9 @@ async function captureReports(callback: () => Promise<void>) {
 
 test.group('AnalyzeExerciseQualitativeJob', () => {
   test("enregistre l'analyse et notifie le conseiller du candidat", async ({ assert }) => {
-    const advisor = await createAdvisor()
-    const { employee } = await createCandidate({ advisor })
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
+    const { employee } = await createCandidate({ organization, advisor })
     const result = await createResult(employee.id, exerciceResultStatusValues.COMPLETED)
 
     await run(result.id)
@@ -93,11 +95,12 @@ test.group('AnalyzeExerciseQualitativeJob', () => {
     assert.lengthOf(notifications, 1)
     const [notification] = notifications
     assert.equal(notification.type, NOTIFICATION_TYPES.AI_SYNTHESIS_READY)
-    assert.equal(notification.title, `Analyse IA disponible : ${employee.name}`)
+    assert.equal(notification.title, `Analyse IA disponible — candidat #${employee.id}`)
     assert.deepEqual(notification.meta, {
       exerciseResultId: result.id,
       employeeId: employee.id,
       exerciseType: EXERCICE_RESULTS_TYPES.MOTIVATION,
+      href: `/dashboard/conseiller/employees/${employee.id}/exercises/results/motivation`,
     })
   })
 
@@ -174,7 +177,9 @@ test.group('AnalyzeExerciseQualitativeJob', () => {
     assert.equal(advisor[0].type, NOTIFICATION_TYPES.AI_SYNTHESIS_READY)
   })
 
-  test('un candidat B2B n’est jamais notifié lui-même', async ({ assert }) => {
+  test('un candidat B2B sans étape ouverte pour l’exercice n’est pas notifié (#221)', async ({
+    assert,
+  }) => {
     const { user, employee } = await createCandidate()
     const result = await createResult(employee.id, exerciceResultStatusValues.COMPLETED)
 
@@ -184,8 +189,9 @@ test.group('AnalyzeExerciseQualitativeJob', () => {
   })
 
   test('ignore un exercice encore en brouillon', async ({ assert }) => {
-    const advisor = await createAdvisor()
-    const { employee } = await createCandidate({ advisor })
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
+    const { employee } = await createCandidate({ organization, advisor })
     const result = await createResult(employee.id, exerciceResultStatusValues.DRAFT)
 
     await run(result.id)
@@ -200,8 +206,9 @@ test.group('AnalyzeExerciseQualitativeJob', () => {
   })
 
   test("n'écrit aucun texte d'erreur quand le fournisseur IA échoue", async ({ assert }) => {
-    const advisor = await createAdvisor()
-    const { employee } = await createCandidate({ advisor })
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
+    const { employee } = await createCandidate({ organization, advisor })
     const result = await createResult(employee.id, exerciceResultStatusValues.COMPLETED)
     result.duration = 40
     await result.save()
@@ -240,8 +247,9 @@ test.group('AnalyzeExerciseQualitativeJob', () => {
   })
 
   test('après le dernier essai → statut `failed` et reportError (#171)', async ({ assert }) => {
-    const advisor = await createAdvisor()
-    const { employee } = await createCandidate({ advisor })
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
+    const { employee } = await createCandidate({ organization, advisor })
     const result = await createResult(employee.id, exerciceResultStatusValues.COMPLETED)
 
     const failure = new Error('Mistral 503')
@@ -425,8 +433,9 @@ test.group('AnalyzeExerciseQualitativeJob', () => {
   })
 
   test("une notification en échec n'écrase pas l'analyse enregistrée", async ({ assert }) => {
-    const advisor = await createAdvisor()
-    const { employee } = await createCandidate({ advisor })
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
+    const { employee } = await createCandidate({ organization, advisor })
     const result = await createResult(employee.id, exerciceResultStatusValues.COMPLETED)
 
     const original = NotificationService.prototype.notify

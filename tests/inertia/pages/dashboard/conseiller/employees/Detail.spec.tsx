@@ -138,7 +138,7 @@ describe('Fiche accompagné (conseiller)', () => {
     const locked = stepCard('RDV 2')
     expect(within(locked).getByText('Verrouillée')).toBeInTheDocument()
     expect(within(locked).getByText('2 exercices associés')).toBeInTheDocument()
-    expect(within(locked).getByText('life curve')).toBeInTheDocument()
+    expect(within(locked).getByText('La courbe de vie')).toBeInTheDocument()
     expect(within(locked).getByTitle('Déverrouiller')).toBeInTheDocument()
 
     // Un seul exercice : accord au singulier

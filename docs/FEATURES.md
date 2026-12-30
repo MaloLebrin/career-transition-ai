@@ -386,7 +386,8 @@
 - Accueil dédié (`B2cEmployeeHome`) : progression, catalogue, bloc « Votre expert : X »
   quand un expert interne est assigné (#105), conseils de l'expert s'il en a laissé ;
   pas de feuille de route (aucun plan d'accompagnement).
-- Notification « Votre analyse IA est disponible » adressée directement au particulier.
+- Notification « Votre analyse IA est disponible » adressée au candidat qui peut la lire
+  (particulier ou candidat d'un cabinet, #221) ; elle ouvre la page de l'exercice, qui affiche l'analyse.
 - Verrouillage **côté serveur** (#101) : réponses, scores et analyses des exercices du
   forfait n'apparaissent dans aucune prop Inertia (accueil, exercice, profil, étape)
   tant que le forfait n'est pas réglé ; synthèse, export PDF, téléchargement et IA

@@ -3,11 +3,8 @@ import type Organization from '#models/organization'
 import type User from '#models/user'
 import { MailService } from '#services/mail/mail_service'
 import { resolveFromAddress } from '#services/mail/from_address'
-import type { MailAddress } from '#services/mail/types'
 import { appUrl } from '#utils/app_url'
 import { inject } from '@adonisjs/core'
-
-const FROM_FALLBACK: MailAddress = { email: 'onboarding@resend.dev', name: 'Onboarding' }
 
 /**
  * Secret du lien : seule l'instance renvoyée par `OnboardingToken.createForUser`
@@ -34,7 +31,7 @@ export class OnboardingMailService {
     const link = appUrl(`/onboarding/${plainTokenOf(token)}`)
 
     await this.mail.send({
-      from: resolveFromAddress(FROM_FALLBACK),
+      from: resolveFromAddress(),
       to: { email: user.email, name: user.name },
       subject: 'Créez votre mot de passe',
       text: [
@@ -62,7 +59,7 @@ export class OnboardingMailService {
     const link = appUrl(`/onboarding/${plainTokenOf(token)}`)
 
     await this.mail.send({
-      from: resolveFromAddress(FROM_FALLBACK),
+      from: resolveFromAddress(),
       to: { email: user.email, name: user.name },
       subject: `Invitation à rejoindre l'organisation ${organization.name}`,
       text: [

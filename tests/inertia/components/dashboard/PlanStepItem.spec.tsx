@@ -61,7 +61,10 @@ describe('PlanStepItem', () => {
     // La progression retenue est celle du résultat le plus récent
     expect(screen.getByText('40%')).toBeInTheDocument()
     expect(screen.getByText('0%')).toBeInTheDocument()
-    expect(screen.getByText('LIFE CURVE')).toBeInTheDocument()
+    // Libellé du catalogue, jamais l'identifiant technique (#221)
+    expect(screen.getByText('La courbe de vie')).toBeInTheDocument()
+    expect(screen.getByText('Recherche de Valeurs')).toBeInTheDocument()
+    expect(screen.queryByText(/life.curve/i)).not.toBeInTheDocument()
   })
 
   test('exercice terminé à 100 % : badge « Complété »', () => {
@@ -90,7 +93,7 @@ describe('PlanStepItem', () => {
     )
     expect(screen.getByText('Verrouillée')).toBeInTheDocument()
     expect(screen.getByText('Cette étape sera débloquée par votre conseiller')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /motivation/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Analyse Motivations' })).toBeDisabled()
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 
@@ -105,7 +108,7 @@ describe('PlanStepItem', () => {
       />
     )
     expect(screen.getByText('✓')).toBeInTheDocument()
-    expect(screen.queryByText('values')).not.toBeInTheDocument()
+    expect(screen.queryByText('Recherche de Valeurs')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Voir le résultat/ })).toHaveAttribute(
       'href',
       '/dashboard/candidat/steps/7'

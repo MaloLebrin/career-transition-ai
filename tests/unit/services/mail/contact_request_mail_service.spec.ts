@@ -1,8 +1,8 @@
+import { DEV_FROM_ADDRESS } from '#services/mail/from_address'
 import { test } from '@japa/runner'
 import {
   ContactRequestMailService,
   DEFAULT_ADMIN_CONTACT_EMAIL,
-  DEFAULT_CONTACT_FROM_EMAIL,
 } from '#services/mail/contact_request_mail_service'
 import { MailService } from '#services/mail/mail_service'
 import type { MailMessage, MailProvider } from '#services/mail/types'
@@ -22,7 +22,7 @@ function makeService() {
 
 // Valeurs de l'env de test (défauts si non définies).
 const ADMIN_EMAIL = env.get('ADMIN_CONTACT_EMAIL') || DEFAULT_ADMIN_CONTACT_EMAIL
-const FROM_EMAIL = env.get('MAIL_FROM_EMAIL') || DEFAULT_CONTACT_FROM_EMAIL
+const FROM_EMAIL = env.get('MAIL_FROM_EMAIL') || DEV_FROM_ADDRESS.email
 
 const demo = {
   name: 'Jeanne Dupont',

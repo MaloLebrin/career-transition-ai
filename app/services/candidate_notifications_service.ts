@@ -5,23 +5,14 @@ import type ExpertRequest from '#models/expert_request'
 import type SupportPlanStep from '#models/support_plan_step'
 import User from '#models/user'
 import { NotificationService } from '#services/notification_service'
+import { teamRecipientIds } from '#services/team_notifications_service'
 import { ACCOUNT_TYPES } from '#shared/constants/b2c'
-import { BILLING_PATHS } from '#shared/constants/billing'
-import { CHAT_PATHS } from '#shared/constants/chat'
-import { EXPERT_REQUEST_PATHS } from '#shared/constants/expert_request'
 import { NOTIFICATION_STATUSES, NOTIFICATION_TYPES } from '#shared/constants/notifications'
 import { formatDateTimeFR } from '#shared/helpers/date'
+import { getExerciseTitle } from '#shared/helpers/exercises'
+import { NOTIFICATION_LINKS } from '#shared/helpers/notification_links'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import { inject } from '@adonisjs/core'
-
-/** Pages du candidat vers lesquelles pointent ses notifications (`meta.href`). */
-export const CANDIDATE_NOTIFICATION_LINKS = {
-  step: (stepId: number) => `/dashboard/candidat/steps/${stepId}`,
-  synthesis: '/dashboard/candidat/synthesis',
-  exercise: (type: string) => `/dashboard/candidat/exercises/${type}`,
-  home: '/dashboard/candidat',
-  offer: BILLING_PATHS.offer,
-} as const
 
 /**
  * Notifications liées au parcours du candidat (#70) : étape débloquée,
@@ -44,7 +35,7 @@ export class CandidateNotificationsService {
       type: NOTIFICATION_TYPES.STEP_UNLOCKED,
       title: step.title ? `Nouvelle étape disponible : ${step.title}` : 'Nouvelle étape disponible',
       body: 'Votre conseiller a débloqué une étape de votre parcours.',
-      meta: { stepId: step.id, href: CANDIDATE_NOTIFICATION_LINKS.step(step.id) },
+      meta: { stepId: step.id, href: NOTIFICATION_LINKS.step_unlocked.candidate(step.id) },
     })
   }
 
@@ -65,7 +56,7 @@ export class CandidateNotificationsService {
       meta: {
         stepId: step.id,
         scheduledAt: step.scheduledAt.toISO(),
-        href: CANDIDATE_NOTIFICATION_LINKS.step(step.id),
+        href: NOTIFICATION_LINKS.appointment_scheduled.candidate(step.id),
       },
     })
   }
@@ -77,25 +68,26 @@ export class CandidateNotificationsService {
       type: NOTIFICATION_TYPES.SYNTHESIS_SHARED,
       title: 'Votre synthèse est disponible',
       body: 'Votre expert a partagé votre synthèse de parcours.',
-      meta: { href: CANDIDATE_NOTIFICATION_LINKS.synthesis },
+      meta: { href: NOTIFICATION_LINKS.synthesis_shared.candidate() },
     })
   }
 
   /**
-   * Analyse IA d'un exercice prête (#100) : seuls les particuliers B2C, qui
-   * n'ont pas de conseiller pour la leur relayer, sont prévenus directement.
+   * Analyse IA d'un exercice prête, à lire sur la page de l'exercice.
+   * L'appelant vérifie que le candidat y a accès
+   * (`ExerciseAccessService.canReadAnalysis`, #221).
    */
   async aiAnalysisReady(employee: Employee, result: ExerciseResult): Promise<void> {
-    if (!employee.userId || employee.accountType !== ACCOUNT_TYPES.B2C) return
+    if (!employee.userId) return
     await this.notifications.notify({
       userId: employee.userId,
       type: NOTIFICATION_TYPES.AI_ANALYSIS_READY_CANDIDATE,
       title: 'Votre analyse IA est disponible',
-      body: `L'analyse de votre exercice "${result.type}" est prête.`,
+      body: `L'analyse de votre exercice « ${getExerciseTitle(result.type)} » est prête.`,
       meta: {
         exerciseResultId: result.id,
         exerciseType: result.type,
-        href: CANDIDATE_NOTIFICATION_LINKS.exercise(result.type),
+        href: NOTIFICATION_LINKS.ai_analysis_ready_candidate.candidate(result.type),
       },
     })
   }
@@ -111,7 +103,7 @@ export class CandidateNotificationsService {
       type: NOTIFICATION_TYPES.RESULTS_UNLOCKED,
       title: 'Vos résultats sont débloqués',
       body: 'Tous les exercices, vos résultats, vos analyses et votre synthèse sont désormais accessibles.',
-      meta: { employeeId: employee.id, href: CANDIDATE_NOTIFICATION_LINKS.home },
+      meta: { employeeId: employee.id, href: NOTIFICATION_LINKS.results_unlocked.candidate() },
     })
   }
 
@@ -123,7 +115,10 @@ export class CandidateNotificationsService {
       type: NOTIFICATION_TYPES.RESULTS_ACCESS_REVOKED,
       title: 'Votre accès aux résultats a été retiré',
       body: 'Les exercices gratuits restent disponibles. Contactez-nous si vous pensez qu’il s’agit d’une erreur.',
-      meta: { employeeId: employee.id, href: CANDIDATE_NOTIFICATION_LINKS.offer },
+      meta: {
+        employeeId: employee.id,
+        href: NOTIFICATION_LINKS.results_access_revoked.candidate(),
+      },
     })
   }
 
@@ -147,7 +142,7 @@ export class CandidateNotificationsService {
         meta: {
           employeeId: employee.id,
           expertRequestId: request.id,
-          href: EXPERT_REQUEST_PATHS.admin,
+          href: NOTIFICATION_LINKS.expert_request_created.super_admin(),
         },
       })
     }
@@ -161,7 +156,11 @@ export class CandidateNotificationsService {
       type: NOTIFICATION_TYPES.EXPERT_ASSIGNED,
       title: `Votre expert : ${expert.name}`,
       body: 'Il suit désormais votre parcours et peut vous proposer des étapes et des notes.',
-      meta: { employeeId: employee.id, expertUserId: expert.id, href: '/dashboard/candidat' },
+      meta: {
+        employeeId: employee.id,
+        expertUserId: expert.id,
+        href: NOTIFICATION_LINKS.expert_assigned.candidate(),
+      },
     })
   }
 
@@ -172,7 +171,10 @@ export class CandidateNotificationsService {
       type: NOTIFICATION_TYPES.CANDIDATE_ASSIGNED,
       title: 'Nouveau candidat à accompagner',
       body: `Un particulier vous a été assigné (candidat #${employee.id}) : retrouvez-le dans vos candidats.`,
-      meta: { employeeId: employee.id, href: `/dashboard/conseiller/employees/${employee.id}` },
+      meta: {
+        employeeId: employee.id,
+        href: NOTIFICATION_LINKS.candidate_assigned.team(employee.id),
+      },
     })
   }
 
@@ -184,7 +186,10 @@ export class CandidateNotificationsService {
       type: NOTIFICATION_TYPES.EXPERT_REQUEST_DECLINED,
       title: 'Votre demande d’accompagnement n’a pas pu aboutir',
       body: `${reason} Vous pouvez déposer une nouvelle demande.`,
-      meta: { employeeId: employee.id, href: EXPERT_REQUEST_PATHS.page },
+      meta: {
+        employeeId: employee.id,
+        href: NOTIFICATION_LINKS.expert_request_declined.candidate(),
+      },
     })
   }
 
@@ -221,30 +226,49 @@ export class CandidateNotificationsService {
       meta: {
         conversationId: input.conversationId,
         employeeId: input.employeeId,
-        href: forTeam ? CHAT_PATHS.expertShow(input.conversationId) : CHAT_PATHS.candidate,
+        href: forTeam
+          ? NOTIFICATION_LINKS.chat_message_received.team(input.conversationId)
+          : NOTIFICATION_LINKS.chat_message_received.candidate(),
       },
     })
   }
 
   /**
-   * Demande d'effacement : prévient les super admins (qui appliquent
-   * `candidate:purge`, docs/RGPD.md) et le conseiller du candidat.
+   * Demande d'effacement : les super admins reçoivent la procédure (eux seuls
+   * lancent `candidate:purge`, docs/RGPD.md) ; l'équipe de la fiche est
+   * informée, sans commande qu'elle ne peut pas exécuter (#221).
    */
   async erasureRequested(employee: Employee): Promise<void> {
     const superAdmins = await User.query()
       .where('role', USERS_ROLES.SUPER_ADMIN)
       .whereNull('deletedAt')
       .select('id')
-    const recipients = new Set(superAdmins.map((user) => user.id))
-    if (employee.advisorId) recipients.add(employee.advisorId)
+    const superAdminIds = superAdmins.map((user) => user.id)
+    const team = await teamRecipientIds(employee)
+    const teamIds = team.filter((id) => !superAdminIds.includes(id))
+    const links = NOTIFICATION_LINKS.data_erasure_requested
+    const title = `Demande d'effacement des données — candidat #${employee.id}`
 
-    for (const userId of recipients) {
+    const superAdminHref = links.super_admin(
+      employee.organizationId,
+      employee.accountType === ACCOUNT_TYPES.B2C
+    )
+    for (const userId of superAdminIds) {
       await this.notifications.notify({
         userId,
         type: NOTIFICATION_TYPES.DATA_ERASURE_REQUESTED,
-        title: `Demande d'effacement des données — candidat #${employee.id}`,
-        body: "À traiter sous un mois : procédure d'effacement de docs/RGPD.md (node ace candidate:purge).",
-        meta: { employeeId: employee.id },
+        title,
+        body: `À traiter sous un mois : procédure d'effacement de docs/RGPD.md (node ace candidate:purge ${employee.id}).`,
+        meta: { employeeId: employee.id, href: superAdminHref },
+      })
+    }
+    for (const userId of teamIds) {
+      await this.notifications.notify({
+        userId,
+        type: NOTIFICATION_TYPES.DATA_ERASURE_REQUESTED,
+        title,
+        body: 'Ce candidat demande la suppression de ses données. L’administrateur de la plateforme traite la demande sous un mois : récupérez d’ici là ce que vous devez conserver.',
+        meta: { employeeId: employee.id, href: links.team(employee.id) },
       })
     }
   }

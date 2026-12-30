@@ -8,6 +8,7 @@ import {
   createB2cCandidate,
   createCandidate,
   createSuperAdmin,
+  createOrganization,
 } from '#tests/support/actors'
 import { restoreCloudinary, swapFakeCloudinary } from '#tests/support/fake_cloudinary'
 import { assertPage } from '#tests/support/inertia_page'
@@ -94,8 +95,9 @@ test.group('Candidat — droits RGPD en libre-service', (group) => {
     assert,
   }) => {
     const superAdmin = await createSuperAdmin()
-    const advisor = await createAdvisor()
-    const { user, employee } = await createCandidate({ advisor })
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
+    const { user, employee } = await createCandidate({ organization, advisor })
 
     const response = await client
       .post(ERASURE)

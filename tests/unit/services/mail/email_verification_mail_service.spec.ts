@@ -1,3 +1,4 @@
+import { DEV_FROM_ADDRESS } from '#services/mail/from_address'
 import OnboardingToken from '#models/onboarding_token'
 import User from '#models/user'
 import {
@@ -60,7 +61,7 @@ test.group('EmailVerificationMailService.sendVerificationLink (#98)', () => {
     assert.include(mail.text!, `${EMAIL_VERIFICATION_TOKEN_TTL_DAYS} jours`)
     assert.deepEqual(mail.tags, ['email_verification'])
     assert.deepEqual(mail.metadata, { kind: 'email_verification', userId: 12 })
-    assert.deepEqual(mail.from, { email: 'onboarding@resend.dev', name: 'Inscription' })
+    assert.deepEqual(mail.from, DEV_FROM_ADDRESS)
   })
 
   test('utilise MAIL_FROM_EMAIL / MAIL_FROM_NAME quand ils sont définis', async ({ assert }) => {

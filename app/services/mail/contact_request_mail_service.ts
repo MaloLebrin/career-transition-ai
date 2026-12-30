@@ -4,16 +4,12 @@ import env from '#start/env'
 import { inject } from '@adonisjs/core'
 
 export const DEFAULT_ADMIN_CONTACT_EMAIL = 'contact@jumpujob.fr'
-export const DEFAULT_CONTACT_FROM_EMAIL = 'noreply@jumpujob.fr'
 export const DEFAULT_CONTACT_FROM_NAME = 'jumpUjob'
 
 /** Lu à l'envoi (et non au chargement du module) pour suivre `env`. */
 function resolveAddresses() {
   // Expéditeur partagé (#177) ; le nom par défaut sert aussi de nom au destinataire.
-  const from = resolveFromAddress({
-    email: DEFAULT_CONTACT_FROM_EMAIL,
-    name: DEFAULT_CONTACT_FROM_NAME,
-  })
+  const from = resolveFromAddress()
   return {
     admin: env.get('ADMIN_CONTACT_EMAIL') || DEFAULT_ADMIN_CONTACT_EMAIL,
     fromEmail: from.email,

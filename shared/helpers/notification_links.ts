@@ -1,3 +1,59 @@
+import { BILLING_ADMIN_PATHS, BILLING_PATHS } from '#shared/constants/billing'
+import { CHAT_PATHS } from '#shared/constants/chat'
+import { EXPERT_REQUEST_PATHS } from '#shared/constants/expert_request'
+import {
+  NOTIFICATION_TYPES,
+  type NotificationAudience,
+  type NotificationType,
+} from '#shared/constants/notifications'
+import { SUPER_ADMIN_PATHS } from '#shared/constants/super_admin'
+
+const candidateStep = (stepId: number) => `/dashboard/candidat/steps/${stepId}`
+const candidateSynthesis = () => '/dashboard/candidat/synthesis'
+const teamEmployee = (employeeId: number) => `/dashboard/conseiller/employees/${employeeId}`
+
+/**
+ * Un type de notification = un lien par espace destinataire (#221), source
+ * unique de `meta.href`. Un nouveau type sans lien ne compile pas ; la garde
+ * `tests/unit/hygiene/notification_links.spec.ts` vérifie que chaque lien mène
+ * à une route GET de l'espace de son destinataire.
+ */
+export const NOTIFICATION_LINKS = {
+  [NOTIFICATION_TYPES.PDF_EXPORT_COMPLETED]: {
+    candidate: candidateSynthesis,
+    team: (employeeId: number) => `${teamEmployee(employeeId)}/synthesis`,
+  },
+  [NOTIFICATION_TYPES.EXERCISE_COMPLETED]: { team: teamEmployee },
+  [NOTIFICATION_TYPES.AI_SYNTHESIS_READY]: {
+    team: (employeeId: number, exerciseType: string) =>
+      `${teamEmployee(employeeId)}/exercises/results/${exerciseType}`,
+  },
+  [NOTIFICATION_TYPES.STEP_UNLOCKED]: { candidate: candidateStep },
+  [NOTIFICATION_TYPES.APPOINTMENT_SCHEDULED]: { candidate: candidateStep },
+  [NOTIFICATION_TYPES.SYNTHESIS_SHARED]: { candidate: candidateSynthesis },
+  [NOTIFICATION_TYPES.DATA_ERASURE_REQUESTED]: {
+    team: teamEmployee,
+    super_admin: (organizationId: number, isB2c: boolean) =>
+      isB2c ? BILLING_ADMIN_PATHS.b2c : SUPER_ADMIN_PATHS.organization(organizationId),
+  },
+  [NOTIFICATION_TYPES.AI_ANALYSIS_READY_CANDIDATE]: {
+    candidate: (exerciseType: string) => `/dashboard/candidat/exercises/${exerciseType}`,
+  },
+  [NOTIFICATION_TYPES.RESULTS_UNLOCKED]: { candidate: () => '/dashboard/candidat' },
+  [NOTIFICATION_TYPES.RESULTS_ACCESS_REVOKED]: { candidate: () => BILLING_PATHS.offer },
+  [NOTIFICATION_TYPES.EXPERT_REQUEST_CREATED]: { super_admin: () => EXPERT_REQUEST_PATHS.admin },
+  [NOTIFICATION_TYPES.EXPERT_ASSIGNED]: { candidate: () => '/dashboard/candidat' },
+  [NOTIFICATION_TYPES.CANDIDATE_ASSIGNED]: { team: teamEmployee },
+  [NOTIFICATION_TYPES.EXPERT_REQUEST_DECLINED]: { candidate: () => EXPERT_REQUEST_PATHS.page },
+  [NOTIFICATION_TYPES.CHAT_MESSAGE_RECEIVED]: {
+    candidate: () => CHAT_PATHS.candidate,
+    team: (conversationId: number) => CHAT_PATHS.expertShow(conversationId),
+  },
+} satisfies Record<
+  NotificationType,
+  Partial<Record<NotificationAudience, (...args: never[]) => string>>
+>
+
 /**
  * Lien interne d'une notification (`meta.href`, #70), ou `null`.
  * Seuls les chemins du tableau de bord sont suivis : jamais d'URL externe ni

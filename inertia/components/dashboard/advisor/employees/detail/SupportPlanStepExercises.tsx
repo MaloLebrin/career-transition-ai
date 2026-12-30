@@ -1,3 +1,4 @@
+import { getExerciseTitle } from '#shared/helpers/exercises'
 import AppLink from '~/components/ui/AppLink'
 import { EXERCISE_COLORS } from '~/config/exercises'
 import type { ExerciseType, SupportPlanStep } from '~/types'
@@ -53,7 +54,7 @@ export function SupportPlanStepExercises({
               key={exerciseType}
               className={`px-2.5 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest border ${colors ? `${colors.bg} ${colors.text} ${colors.border}` : 'bg-brand-navy/5 text-brand-navy/50 border-brand-navy/10'}`}
             >
-              {exerciseType.replace(/_/g, ' ')}
+              {getExerciseTitle(exerciseType)}
             </span>
           )
         })}

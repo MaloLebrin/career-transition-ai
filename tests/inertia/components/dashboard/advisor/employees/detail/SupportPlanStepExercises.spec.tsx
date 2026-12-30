@@ -22,7 +22,7 @@ describe('SupportPlanStepExercises', () => {
       />
     )
     expect(screen.getByText('2 exercices associés')).toBeInTheDocument()
-    expect(screen.getByText('life curve')).toBeInTheDocument()
+    expect(screen.getByText('La courbe de vie')).toBeInTheDocument()
     expect(screen.getByText(/consultent uniquement les résultats/)).toBeInTheDocument()
   })
 

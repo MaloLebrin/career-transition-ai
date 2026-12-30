@@ -1,5 +1,4 @@
 import { isDeepStrictEqual } from 'node:util'
-import type { EmployeeDto } from '#dtos/employee_dto'
 import AnalyzeExerciseQualitativeJob, {
   requestQualitativeAnalysis,
 } from '#jobs/analyze_exercise_qualitative_job'
@@ -17,6 +16,7 @@ import type User from '#models/user'
 import { ExerciseAccessService } from '#services/exercise_access_service'
 import { teamEmployeeScope } from '#services/team_employee_scope_service'
 import { NotificationService } from '#services/notification_service'
+import { TeamNotificationsService } from '#services/team_notifications_service'
 import {
   EXERCISE_DRAFT_ORIGINS,
   exerciceResultStatusValues,
@@ -24,9 +24,9 @@ import {
   type ExerciseDraftOrigin,
   QUALITATIVE_ANALYSIS_STATUSES,
 } from '#shared/constants/exercises'
-import { NOTIFICATION_TYPES } from '#shared/constants/notifications'
 import { getExerciseProgress } from '#shared/helpers/exercise_progress'
 import type { ExerciseSavedState } from '#shared/types/exercise/access'
+import type { SavedExerciseResult } from '#shared/types/exercise/saved_result'
 import { QUEUE_NAMES } from '#utils/queues/queue_names'
 import { forNoKeyUpdate } from '#utils/row_lock'
 import { inject } from '@adonisjs/core'
@@ -216,7 +216,7 @@ export class ExerciseResultsService {
         )
   }
 
-  public async saveResult(input: SaveResultInput): Promise<EmployeeDto> {
+  public async saveResult(input: SaveResultInput): Promise<SavedExerciseResult> {
     const progressPercent = getExerciseProgress(String(input.type), input.data ?? {}, input.status)
 
     // Résultat et étapes du plan recalculées en une transaction (#173) : jamais un
@@ -275,21 +275,15 @@ export class ExerciseResultsService {
       return { employee: locked, resultRow: row, hadAnalysis: analyzed }
     })
 
+    let analysisQueued = false
     if (resultRow.status === exerciceResultStatusValues.COMPLETED) {
-      if (await this.access.shouldRunAiAnalysis(employee, input.type, hadAnalysis)) {
-        await this.queueQualitativeAnalysis(resultRow)
-      }
+      analysisQueued = await this.access.shouldRunAiAnalysis(employee, input.type, hadAnalysis)
+      if (analysisQueued) await this.queueQualitativeAnalysis(resultRow)
 
-      if (employee.advisorId) {
-        const notifService = new NotificationService()
-        await notifService.notify({
-          userId: employee.advisorId,
-          type: NOTIFICATION_TYPES.EXERCISE_COMPLETED,
-          title: `Exercice terminé par ${employee.name}`,
-          body: `L'exercice "${input.type}" vient d'être complété.`,
-          meta: { employeeId: employee.id, exerciseType: input.type },
-        })
-      }
+      await new TeamNotificationsService(new NotificationService()).exerciseCompleted(
+        employee,
+        input.type
+      )
     }
 
     const loaded = await Employee.query()
@@ -301,7 +295,7 @@ export class ExerciseResultsService {
       .preload('supportPlanSteps', (q) => q.preload('exercises'))
       .firstOrFail()
 
-    return mapEmployee(loaded)
+    return { employee: mapEmployee(loaded), analysisQueued }
   }
 
   /**
