@@ -3,9 +3,11 @@ import React, { useCallback, useEffect } from 'react'
 import { SUPER_ADMIN_CREATABLE_ROLES } from '#shared/constants/roles'
 import { ROLE_LABELS } from '#shared/helpers/roles'
 import type { UserRole } from '#shared/types/advisor/roles'
+import { useRefusal } from '~/hooks/use_refusal'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
 import Input from '../ui/Input'
+import { RefusalAlert } from '../ui/RefusalAlert'
 
 interface OrganizationOption {
   id: number
@@ -27,6 +29,8 @@ export const CreateUserModal: React.FC<Props> = ({ isOpen, onClose, organization
     role: 'advisor' as UserRole,
   })
 
+  const { refusal, whenAccepted } = useRefusal()
+
   transform((payload) => ({
     ...payload,
     organizationId:
@@ -39,13 +43,13 @@ export const CreateUserModal: React.FC<Props> = ({ isOpen, onClose, organization
     (e: React.FormEvent) => {
       e.preventDefault()
       post('/dashboard/super-admin/users', {
-        onSuccess: () => {
+        ...whenAccepted(() => {
           reset()
           onClose()
-        },
+        }),
       })
     },
-    [post, reset, onClose]
+    [post, reset, onClose, whenAccepted]
   )
 
   useEffect(() => {
@@ -180,6 +184,8 @@ export const CreateUserModal: React.FC<Props> = ({ isOpen, onClose, organization
                 <p className="text-[10px] font-bold text-rose-500 mt-1 px-2">{errors.role}</p>
               )}
             </div>
+
+            <RefusalAlert message={refusal} />
 
             <div className="flex flex-col sm:flex-row gap-3 pt-4">
               <Button

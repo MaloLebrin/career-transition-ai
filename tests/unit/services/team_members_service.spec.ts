@@ -21,6 +21,7 @@ import {
   createInHouseExpert,
   createOrganization,
   createPlatformOrganization,
+  createUser,
 } from '#tests/support/actors'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { test } from '@japa/runner'
@@ -117,6 +118,33 @@ test.group('TeamMembersService — rôle, accès, réassignation (#71)', (group)
     assert.equal(onlyAdmin.role, USERS_ROLES.ADVISOR)
     await second.refresh()
     assert.equal(second.role, USERS_ROLES.ADMIN)
+  })
+
+  /** Régression #214 : un expert n'occupe pas de licence, un conseiller si. */
+  test('changeRole : un expert qui devient conseiller ou admin prend une licence', async ({
+    assert,
+  }) => {
+    const admin = await createAdmin()
+    const organization = await orgOf(admin)
+    for (let i = 1; i < MAX_LICENSES_ADVISORS; i++) await createAdvisor(organization)
+    const expert = await createUser(USERS_ROLES.EXPERT, organization)
+
+    for (const role of [USERS_ROLES.ADVISOR, USERS_ROLES.ADMIN] as const) {
+      await assert.rejects(
+        () => service.changeRole(admin, expert.id, role),
+        AdvisorLicenseLimitReachedError
+      )
+    }
+    await expert.refresh()
+    assert.equal(expert.role, USERS_ROLES.EXPERT)
+
+    // Désactivé, il n'occupe rien : la licence se vérifie à la réactivation.
+    await expert.merge({ disabledAt: DateTime.now() }).save()
+    await service.changeRole(admin, expert.id, USERS_ROLES.ADVISOR)
+    await assert.rejects(
+      () => service.setDisabled(admin, expert.id, false),
+      AdvisorLicenseLimitReachedError
+    )
   })
 
   test('setDisabled : coupe puis rétablit l’accès ; réactiver reprend une licence', async ({

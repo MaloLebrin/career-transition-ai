@@ -24,6 +24,10 @@ export class TeamMemberLockedError extends DomainException {
   }
 }
 
+/** Motif de `TeamMemberLockedError` quand le cabinet resterait sans administrateur actif. */
+export const LAST_ADMIN_MESSAGE =
+  'Ce compte est le dernier administrateur actif du cabinet : nommez d’abord un autre administrateur.'
+
 /** Destinataire d'une réassignation absent, désactivé ou identique à la source → 422. */
 export class TeamReassignTargetInvalidError extends DomainException {
   constructor(message: string = 'Choisissez un autre membre actif du cabinet.') {

@@ -13,14 +13,12 @@ test.group('candidatProfileUpdateValidator', () => {
       currentRole: 'Développeur',
       targetRole: 'Lead',
       summary: 'Résumé',
-      onboarded: true,
     })
 
     assert.equal(result.name, 'Jean Dupont')
     assert.equal(result.currentRole, 'Développeur')
     assert.equal(result.targetRole, 'Lead')
     assert.equal(result.summary, 'Résumé')
-    assert.isTrue(result.onboarded)
   })
 
   test('accepts onboarding arrays (lenient strings)', async ({ assert }) => {
@@ -62,6 +60,15 @@ test.group('candidatProfileUpdateValidator', () => {
     const result = await candidatProfileUpdateValidator.validate({
       name: 'Jean Dupont',
       email: 'nouvelle@example.com',
+    })
+    assert.deepEqual(result, { name: 'Jean Dupont' })
+  })
+
+  test('écarte le statut et l’onboarding (#214)', async ({ assert }) => {
+    const result = await candidatProfileUpdateValidator.validate({
+      name: 'Jean Dupont',
+      onboarded: true,
+      status: 'active',
     })
     assert.deepEqual(result, { name: 'Jean Dupont' })
   })

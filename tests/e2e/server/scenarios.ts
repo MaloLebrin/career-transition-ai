@@ -20,6 +20,7 @@ import { EmployeesService } from '#services/employees_service'
 import type User from '#models/user'
 import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 import { EXPERIENCES_TYPES } from '#shared/constants/experience'
+import { MAX_LICENSES_ADVISORS, MAX_LICENSES_CANDIDATES } from '#shared/constants/organisation'
 import { NOTE_VISIBILITY } from '#shared/constants/note'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import {
@@ -251,6 +252,27 @@ export const SCENARIOS: Record<string, Scenario> = {
     return {
       advisor: account(advisor),
       candidate: { email, name: 'Claire Moreau', employeeId: employee.id },
+    }
+  },
+
+  /**
+   * Cabinet sans licence libre, ni conseiller ni candidat (#214) ; `candidate` y a
+   * été invité puis archivé avant la fin de son onboarding.
+   */
+  async 'cabinet-full'() {
+    const organization = await createOrganization()
+    await createAdmin(organization)
+    for (let i = 1; i < MAX_LICENSES_ADVISORS; i++) await createAdvisor(organization)
+    await EmployeeFactory.merge({
+      organizationId: organization.id,
+      status: EMPLOYEES_STATUS.ACTIVE,
+    }).createMany(MAX_LICENSES_CANDIDATES)
+    const { user, employee } = await createCandidate({ organization, onboarded: false })
+    await employee.merge({ status: EMPLOYEES_STATUS.ARCHIVED }).save()
+    return {
+      organizationName: organization.name,
+      candidate: account(user, employee.id),
+      superAdmin: account(await createSuperAdmin()),
     }
   },
 

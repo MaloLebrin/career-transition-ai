@@ -14,10 +14,13 @@ import {
   SuperAdminUserLockedError,
   SuperAdminUserNotFoundError,
 } from '#exceptions/super_admin_user_errors'
+import { AdvisorLicenseLimitReachedError, TeamMemberLockedError } from '#exceptions/team_errors'
 import { EmployeeFactory } from '#database/factories/employee_factory'
+import { MAX_LICENSES_ADVISORS } from '#shared/constants/organisation'
 import { LIST_PAGE_SIZE } from '#shared/constants/pagination'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import {
+  createAdmin,
   createAdvisor,
   createB2cCandidate,
   createCandidate,
@@ -639,5 +642,176 @@ test.group('SuperAdminUsersService.resendOnboardingInvitationById (#181)', (grou
       () => service.resendOnboardingInvitationById(999999),
       SuperAdminUserNotFoundError
     )
+  })
+})
+
+test.group('SuperAdminUsersService — licences et dernier admin du cabinet (#214)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  const sent: unknown[] = []
+  group.each.setup(() => {
+    sent.length = 0
+  })
+  const service = new SuperAdminUsersService({
+    sendSetPasswordLink: async (payload: unknown) => {
+      sent.push(payload)
+    },
+  } as any)
+
+  /** Cabinet dont toutes les licences conseiller sont prises : un admin, le reste en conseillers. */
+  async function fullCabinet() {
+    const platform = await createPlatformOrganization()
+    const actor = await createSuperAdmin()
+    const org = await createOrganization()
+    const admin = await createAdmin(org)
+    for (let i = 2; i < MAX_LICENSES_ADVISORS; i++) await createAdvisor(org)
+    const advisor = await createAdvisor(org)
+    return { platform, actor, org, admin, advisor }
+  }
+
+  test('createUserWithInvite : au plafond, ni compte ni e-mail ; un expert reste possible', async ({
+    assert,
+  }) => {
+    const { platform, org } = await fullCabinet()
+    const input = (role: 'admin' | 'advisor' | 'expert') => ({
+      organizationId: org.id,
+      name: 'En trop',
+      email: `${role}@en-trop.test`,
+      role,
+      platformOrganizationId: platform.id,
+    })
+
+    for (const role of [USERS_ROLES.ADMIN, USERS_ROLES.ADVISOR] as const) {
+      await assert.rejects(
+        () => service.createUserWithInvite(input(role)),
+        AdvisorLicenseLimitReachedError
+      )
+      assert.isNull(await User.findBy('email', `${role}@en-trop.test`))
+    }
+    assert.lengthOf(sent, 0)
+
+    const expert = await service.createUserWithInvite(input(USERS_ROLES.EXPERT))
+    assert.equal(expert.role, USERS_ROLES.EXPERT)
+    assert.lengthOf(sent, 1)
+  })
+
+  test('createUserWithInvite : l’équipe de la plateforme n’a pas de plafond', async ({
+    assert,
+  }) => {
+    const platform = await createPlatformOrganization()
+    for (let i = 0; i < MAX_LICENSES_ADVISORS; i++) await createAdvisor(platform)
+
+    const member = await service.createUserWithInvite({
+      organizationId: platform.id,
+      name: 'Interne',
+      email: 'interne-de-plus@plateforme.test',
+      role: USERS_ROLES.ADVISOR,
+      platformOrganizationId: platform.id,
+      allowPlatformOrganization: true,
+    })
+    assert.equal(member.organizationId, platform.id)
+  })
+
+  test('updateRole : au plafond, un expert ne prend pas de licence ; conseiller → admin reste possible', async ({
+    assert,
+  }) => {
+    const { actor, org, advisor } = await fullCabinet()
+    const expert = await createUser(USERS_ROLES.EXPERT, org)
+
+    await assert.rejects(
+      () => service.updateRole(actor, expert.id, USERS_ROLES.ADVISOR),
+      AdvisorLicenseLimitReachedError
+    )
+    await expert.refresh()
+    assert.equal(expert.role, USERS_ROLES.EXPERT)
+
+    await service.updateRole(actor, advisor.id, USERS_ROLES.ADMIN)
+    await advisor.refresh()
+    assert.equal(advisor.role, USERS_ROLES.ADMIN)
+  })
+
+  test('setDisabled : réactiver au plafond est refusé, y compris depuis une demande de contact', async ({
+    assert,
+  }) => {
+    const { actor, org, advisor } = await fullCabinet()
+    const off = await createAdvisor(org)
+    await off.merge({ disabledAt: DateTime.now() }).save()
+
+    await assert.rejects(
+      () => service.setDisabled(actor, off.id, false),
+      AdvisorLicenseLimitReachedError
+    )
+    await assert.rejects(
+      () => service.setDisabledForContactSender(actor, off.email, false),
+      AdvisorLicenseLimitReachedError
+    )
+    await off.refresh()
+    assert.isNotNull(off.disabledAt)
+
+    // Déjà actif : rien à prendre, pas de faux refus.
+    await service.setDisabled(actor, advisor.id, false)
+  })
+
+  test('dernier admin actif : ni rétrogradé, ni désactivé, ni supprimé', async ({ assert }) => {
+    const { actor, admin, advisor } = await fullCabinet()
+
+    const attempts = [
+      () => service.updateRole(actor, admin.id, USERS_ROLES.ADVISOR),
+      () => service.setDisabled(actor, admin.id, true),
+      () => service.setDisabledForContactSender(actor, admin.email, true),
+      () => service.destroy(actor, admin.id),
+    ]
+    for (const attempt of attempts) await assert.rejects(attempt, TeamMemberLockedError)
+    await admin.refresh()
+    assert.equal(admin.role, USERS_ROLES.ADMIN)
+    assert.isNull(admin.disabledAt)
+
+    // Un autre admin nommé, la même action passe.
+    await service.updateRole(actor, advisor.id, USERS_ROLES.ADMIN)
+    await service.setDisabled(actor, admin.id, true)
+    await admin.refresh()
+    assert.isNotNull(admin.disabledAt)
+    // Désactivé, il n'est plus « dernier admin actif » : il peut être supprimé.
+    await service.destroy(actor, admin.id)
+    assert.isNull(await User.find(admin.id))
+  })
+
+  test('un admin désactivé ne compte pas comme administrateur restant', async ({ assert }) => {
+    const { actor, org, admin } = await fullCabinet()
+    const off = await createAdmin(org)
+    await off.merge({ disabledAt: DateTime.now() }).save()
+
+    await assert.rejects(() => service.setDisabled(actor, admin.id, true), TeamMemberLockedError)
+  })
+
+  test('seul compte du cabinet : désactivation et suppression permises, pas la rétrogradation', async ({
+    assert,
+  }) => {
+    await createPlatformOrganization()
+    const actor = await createSuperAdmin()
+    const admin = await createAdmin(await createOrganization())
+
+    await assert.rejects(
+      () => service.updateRole(actor, admin.id, USERS_ROLES.ADVISOR),
+      TeamMemberLockedError
+    )
+    await service.setDisabled(actor, admin.id, true)
+    await admin.refresh()
+    assert.isNotNull(admin.disabledAt)
+    await service.setDisabled(actor, admin.id, false)
+
+    await service.destroy(actor, admin.id)
+    assert.isNull(await User.find(admin.id))
+  })
+
+  test('le compte d’un candidat suffit à protéger le dernier admin', async ({ assert }) => {
+    await createPlatformOrganization()
+    const actor = await createSuperAdmin()
+    const organization = await createOrganization()
+    const admin = await createAdmin(organization)
+    await createCandidate({ organization })
+
+    await assert.rejects(() => service.setDisabled(actor, admin.id, true), TeamMemberLockedError)
+    await assert.rejects(() => service.destroy(actor, admin.id), TeamMemberLockedError)
   })
 })

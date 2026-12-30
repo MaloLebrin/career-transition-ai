@@ -1,5 +1,3 @@
-import type { EmployeeStatus } from '#shared/constants/employee'
-
 export type CreateEmployeeInput = {
   organizationId: number
   advisorId?: number | null
@@ -10,12 +8,11 @@ export type CreateEmployeeInput = {
   summary?: string
 }
 
+/** Sans statut ni onboarding : ils ont leurs propres actions, qui contrôlent la licence (#214). */
 export type UpdateEmployeeInput = {
   advisorNotes?: string
-  status?: EmployeeStatus
   targetRole?: string
   summary?: string
   name?: string
   currentRole?: string
-  onboarded?: boolean
 }

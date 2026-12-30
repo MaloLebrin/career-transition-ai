@@ -21,3 +21,16 @@ export class EmployeeAlreadyOnboardedError extends DomainException {
     super(message, { status: 409, code: 'E_EMPLOYEE_ALREADY_ONBOARDED' })
   }
 }
+
+/**
+ * Fin d'onboarding d'une fiche archivée quand le cabinet n'a plus de licence
+ * candidat (#214) → 409. S'adresse au candidat : sa saisie est enregistrée, il
+ * n'a rien d'autre à faire que joindre son conseiller.
+ */
+export class CandidateActivationUnavailableError extends DomainException {
+  constructor(
+    message: string = 'Votre profil est enregistré, mais votre espace ne peut pas être ouvert pour le moment. Contactez votre conseiller, puis cliquez de nouveau sur « Sauvegarder ».'
+  ) {
+    super(message, { status: 409, code: 'E_CANDIDATE_ACTIVATION_UNAVAILABLE' })
+  }
+}
