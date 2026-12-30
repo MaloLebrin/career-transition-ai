@@ -316,8 +316,14 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
     2. Remplir nom et slug.
     3. Soumettre.
   - **Vérifications**
-    - En cas de slug dupliqué → message d’erreur.
+    - Slug déjà pris → « Ce slug est déjà utilisé par une autre organisation. » sous le champ, saisie conservée, fenêtre toujours ouverte (#223).
+    - Nom déjà pris, casse et espaces de bord ignorés (« Cabinet X » / « cabinet x ») → « Une organisation avec ce nom existe déjà. » sous le champ.
+    - Slug laissé vide → généré depuis le nom, avec un suffixe (`-2`, `-3`…) s’il est déjà pris.
     - En cas de succès → l’organisation apparaît dans la liste.
+
+- **Modification** (fiche d’une organisation, et paramètres du cabinet côté admin)
+  - Slug ou nom d’une autre organisation → mêmes messages sous le champ, rien n’est enregistré.
+  - Changer seulement la casse de son propre nom → accepté.
 
 - **Impersonation**
   - **Étapes**

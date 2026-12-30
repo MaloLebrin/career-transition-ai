@@ -1,11 +1,11 @@
 import { usePage } from '@inertiajs/react'
 import React from 'react'
-import { B2C_PUBLIC_PATHS } from '#shared/constants/b2c'
+import { useAuth } from '~/hooks/use_auth'
 import PublicLayout from '../layout/PublicLayout'
 import AppLink from '../ui/AppLink'
-import { buttonClassName } from '../ui/Button'
 import { SectionHeading } from '../ui/SectionHeading'
 import { CtaBand } from './CtaBand'
+import { StartAction } from './home/StartAction'
 import { MarketingDemoSection } from './MarketingDemoSection'
 import { FaqAccordion } from './FaqAccordion'
 import { MarketingSection } from './MarketingSection'
@@ -45,6 +45,7 @@ const FAQ = [
 export default function PricingPage() {
   const { props } = usePage<{ b2cRegistrationEnabled?: boolean }>()
   const registrationOpen = Boolean(props.b2cRegistrationEnabled)
+  const { user } = useAuth()
 
   return (
     <PublicLayout>
@@ -52,20 +53,7 @@ export default function PricingPage() {
         eyebrow="Tarif"
         title="Un forfait unique, réglé une fois."
         description="Vous commencez gratuitement avec deux exercices. Si la suite vous parle, un paiement unique débloque l’ensemble du parcours, sans abonnement."
-        actions={
-          registrationOpen ? (
-            <AppLink
-              href={B2C_PUBLIC_PATHS.register}
-              className={buttonClassName({ variant: 'primary', size: 'lg' })}
-            >
-              Commencer gratuitement
-            </AppLink>
-          ) : (
-            <a href="#contact" className={buttonClassName({ variant: 'primary', size: 'lg' })}>
-              Être prévenu de l’ouverture
-            </a>
-          )
-        }
+        actions={<StartAction registrationOpen={registrationOpen} onHome />}
         aside={
           <TiltCard>
             <div className="rounded-2xl bg-hero-mesh p-1 shadow-floating animate-mesh-drift">
@@ -104,7 +92,7 @@ export default function PricingPage() {
         </div>
       </MarketingSection>
 
-      {!registrationOpen && (
+      {!registrationOpen && !user && (
         <MarketingDemoSection
           id="contact"
           tone="soft"
@@ -119,20 +107,7 @@ export default function PricingPage() {
         eyebrow="Pour les particuliers"
         title={`${FREE_TITLE} pour commencer.`}
         description="Pas de carte bancaire, pas d’engagement. Vous décidez ensuite si la suite vaut le forfait."
-        actions={
-          registrationOpen ? (
-            <AppLink
-              href={B2C_PUBLIC_PATHS.register}
-              className={buttonClassName({ variant: 'secondary', size: 'lg' })}
-            >
-              Commencer gratuitement
-            </AppLink>
-          ) : (
-            <a href="#contact" className={buttonClassName({ variant: 'secondary', size: 'lg' })}>
-              Être prévenu de l’ouverture
-            </a>
-          )
-        }
+        actions={<StartAction registrationOpen={registrationOpen} variant="secondary" onHome />}
       />
     </PublicLayout>
   )

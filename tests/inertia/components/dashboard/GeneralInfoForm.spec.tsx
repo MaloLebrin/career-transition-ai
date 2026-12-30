@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react'
-import { describe, expect, test } from 'vitest'
+import { router } from '@inertiajs/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, test, vi } from 'vitest'
 import { GeneralInfoForm } from '../../../../inertia/components/dashboard/settings/organisation/infos/GeneralInfoForm'
 
 const mockOrg = {
@@ -53,5 +54,21 @@ describe('GeneralInfoForm', () => {
     expect(screen.getByDisplayValue('mon-cabinet')).toBeDisabled()
     expect(screen.queryByText('Mettre à jour les infos')).not.toBeInTheDocument()
     expect(screen.getByText(/Seul un administrateur du cabinet/)).toBeInTheDocument()
+  })
+
+  test('slug déjà pris : erreur sous le champ, saisie conservée (#223)', () => {
+    const put = vi.spyOn(router, 'put').mockImplementation(() => undefined)
+    render(<GeneralInfoForm organization={mockOrg} />)
+
+    fireEvent.change(screen.getByDisplayValue('Mon Cabinet'), { target: { value: 'Autre nom' } })
+    fireEvent.change(screen.getByDisplayValue('mon-cabinet'), { target: { value: 'slug-pris' } })
+    fireEvent.click(screen.getByText('Mettre à jour les infos'))
+    const options = put.mock.calls[0][2]!
+    act(() => void options.onError?.({ slug: 'Ce slug est déjà utilisé.' }))
+
+    expect(screen.getByText('Ce slug est déjà utilisé.')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('slug-pris')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('Autre nom')).toBeInTheDocument()
+    put.mockRestore()
   })
 })

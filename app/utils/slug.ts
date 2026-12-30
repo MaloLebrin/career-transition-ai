@@ -14,8 +14,14 @@ export function generateSlug(name: string): string {
     .replace(/^-|-$/g, '')
 }
 
+/** Taille des colonnes `slug` (`varchar(100)`). */
+const SLUG_MAX_LENGTH = 100
+/** Place gardée pour le suffixe `-<num>` quand la base est tronquée. */
+const SUFFIX_ROOM = 6
+
 type SluggableInstance = {
   [key: string]: any
+  $isPersisted: boolean
   $dirty: Record<string, unknown>
   /** Transaction de l'écriture en cours, s'il y en a une. */
   $trx?: TransactionClientContract
@@ -31,10 +37,10 @@ type AssignUniqueSlugOptions = {
    */
   targetField: string
   /**
-   * Si true, on met la cible à null lorsque le slug généré est vide.
-   * Sinon, on met une chaîne vide.
+   * Base utilisée quand le nom ne donne aucun caractère de slug (« 株式会社 ») ;
+   * `null` : la cible reste à null.
    */
-  allowNull?: boolean
+  fallback: string | null
 }
 
 /**
@@ -44,15 +50,13 @@ type AssignUniqueSlugOptions = {
 export async function assignUniqueSlugForModel<TModel>(
   modelClass: {
     query: (options?: { client?: TransactionClientContract }) => {
-      where(field: string, value: unknown): any
-      orWhereLike(field: string, value: string): any
-      select(fields: string[]): Promise<Array<Record<string, unknown>>>
+      where(callback: (query: any) => void): any
     }
   } & TModel,
   instance: SluggableInstance,
   options: AssignUniqueSlugOptions
 ): Promise<void> {
-  const { sourceField, targetField, allowNull } = options
+  const { sourceField, targetField, fallback } = options
 
   // Si le champ source n'a pas changé, on ne touche pas au slug.
   if (!instance.$dirty[sourceField]) {
@@ -65,32 +69,33 @@ export async function assignUniqueSlugForModel<TModel>(
   }
 
   const rawName = instance[sourceField]
-  const base = generateSlug(typeof rawName === 'string' ? rawName : String(rawName ?? ''))
+  const generated = generateSlug(typeof rawName === 'string' ? rawName : String(rawName ?? ''))
+  const base = generated.slice(0, SLUG_MAX_LENGTH - SUFFIX_ROOM).replace(/-$/, '') || fallback
 
   if (!base) {
-    instance[targetField] = allowNull ? null : ''
+    instance[targetField] = null
     return
   }
 
   // On récupère tous les slugs qui commencent par base ou base-<num>, dans la
   // transaction de l'écriture : elle voit les lignes qu'elle vient de créer.
+  // Le slug de la ligne modifiée ne compte pas : elle peut le garder.
   const existing = await modelClass
     .query(instance.$trx ? { client: instance.$trx } : undefined)
-    .where(targetField, base)
-    .orWhereLike(targetField, `${base}-%`)
+    .where((query: any) => {
+      query.where(targetField, base).orWhereLike(targetField, `${base}-%`)
+    })
+    .if(instance.$isPersisted, (query: any) => query.whereNot('id', instance.id))
     .select([targetField])
+  const existingSlugs = new Set(existing.map((row: any) => row[targetField]))
 
-  if (existing.length === 0) {
+  if (!existingSlugs.has(base)) {
     instance[targetField] = base
     return
   }
 
-  const existingSlugs = existing
-    .map((row: any) => row[targetField])
-    .filter((s: unknown): s is string => typeof s === 'string' && s.length > 0)
-
   let suffix = 2
-  while (existingSlugs.includes(`${base}-${suffix}`)) {
+  while (existingSlugs.has(`${base}-${suffix}`)) {
     suffix++
   }
 
