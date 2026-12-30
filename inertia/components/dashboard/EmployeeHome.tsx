@@ -39,7 +39,7 @@ export default function EmployeeHome({
           className="absolute top-10 right-10 z-10 hidden md:block"
         />
         <div className="relative z-10">
-          <h2 className="text-4xl md:text-5xl font-bold tracking-tight mb-4">
+          <h2 className="text-4xl md:text-5xl font-bold tracking-tight mb-4 text-on-ink">
             Hello, {employee.name.split(' ')[0]} 🚀
           </h2>
           <p className="text-white/60 text-lg opacity-90 max-w-xl">
@@ -53,7 +53,7 @@ export default function EmployeeHome({
               </Button>
             </AppLink>
             <AppLink href="/dashboard/candidat/synthesis">
-              <Button variant="outline" className="border-white/30 text-white" size="lg">
+              <Button variant="secondary" size="lg">
                 Ma synthèse
               </Button>
             </AppLink>

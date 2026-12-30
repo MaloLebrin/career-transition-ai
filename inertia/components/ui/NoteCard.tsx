@@ -38,7 +38,7 @@ const NoteCard = memo(function NoteCard({
 
   return (
     <div
-      className={`group relative rounded-2xl p-5 transition-all hover:shadow-md ${
+      className={`relative rounded-2xl p-5 transition-all hover:shadow-md ${
         isShared
           ? 'bg-tint-blossom border-2 border-tint-blossom-ink/20'
           : 'bg-surface-soft border border-hairline'
@@ -66,33 +66,34 @@ const NoteCard = memo(function NoteCard({
       )}
 
       <div className="flex items-start justify-between gap-4 mt-2 mb-3">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <div
-            className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${
+            className={`w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-xs font-bold ${
               isShared ? 'bg-surface text-tint-blossom-ink' : 'bg-surface-strong text-ink-soft'
             }`}
           >
             {note.authorName.charAt(0).toUpperCase()}
           </div>
           <span
-            className={`text-xs font-semibold ${isShared ? 'text-tint-blossom-ink' : 'text-muted'}`}
+            className={`min-w-0 break-words text-xs font-semibold ${isShared ? 'text-tint-blossom-ink' : 'text-muted'}`}
           >
             {note.authorName}
           </span>
         </div>
 
         {note.canEdit && (onEdit || onDelete) && (
-          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+          <div className="flex shrink-0 items-center gap-1">
             {onEdit && (
               <button
                 type="button"
                 onClick={() => onEdit(note)}
-                className={`p-1.5 rounded-lg transition-colors cursor-pointer disabled:cursor-not-allowed ${
+                className={`flex h-10 w-10 items-center justify-center rounded-lg transition-colors cursor-pointer disabled:cursor-not-allowed ${
                   isShared
                     ? 'text-tint-blossom-ink hover:bg-surface'
                     : 'text-muted hover:text-ink hover:bg-surface-strong'
                 }`}
                 title="Modifier"
+                aria-label={`Modifier la note du ${formattedDate}`}
               >
                 <Pencil className="w-4 h-4" />
               </button>
@@ -101,8 +102,9 @@ const NoteCard = memo(function NoteCard({
               <button
                 type="button"
                 onClick={() => onDelete(note)}
-                className="p-1.5 rounded-lg text-muted hover:text-danger hover:bg-danger-soft transition-colors cursor-pointer disabled:cursor-not-allowed"
+                className="flex h-10 w-10 items-center justify-center rounded-lg text-muted hover:text-danger hover:bg-danger-soft transition-colors cursor-pointer disabled:cursor-not-allowed"
                 title="Supprimer"
+                aria-label={`Supprimer la note du ${formattedDate}`}
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -111,7 +113,9 @@ const NoteCard = memo(function NoteCard({
         )}
       </div>
 
-      <p className={`text-sm whitespace-pre-wrap leading-relaxed text-ink-soft`}>{note.content}</p>
+      <p className="text-sm whitespace-pre-wrap break-words leading-relaxed text-ink-soft">
+        {note.content}
+      </p>
 
       <div className={`mt-3 flex items-center gap-2 text-[10px] text-muted`}>
         <span>{formattedDate}</span>

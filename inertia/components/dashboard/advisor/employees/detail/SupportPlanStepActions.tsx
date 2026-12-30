@@ -17,23 +17,31 @@ function isolated(action: () => void) {
   }
 }
 
-/** Actions d'une étape de la feuille de route, visibles au survol : verrou, édition, suppression. */
+const ACTION_CLASS =
+  'flex h-10 w-10 items-center justify-center rounded-xl transition-colors cursor-pointer'
+
+/** Actions d'une étape de la feuille de route (verrou, édition, suppression), toujours visibles. */
 export function SupportPlanStepActions({
   step,
   onToggleLock,
   onEdit,
   onDelete,
 }: SupportPlanStepActionsProps) {
+  const lockLabel = step.isLocked ? 'Déverrouiller' : 'Verrouiller'
+  const stepLabel = `le RDV ${(step.sortOrder ?? 0) + 1}`
+
   return (
-    <div className="flex shrink-0 items-center gap-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+    <div className="ml-auto flex shrink-0 items-center">
       <button
+        type="button"
         onClick={isolated(() => onToggleLock(step))}
-        className={`p-2 rounded-xl transition-colors ${
+        className={`${ACTION_CLASS} ${
           step.isLocked
-            ? 'bg-amber-100 text-amber-600 hover:bg-amber-200'
-            : 'bg-brand-sage/10 text-brand-sage hover:bg-brand-sage/20'
+            ? 'bg-warning-soft text-warning hover:bg-warning-soft/70'
+            : 'bg-accent-soft text-accent hover:bg-accent-soft/70'
         }`}
-        title={step.isLocked ? 'Déverrouiller' : 'Verrouiller'}
+        title={lockLabel}
+        aria-label={`${lockLabel} ${stepLabel}`}
       >
         {step.isLocked ? (
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -56,9 +64,11 @@ export function SupportPlanStepActions({
         )}
       </button>
       <button
+        type="button"
         onClick={isolated(() => onEdit(step))}
-        className="p-2 rounded-xl bg-brand-navy/5 text-brand-navy/60 hover:bg-brand-navy/10 transition-colors"
+        className={`${ACTION_CLASS} text-muted hover:bg-surface-soft hover:text-ink`}
         title="Modifier"
+        aria-label={`Modifier ${stepLabel}`}
       >
         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path
@@ -70,9 +80,11 @@ export function SupportPlanStepActions({
         </svg>
       </button>
       <button
+        type="button"
         onClick={isolated(() => onDelete(step))}
-        className="p-2 rounded-xl bg-red-50 text-red-500 hover:bg-red-100 transition-colors"
+        className={`${ACTION_CLASS} text-muted hover:bg-danger-soft hover:text-danger`}
         title="Supprimer"
+        aria-label={`Supprimer ${stepLabel}`}
       >
         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path

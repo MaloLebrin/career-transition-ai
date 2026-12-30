@@ -203,7 +203,7 @@ describe('ProfilePage', () => {
     expect(screen.getByText('Excel')).toBeInTheDocument()
     expect(screen.getByText('Avancé')).toBeInTheDocument()
 
-    const card = screen.getByText('Excel').closest('.group') as HTMLElement
+    const card = screen.getByRole('button', { name: 'Retirer Excel' }).parentElement as HTMLElement
     const [removeButton, ...levelButtons] = within(card).getAllByRole('button')
     await user.click(levelButtons[4])
     expect(within(card).getByText('Expert')).toBeInTheDocument()

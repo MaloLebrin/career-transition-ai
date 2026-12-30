@@ -32,6 +32,16 @@ describe('EducationItem', () => {
     expect(screen.queryByText('Spécialité RH')).not.toBeInTheDocument()
   })
 
+  test('modifier et supprimer nomment la formation', () => {
+    renderWithUser(<EducationItem education={makeEducation()} />)
+    expect(
+      screen.getByRole('button', { name: 'Modifier la formation Master Management' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Supprimer la formation Master Management' })
+    ).toBeInTheDocument()
+  })
+
   test('le crayon ouvre le formulaire d’édition, Annuler le referme', async () => {
     const { user } = renderWithUser(<EducationItem education={makeEducation()} />)
 

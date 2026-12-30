@@ -36,4 +36,14 @@ describe('SupportPlanStepActions', () => {
     expect(screen.getByTitle('Déverrouiller')).toBeInTheDocument()
     expect(screen.queryByTitle('Verrouiller')).not.toBeInTheDocument()
   })
+
+  // Non-régression : masquées au repos, elles étaient invisibles sur écran tactile.
+  test('les actions sont visibles sans survol et nomment le RDV', () => {
+    renderActions(false)
+    for (const name of ['Verrouiller le RDV 1', 'Modifier le RDV 1', 'Supprimer le RDV 1']) {
+      const button = screen.getByRole('button', { name })
+      expect(button).toHaveClass('h-10', 'w-10')
+      expect(button.closest('[class*="opacity-0"]')).toBeNull()
+    }
+  })
 })

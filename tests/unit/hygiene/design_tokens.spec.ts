@@ -24,7 +24,8 @@ const BASELINE: Record<string, number> = {
   // (pages/…/employees/Detail.tsx → components/dashboard/advisor/employees/detail/),
   // compensé par la baisse de inertia/pages ci-dessous (pages mortes supprimées).
   // 278 → 275 (#180) : AddSkillModal migrée sur ui/Modal.
-  'inertia/components/dashboard': 275,
+  // 275 → 260 : actions et bandeau d’accueil lisibles sans survol.
+  'inertia/components/dashboard': 260,
   'inertia/components/design-system': 0,
   'inertia/components/errors': 0,
   'inertia/components/exercises': 225,
@@ -36,10 +37,12 @@ const BASELINE: Record<string, number> = {
   'inertia/components/notifications': 16,
   'inertia/components/onboarding': 23,
   // 60 → 47 (#180) : AddSkillModal, ExperienceCard et ProfileInfoTab (libellés).
-  'inertia/components/profile': 47,
+  // 47 → 45 : retrait d’une compétence visible sans survol.
+  'inertia/components/profile': 45,
   'inertia/components/settings': 11,
   'inertia/components/ui': 0,
-  'inertia/pages': 209,
+  // 209 → 207 : initiale et objectif du profil lisibles sur le bandeau sombre.
+  'inertia/pages': 207,
 }
 
 const REMOVED_TOKENS = [
