@@ -10,6 +10,7 @@ import User from '#models/user'
 import { clientOrganizationsScope } from '#services/client_scope_service'
 import { OnboardingMailService } from '#services/onboarding_mail_service'
 import { createOrganization, updateOrganization } from '#services/organization_identity_service'
+import { organizationOwnerIds } from '#services/organization_owner_service'
 import { UserEmailService } from '#services/user_email_service'
 import { LIST_PAGE_SIZE } from '#shared/constants/pagination'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
@@ -80,7 +81,7 @@ export class SuperAdminOrganizationsService {
 
     const paginator = await query.paginate(params.page, LIST_PAGE_SIZE)
     const organizations = paginator.all()
-    const owners = await this.ownersOf(organizations.map((org) => org.id))
+    const owners = await organizationOwnerIds(organizations.map((org) => org.id))
 
     return {
       items: organizations.map((org) => ({
@@ -102,9 +103,10 @@ export class SuperAdminOrganizationsService {
    */
   public async show(platformOrganizationId: number, id: number): Promise<OrganizationDetail> {
     const organization = await this.findClient(platformOrganizationId, id)
-    const [members, employeesCount] = await Promise.all([
+    const [members, employeesCount, owners] = await Promise.all([
       User.query().where('organizationId', organization.id).orderBy('id', 'asc'),
       Employee.query().where('organizationId', organization.id).count('* as total'),
+      organizationOwnerIds([organization.id]),
     ])
 
     return {
@@ -112,6 +114,7 @@ export class SuperAdminOrganizationsService {
       name: organization.name,
       slug: organization.slug,
       createdAt: organization.createdAt?.toISO() ?? null,
+      ownerId: owners.get(organization.id) ?? null,
       usersCount: members.length,
       employeesCount: Number(employeesCount[0].$extras.total || 0),
       members: members.map((user) => ({
@@ -188,25 +191,6 @@ export class SuperAdminOrganizationsService {
       .first()
     if (!organization) throw new OrganizationNotFoundError()
     return organization
-  }
-
-  /** Propriétaire de chaque organisation : premier admin, à défaut premier compte créé. */
-  private async ownersOf(organizationIds: number[]): Promise<Map<number, number>> {
-    const owners = new Map<number, number>()
-    if (organizationIds.length === 0) return owners
-    const users = await User.query()
-      .whereIn('organizationId', organizationIds)
-      .select('id', 'organizationId', 'role')
-      .orderBy('id', 'asc')
-    const firstAdmin = new Map<number, number>()
-    for (const user of users) {
-      if (!owners.has(user.organizationId)) owners.set(user.organizationId, user.id)
-      if (user.role === USERS_ROLES.ADMIN && !firstAdmin.has(user.organizationId)) {
-        firstAdmin.set(user.organizationId, user.id)
-      }
-    }
-    for (const [organizationId, adminId] of firstAdmin) owners.set(organizationId, adminId)
-    return owners
   }
 
   public async createOrganizationWithOwner(input: CreateOrganizationWithOwnerInput): Promise<{

@@ -166,17 +166,18 @@ describe('OrganizationsAdmin page', () => {
     )
   })
 
-  test('disables owner actions when the organization has no owner', () => {
+  test('sans administrateur actif : le dit, sans action de compte, avec un lien vers les comptes (#229)', () => {
     render(<OrganizationsAdmin organizations={[{ ...orgWithOwner, ownerId: null }]} {...PAGE} />)
 
-    const impersonate = screen.getByRole('button', { name: /Impersonation/i })
-    const reset = screen.getByRole('button', { name: /Envoyer un lien de réinitialisation/i })
-    expect(impersonate).toBeDisabled()
-    expect(reset).toBeDisabled()
-
-    fireEvent.click(impersonate)
-    fireEvent.click(reset)
-    expect(postMock).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: /Impersonation/i })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /lien de réinitialisation/i })
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('Aucun administrateur actif')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Voir les comptes de Cabinet Beta' })).toHaveAttribute(
+      'href',
+      '/dashboard/super-admin/organizations/42'
+    )
   })
 
   test('submits create organization form with owner fields via modal', () => {

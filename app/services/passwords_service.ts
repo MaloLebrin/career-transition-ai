@@ -10,7 +10,9 @@ import { CandidateArchiveService } from '#services/candidate_archive_service'
 import { reportError } from '#services/error_tracking_service'
 import { PasswordMailService } from '#services/mail/password_mail_service'
 import { OnboardingTokensService } from '#services/onboarding_tokens_service'
+import { PlatformOrganizationService } from '#services/platform_organization_service'
 import { UserEmailService } from '#services/user_email_service'
+import { isManagedBySuperAdmin } from '#shared/helpers/super_admin/managed_account'
 import type { ChangePasswordInput } from '#shared/types/auth/password'
 import { inject } from '@adonisjs/core'
 import hash from '@adonisjs/core/services/hash'
@@ -35,7 +37,8 @@ export class PasswordsService {
     private mails: PasswordMailService,
     private userEmails: UserEmailService = new UserEmailService(),
     private onboardingTokens: OnboardingTokensService = new OnboardingTokensService(),
-    private candidateArchive: CandidateArchiveService = new CandidateArchiveService()
+    private candidateArchive: CandidateArchiveService = new CandidateArchiveService(),
+    private platform: PlatformOrganizationService = new PlatformOrganizationService()
   ) {}
 
   /**
@@ -58,10 +61,16 @@ export class PasswordsService {
     }
   }
 
-  /** Super admin : envoie un lien de réinitialisation au compte ciblé (candidat archivé → 409). */
+  /**
+   * Super admin : envoie un lien de réinitialisation à un compte qu'il gère depuis ses
+   * écrans (`isManagedBySuperAdmin`, #229). Inconnu ou hors périmètre → même 404 ;
+   * candidat archivé → 409.
+   */
   public async sendResetLinkTo(userId: number): Promise<User> {
-    const user = await User.find(userId)
-    if (!user) throw new SuperAdminUserNotFoundError()
+    const user = Number.isInteger(userId) ? await User.find(userId) : null
+    if (!user || !isManagedBySuperAdmin(await this.platform.getId(), user)) {
+      throw new SuperAdminUserNotFoundError()
+    }
     if (await this.candidateArchive.isAccessClosed(user)) {
       throw new EmployeeArchivedError(EMPLOYEE_ARCHIVED_MESSAGES.SUPER_ADMIN)
     }

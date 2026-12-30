@@ -1,5 +1,5 @@
+import { USER_LIST_ROLE_FILTERS } from '#shared/constants/roles'
 import { parseListParams } from '#shared/helpers/pagination'
-import { USERS_ROLES, type UserRole } from '#shared/types/advisor/roles'
 import type { ExerciseUsageParams } from '#shared/types/super_admin/exercise_usage'
 import type { OrganizationListParams, UserListParams } from '#shared/types/super_admin/lists'
 
@@ -9,11 +9,9 @@ export function parseOrganizationListParams(qs: Record<string, unknown>): Organi
   return { ...parseListParams(qs), minEmployees: Number.isInteger(min) && min > 0 ? min : null }
 }
 
-/** `?page=&search=&role=` des utilisateurs ; rôle inconnu ignoré. */
+/** `?page=&search=&role=` des utilisateurs ; rôle inconnu ou non filtrable ignoré. */
 export function parseUserListParams(qs: Record<string, unknown>): UserListParams {
-  const role = Object.values(USERS_ROLES).includes(qs.role as UserRole)
-    ? (qs.role as UserRole)
-    : null
+  const role = USER_LIST_ROLE_FILTERS.find((filterable) => filterable === qs.role) ?? null
   return { ...parseListParams(qs), role }
 }
 

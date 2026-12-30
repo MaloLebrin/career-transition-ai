@@ -1,3 +1,4 @@
+import type { UserListRoleFilter } from '#shared/constants/roles'
 import type { UserRole } from '#shared/types/advisor/roles'
 import type { ListParams } from '#shared/types/pagination'
 
@@ -11,7 +12,10 @@ export interface OrganizationListItem {
   id: number
   name: string
   slug: string
-  /** Premier admin (à défaut, premier compte) : cible de l'impersonation et du lien de réinitialisation. */
+  /**
+   * Premier administrateur actif (`organizationOwnerIds`) : cible de la prise d'identité et du
+   * lien de réinitialisation. `null` = aucun administrateur actif.
+   */
   ownerId: number | null
   usersCount: number
   employeesCount: number
@@ -21,7 +25,7 @@ export interface OrganizationListItem {
 /** Paramètres de la liste des utilisateurs (`?page=&search=&role=`). */
 export interface UserListParams extends ListParams {
   /** Rôle filtré ; `null` = tous. */
-  role: UserRole | null
+  role: UserListRoleFilter | null
 }
 
 export interface UserListItem {
@@ -42,6 +46,8 @@ export interface OrganizationDetail {
   name: string
   slug: string
   createdAt: string | null
+  /** Même définition que dans la liste ; `null` = aucun administrateur actif. */
+  ownerId: number | null
   usersCount: number
   employeesCount: number
   members: Array<{

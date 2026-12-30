@@ -1,7 +1,9 @@
 import { ImpersonationNotAllowedError, NotImpersonatingError } from '#exceptions/auth_errors'
 import User from '#models/user'
 import { CandidateArchiveService } from '#services/candidate_archive_service'
+import { PlatformOrganizationService } from '#services/platform_organization_service'
 import { isSuperAdmin } from '#shared/helpers/roles'
+import { isManagedBySuperAdmin } from '#shared/helpers/super_admin/managed_account'
 import type { ImpersonationInfo, ImpersonationSession } from '#shared/types/auth/impersonation'
 
 /**
@@ -32,10 +34,14 @@ function impersonatorIdFor(raw: unknown, currentUserId: number): number | null {
  * les sessions ; ce service dit qui peut être pris et vers qui revenir.
  */
 export class ImpersonationService {
-  constructor(private candidateArchive: CandidateArchiveService = new CandidateArchiveService()) {}
+  constructor(
+    private candidateArchive: CandidateArchiveService = new CandidateArchiveService(),
+    private platform: PlatformOrganizationService = new PlatformOrganizationService()
+  ) {}
 
   /**
-   * Compte dont `actor` peut prendre l'identité, `null` s'il n'existe pas.
+   * Compte dont `actor` peut prendre l'identité, `null` s'il n'existe pas
+   * ou si le super admin ne le gère pas depuis ses écrans (`isManagedBySuperAdmin`, #229).
    * Refusé : soi-même, un autre super admin (pas d'imbrication), un compte
    * désactivé et un candidat archivé (`AuthMiddleware` couperait la session aussitôt).
    */
@@ -46,6 +52,7 @@ export class ImpersonationService {
     if (target.id === actor.id || isSuperAdmin(target.role) || target.disabledAt) {
       throw new ImpersonationNotAllowedError()
     }
+    if (!isManagedBySuperAdmin(await this.platform.getId(), target)) return null
     if (await this.candidateArchive.isAccessClosed(target)) throw new ImpersonationNotAllowedError()
     return target
   }

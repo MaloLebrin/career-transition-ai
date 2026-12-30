@@ -6,7 +6,7 @@ export const AA_TEXT_CONTRAST = 4.5
 export const AA_ICON_CONTRAST = 3
 
 /** Plus petite cible tactile admise (DESIGN.md §6). */
-const MIN_TOUCH_TARGET = 40
+export const MIN_TOUCH_TARGET = 40
 
 /** Contexte de téléphone : tactile, sans survol (`hover: none`), à la largeur donnée. */
 export function phone(width: number) {

@@ -24,3 +24,6 @@ export const SUPER_ADMIN_PATHS = {
   skills: '/dashboard/super-admin/skills',
   skill: (id: number) => `/dashboard/super-admin/skills/${id}`,
 } as const
+
+/** Organisation sans propriétaire (#229), affiché dans la liste et sur la fiche. */
+export const NO_ACTIVE_ADMIN_LABEL = 'Aucun administrateur actif'
