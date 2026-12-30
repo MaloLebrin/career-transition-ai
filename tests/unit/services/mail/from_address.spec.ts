@@ -1,4 +1,4 @@
-import { resolveFromAddress } from '#services/mail/from_address'
+import { DEV_FROM_ADDRESS, resolveFromAddress } from '#services/mail/from_address'
 import { withEnv } from '#tests/utils/env'
 import app from '@adonisjs/core/services/app'
 import { test } from '@japa/runner'
@@ -8,8 +8,6 @@ import { test } from '@japa/runner'
  * quatre copies. En production, `config/mail.ts` refuse déjà de démarrer sans
  * `MAIL_FROM_EMAIL` ; l'erreur à l'envoi reste un filet.
  */
-const FALLBACK = { email: 'onboarding@resend.dev', name: 'Onboarding' }
-
 /** Simule la production le temps d'un test (getter de l'instance `app`). */
 function asProduction(cleanup: (fn: () => void) => void) {
   Object.defineProperty(app, 'inProduction', { configurable: true, get: () => true })
@@ -22,7 +20,7 @@ test.group('resolveFromAddress', () => {
   test('MAIL_FROM_EMAIL et MAIL_FROM_NAME, espaces retirés', async ({ assert }) => {
     const from = await withEnv(
       { MAIL_FROM_EMAIL: ' no-reply@mon-domaine.fr ', MAIL_FROM_NAME: ' jumpUjob ' },
-      () => resolveFromAddress(FALLBACK)
+      () => resolveFromAddress()
     )
     assert.deepEqual(from, { email: 'no-reply@mon-domaine.fr', name: 'jumpUjob' })
   })
@@ -30,16 +28,18 @@ test.group('resolveFromAddress', () => {
   test('nom vide → pas de nom', async ({ assert }) => {
     const from = await withEnv(
       { MAIL_FROM_EMAIL: 'no-reply@mon-domaine.fr', MAIL_FROM_NAME: '  ' },
-      () => resolveFromAddress(FALLBACK)
+      () => resolveFromAddress()
     )
     assert.deepEqual(from, { email: 'no-reply@mon-domaine.fr', name: undefined })
   })
 
-  test('hors production, sans MAIL_FROM_EMAIL : repli propre au service', async ({ assert }) => {
+  test('hors production, sans MAIL_FROM_EMAIL : adresse de test unique (#221)', async ({
+    assert,
+  }) => {
     const from = await withEnv({ MAIL_FROM_EMAIL: undefined, MAIL_FROM_NAME: undefined }, () =>
-      resolveFromAddress(FALLBACK)
+      resolveFromAddress()
     )
-    assert.deepEqual(from, FALLBACK)
+    assert.deepEqual(from, DEV_FROM_ADDRESS)
   })
 
   test('en production, sans MAIL_FROM_EMAIL : erreur, jamais le repli', async ({
@@ -49,7 +49,7 @@ test.group('resolveFromAddress', () => {
     asProduction(cleanup)
     assert.isTrue(app.inProduction)
     await assert.rejects(
-      () => withEnv({ MAIL_FROM_EMAIL: undefined }, async () => resolveFromAddress(FALLBACK)),
+      () => withEnv({ MAIL_FROM_EMAIL: undefined }, async () => resolveFromAddress()),
       /MAIL_FROM_EMAIL is required in production/
     )
   })

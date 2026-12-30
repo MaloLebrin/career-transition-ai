@@ -4,7 +4,7 @@ import { EntitlementsService } from '#services/entitlements_service'
 import { ACCOUNT_TYPES, EXERCISE_LOCK_REASONS } from '#shared/constants/b2c'
 import { EXERCISE_LIST, type ExerciceResultType } from '#shared/constants/exercises'
 import { canAccessExerciseB2c, shouldRunAiAnalysisB2c } from '#shared/helpers/b2c_access'
-import { canAccessExercise } from '#shared/helpers/exercise_access'
+import { canAccessExercise, canSeeExerciseAiAnalysis } from '#shared/helpers/exercise_access'
 import type { ExerciseAccess } from '#shared/types/exercise/access'
 import { inject } from '@adonisjs/core'
 
@@ -40,6 +40,12 @@ export class ExerciseAccessService {
 
   public async canAccess(employee: Employee, type: ExerciceResultType): Promise<boolean> {
     return canAccessExercise(await this.resolve(employee), type)
+  }
+
+  /** Le candidat peut lire l'analyse IA de cet exercice : page ouverte et analyse visible (#221). */
+  public async canReadAnalysis(employee: Employee, type: ExerciceResultType): Promise<boolean> {
+    const access = await this.resolve(employee)
+    return canAccessExercise(access, type) && canSeeExerciseAiAnalysis(access, type)
   }
 
   /**

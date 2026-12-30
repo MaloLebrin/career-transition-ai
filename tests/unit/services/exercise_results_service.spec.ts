@@ -87,7 +87,7 @@ test.group('ExerciseResultsService', (group) => {
       sortOrder: 0,
     })
 
-    const dto = await service.saveResult({
+    const { employee: dto, analysisQueued } = await service.saveResult({
       employeeId: employee.id,
       type: EXERCICE_RESULTS_TYPES.MOTIVATION,
       status: exerciceResultStatusValues.COMPLETED,
@@ -103,6 +103,7 @@ test.group('ExerciseResultsService', (group) => {
       ],
     })
 
+    assert.isTrue(analysisQueued)
     assert.equal(dto.id, employee.id)
     assert.lengthOf(dto.exercises, 1)
     assert.equal(dto.exercises[0].type, 'MOTIVATION')

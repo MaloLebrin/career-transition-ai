@@ -543,7 +543,7 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
 
 - **Étapes**
   1. Accueil B2C : Motivations et Valeurs en premier, badge « Gratuit » ; les autres « Inclus dans le forfait ».
-  2. Terminer Motivations ; attendre la notification « Votre analyse IA est disponible ».
+  2. Terminer Motivations ; attendre la notification « Votre analyse IA est disponible » et l'ouvrir : l'analyse s'affiche au-dessus de l'exercice (#221).
   3. Ouvrir un exercice du forfait (ex. DISC) et la synthèse.
 - **Vérifications**
   - Résultat et analyse IA de Motivations visibles ; exercice du forfait : page bloquée avec la carte « réservé au forfait » et le prix ; synthèse et export PDF refusés.

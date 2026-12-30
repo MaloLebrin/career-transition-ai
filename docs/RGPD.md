@@ -177,8 +177,10 @@ sont verrouillées côté serveur (`app/mappers/results_access_mapper.ts`).
 **Demande faite depuis l'app (#70).** Le bouton « Demander l'effacement de
 mes données » du profil (`POST /dashboard/candidat/data/erasure-request`)
 enregistre la date dans `employees.erasure_requested_at` et envoie une
-notification (cloche + e-mail) « Demande d'effacement des données — candidat #<employeeId> » à chaque super admin et au conseiller du candidat. La
-notification ne porte que l'identifiant, jamais le nom ni l'e-mail. Le délai
+notification (cloche + e-mail) « Demande d'effacement des données — candidat #<employeeId> » à chaque super admin, avec la procédure, et à l'équipe de la
+fiche (conseiller actif, sinon admins actifs du cabinet), sans commande
+technique (#221). La notification ne porte que l'identifiant et un lien,
+jamais le nom ni l'e-mail. Le délai
 d'un mois court à partir de cette date. Pour les demandes en attente :
 
 ```sql
@@ -191,6 +193,14 @@ ORDER BY erasure_requested_at;
 L'identité est déjà établie (le candidat était connecté) : appliquer
 directement la commande ci-dessous. Elle supprime la fiche, donc la demande,
 ainsi que les notifications liées (`meta.employeeId`).
+
+**Notifications d'équipe (#221).** Aucune ne contient le nom ni l'e-mail d'un
+candidat, dans la cloche comme dans l'e-mail : `candidat #<employeeId>` et un
+lien (`NOTIFICATION_LINKS`). Celles créées avant #221 (« Exercice terminé
+par … », « Analyse IA disponible : … », « Export PDF prêt : … ») ne sont pas
+réécrites : elles restent visibles de leur seul destinataire, sans lien, et
+partent avec `candidate:purge` puisqu'elles portent `meta.employeeId`. Les
+e-mails déjà envoyés restent, eux, dans les boîtes des destinataires.
 
 ```bash
 node ace candidate:purge <employeeId>          # affiche ce qui sera supprimé, demande confirmation

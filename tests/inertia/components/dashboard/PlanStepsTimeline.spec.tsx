@@ -47,7 +47,7 @@ describe('PlanStepsTimeline', () => {
     expect(screen.getByText('RDV 2')).toBeInTheDocument()
 
     // Exercise chip label: token is turned into text
-    expect(screen.getByText('DISC')).toBeInTheDocument()
+    expect(screen.getByText('Diagnostic DISC')).toBeInTheDocument()
 
     // Completed step shows the CTA
     expect(screen.getByText('Voir le résultat →')).toBeInTheDocument()

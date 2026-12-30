@@ -64,7 +64,9 @@ Le `dispatch` est conditionné par `ExerciseAccessService.shouldRunAiAnalysis(em
 
 Réponses modifiées (#168) : quand un résultat terminé est réenregistré avec d'autres réponses (`data`), `ExerciseResultsService.saveResult` efface `qualitative_analysis` (elle décrivait les anciennes réponses) mais garde `analyzed_at`. L'analyse est relancée si la politique ci-dessus le permet ; sinon (exercice gratuit déjà analysé) le résultat reste sans analyse, et sera analysé au déblocage du forfait.
 
-Le job notifie le conseiller (`ai_synthesis_ready`) **et**, pour un particulier B2C, le candidat lui-même (`ai_analysis_ready_candidate`, lien vers `/dashboard/candidat/exercises/:type`) : sans conseiller, personne d'autre ne lui relaierait l'information.
+Le job notifie l'équipe de la fiche (`ai_synthesis_ready`, `#services/team_notifications_service` : conseiller actif, sinon admins actifs du cabinet, lien vers le résultat) **et** le candidat, B2B comme B2C (`ai_analysis_ready_candidate`, lien vers `/dashboard/candidat/exercises/:type`, page qui affiche l'analyse), seulement s'il peut la lire : `ExerciseAccessService.canReadAnalysis` (étape ouverte ou forfait, #221).
+
+« L'analyse IA se prépare en arrière-plan » n'est affiché après l'enregistrement que si un job a été enfilé (`saveResult` → `analysisQueued`, #221).
 
 ---
 

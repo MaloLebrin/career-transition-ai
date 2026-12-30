@@ -33,3 +33,17 @@ export const NOTIFICATION_STATUSES = {
 
 export type NotificationStatus = (typeof NOTIFICATION_STATUSES)[keyof typeof NOTIFICATION_STATUSES]
 export const notificationStatusValues = Object.values(NOTIFICATION_STATUSES)
+
+/**
+ * Espace où le destinataire ouvre sa notification (#221) : une même
+ * notification mène à une page différente selon le rôle.
+ */
+export const NOTIFICATION_AUDIENCES = {
+  CANDIDATE: 'candidate',
+  TEAM: 'team',
+  SUPER_ADMIN: 'super_admin',
+} as const
+
+export type NotificationAudience =
+  (typeof NOTIFICATION_AUDIENCES)[keyof typeof NOTIFICATION_AUDIENCES]
+export const notificationAudienceValues = Object.values(NOTIFICATION_AUDIENCES)

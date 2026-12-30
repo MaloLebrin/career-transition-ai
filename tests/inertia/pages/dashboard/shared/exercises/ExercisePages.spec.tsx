@@ -249,11 +249,11 @@ describe.each(pages)('page d’exercice $name', ({ Page, tool, type, hasDraft, r
     expect(routerSpies.visit).toHaveBeenCalledWith('/dashboard/conseiller/employees/5')
   })
 
-  test('indicateurs d’analyse IA et de sauvegarde automatique', async () => {
+  test('indicateurs d’enregistrement et de sauvegarde automatique', async () => {
     hook.state.isAnalyzing = true
     hook.state.isSavingDraft = true
     await renderPage(<Page employeeId="5" />)
-    expect(screen.getByRole('status')).toHaveTextContent(/arrière-plan/)
+    expect(screen.getByRole('status')).toHaveTextContent(/Enregistrement/)
     if (hasDraft) expect(screen.getByText('Sauvegarde auto...')).toBeInTheDocument()
   })
 

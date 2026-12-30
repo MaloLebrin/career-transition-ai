@@ -5,17 +5,10 @@ import {
   type NotificationStatus,
   type NotificationType,
 } from '#shared/constants/notifications'
+import type { NotifyInput } from '#shared/types/notification/input'
 import { inject } from '@adonisjs/core'
 import transmit from '@adonisjs/transmit/services/main'
 import { DateTime } from 'luxon'
-
-type NotifyInput = {
-  userId: number
-  type: NotificationType
-  title: string
-  body?: string
-  meta?: Record<string, unknown>
-}
 
 export type SerializedNotification = {
   id: number
@@ -63,7 +56,7 @@ export class NotificationService {
       status: NOTIFICATION_STATUSES.UNREAD,
       title: input.title,
       body: input.body ?? null,
-      meta: input.meta ?? null,
+      meta: input.meta,
     })
 
     transmit.broadcast(`users/${input.userId}/notifications`, serialize(notification) as any)

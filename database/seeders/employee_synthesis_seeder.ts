@@ -9,6 +9,9 @@ import {
   NotificationStatus,
   NotificationType,
 } from '#shared/constants/notifications'
+import { EXERCICE_RESULTS_TYPES } from '#shared/constants/exercises'
+import { getExerciseTitle } from '#shared/helpers/exercises'
+import { NOTIFICATION_LINKS } from '#shared/helpers/notification_links'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import { BaseSeeder } from '@adonisjs/lucid/seeders'
 import { DateTime } from 'luxon'
@@ -83,69 +86,71 @@ export default class EmployeeSynthesisSeeder extends BaseSeeder {
       status: NotificationStatus
       title: string
       body: string
-      meta: Record<string, unknown> | null
+      meta: Record<string, unknown>
       readAt: DateTime | null
     }
 
     const notifRows: NotifRow[] = []
 
-    notifRows.push({
-      userId: advisor.id,
+    // Mêmes textes et liens que `TeamNotificationsService` : id du candidat, jamais son nom (#221).
+    const exerciseCompleted = (employeeId: number, exerciseType: string) => ({
       type: NOTIFICATION_TYPES.EXERCISE_COMPLETED,
-      status: NOTIFICATION_STATUSES.UNREAD,
-      title: 'Exercice terminé par Hubert Duboc',
-      body: 'L\'exercice "bilan_competences" vient d\'être complété.',
-      meta: hubertEmployee
-        ? { employeeId: hubertEmployee.id, exerciseType: 'bilan_competences' }
-        : null,
-      readAt: null,
+      title: `Exercice terminé — candidat #${employeeId}`,
+      body: `L'exercice « ${getExerciseTitle(exerciseType)} » vient d'être complété.`,
+      meta: {
+        employeeId,
+        exerciseType,
+        href: NOTIFICATION_LINKS.exercise_completed.team(employeeId),
+      },
     })
-    notifRows.push({
-      userId: advisor.id,
+    const analysisReady = (employeeId: number, exerciseType: string) => ({
       type: NOTIFICATION_TYPES.AI_SYNTHESIS_READY,
-      status: NOTIFICATION_STATUSES.READ,
-      title: 'Analyse IA disponible : Malo Lebrin',
-      body: 'L\'analyse de l\'exercice "projection_metier" est prête.',
-      meta: maloEmployee
-        ? { employeeId: maloEmployee.id, exerciseType: 'projection_metier' }
-        : null,
-      readAt: DateTime.now().minus({ hours: 2 }),
+      title: `Analyse IA disponible — candidat #${employeeId}`,
+      body: `L'analyse de l'exercice « ${getExerciseTitle(exerciseType)} » est prête.`,
+      meta: {
+        employeeId,
+        exerciseType,
+        href: NOTIFICATION_LINKS.ai_synthesis_ready.team(employeeId, exerciseType),
+      },
     })
-    notifRows.push({
-      userId: advisor.id,
+    const pdfReady = (employeeId: number) => ({
       type: NOTIFICATION_TYPES.PDF_EXPORT_COMPLETED,
+      title: `Export PDF prêt — candidat #${employeeId}`,
+      body: 'L’export PDF de la synthèse est disponible au téléchargement.',
+      meta: { employeeId, href: NOTIFICATION_LINKS.pdf_export_completed.team(employeeId) },
+    })
+    const unread = { status: NOTIFICATION_STATUSES.UNREAD, readAt: null }
+    const read = (hours: number) => ({
       status: NOTIFICATION_STATUSES.READ,
-      title: 'Export PDF prêt : bilan_hubert_duboc.pdf',
-      body: 'Votre export PDF est disponible au téléchargement.',
-      meta: hubertEmployee
-        ? { employeeId: hubertEmployee.id, fileName: 'bilan_hubert_duboc.pdf' }
-        : null,
-      readAt: DateTime.now().minus({ days: 1 }),
+      readAt: DateTime.now().minus({ hours }),
     })
 
-    if (admin) {
+    if (hubertEmployee) {
+      const { id } = hubertEmployee
+      notifRows.push(
+        {
+          userId: advisor.id,
+          ...exerciseCompleted(id, EXERCICE_RESULTS_TYPES.MOTIVATION),
+          ...unread,
+        },
+        { userId: advisor.id, ...pdfReady(id), ...read(24) }
+      )
+      if (admin) notifRows.push({ userId: admin.id, ...pdfReady(id), ...unread })
+    }
+    if (maloEmployee) {
+      const { id } = maloEmployee
       notifRows.push({
-        userId: admin.id,
-        type: NOTIFICATION_TYPES.PDF_EXPORT_COMPLETED,
-        status: NOTIFICATION_STATUSES.UNREAD,
-        title: 'Export PDF prêt : bilan_hubert_duboc.pdf',
-        body: 'Votre export PDF est disponible au téléchargement.',
-        meta: hubertEmployee
-          ? { employeeId: hubertEmployee.id, fileName: 'bilan_hubert_duboc.pdf' }
-          : null,
-        readAt: null,
+        userId: advisor.id,
+        ...analysisReady(id, EXERCICE_RESULTS_TYPES.VALUES),
+        ...read(2),
       })
-      notifRows.push({
-        userId: admin.id,
-        type: NOTIFICATION_TYPES.EXERCISE_COMPLETED,
-        status: NOTIFICATION_STATUSES.READ,
-        title: 'Exercice terminé par Malo Lebrin',
-        body: 'L\'exercice "projection_metier" vient d\'être complété.',
-        meta: maloEmployee
-          ? { employeeId: maloEmployee.id, exerciseType: 'projection_metier' }
-          : null,
-        readAt: DateTime.now().minus({ hours: 5 }),
-      })
+      if (admin) {
+        notifRows.push({
+          userId: admin.id,
+          ...exerciseCompleted(id, EXERCICE_RESULTS_TYPES.VALUES),
+          ...read(5),
+        })
+      }
     }
 
     for (const row of notifRows) {

@@ -111,7 +111,7 @@ test.group('ExerciseResultsController.storeFromDashboard', (group) => {
 
   test('returns unauthorized when no auth user', async ({ assert }) => {
     const service = {
-      saveResult: async () => {},
+      saveResult: async () => ({ analysisQueued: true }),
     } as unknown as ExerciseResultsService
     const controller = new ExerciseResultsController(service, fakeEmployeesService, fakeAccess())
     const ctx = makeCtx({ auth: { user: null } })
@@ -122,7 +122,7 @@ test.group('ExerciseResultsController.storeFromDashboard', (group) => {
   })
 
   test('calls service and flashes dynamic success message', async ({ assert }) => {
-    const saveResult = async () => {}
+    const saveResult = async () => ({ analysisQueued: true })
     const service = { saveResult } as unknown as ExerciseResultsService
     const controller = new ExerciseResultsController(service, fakeEmployeesService, fakeAccess())
     const { ctx, employee } = await ownEmployeeCtx()
@@ -132,7 +132,7 @@ test.group('ExerciseResultsController.storeFromDashboard', (group) => {
     assert.equal(ctx.response.redirectUrl, `/dashboard/conseiller/employees/${employee.id}`)
     assert.equal(
       ctx.flashes.success,
-      "Exercice Motivation enregistré. L'analyse IA se prépare en arrière-plan."
+      "Exercice « Analyse Motivations » enregistré. L'analyse IA se prépare en arrière-plan."
     )
   })
 
@@ -141,7 +141,10 @@ test.group('ExerciseResultsController.storeFromDashboard', (group) => {
   }) => {
     const calls: unknown[] = []
     const service = {
-      saveResult: async (input: unknown) => calls.push(input),
+      saveResult: async (input: unknown) => {
+        calls.push(input)
+        return { analysisQueued: false }
+      },
     } as unknown as ExerciseResultsService
     const controller = new ExerciseResultsController(service, fakeEmployeesService, fakeAccess())
     const { ctx } = await ownEmployeeCtx()
@@ -152,12 +155,24 @@ test.group('ExerciseResultsController.storeFromDashboard', (group) => {
     assert.lengthOf(calls, 0)
   })
 
+  test('n’annonce pas d’analyse IA quand aucune n’est lancée (#221)', async ({ assert }) => {
+    const service = {
+      saveResult: async () => ({ analysisQueued: false }),
+    } as unknown as ExerciseResultsService
+    const controller = new ExerciseResultsController(service, fakeEmployeesService, fakeAccess())
+    const { ctx } = await ownEmployeeCtx()
+
+    await controller.storeFromDashboard(ctx)
+
+    assert.equal(ctx.flashes.success, 'Exercice « Analyse Motivations » enregistré.')
+  })
+
   test('uses correct label for different exercise types', async ({ assert }) => {
     const calls: any[] = []
     const service = {
       saveResult: async (input: any) => {
         calls.push(input)
-        return {}
+        return { analysisQueued: true }
       },
     } as unknown as ExerciseResultsService
     const controller = new ExerciseResultsController(service, fakeEmployeesService, fakeAccess())
@@ -166,7 +181,7 @@ test.group('ExerciseResultsController.storeFromDashboard', (group) => {
     await controller.storeFromDashboard(motivationCtx)
     assert.equal(
       motivationCtx.flashes.success,
-      "Exercice Motivation enregistré. L'analyse IA se prépare en arrière-plan."
+      "Exercice « Analyse Motivations » enregistré. L'analyse IA se prépare en arrière-plan."
     )
 
     const { ctx: valuesCtx } = await ownEmployeeCtx({
@@ -186,7 +201,7 @@ test.group('ExerciseResultsController.storeFromDashboard', (group) => {
     await controller.storeFromDashboard(valuesCtx)
     assert.equal(
       valuesCtx.flashes.success,
-      "Exercice Valeurs enregistré. L'analyse IA se prépare en arrière-plan."
+      "Exercice « Recherche de Valeurs » enregistré. L'analyse IA se prépare en arrière-plan."
     )
   })
 })

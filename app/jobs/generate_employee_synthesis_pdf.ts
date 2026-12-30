@@ -9,6 +9,7 @@ import {
   pdfExportRecipients,
 } from '#services/pdf_export_events_service'
 import { NotificationService } from '#services/notification_service'
+import { TeamNotificationsService } from '#services/team_notifications_service'
 import { reportError } from '#services/error_tracking_service'
 import { FileDeletionOutboxService } from '#services/file_deletion_outbox_service'
 import {
@@ -24,7 +25,6 @@ import {
   type PdfExportStatus,
 } from '#shared/constants/pdf_export'
 import { hasExpertTexts } from '#shared/helpers/b2c_access'
-import { NOTIFICATION_TYPES } from '#shared/constants/notifications'
 import { QUEUE_NAMES } from '#utils/queues/queue_names'
 import logger from '@adonisjs/core/services/logger'
 import { Job } from '@adonisjs/queue'
@@ -128,7 +128,7 @@ export default class GenerateEmployeeSynthesisPdf extends Job<GenerateEmployeeSy
 
     // Tout ce qui suit la prise est dans le `try` : une erreur, quelle qu'elle
     // soit, remet l'export en attente pour le nouvel essai.
-    let completed: { pdfExport: PdfExport; recipients: number[]; fileName: string } | null
+    let completed: { pdfExport: PdfExport; recipients: number[]; employee: Employee } | null
     try {
       completed = await this.generate(claim)
     } catch (error) {
@@ -143,27 +143,16 @@ export default class GenerateEmployeeSynthesisPdf extends Job<GenerateEmployeeSy
 
     // Hors du `try` (#174) : l'export est enregistré, un échec de notification
     // ne doit ni le rejouer ni le faire passer en échec.
-    const { pdfExport, recipients, fileName } = completed
+    const { pdfExport, recipients, employee } = completed
     await broadcastSafely(pdfExport, recipients)
-    // Un destinataire en échec n'empêche pas de notifier les autres.
-    const notifService = new NotificationService()
-    const outcomes = await Promise.allSettled(
-      recipients.map((userId) =>
-        notifService.notify({
-          userId,
-          type: NOTIFICATION_TYPES.PDF_EXPORT_COMPLETED,
-          title: `Export PDF prêt : ${fileName}`,
-          body: 'Votre export PDF est disponible au téléchargement.',
-          meta: { pdfExportId: pdfExport.id, employeeId: pdfExport.employeeId, fileName },
-        })
+    try {
+      await new TeamNotificationsService(new NotificationService()).pdfExportReady(
+        employee,
+        pdfExport
       )
-    )
-    const failures = outcomes
-      .filter((outcome): outcome is PromiseRejectedResult => outcome.status === 'rejected')
-      .map((outcome) => outcome.reason)
-    if (failures.length > 0) {
+    } catch (error) {
       logger.error(
-        { err: failures[0], failures: failures.length, pdfExportId },
+        { err: error, pdfExportId },
         'GenerateEmployeeSynthesisPdf: notification impossible'
       )
     }
@@ -175,7 +164,7 @@ export default class GenerateEmployeeSynthesisPdf extends Job<GenerateEmployeeSy
    */
   private async generate(
     claim: PdfExportClaim
-  ): Promise<{ pdfExport: PdfExport; recipients: number[]; fileName: string } | null> {
+  ): Promise<{ pdfExport: PdfExport; recipients: number[]; employee: Employee } | null> {
     const { pdfExportId } = claim
     const pdfExport = await PdfExport.findOrFail(pdfExportId)
     const recipients = pdfExportRecipients(pdfExport)
@@ -242,7 +231,7 @@ export default class GenerateEmployeeSynthesisPdf extends Job<GenerateEmployeeSy
     }
 
     await pdfExport.refresh()
-    return { pdfExport, recipients, fileName }
+    return { pdfExport, recipients, employee }
   }
 
   /**

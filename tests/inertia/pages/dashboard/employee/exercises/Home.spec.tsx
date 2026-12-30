@@ -122,6 +122,46 @@ describe('Dashboard candidat - Exercise Home', () => {
     expect(useEmployeeSpy).toHaveBeenCalledWith(expect.anything(), employee)
   })
 
+  test('affiche l’analyse IA du dernier résultat terminé de cet exercice (#221)', () => {
+    const result = (id: number, type: string, date: string, qualitativeAnalysis?: string) => ({
+      id,
+      type,
+      date,
+      status: 'completed',
+      duration: 1,
+      data: {},
+      quantitativeScore: 0,
+      qualitativeAnalysis,
+    })
+    const employee = {
+      ...minimalEmployee(),
+      exercises: [
+        result(1, 'values', '2026-01-01', 'Ancienne analyse'),
+        result(2, 'values', '2026-02-01', 'Vos valeurs **dominantes**'),
+        result(3, 'motivation', '2026-03-01', 'Analyse d’un autre exercice'),
+      ],
+    } as unknown as Employee
+    render(
+      <ExerciseHome type="values" employee={employee} initialDraftsByType={{}} accessGranted />
+    )
+
+    expect(screen.getByText('Analyse IA')).toBeInTheDocument()
+    expect(screen.getByText('dominantes')).toBeInTheDocument()
+    expect(screen.queryByText(/Ancienne analyse|autre exercice/)).not.toBeInTheDocument()
+  })
+
+  test('sans analyse, ni bloc vide ni titre (#221)', () => {
+    render(
+      <ExerciseHome
+        type="values"
+        employee={minimalEmployee()}
+        initialDraftsByType={{}}
+        accessGranted
+      />
+    )
+    expect(screen.queryByText('Analyse IA')).not.toBeInTheDocument()
+  })
+
   test('shows inline message and does not render tools when accessGranted=false', () => {
     render(
       <ExerciseHome

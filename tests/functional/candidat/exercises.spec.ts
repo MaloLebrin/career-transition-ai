@@ -431,7 +431,7 @@ test.group('Candidat — exercices : résultat (POST)', (group) => {
     response.assertHeader('location', '/dashboard/candidat')
     response.assertFlashMessage(
       'success',
-      "Exercice Motivation enregistré. L'analyse IA se prépare en arrière-plan."
+      "Exercice « Analyse Motivations » enregistré. L'analyse IA se prépare en arrière-plan."
     )
 
     const result = await ExerciseResult.query()

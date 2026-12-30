@@ -5,12 +5,12 @@ import { CandidateNotificationsService } from '#services/candidate_notifications
 import { EntitlementsService } from '#services/entitlements_service'
 import { ExerciseAccessService } from '#services/exercise_access_service'
 import { NotificationService } from '#services/notification_service'
+import { TeamNotificationsService } from '#services/team_notifications_service'
 import { reportError } from '#services/error_tracking_service'
 import {
   exerciceResultStatusValues,
   QUALITATIVE_ANALYSIS_STATUSES,
 } from '#shared/constants/exercises'
-import { NOTIFICATION_TYPES } from '#shared/constants/notifications'
 import { buildEmployeeAiProfile, pseudonymizeForAi } from '#shared/helpers/ai/exercise_profile'
 import { buildQualitativePromptForExerciseType } from '#shared/helpers/ai/prompts/exercises/index'
 import { QUEUE_NAMES } from '#utils/queues/queue_names'
@@ -188,17 +188,11 @@ export default class AnalyzeExerciseQualitativeJob extends Job<AnalyzeExerciseQu
     // une analyse valide déjà enregistrée.
     try {
       const notifService = new NotificationService()
-      if (employee.advisorId) {
-        await notifService.notify({
-          userId: employee.advisorId,
-          type: NOTIFICATION_TYPES.AI_SYNTHESIS_READY,
-          title: `Analyse IA disponible : ${employee.name}`,
-          body: `L'analyse de l'exercice "${result.type}" est prête.`,
-          meta: { exerciseResultId: result.id, employeeId: employee.id, exerciseType: result.type },
-        })
+      await new TeamNotificationsService(notifService).analysisReady(employee, result)
+      // Candidat prévenu seulement s'il peut lire l'analyse (étape ouverte ou forfait, #221).
+      if (await access.canReadAnalysis(employee, result.type)) {
+        await new CandidateNotificationsService(notifService).aiAnalysisReady(employee, result)
       }
-      // Particulier B2C (#100) : prévenu directement, avec ou sans expert assigné.
-      await new CandidateNotificationsService(notifService).aiAnalysisReady(employee, result)
     } catch (error) {
       logger.error(
         { err: error, exerciseResultId },

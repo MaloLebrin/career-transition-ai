@@ -227,6 +227,7 @@ test.group('NotificationService.notify — destinataire inactif (#216)', (group)
         userId: user.id,
         type: NOTIFICATION_TYPES.EXERCISE_COMPLETED,
         title: 'Test',
+        meta: { href: '/dashboard/conseiller' },
       })
 
       assert.isNull(result)

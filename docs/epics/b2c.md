@@ -81,7 +81,7 @@ Avant de passer `epic/b2c → main` en « ready for review » :
 - **Tables** : `candidate_payments`, `stripe_events`, `expert_requests` ; colonnes
   `organizations.is_platform`, `employees.account_type`, `users.terms_accepted_at`,
   `users.terms_version`, `users.email_verified_at`.
-- **Notifications** : `ai_analysis_ready_candidate`, `results_unlocked`,
+- **Notifications** : `ai_analysis_ready_candidate` (aussi B2B depuis #221), `results_unlocked`,
   `results_access_revoked`, `expert_request_created`, `expert_assigned`,
   `candidate_assigned`, `expert_request_declined`.
 - **Acteurs de test** : `createPlatformOrganization`, `createB2cCandidate`,

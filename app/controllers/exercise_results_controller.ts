@@ -13,6 +13,7 @@ import {
 } from '#shared/constants/exercises'
 import { isB2cAccount, orderExercisesForB2c } from '#shared/helpers/b2c_access'
 import { canAccessExercise } from '#shared/helpers/exercise_access'
+import { getExerciseTitle } from '#shared/helpers/exercises'
 import type { ExerciseAccess } from '#shared/types/exercise/access'
 import EmployeeTransformer, { employeeToObject } from '#transformers/employee_transformer'
 import { saveExerciseDraftValidator } from '#validators/exercise/exercise_draft_validator'
@@ -22,8 +23,10 @@ import type User from '#models/user'
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 
-function savedExerciseFlash(label: string) {
-  return `Exercice ${label} enregistré. L'analyse IA se prépare en arrière-plan.`
+/** L'analyse IA n'est annoncée que si elle est vraiment lancée (#221). */
+function savedExerciseFlash(type: string, { analysisQueued }: { analysisQueued: boolean }) {
+  const saved = `Exercice « ${getExerciseTitle(type)} » enregistré.`
+  return analysisQueued ? `${saved} L'analyse IA se prépare en arrière-plan.` : saved
 }
 
 /** Map exercise type (slug) to dedicated Inertia page. Unknown type falls back to dashboard/Exercise. */
@@ -116,7 +119,7 @@ export default class ExerciseResultsController {
     const employeeId = await this.employeeIdInOrganization(auth.user, params.id)
     const payload = await request.validateUsing(saveExerciseResultValidator)
 
-    await this.service.saveResult({
+    const saved = await this.service.saveResult({
       employeeId,
       type: payload.type,
       status: payload.status,
@@ -126,21 +129,7 @@ export default class ExerciseResultsController {
       plan: payload.plan,
     })
 
-    // Message de succès dynamique selon le type d'exercice
-    const typeLabelMap: Record<string, string> = {
-      [EXERCICE_RESULTS_TYPES.MOTIVATION]: 'Motivation',
-      [EXERCICE_RESULTS_TYPES.VALUES]: 'Valeurs',
-      [EXERCICE_RESULTS_TYPES.PERSONALITY]: 'Personnalité',
-      [EXERCICE_RESULTS_TYPES.LIFE_CURVE]: 'Courbe de vie',
-      [EXERCICE_RESULTS_TYPES.TARGETING]: 'Ciblage',
-      [EXERCICE_RESULTS_TYPES.DISC]: 'DISC',
-      [EXERCICE_RESULTS_TYPES.SKILL_MAPPING]: 'Cartographie des compétences',
-      [EXERCICE_RESULTS_TYPES.CIRCLE_OF_CONTROL]: 'Cercle de contrôle',
-    }
-
-    const typeKey = String(payload.type)
-    const label = typeLabelMap[typeKey] ?? 'Exercice'
-    session.flash('success', savedExerciseFlash(label))
+    session.flash('success', savedExerciseFlash(payload.type, saved))
     return response.redirect(`/dashboard/conseiller/employees/${employeeId}`)
   }
   /**
@@ -500,7 +489,7 @@ export default class ExerciseResultsController {
       return response.redirect().toPath(`/dashboard/candidat/exercises/${payload.type}`)
     }
 
-    await this.service.saveResult({
+    const saved = await this.service.saveResult({
       employeeId: employee.id,
       type: payload.type,
       status: payload.status,
@@ -510,19 +499,7 @@ export default class ExerciseResultsController {
       plan: payload.plan,
     })
 
-    const typeLabelMap: Record<string, string> = {
-      [EXERCICE_RESULTS_TYPES.MOTIVATION]: 'Motivation',
-      [EXERCICE_RESULTS_TYPES.VALUES]: 'Valeurs',
-      [EXERCICE_RESULTS_TYPES.PERSONALITY]: 'Personnalité',
-      [EXERCICE_RESULTS_TYPES.LIFE_CURVE]: 'Courbe de vie',
-      [EXERCICE_RESULTS_TYPES.TARGETING]: 'Ciblage',
-      [EXERCICE_RESULTS_TYPES.DISC]: 'DISC',
-      [EXERCICE_RESULTS_TYPES.SKILL_MAPPING]: 'Cartographie des compétences',
-      [EXERCICE_RESULTS_TYPES.CIRCLE_OF_CONTROL]: 'Cercle de contrôle',
-    }
-
-    const label = typeLabelMap[String(payload.type)] ?? 'Exercice'
-    session.flash('success', savedExerciseFlash(label))
+    session.flash('success', savedExerciseFlash(payload.type, saved))
     return response.redirect('/dashboard/candidat')
   }
 }

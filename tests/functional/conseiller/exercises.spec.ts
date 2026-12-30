@@ -249,7 +249,7 @@ test.group('Conseiller — exercices : enregistrement', (group) => {
     response.assertHeader('location', `/dashboard/conseiller/employees/${employee.id}`)
     assert.equal(
       response.flashMessage('success'),
-      "Exercice DISC enregistré. L'analyse IA se prépare en arrière-plan."
+      "Exercice « Diagnostic DISC » enregistré. L'analyse IA se prépare en arrière-plan."
     )
 
     const result = await ExerciseResult.query().where('employeeId', employee.id).firstOrFail()
