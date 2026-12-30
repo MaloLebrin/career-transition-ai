@@ -14,6 +14,7 @@ import {
   createOrganization,
   createPlatformOrganization,
 } from '#tests/support/actors'
+import { countQueries } from '#tests/utils/query_counter'
 import OrganizationNameAlreadyUsedException from '#exceptions/organization_name_already_used_exception'
 import {
   OrganizationNotEmptyError,
@@ -134,19 +135,21 @@ test.group('SuperAdminOrganizationsService.list (#75)', (group) => {
     assert.equal(pagination.total, items.length)
   })
 
-  test("à défaut d'admin, le propriétaire est le premier compte créé", async ({ assert }) => {
+  test('sans admin, aucun propriétaire ; le nombre de requêtes ne dépend pas des lignes (#229)', async ({
+    assert,
+  }) => {
     const platform = await createPlatformOrganization()
     const org = await createOrganization()
-    const first = await createAdvisor(org)
     await createAdvisor(org)
 
     const { items } = await service.list(platform.id, params)
+    assert.isNull(items.find((i) => i.id === org.id)!.ownerId)
+    const single = await countQueries(() => service.list(platform.id, params))
 
-    assert.equal(items.find((i) => i.id === org.id)!.ownerId, first.id)
-    const advisors = await User.query()
-      .where('organizationId', org.id)
-      .where('role', USERS_ROLES.ADVISOR)
-    assert.lengthOf(advisors, 2)
+    await createAdmin(await createOrganization())
+    await createAdmin(await createOrganization())
+    const several = await countQueries(() => service.list(platform.id, params))
+    assert.equal(several, single)
   })
 
   test('recherche par nom, slug ou identifiant, caractères spéciaux littéraux', async ({

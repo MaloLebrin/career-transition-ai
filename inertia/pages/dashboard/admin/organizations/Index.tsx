@@ -2,8 +2,10 @@ import { isSuperAdmin } from '#shared/helpers/roles'
 import { formatInAppTimeZone } from '#shared/helpers/date'
 import type { OrganizationListItem } from '#shared/types/super_admin/lists'
 import type { PaginationMeta } from '#shared/types/pagination'
-import { Head, router } from '@inertiajs/react'
+import { Head } from '@inertiajs/react'
 import { useState } from 'react'
+import { DeleteOrganizationModal } from '~/components/dashboard/admin/DeleteOrganizationModal'
+import { OrganizationRowActions } from '~/components/dashboard/admin/OrganizationRowActions'
 import DashboardLayout from '~/components/dashboard/DashboardLayout'
 import { CreateOrganizationModal } from '~/components/modals/CreateOrganizationModal'
 import Button from '~/components/ui/Button'
@@ -36,6 +38,7 @@ export default function OrganizationsAdmin({
     LIST_ONLY
   )
   const [createOpen, setCreateOpen] = useState(false)
+  const [toDelete, setToDelete] = useState<OrganizationListItem | null>(null)
 
   if (!isSuperAdmin(role)) {
     return (
@@ -53,24 +56,13 @@ export default function OrganizationsAdmin({
     )
   }
 
-  const handleDeleteOrganization = (id: number) => {
-    if (
-      // eslint-disable-next-line no-alert -- confirmation native héritée, à migrer vers ConfirmModal (hors #180)
-      !window.confirm(
-        'Voulez-vous vraiment supprimer cette organisation ? Cette action est potentiellement irréversible.'
-      )
-    ) {
-      return
-    }
-    router.delete(`/dashboard/super-admin/organizations/${id}`)
-  }
-
   return (
     <>
       <Head title="Organisations" />
       <DashboardLayout>
         <div className="space-y-8 animate-fadeIn">
           <CreateOrganizationModal isOpen={createOpen} onClose={() => setCreateOpen(false)} />
+          <DeleteOrganizationModal organization={toDelete} onClose={() => setToDelete(null)} />
           <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
             <div className="space-y-2">
               <p className="text-[10px] font-bold text-brand-navy/40 uppercase tracking-[0.25em]">
@@ -92,7 +84,7 @@ export default function OrganizationsAdmin({
           </div>
 
           <div className="flex flex-col md:flex-row gap-3">
-            <div className="flex-1 flex gap-3">
+            <div className="flex flex-1 flex-col gap-3 sm:flex-row">
               <Input
                 value={values.search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -107,7 +99,7 @@ export default function OrganizationsAdmin({
             </div>
           </div>
 
-          <div className="bg-white rounded-3xl border border-brand-navy/5 overflow-hidden shadow-sm">
+          <div className="bg-white rounded-3xl border border-brand-navy/5 overflow-x-auto shadow-sm">
             <table className="min-w-full divide-y divide-brand-navy/5 text-sm">
               <thead className="bg-brand-sage/5 border-b border-brand-sage/10">
                 <tr>
@@ -158,45 +150,10 @@ export default function OrganizationsAdmin({
                       {formatInAppTimeZone(org.createdAt)}
                     </td>
                     <td className="px-6 py-4">
-                      <div className="flex justify-end gap-2">
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant="outline"
-                          className="text-[11px]"
-                          disabled={org.ownerId === null}
-                          onClick={() =>
-                            router.post('/auth/impersonate/' + org.ownerId, undefined, {
-                              preserveScroll: true,
-                            })
-                          }
-                        >
-                          Impersonation
-                        </Button>
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant="outline"
-                          className="text-[11px]"
-                          disabled={org.ownerId === null}
-                          onClick={() =>
-                            router.post('/auth/reset-password/' + org.ownerId, undefined, {
-                              preserveScroll: true,
-                            })
-                          }
-                        >
-                          Envoyer un lien de réinitialisation
-                        </Button>
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant="ghost"
-                          className="text-[11px] text-rose-600"
-                          onClick={() => handleDeleteOrganization(org.id)}
-                        >
-                          Supprimer
-                        </Button>
-                      </div>
+                      <OrganizationRowActions
+                        organization={org}
+                        onDelete={() => setToDelete(org)}
+                      />
                     </td>
                   </tr>
                 ))}
@@ -204,7 +161,7 @@ export default function OrganizationsAdmin({
                   <tr>
                     <td
                       className="px-6 py-10 text-center text-xs font-medium text-brand-navy/40"
-                      colSpan={5}
+                      colSpan={6}
                     >
                       Aucune organisation ne correspond à vos critères pour le moment.
                     </td>

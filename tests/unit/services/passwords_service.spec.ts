@@ -15,7 +15,15 @@ import type { PasswordMailService } from '#services/mail/password_mail_service'
 import { OnboardingTokensService } from '#services/onboarding_tokens_service'
 import { PasswordsService } from '#services/passwords_service'
 import { PASSWORD, withPassword } from '#tests/functional/auth/helpers'
-import { createAdvisor, createCandidate } from '#tests/support/actors'
+import {
+  createAdmin,
+  createAdvisor,
+  createCandidate,
+  createInHouseExpert,
+  createOrganization,
+  createPlatformOrganization,
+  createSuperAdmin,
+} from '#tests/support/actors'
 import testUtils from '@adonisjs/core/services/test_utils'
 import hash from '@adonisjs/core/services/hash'
 import { test } from '@japa/runner'
@@ -106,6 +114,7 @@ test.group('PasswordsService.sendResetLinkTo', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
 
   test('envoie un lien sans toucher au mot de passe', async ({ assert }) => {
+    await createPlatformOrganization()
     const advisor = await withPassword(await createAdvisor())
     const { service, resetLinks } = makeService()
 
@@ -118,9 +127,31 @@ test.group('PasswordsService.sendResetLinkTo', (group) => {
   })
 
   test('utilisateur inconnu → SuperAdminUserNotFoundError', async ({ assert }) => {
+    await createPlatformOrganization()
     const { service } = makeService()
 
-    await assert.rejects(() => service.sendResetLinkTo(999999), SuperAdminUserNotFoundError)
+    for (const id of [999999, Number.NaN]) {
+      await assert.rejects(() => service.sendResetLinkTo(id), SuperAdminUserNotFoundError)
+    }
+  })
+
+  test('hors périmètre du super admin → 404, rien n’est créé ni envoyé (#229)', async ({
+    assert,
+  }) => {
+    const platform = await createPlatformOrganization()
+    const outOfScope = [
+      await createSuperAdmin(),
+      await createSuperAdmin(await createOrganization()),
+      await createInHouseExpert(),
+      await createAdmin(platform),
+    ]
+    const { service, resetLinks } = makeService()
+
+    for (const user of outOfScope) {
+      await assert.rejects(() => service.sendResetLinkTo(user.id), SuperAdminUserNotFoundError)
+      assert.lengthOf(await activeTokens(user.id), 0)
+    }
+    assert.lengthOf(resetLinks, 0)
   })
 })
 
@@ -367,6 +398,7 @@ test.group('PasswordsService — candidat archivé (#213)', (group) => {
   })
 
   test('lien demandé par le super admin : refusé', async ({ assert }) => {
+    await createPlatformOrganization()
     const { user } = await archivedCandidate()
     const { service, resetLinks } = makeService()
 

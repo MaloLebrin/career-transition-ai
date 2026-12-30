@@ -1,7 +1,13 @@
 import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 import { ImpersonationNotAllowedError, NotImpersonatingError } from '#exceptions/auth_errors'
 import { ImpersonationService, impersonationSession } from '#services/impersonation_service'
-import { createAdvisor, createCandidate, createSuperAdmin } from '#tests/support/actors'
+import {
+  createAdvisor,
+  createB2cCandidate,
+  createCandidate,
+  createInHouseExpert,
+  createSuperAdmin,
+} from '#tests/support/actors'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { test } from '@japa/runner'
 import { DateTime } from 'luxon'
@@ -42,6 +48,25 @@ test.group('ImpersonationService.findTarget (#143)', (group) => {
       () => service.findTarget(superAdmin, disabled.id),
       ImpersonationNotAllowedError
     )
+  })
+})
+
+test.group('ImpersonationService.findTarget — périmètre du super admin (#229)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  test('équipe de la plateforme : introuvable ; cabinets et particuliers : permis', async ({
+    assert,
+  }) => {
+    const superAdmin = await createSuperAdmin()
+    const { user: individual } = await createB2cCandidate()
+    const { user: candidate } = await createCandidate()
+
+    const expert = await createInHouseExpert()
+    assert.isNull(await service.findTarget(superAdmin, expert.id))
+    for (const user of [individual, candidate]) {
+      const target = await service.findTarget(superAdmin, user.id)
+      assert.equal(target?.id, user.id)
+    }
   })
 })
 

@@ -9,13 +9,10 @@ import { dirname, join } from 'node:path'
  * `docs/README.md` pointait vers six pages jamais écrites, et un guide Clever
  * Cloud décrivait un workflow et un script inexistants. Cette garde échoue si
  * un lien relatif de la documentation mène à un fichier absent, ou si le
- * déploiement Clever Cloud réapparaît dans les docs. Le changelog, historique,
+ * déploiement Clever Cloud ou Render réapparaît dans les docs (#232). Le changelog, historique,
  * n'est pas contrôlé.
  */
 const DOC_GLOBS = ['README.md', 'docs/*.md', 'docs/process/*.md']
-
-/** Analyse d'hébergement : elle retrace l'existant, retrait de Clever Cloud compris. */
-const HISTORY_DOCS = ['docs/hosting.md']
 
 /** Cible d'un lien Markdown `[texte](cible)`. */
 const LINK = /\[[^\]]*\]\(([^)\s]+)\)/g
@@ -62,12 +59,22 @@ test.group('Hygiène — documentation', () => {
   test('plus de déploiement Clever Cloud', async ({ assert }) => {
     const offenders: string[] = []
     for (const file of await docFiles()) {
-      if (HISTORY_DOCS.includes(file)) continue
       const contents = await readFile(app.makePath(file), 'utf-8')
       if (/clever[\s-]?cloud|clevercloud|\bCC_[A-Z]/i.test(contents)) offenders.push(file)
     }
 
     assert.deepEqual(offenders, [])
     assert.isFalse(await exists('clevercloud'), 'dossier clevercloud/ supprimé')
+  })
+
+  test('un seul hébergement décrit, le VPS : plus de déploiement Render', async ({ assert }) => {
+    const offenders: string[] = []
+    for (const file of await docFiles()) {
+      const contents = await readFile(app.makePath(file), 'utf-8')
+      if (/onrender\.com|render\.yaml|render\.com|\bRender\b/.test(contents)) offenders.push(file)
+    }
+
+    assert.deepEqual(offenders, [])
+    assert.isFalse(await exists('render.yaml'), 'render.yaml supprimé')
   })
 })

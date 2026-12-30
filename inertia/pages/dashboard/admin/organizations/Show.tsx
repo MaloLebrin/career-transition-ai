@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react'
-import { SUPER_ADMIN_PATHS } from '#shared/constants/super_admin'
+import { NO_ACTIVE_ADMIN_LABEL, SUPER_ADMIN_PATHS } from '#shared/constants/super_admin'
 import { formatDateTimeFR } from '#shared/helpers/date'
 import { ROLE_LABELS } from '#shared/helpers/roles'
 import type { OrganizationDetail } from '#shared/types/super_admin/lists'
@@ -41,7 +41,27 @@ export default function OrganizationShow({ organization }: OrganizationShowProps
 
           <OrganizationEditForm organization={organization} />
 
-          <Card padding="none">
+          {organization.ownerId === null && (
+            <Card>
+              <h2 className="text-lg font-bold text-ink">{NO_ACTIVE_ADMIN_LABEL}</h2>
+              <p className="mt-1 text-sm text-muted">
+                Cette organisation n’a pas de propriétaire : ni prise d’identité ni lien de mot de
+                passe depuis la liste.
+                {organization.members.length > 0 &&
+                  ' Réactivez un administrateur ou donnez ce rôle à un membre de l’équipe.'}
+              </p>
+              {organization.members.length > 0 && (
+                <AppLink
+                  href={`${SUPER_ADMIN_PATHS.users}?search=${encodeURIComponent(organization.name)}`}
+                  className="mt-3 inline-block text-sm font-medium text-accent underline underline-offset-4"
+                >
+                  Gérer ces comptes
+                </AppLink>
+              )}
+            </Card>
+          )}
+
+          <Card padding="none" className="overflow-x-auto">
             <table className="w-full text-sm" aria-label="Membres de l’organisation">
               <thead>
                 <tr className="border-b border-hairline text-left text-muted">
@@ -60,7 +80,12 @@ export default function OrganizationShow({ organization }: OrganizationShowProps
                 {organization.members.map((member) => (
                   <tr key={member.id} className="border-b border-hairline last:border-b-0">
                     <td className="px-5 py-3">
-                      <div className="font-medium text-ink">{member.name}</div>
+                      <div className="flex flex-wrap items-center gap-2 font-medium text-ink">
+                        {member.name}
+                        {member.id === organization.ownerId && (
+                          <Badge variant="info">Propriétaire</Badge>
+                        )}
+                      </div>
                       <div className="text-muted">{member.email}</div>
                     </td>
                     <td className="px-5 py-3 text-ink-soft">{ROLE_LABELS[member.role]}</td>

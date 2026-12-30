@@ -1,7 +1,4 @@
-import AdminSeeder, {
-  PLATFORM_ADMIN_EMAIL,
-  PLATFORM_ORG_SLUG,
-} from '#database/seeders/admin_seeder'
+import AdminSeeder, { PLATFORM_ORG_SLUG } from '#database/seeders/admin_seeder'
 import Organization from '#models/organization'
 import User from '#models/user'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
@@ -11,59 +8,95 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import db from '@adonisjs/lucid/services/db'
 import { test } from '@japa/runner'
 
+const ADMIN_EMAIL = 'super.admin@example.test'
+const ADMIN_PASSWORD = 'test-seed-password-for-admin-seeder-spec'
+
+const seed = () => new AdminSeeder(db.connection()).run()
+const superAdmins = () => User.query().where('role', USERS_ROLES.SUPER_ADMIN)
+
 test.group('AdminSeeder', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
+  group.each.setup(() => overrideEnv({ ADMIN_PASSWORD, ADMIN_EMAIL }))
 
-  test('throws when ADMIN_PASSWORD is missing', async ({ assert, cleanup }) => {
-    cleanup(overrideEnv({ ADMIN_PASSWORD: undefined }))
-    await assert.rejects(() => new AdminSeeder(db.connection()).run(), /ADMIN_PASSWORD/)
-  })
+  test('refuse {name} absent ou vide, sans rien écrire')
+    .with([
+      { name: 'ADMIN_PASSWORD', value: undefined },
+      { name: 'ADMIN_PASSWORD', value: '   \t  ' },
+      { name: 'ADMIN_EMAIL', value: undefined },
+      { name: 'ADMIN_EMAIL', value: '   \t  ' },
+    ])
+    .run(async ({ assert, cleanup }, { name, value }) => {
+      cleanup(overrideEnv({ [name]: value }))
 
-  test('throws when ADMIN_PASSWORD is only whitespace', async ({ assert, cleanup }) => {
-    cleanup(overrideEnv({ ADMIN_PASSWORD: '   \t  ' }))
-    await assert.rejects(() => new AdminSeeder(db.connection()).run(), /ADMIN_PASSWORD/)
-  })
+      await assert.rejects(seed, new RegExp(name))
+      assert.lengthOf(await superAdmins(), 0)
+      assert.isNull(await Organization.findBy('slug', PLATFORM_ORG_SLUG))
+    })
 
-  test('second run does not duplicate organization or user', async ({ assert, cleanup }) => {
-    cleanup(overrideEnv({ ADMIN_PASSWORD: 'test-seed-password-for-admin-seeder-spec' }))
-    const client = db.connection()
-    await new AdminSeeder(client).run()
-    await new AdminSeeder(client).run()
+  test('crée l’organisation plateforme et le super admin de ADMIN_EMAIL', async ({
+    assert,
+    cleanup,
+  }) => {
+    cleanup(overrideEnv({ ADMIN_EMAIL: ' Super.Admin@Example.test ' }))
+    await seed()
 
-    const orgs = await Organization.query().where('slug', PLATFORM_ORG_SLUG)
-    assert.lengthOf(orgs, 1)
-    assert.isTrue(orgs[0].isPlatform, 'l’organisation seedée est la plateforme (#92)')
-
-    const users = await User.query().where('email', PLATFORM_ADMIN_EMAIL)
-    assert.lengthOf(users, 1)
-    assert.equal(users[0].role, USERS_ROLES.SUPER_ADMIN)
-    assert.equal(users[0].organizationId, orgs[0].id)
-  })
-
-  test('a new ADMIN_PASSWORD rotates the super admin password', async ({ assert, cleanup }) => {
-    const client = db.connection()
-    cleanup(overrideEnv({ ADMIN_PASSWORD: 'first-admin-seeder-password' }))
-    await new AdminSeeder(client).run()
-    // Le cleanup ci-dessus restaure la valeur d'origine
-    overrideEnv({ ADMIN_PASSWORD: 'rotated-admin-seeder-password' })
-    await new AdminSeeder(client).run()
-
-    const user = await User.findByOrFail('email', PLATFORM_ADMIN_EMAIL)
-    assert.isTrue(await hash.verify(user.password, 'rotated-admin-seeder-password'))
-    assert.isFalse(await hash.verify(user.password, 'first-admin-seeder-password'))
-  })
-
-  test('ADMIN_EMAIL remplace l’e-mail par défaut du super admin', async ({ assert, cleanup }) => {
-    cleanup(
-      overrideEnv({
-        ADMIN_PASSWORD: 'admin-email-override-password',
-        ADMIN_EMAIL: ' Testeur@Example.test ',
-      })
-    )
-    await new AdminSeeder(db.connection()).run()
-
-    const user = await User.findByOrFail('email', 'testeur@example.test')
+    const organization = await Organization.findByOrFail('slug', PLATFORM_ORG_SLUG)
+    assert.isTrue(organization.isPlatform, 'l’organisation seedée est la plateforme (#92)')
+    const user = await User.findByOrFail('email', ADMIN_EMAIL)
     assert.equal(user.role, USERS_ROLES.SUPER_ADMIN)
-    assert.isNull(await User.findBy('email', PLATFORM_ADMIN_EMAIL))
+    assert.equal(user.organizationId, organization.id)
+    assert.isTrue(await hash.verify(user.password, ADMIN_PASSWORD))
+  })
+
+  test('relancé, ne duplique rien et ne renomme ni l’organisation ni le compte', async ({
+    assert,
+  }) => {
+    await seed()
+    const organization = await Organization.findByOrFail('slug', PLATFORM_ORG_SLUG)
+    await organization.merge({ name: 'Nom choisi', logoUrl: 'https://example.test/l.png' }).save()
+    const account = await User.findByOrFail('email', ADMIN_EMAIL)
+    await account.merge({ name: 'Nom du compte' }).save()
+
+    await seed()
+
+    const organizations = await Organization.query().where('slug', PLATFORM_ORG_SLUG)
+    assert.lengthOf(organizations, 1)
+    assert.equal(organizations[0].name, 'Nom choisi')
+    assert.equal(organizations[0].logoUrl, 'https://example.test/l.png')
+    const admins = await superAdmins()
+    assert.lengthOf(admins, 1)
+    assert.equal(admins[0].name, 'Nom du compte')
+  })
+
+  test('un nouveau ADMIN_PASSWORD remplace le mot de passe du super admin', async ({
+    assert,
+    cleanup,
+  }) => {
+    await seed()
+    cleanup(overrideEnv({ ADMIN_PASSWORD: 'rotated-admin-seeder-password' }))
+    await seed()
+
+    const user = await User.findByOrFail('email', ADMIN_EMAIL)
+    assert.isTrue(await hash.verify(user.password, 'rotated-admin-seeder-password'))
+    assert.isFalse(await hash.verify(user.password, ADMIN_PASSWORD))
+  })
+
+  test('ADMIN_EMAIL différent du super admin existant : refus, compte intact', async ({
+    assert,
+    cleanup,
+  }) => {
+    await seed()
+    cleanup(
+      overrideEnv({ ADMIN_EMAIL: 'faute@example.test', ADMIN_PASSWORD: 'autre-mot-de-passe' })
+    )
+
+    await assert.rejects(seed, /ADMIN_EMAIL ne correspond pas/)
+
+    const admins = await superAdmins()
+    assert.deepEqual(
+      admins.map((user) => user.email),
+      [ADMIN_EMAIL]
+    )
+    assert.isTrue(await hash.verify(admins[0].password, ADMIN_PASSWORD))
   })
 })

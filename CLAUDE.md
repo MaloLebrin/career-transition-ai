@@ -4,7 +4,7 @@
 
 Application SaaS de transition de carrière. Stack :
 
-- **Backend** : AdonisJS v6 (TypeScript, Lucid ORM, Japa tests)
+- **Backend** : AdonisJS v7 (TypeScript, Lucid ORM, Japa tests)
 - **Base de données** : PostgreSQL via Lucid (PostgreSQL aussi en test — service `postgres_test` du `docker-compose.yml`, jamais SQLite)
 - **Frontend** : React 19 via Inertia.js (TypeScript, Vitest + Testing Library)
 - **Queue** : `@adonisjs/queue` — workers : `default`, `ai`, `pdfs`, `analytics`
@@ -104,7 +104,7 @@ scripts/
   smoke_compose_prod.sh # test de fumée du compose de prod (job docker-image, CI)
   release.mjs         # pnpm release : tag vX.Y.Z + Release GitHub (commun à plusieurs dépôts ; réglages : release_config.mjs)
 
-deploy/           # compose de production (Caddy, migrate/seed, backup.sh, deploy.sh lancé par un tag `vX.Y.Z`) — fichiers sur Cloudinary, aucun volume app/worker
+deploy/           # compose de production (Caddy, migrate/seed, backup.sh, deploy.sh lancé par un tag `vX.Y.Z`, seul hébergement : `docs/DEPLOYMENT.md`) — fichiers sur Cloudinary, aucun volume app/worker
 start/
   routes/         # fichiers de routes par domaine
   kernel.ts       # middlewares nommés
@@ -121,7 +121,7 @@ Modèles principaux (voir `database/schema.ts` pour le schéma complet) :
 
 Parcours particulier (épic B2C #90, `docs/epics/b2c.md`, recette `docs/MANUAL_TESTS.md` § 11, mise en production `docs/PRODUCTION_CHECKLIST.md`) : flags `B2C_REGISTRATION_ENABLED` (inscription) et `STRIPE_ENABLED` (paiement), tous deux fermés par défaut en production ; seeds de démo `database/seeders/b2c_candidate_seeder.ts` (expert interne, particulier payé / non payé, demande d'accompagnement en attente).
 
-Organisation plateforme (épic B2C #90, `docs/epics/b2c.md`) : `organizations.is_platform` (unique), lue via `#services/platform_organization_service` — jamais via le `organizationId` du super admin connecté. Fiches candidat : `employees.account_type` (`ACCOUNT_TYPES` de `#shared/constants/b2c`, `b2b` par défaut, `b2c` = particulier inscrit seul) ; règles d'accès B2C pures dans `#shared/helpers/b2c_access`.
+Organisation plateforme (épic B2C #90, `docs/epics/b2c.md`) : `organizations.is_platform` (unique), lue via `#services/platform_organization_service` — jamais via le `organizationId` du super admin connecté. Slug `ai-transition-carriere` et racine Cloudinary `career-transition` : ancien nom conservé, ils désignent des données de production — ne pas les renommer. Super admin créé par `admin_seeder` (`ADMIN_EMAIL` et `ADMIN_PASSWORD` obligatoires). Fiches candidat : `employees.account_type` (`ACCOUNT_TYPES` de `#shared/constants/b2c`, `b2b` par défaut, `b2c` = particulier inscrit seul) ; règles d'accès B2C pures dans `#shared/helpers/b2c_access`.
 
 ---
 
@@ -138,6 +138,8 @@ Organisation plateforme (épic B2C #90, `docs/epics/b2c.md`) : `organizations.is
 | `middleware.candidate()`             | Candidat                                                                                                                                                                                      |
 | `middleware.checkOnboarding()`       | Vérification onboarding                                                                                                                                                                       |
 | `middleware.registrationOpen()`      | Inscription publique ouverte (`REGISTRATION_ENABLED`, fermée par défaut en prod) ; `registrationOpen({ kind: 'candidate' })` : inscription des particuliers (`B2C_REGISTRATION_ENABLED`, #93) |
+| `middleware.silentAuth()`            | Charge l'utilisateur s'il est connecté, sans l'exiger (pages publiques, liens de vérification d'e-mail)                                                                                       |
+| `middleware.clientErrorBeacon()`     | `POST /client-errors` : requête du site lui-même seulement (#178)                                                                                                                             |
 
 Ordre standard : `auth()` → middleware de rôle.
 
@@ -163,6 +165,8 @@ Nom et slug d'organisation (#223, #272) : toute écriture passe par `#services/o
 
 Blocage depuis les demandes de contact : `#services/contact_blocklist_service` (`blockSender`, `unblockSender`, `isBlocked`, `senderStates` — table `blocked_contact_emails`, adresse en minuscules) ; une adresse bloquée reçoit le même message de succès mais `ContactRequestsService.create` n'enregistre ni n'envoie rien (ne jamais révéler le blocage). Compte lié à l'adresse : `SuperAdminUsersService.setDisabledForContactSender` — seule désactivation qui couvre les particuliers de l'organisation plateforme ; règles pures dans `#shared/helpers/contact_request/sender_account`. Composants `ContactRequestCard`, `ContactRequestSenderActions`. Liste des adresses bloquées `/dashboard/super-admin/contact-requests/blocked` (`listBlocked`, `unblockById`) ; blocage borné à `CONTACT_BLOCK_RETENTION_YEARS` (purge nocturne `PurgeExpiredContactBlocksJob`) ; comparaison exacte de l'adresse (un alias `+tag` contourne le blocage), au plus un compte par adresse (#169).
 
+Liste d'attente des particuliers (#227) : `POST /contact-requests/waitlist` (`throttleContactRequests`, compteur partagé avec le formulaire de contact), `ContactRequestsService.joinWaitlist` — type `waitlist` de `contact_requests`, adresse seule (`name` et `message` nuls), mêmes règles de blocage.
+
 Périmètre du conseiller et notes privées (#230) : un `advisor` ou un `expert` n'atteint que les fiches qui lui sont assignées, l'`admin` tout son cabinet — une seule règle, `teamEmployeeScope` (listes, URL, écritures, « PDF générés », téléchargements), candidat d'un collègue → 404. L'admin repère les fiches sans conseiller actif (`withoutActiveAdvisorScope`, filtre `?advisor=unassigned`) et les confie via `#services/advisor_assignment_service` (`PUT …/employees/:id/advisor`). Une note `private` n'est lue que par son auteur, admin exclu : toute lecture passe par `NotesService.listForTeam` / `readableNotesScope`.
 
 Équipe du cabinet (#71) : `ORGANIZATION_TEAM_ROLES` (`admin`, `advisor` ; `expert` = plateforme), `#services/team_members_service` (`changeRole`, `setDisabled`, `reassignCandidates`, licences `assertAdvisorSeatAvailable` / `MAX_LICENSES_ADVISORS`), `EmployeesService.assertCandidateSeatAvailable` (`MAX_LICENSES_CANDIDATES`), `OrganizationTeamController`, chemins `ORGANIZATION_MEMBER_PATHS`, erreurs `team_errors.ts`. Les limites de licences se vérifient dans les services, jamais seulement dans le front. Toute transition d'une fiche existante vers `active` passe par `EmployeesService` (`restore`, `completeOnboarding`), jamais par `applyUpdate` ni un `status` reçu du client ; le super admin partage les contrôles de `TeamMembersService` (`applyRole`, `applyDisabled`, `assertNotLastAdmin`), seule exception : désactiver ou supprimer l'unique compte d'un cabinet (#214). Concurrence (#173) : licences et dernier admin se vérifient sous `lockOrganization(trx, id)` (`#utils/organization_lock`, `organizations … FOR NO KEY UPDATE` via `#utils/row_lock`, jamais `forUpdate()` sur une ligne parente) dans la transaction qui écrit ; une violation d'index unique attendue passe par `onUniqueViolation` (`#utils/unique_violation`) vers une erreur de domaine, jamais une 500 ; tests de course dans `tests/functional/concurrency/`.
@@ -175,7 +179,7 @@ Profil et onboarding candidat (#226, `docs/ONBOARDING.md`) : champ absent = cons
 
 E-mails de compte (#169) : une adresse = un compte sur toute la plateforme, casse ignorée (index unique `users (lower(email))`). Tout service qui crée un compte ou en change l'adresse passe par `#services/user_email_service` (`assertAvailable` → `EmailAlreadyUsedException` 409, `isTaken`, `findByEmail`) — jamais de contrôle borné à l'organisation ni sensible à la casse.
 
-Mots de passe (#68) : `#services/passwords_service` — oubli (`/auth/forgot-password`, lien haché 1 h `PasswordResetToken`, même réponse que le compte existe ou non), changement connecté (`PUT /dashboard/password`, e-mail de confirmation), lien envoyé par le super admin ; jamais de mot de passe généré ni affiché.
+Mots de passe (#68) : `#services/passwords_service` — oubli (`/auth/forgot-password`, lien haché 1 h `PasswordResetToken`, même réponse que le compte existe ou non), changement connecté (`PUT /dashboard/password`, e-mail de confirmation), lien envoyé par le super admin ; jamais de mot de passe généré ni affiché. Longueur (#227) : `#shared/constants/password` et `#validators/auth/password_rules` seulement — `newPasswordRule` (8 caractères) pour un mot de passe choisi, `existingPasswordRule` (sans minimum) pour la connexion et le mot de passe actuel.
 
 Accès aux exercices du candidat (#100) : `#services/exercise_access_service` (`resolve(employee)` → `ExerciseAccess` de `shared/types/exercise/access.ts`, `canAccess`, `shouldRunAiAnalysis`) — B2B par le plan d'accompagnement (`lockedReason: 'plan'`), B2C par le forfait (`EntitlementsService`, exercices gratuits `B2C_FREE_EXERCISE_TYPES`, `lockedReason: 'payment'`). Lectures pures dans `#shared/helpers/exercise_access` ; politique IA documentée dans `docs/AI_JOBS.md` ; composants B2C dans `inertia/components/dashboard/b2c/`.
 
@@ -342,6 +346,8 @@ Jobs existants :
 - `analyze_exercise_qualitative_job.ts` → queue `ai`
 - `generate_employee_synthesis_pdf.ts` → queue `pdfs`
 - `log_exercise_usage_export.ts` → queue `analytics`
+- `send_notification_email_job.ts` → queue `default` (e-mail d'une notification, compte revérifié à l'envoi)
+- `purge_expired_pdf_exports_job.ts` → queue `pdfs` (planifié chaque nuit : PDF expirés)
 - `purge_expired_contact_blocks_job.ts` → queue `default` (planifié, `start/scheduler.ts`)
 - `process_pending_file_deletions_job.ts` → queue `default` (planifié chaque heure : outbox `pending_file_deletions`, #175)
 - `sweep_stale_payments_job.ts` → queue `default` (planifié chaque heure : paiements `pending` anciens recoupés avec Stripe, effets de déblocage manquants, #212)

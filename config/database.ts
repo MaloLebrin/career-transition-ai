@@ -43,8 +43,8 @@ const dbConfig = defineConfig({
       // `DB_SSL_CA` pour une CA privée. Voir app/utils/database_connection.ts.
       connection: buildPostgresConnection(databaseEnv),
       /**
-       * Knex garde 2 connexions par défaut. Neon suspend le compute (ou le
-       * NAT coupe le socket) et le pool réutilise alors une connexion morte :
+       * Knex garde 2 connexions par défaut. Un hébergeur managé (ou un NAT)
+       * coupe une connexion inactive et le pool réutilise alors une connexion morte :
        * « Connection ended unexpectedly ». `min: 0` laisse le pool les fermer
        * après `idleTimeoutMillis`, avant cette coupure.
        */

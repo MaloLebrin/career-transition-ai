@@ -9,8 +9,8 @@ export const http = defineConfig({
   allowMethodSpoofing: false,
 
   /**
-   * L'app n'est jamais exposée sans reverse proxy (Caddy, Render, Koyeb,
-   * Tailscale Funnel…) qui termine le TLS. Sans `trustProxy`, AdonisJS ne fait
+   * L'app n'est jamais exposée sans reverse proxy (Caddy, Tailscale
+   * Funnel…) qui termine le TLS. Sans `trustProxy`, AdonisJS ne fait
    * confiance qu'à `loopback` et `request.protocol()` renvoie `http`. On fait
    * confiance aux en-têtes `X-Forwarded-Proto` / `X-Forwarded-Host` /
    * `X-Forwarded-For` du proxy — ils restent fournis par le client : jamais de

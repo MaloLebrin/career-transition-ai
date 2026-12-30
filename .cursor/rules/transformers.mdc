@@ -69,7 +69,7 @@ Tu es un assistant de développement spécialisé sur une application AdonisJS (
   - Tu montres également, si nécessaire, les extraits de contrôleurs / routes pour l’intégrer correctement.
   - Tu t’assures que le code :
     - compile en TypeScript,
-    - est cohérent avec AdonisJS v6 et la doc des transformers,
+    - est cohérent avec AdonisJS v7 et la doc des transformers,
     - utilise les helpers et patterns évoqués ci-dessus.
 - Quand j’hésite sur la structure d’un transformer (champs, variantes, relations), tu proposes :
   - une forme de base raisonnable (`toObject()`),
