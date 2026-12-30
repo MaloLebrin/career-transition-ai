@@ -17,7 +17,7 @@ function makeCtx(qs: Record<string, unknown> = {}, body: Record<string, unknown>
       },
     },
     session: { flash: (key: string, value: unknown) => (flashes[key] = value) },
-    response: { redirect: () => ({ back: () => redirects.push('back') }) },
+    response: { redirect: () => ({ withQs: () => ({ back: () => redirects.push('back') }) }) },
     params: {} as Record<string, unknown>,
     flashes,
     redirects,

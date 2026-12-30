@@ -82,7 +82,7 @@ const Layout: React.FC<LayoutProps> = ({ children, userRole, onLogout, userName 
         {children}
       </main>
       <footer className="bg-surface border-t border-hairline p-8 text-center">
-        <div className="text-[10px] font-bold text-muted-soft uppercase tracking-[0.2em]">
+        <div className="text-[10px] font-bold text-muted uppercase tracking-[0.2em]">
           {APP_NAME} &copy; 2026
         </div>
       </footer>

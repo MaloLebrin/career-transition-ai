@@ -201,8 +201,10 @@ test.group('Super admin — utilisateurs : modifier, désactiver, supprimer (#73
       .post(SUPER_ADMIN_PATHS.userDisable(target.id))
       .loginAs(superAdmin)
       .header('Accept', 'application/json')
+      .header('referer', '/dashboard/super-admin/users?search=dupont')
       .redirects(0)
     disable.assertStatus(302)
+    disable.assertHeader('location', '/dashboard/super-admin/users?search=dupont')
     await target.refresh()
     assert.isNotNull(target.disabledAt)
 

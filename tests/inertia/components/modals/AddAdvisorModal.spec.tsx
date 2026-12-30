@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { AddAdvisorModal } from '~/components/modals/AddAdvisorModal'
@@ -53,5 +53,20 @@ describe('AddAdvisorModal', () => {
     expect(screen.getByRole('textbox', { name: /Email professionnel/ })).toHaveValue(
       'sophie@example.test'
     )
+  })
+
+  test('fenêtre, fermeture et choix du rôle ont un nom accessible (#245)', async () => {
+    const onClose = vi.fn()
+    const { user } = renderWithUser(<AddAdvisorModal onClose={onClose} />)
+
+    expect(screen.getByRole('dialog', { name: 'Nouveau Collaborateur' })).toBeInTheDocument()
+    const roles = within(screen.getByRole('group', { name: 'Rôle et permissions' }))
+    const admin = roles.getByRole('button', { name: /Admin/ })
+    expect(admin).toHaveAttribute('aria-pressed', 'false')
+    await user.click(admin)
+    expect(admin).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(screen.getByRole('button', { name: 'Fermer' }))
+    expect(onClose).toHaveBeenCalledOnce()
   })
 })

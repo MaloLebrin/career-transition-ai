@@ -30,7 +30,8 @@ jaune du logo et un corail vif pour la marque.
 - **Le corail** en deux niveaux : `coral` #ff5a36, la marque (U du nom, décor ; 3,05:1 sur
   crème, donc jamais de texte courant) et `accent` #b23410, sa version lisible (5,6:1 sur
   jaune pâle) pour les liens, l'état actif, le focus et les sur-titres. Jamais en fond de
-  bouton.
+  bouton. Un lien au milieu d'un texte est souligné (`underline hover:no-underline`) : la
+  couleur seule ne le distingue pas.
 - **Le soleil** (`sun` #ffc53d), le jaune du galet : tuiles, cartes `sun`, sélection.
 - **Cinq couples pastel** fond / point (jaune, menthe, rose, ciel, vert) + pêche et lavande,
   à trois niveaux (`tint-x`, `tint-x-ink`, `tint-x-bold`). Ils classent (badges, pastilles,

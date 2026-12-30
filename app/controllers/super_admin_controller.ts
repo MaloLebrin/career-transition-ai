@@ -152,7 +152,7 @@ export default class SuperAdminController {
   public async resendUserOnboarding({ params, response, session }: HttpContext) {
     const user = await this.superAdminUsersService.resendOnboardingInvitationById(Number(params.id))
     session.flash('success', `Lien d’invitation renvoyé à ${user.email}.`)
-    return response.redirect('/dashboard/super-admin/users')
+    return response.redirect().withQs().back()
   }
 
   /**
@@ -167,7 +167,7 @@ export default class SuperAdminController {
     )
 
     session.flash('success', `Rôle mis à jour pour ${user.name}.`)
-    return response.redirect('/dashboard/super-admin/users')
+    return response.redirect().withQs().back()
   }
 
   /** GET /dashboard/super-admin/organizations/:id : fiche d'une organisation cliente. */
@@ -190,7 +190,7 @@ export default class SuperAdminController {
       payload
     )
     session.flash('success', 'Organisation mise à jour.')
-    return response.redirect().back()
+    return response.redirect().withQs().back()
   }
 
   /** PUT /dashboard/super-admin/users/:id : nom et e-mail d'un utilisateur. */
@@ -198,7 +198,7 @@ export default class SuperAdminController {
     const payload = await request.validateUsing(superAdminUpdateUserValidator)
     await this.superAdminUsersService.update(Number(params.id), payload)
     session.flash('success', 'Utilisateur mis à jour.')
-    return response.redirect().back()
+    return response.redirect().withQs().back()
   }
 
   /** POST /dashboard/super-admin/users/:id/disable : désactive le compte (connexion refusée). */
@@ -209,7 +209,7 @@ export default class SuperAdminController {
       true
     )
     session.flash('success', `Compte de ${user.name} désactivé.`)
-    return response.redirect().back()
+    return response.redirect().withQs().back()
   }
 
   /** POST /dashboard/super-admin/users/:id/enable : réactive le compte. */
@@ -220,7 +220,7 @@ export default class SuperAdminController {
       false
     )
     session.flash('success', `Compte de ${user.name} réactivé.`)
-    return response.redirect().back()
+    return response.redirect().withQs().back()
   }
 
   /** DELETE /dashboard/super-admin/users/:id : supprime le compte (refusé s'il porte des données). */

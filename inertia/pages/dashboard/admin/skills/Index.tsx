@@ -69,7 +69,7 @@ export default function SkillsAdmin({ skills, pagination, filters }: SkillsAdmin
             onChange={(e) => setSearch(e.target.value)}
           />
 
-          <Card padding="none">
+          <Card padding="none" className="relative overflow-x-auto">
             <table className="w-full text-sm" aria-label="Compétences du catalogue">
               <thead>
                 <tr className="border-b border-hairline text-left text-muted">

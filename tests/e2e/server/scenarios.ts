@@ -1,9 +1,11 @@
 import { ChatConversationFactory } from '#database/factories/chat_conversation_factory'
 import { ChatMessageFactory } from '#database/factories/chat_message_factory'
 import { EducationFactory } from '#database/factories/education_factory'
+import { ContactRequestFactory } from '#database/factories/contact_request_factory'
 import { EmployeeFactory } from '#database/factories/employee_factory'
 import { EmployeeSynthesisFactory } from '#database/factories/employee_synthesis_factory'
 import { ExerciseResultFactory } from '#database/factories/exercise_result_factory'
+import { ExpertRequestFactory } from '#database/factories/expert_request_factory'
 import { PdfExportFactory } from '#database/factories/pdf_export_factory'
 import { EMPLOYEE_SYNTHESIS_SHARE_STATUSES } from '#models/employee_synthesis'
 import { EXERCICE_RESULTS_TYPES } from '#shared/constants/exercises'
@@ -47,18 +49,23 @@ export const E2E_PASSWORD = 'password'
 export interface E2eAccount {
   id: number
   email: string
-  name: string | null
+  name: string
   role: string
   organizationId: number
   password: string
   employeeId?: number
 }
 
+/** Adresse longue et insécable : une page qui la laisse déborder s'élargit sur mobile. */
+function longEmail() {
+  return `alexandrina.vandenbroucke.${randomUUID().slice(0, 12)}@cabinet.example.test`
+}
+
 function account(user: User, employeeId?: number): E2eAccount {
   return {
     id: user.id,
     email: user.email,
-    name: user.name,
+    name: user.name ?? user.email,
     role: user.role,
     organizationId: user.organizationId,
     password: E2E_PASSWORD,
@@ -92,9 +99,15 @@ export const SCENARIOS: Record<string, Scenario> = {
     }
   },
 
-  /** Conseiller d'un cabinet neuf, sans candidat (`{ disabled: true }` : compte désactivé). */
+  /**
+   * Conseiller d'un cabinet neuf, sans candidat. `{ disabled: true }` : compte désactivé ;
+   * `{ longEmail: true }` : adresse longue et insécable, pour la mise en page sur mobile.
+   */
   async 'advisor'(params) {
     const advisor = await createAdvisor()
+    if (params.longEmail === true) {
+      await advisor.merge({ email: longEmail() }).save()
+    }
     if (params.disabled === true) {
       advisor.disabledAt = DateTime.now()
       await advisor.save()
@@ -181,6 +194,73 @@ export const SCENARIOS: Record<string, Scenario> = {
       mine: account(mine.user, mine.employee.id),
       theirs: account(theirs.user, theirs.employee.id),
       orphan: account(orphan.user, orphan.employee.id),
+    }
+  },
+
+  /** Cabinet dont les licences d'équipe sont toutes prises : un administrateur et ses conseillers. */
+  async 'cabinet-licences'() {
+    const organization = await createOrganization()
+    const admin = await createAdmin(organization)
+    await admin.merge({ name: 'Dominique Caron' }).save()
+    const [advisor] = await Promise.all(
+      Array.from({ length: MAX_LICENSES_ADVISORS - 1 }, () => createAdvisor(organization))
+    )
+    await advisor.merge({ name: 'Camille Durand' }).save()
+    return { admin: account(admin), advisor: account(advisor), seats: MAX_LICENSES_ADVISORS }
+  },
+
+  /** Demande de contact en attente dans la boîte du super admin. */
+  async 'contact-request'() {
+    const suffix = randomUUID().slice(0, 8)
+    const request = await ContactRequestFactory.merge({
+      name: `Camille Martin ${suffix}`,
+      email: longEmail(),
+      message: 'Bonjour, je souhaite équiper mon cabinet.',
+    }).create()
+    return {
+      superAdmin: account(await createSuperAdmin()),
+      name: request.name,
+      email: request.email,
+    }
+  },
+
+  /** Deux cabinets au nom repérable et leurs exercices terminés : 2 pour `busy`, 1 pour `quiet`. */
+  async 'exercises-usage'() {
+    const prefix = `Cabinet Usage ${randomUUID().slice(0, 8)}`
+    const cabinet = async (suffix: string, types: readonly string[]) => {
+      const organization = await createOrganization()
+      await organization.merge({ name: `${prefix} ${suffix}` }).save()
+      const { employee } = await createCandidate({ organization })
+      await ExerciseResultFactory.merge(
+        types.map((type) => ({ employeeId: employee.id, type: type as never }))
+      )
+        .apply('analyzed')
+        .createMany(types.length)
+      return organization.name
+    }
+    const { VALUES, DISC } = EXERCICE_RESULTS_TYPES
+    return {
+      superAdmin: account(await createSuperAdmin()),
+      busy: await cabinet('Nord', [VALUES, DISC]),
+      quiet: await cabinet('Sud', [VALUES]),
+    }
+  },
+
+  /** Particulier au forfait qui attend un expert (demande `pending`), et un expert éligible. */
+  async 'expert-request'() {
+    const expert = await createInHouseExpert()
+    const { user, employee } = await createB2cCandidate({ paid: true, emailVerified: true })
+    await user.merge({ email: longEmail() }).save()
+    await employee.merge({ email: user.email }).save()
+    await ExpertRequestFactory.merge({
+      employeeId: employee.id,
+      organizationId: employee.organizationId,
+      message: 'Je souhaite préparer un entretien.',
+    }).create()
+    return {
+      superAdmin: account(await createSuperAdmin()),
+      expert: account(expert),
+      candidate: account(user, employee.id),
     }
   },
 
@@ -515,13 +595,35 @@ export const SCENARIOS: Record<string, Scenario> = {
     return { advisor: account(advisor), candidate: account(candidate.user, candidate.employee.id) }
   },
 
-  /** Particulier B2C (`paid`, `emailVerified` en option) et un expert interne. */
+  /**
+   * Particulier B2C (`paid`, `emailVerified` en option) et un expert interne. `{ archived: true }` :
+   * fiche archivée ; `{ completed: true }` : un exercice du forfait déjà terminé et analysé.
+   */
   async 'b2c-candidate'(params) {
     const expert = await createInHouseExpert()
     const candidate = await createB2cCandidate({
       paid: params.paid === true,
       emailVerified: params.emailVerified !== false,
     })
+    if (params.archived === true) {
+      await candidate.employee.merge({ status: EMPLOYEES_STATUS.ARCHIVED }).save()
+    }
+    if (params.completed === true) {
+      await ExerciseResultFactory.merge({
+        employeeId: candidate.employee.id,
+        type: EXERCICE_RESULTS_TYPES.PERSONALITY,
+        data: {
+          openness: 8,
+          conscientiousness: 7,
+          extraversion: 4,
+          agreeableness: 6,
+          neuroticism: 3,
+        },
+        qualitativeAnalysis: 'ANALYSE-RESERVEE-AU-FORFAIT',
+      })
+        .apply('analyzed')
+        .create()
+    }
     return {
       expert: account(expert),
       candidate: account(candidate.user, candidate.employee.id),

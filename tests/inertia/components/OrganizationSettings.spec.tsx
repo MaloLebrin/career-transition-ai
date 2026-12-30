@@ -1,5 +1,5 @@
 import { beforeEach, describe, test, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import OrganizationSettings from '../../../inertia/components/settings/OrganizationSettings'
 
 const mockOnBack = vi.fn()
@@ -71,6 +71,19 @@ describe('OrganizationSettings', () => {
     expect(screen.getByText('Mon Profil Personnel')).toBeInTheDocument()
     expect(screen.getByText("Identité visuelle et gestion d'équipe")).toBeInTheDocument()
     expect(screen.getByText('Mon Équipe')).toBeInTheDocument()
+  })
+
+  test('le bouton de retour, sans texte, a un nom accessible (#245)', () => {
+    render(
+      <OrganizationSettings
+        organization={mockOrganization}
+        members={mockMembers}
+        onBack={mockOnBack}
+      />
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retour' }))
+    expect(mockOnBack).toHaveBeenCalledOnce()
   })
 
   /** #68 : conseillers, admins et super admins changent leur mot de passe ici. */

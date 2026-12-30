@@ -44,6 +44,6 @@ export default class SuperAdminBillingController {
     const { reason } = await request.validateUsing(revokePaymentValidator)
     await this.payments.revoke(auth.getUserOrFail(), { paymentId: Number(params.id), reason })
     session.flash('success', ACCESS_REVOKED_MESSAGE)
-    return response.redirect().back()
+    return response.redirect().withQs().back()
   }
 }

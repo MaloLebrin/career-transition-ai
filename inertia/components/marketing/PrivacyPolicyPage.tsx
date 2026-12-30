@@ -9,7 +9,7 @@ import AppLink from '~/components/ui/AppLink'
 import { LegalDocument } from './LegalDocument'
 import { LegalSection, Term } from './LegalSection'
 
-const MAIL_LINK_CLASS = 'font-medium text-accent underline-offset-4 hover:underline'
+const MAIL_LINK_CLASS = 'font-medium text-accent underline underline-offset-4 hover:no-underline'
 
 export default function PrivacyPolicyPage() {
   return (

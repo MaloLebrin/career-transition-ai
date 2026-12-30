@@ -28,7 +28,7 @@ export default function ContactPage() {
               E-mail :{' '}
               <a
                 href={`mailto:${CONTACT_EMAIL}`}
-                className="font-medium text-accent underline-offset-4 hover:underline"
+                className="font-medium text-accent underline underline-offset-4 hover:no-underline"
               >
                 {CONTACT_EMAIL}
               </a>
@@ -37,14 +37,14 @@ export default function ContactPage() {
               Vous êtes un cabinet et souhaitez une présentation ?{' '}
               <AppLink
                 href="/cabinets#demo"
-                className="font-medium text-accent underline-offset-4 hover:underline"
+                className="font-medium text-accent underline underline-offset-4 hover:no-underline"
               >
                 Demander une démo
               </AppLink>
               . Pour exercer vos droits sur vos données, consultez la{' '}
               <AppLink
                 href="/confidentialite"
-                className="font-medium text-accent underline-offset-4 hover:underline"
+                className="font-medium text-accent underline underline-offset-4 hover:no-underline"
               >
                 politique de confidentialité
               </AppLink>

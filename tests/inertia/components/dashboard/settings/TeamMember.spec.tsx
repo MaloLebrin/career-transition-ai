@@ -25,6 +25,12 @@ describe('TeamMember (#71)', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
+  test('adresse longue : elle se coupe au lieu d’élargir la page sur mobile (#245)', () => {
+    renderWithUser(<TeamMember member={claire} />)
+
+    expect(screen.getByText(claire.email)).toHaveClass('wrap-anywhere')
+  })
+
   test('sans droit de gestion ou pour soi-même : aucune action', () => {
     const { unmount } = renderWithUser(<TeamMember member={claire} canManage={false} />)
     expect(screen.queryByRole('button', { name: 'Retirer l’accès' })).not.toBeInTheDocument()

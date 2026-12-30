@@ -1,3 +1,4 @@
+import { uniqueFakeEmail } from '#database/support/fake_email'
 import Employee from '#models/employee'
 import { ACCOUNT_TYPES } from '#shared/constants/b2c'
 import { EMPLOYEES_STATUS } from '#shared/constants/employee'
@@ -10,7 +11,7 @@ export const EmployeeFactory = factory
       advisorId: null, // à surcharger si besoin
       userId: null,
       name: faker.person.fullName(),
-      email: faker.internet.email().toLowerCase(),
+      email: uniqueFakeEmail(faker),
       currentRole: faker.person.jobTitle(),
       targetRole: faker.person.jobTitle(),
       summary: faker.lorem.paragraph(),

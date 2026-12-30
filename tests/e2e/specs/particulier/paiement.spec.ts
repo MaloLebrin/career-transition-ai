@@ -1,23 +1,8 @@
-import type { Page } from '@playwright/test'
 import { expect, test } from '../../fixtures.js'
+import { CHECKOUT_SUCCESS_PATH, goToStripe } from '../../pages/checkout.js'
 import { visit } from '../../pages/hydration.js'
 
 /** Retour de Stripe après l'achat du forfait (#102, #212). Stripe est simulé. */
-
-const SUCCESS = '/dashboard/candidat/billing/success'
-
-/** Depuis l'offre : consentements, « Payer », page Stripe simulée ; rend l'id de session. */
-async function goToStripe(page: Page): Promise<string> {
-  await page.route('https://checkout.stripe.test/**', (route) =>
-    route.fulfill({ contentType: 'text/html', body: '<h1>Page Stripe simulée</h1>' })
-  )
-  await visit(page, '/dashboard/candidat/offre')
-  await page.getByRole('checkbox', { name: /conditions générales de vente/ }).check()
-  await page.getByRole('checkbox', { name: /rétractation/ }).check()
-  await page.getByRole('button', { name: /^Payer/ }).click()
-  await page.waitForURL('https://checkout.stripe.test/pay/*')
-  return new URL(page.url()).pathname.split('/').at(-1)!
-}
 
 test('paiement confirmé au retour : les résultats sont débloqués', async ({
   harness,
@@ -29,7 +14,7 @@ test('paiement confirmé au retour : les résultats sont débloqués', async ({
   const sessionId = await goToStripe(page)
 
   await harness.payStripeSession(sessionId)
-  await visit(page, `${SUCCESS}?session_id=${sessionId}`)
+  await visit(page, `${CHECKOUT_SUCCESS_PATH}?session_id=${sessionId}`)
 
   await expect(
     page.getByRole('heading', { name: 'Merci, vos résultats sont débloqués' })
@@ -46,7 +31,7 @@ test('page de paiement expirée : le retour l’explique et permet de réessayer
   const sessionId = await goToStripe(page)
 
   await harness.expireStripeSession(sessionId)
-  await visit(page, `${SUCCESS}?session_id=${sessionId}`)
+  await visit(page, `${CHECKOUT_SUCCESS_PATH}?session_id=${sessionId}`)
 
   await expect(page.getByRole('heading', { name: 'Ce paiement a été annulé' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Écrire à l’équipe' })).toHaveAttribute(
@@ -56,4 +41,72 @@ test('page de paiement expirée : le retour l’explique et permet de réessayer
   await page.getByRole('link', { name: 'Réessayer le paiement' }).click()
   await expect(page).toHaveURL(/\/dashboard\/candidat\/offre$/)
   await expect(page.getByRole('button', { name: /^Payer/ })).toBeVisible()
+})
+
+test('paiement différé : l’accès attend l’encaissement, puis s’ouvre au message de Stripe', async ({
+  harness,
+  loginAs,
+  page,
+}) => {
+  const { candidate } = await harness.scenario('b2c-candidate')
+  await loginAs(candidate)
+  const sessionId = await goToStripe(page)
+  const back = `${CHECKOUT_SUCCESS_PATH}?session_id=${sessionId}`
+  const locked = page.getByRole('link', { name: /^Débloquer : / }).first()
+
+  await harness.completeStripeSessionUnpaid(sessionId)
+  await harness.stripeWebhook('checkout.session.completed', {
+    id: sessionId,
+    payment_status: 'unpaid',
+  })
+  await visit(page, back)
+  await expect(
+    page.getByRole('heading', { name: 'Votre paiement est en cours de confirmation' })
+  ).toBeVisible()
+  await visit(page, '/dashboard/candidat')
+  await expect(locked).toBeVisible()
+
+  await harness.payStripeSession(sessionId)
+  await harness.stripeWebhook('checkout.session.async_payment_succeeded', {
+    id: sessionId,
+    payment_status: 'paid',
+  })
+  await visit(page, '/dashboard/candidat')
+  await expect(page.getByRole('list', { name: 'Vos exercices' })).toBeVisible()
+  await expect(locked).toHaveCount(0)
+})
+
+test('remboursement partiel : accès conservé ; remboursement total : accès retiré', async ({
+  harness,
+  loginAs,
+  page,
+}) => {
+  const { candidate } = await harness.scenario('b2c-candidate')
+  await loginAs(candidate)
+  const sessionId = await goToStripe(page)
+  const { paymentIntentId } = await harness.payStripeSession(sessionId)
+  const back = `${CHECKOUT_SUCCESS_PATH}?session_id=${sessionId}`
+  await visit(page, back)
+  await expect(
+    page.getByRole('heading', { name: 'Merci, vos résultats sont débloqués' })
+  ).toBeVisible()
+
+  const charge = { payment_intent: paymentIntentId, amount: 4900 }
+  const locked = page.getByRole('link', { name: /^Débloquer : / }).first()
+  await harness.stripeWebhook('charge.refunded', {
+    ...charge,
+    amount_refunded: 1000,
+    refunded: false,
+  })
+  await visit(page, '/dashboard/candidat')
+  await expect(page.getByRole('list', { name: 'Vos exercices' })).toBeVisible()
+  await expect(locked).toHaveCount(0)
+
+  await harness.stripeWebhook('charge.refunded', {
+    ...charge,
+    amount_refunded: 4900,
+    refunded: true,
+  })
+  await visit(page, '/dashboard/candidat')
+  await expect(locked).toBeVisible()
 })

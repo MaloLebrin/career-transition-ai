@@ -43,7 +43,7 @@ export function B2cCandidatesTable({ candidates }: B2cCandidatesTableProps) {
 
   return (
     <>
-      <Card padding="none">
+      <Card padding="none" className="relative overflow-x-auto">
         <table className="w-full text-sm" aria-label="Particuliers inscrits">
           <thead>
             <tr className="border-b border-hairline text-left text-muted">

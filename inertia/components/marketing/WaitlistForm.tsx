@@ -62,7 +62,7 @@ export function WaitlistForm() {
         <AppLink
           href="/confidentialite"
           external
-          className="font-medium text-accent hover:underline"
+          className="font-medium text-accent underline hover:no-underline"
         >
           politique de confidentialité
         </AppLink>

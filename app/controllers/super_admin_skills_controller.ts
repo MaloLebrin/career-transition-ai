@@ -26,7 +26,7 @@ export default class SuperAdminSkillsController {
     const payload = await request.validateUsing(skillValidator)
     await this.skills.create({ name: payload.name, category: payload.category ?? null })
     session.flash('success', 'Compétence ajoutée au catalogue.')
-    return response.redirect().back()
+    return response.redirect().withQs().back()
   }
 
   /** PUT /dashboard/super-admin/skills/:id */
@@ -37,13 +37,13 @@ export default class SuperAdminSkillsController {
       category: payload.category ?? null,
     })
     session.flash('success', 'Compétence mise à jour.')
-    return response.redirect().back()
+    return response.redirect().withQs().back()
   }
 
   /** DELETE /dashboard/super-admin/skills/:id */
   public async destroy({ params, response, session }: HttpContext) {
     await this.skills.destroy(Number(params.id))
     session.flash('success', 'Compétence supprimée du catalogue.')
-    return response.redirect().back()
+    return response.redirect().withQs().back()
   }
 }

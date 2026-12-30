@@ -45,6 +45,16 @@ describe('CreateUserModal', () => {
     expect(options).not.toContain(ROLE_LABELS[USERS_ROLES.EMPLOYEE])
   })
 
+  test('listes et fermeture ont un nom accessible (#245)', async () => {
+    const onClose = vi.fn()
+    render(<CreateUserModal isOpen onClose={onClose} organizations={organizations} />)
+
+    expect(screen.getByRole('combobox', { name: 'Organisation' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Rôle' })).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Fermer' }))
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
   test('sans organisation cliente : invite à en créer une', () => {
     render(<CreateUserModal isOpen onClose={vi.fn()} organizations={[]} />)
     expect(screen.getByText(/Aucune organisation cliente disponible/)).toBeInTheDocument()

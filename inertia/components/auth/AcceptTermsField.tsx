@@ -7,7 +7,7 @@ interface AcceptTermsFieldProps {
   error?: string
 }
 
-const LINK_CLASS = 'font-medium text-accent hover:underline'
+const LINK_CLASS = 'font-medium text-accent underline hover:no-underline'
 
 /**
  * Case d'acceptation des CGU, commune aux inscriptions cabinet et particulier : obligatoire,

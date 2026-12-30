@@ -73,15 +73,17 @@ ni le build de production :
 
 Routes de pilotage :
 
-| Route                                 | Usage                                                          |
-| ------------------------------------- | -------------------------------------------------------------- |
-| `POST /__e2e/scenarios/:name`         | crée un jeu de données neuf, rend comptes et ids               |
-| `GET /__e2e/login?email=&redirect=`   | ouvre la session d'un compte (hors specs d'authentification)   |
-| `GET /__e2e/mails?to=`                | e-mails envoyés (sujet, texte, liens extraits)                 |
-| `POST /__e2e/rate-limits/clear`       | vide les compteurs de rate limiting (appelé avant chaque spec) |
-| `POST /__e2e/stripe/sessions/:id/pay` | paie la session Checkout simulée, rend l'URL de retour         |
-| `POST /__e2e/reset`                   | vide la boîte mail et les compteurs                            |
-| `POST /__e2e/password-resets/expire`  | fait expirer les liens de réinitialisation d'un compte         |
+| Route                                             | Usage                                                          |
+| ------------------------------------------------- | -------------------------------------------------------------- |
+| `POST /__e2e/scenarios/:name`                     | crée un jeu de données neuf, rend comptes et ids               |
+| `GET /__e2e/login?email=&redirect=`               | ouvre la session d'un compte (hors specs d'authentification)   |
+| `GET /__e2e/mails?to=`                            | e-mails envoyés (sujet, texte, liens extraits)                 |
+| `POST /__e2e/rate-limits/clear`                   | vide les compteurs de rate limiting (appelé avant chaque spec) |
+| `POST /__e2e/stripe/sessions/:id/pay`             | paie la session Checkout simulée, rend l'URL de retour         |
+| `POST /__e2e/stripe/sessions/:id/expire`          | expire la session Checkout simulée                             |
+| `POST /__e2e/stripe/sessions/:id/complete-unpaid` | session terminée, encaissement en attente (paiement différé)   |
+| `POST /__e2e/reset`                               | vide la boîte mail et les compteurs                            |
+| `POST /__e2e/password-resets/expire`              | fait expirer les liens de réinitialisation d'un compte         |
 
 Tous les comptes des scénarios ont le mot de passe `password` (`UserFactory`).
 
@@ -118,6 +120,12 @@ Règles :
   les cookies (sinon le flux SSE Transmit encore ouvert repose l'ancien `XSRF-TOKEN`).
 - **Attentes** : jamais de `waitForTimeout`. Attendre un état visible (`expect(...).toBeVisible()`)
   ou une réponse (`page.waitForResponse(...)`, ex. l'enregistrement d'un brouillon d'exercice).
+- **Quota à épuiser** (`start/limiter.ts`) : `await withOwnClientIp()` avant la première requête. Les
+  specs parallèles partagent l'adresse locale et vident les compteurs avant chaque test ; les
+  adresses de cette fixture sont épargnées par ce nettoyage.
+- **Page refusée ou introuvable** : lire le statut par `page.request.get(path)`. En dev, une 404
+  s'affiche avec la page de débogage d'AdonisJS, dont la CSP bloque les scripts : `pageErrors`
+  échouerait. La page 403 (« Accès refusé ») s'ouvre normalement.
 - **Flag fermé** (inscriptions…) : `await withConfig({ 'registration.enabled': false })` avant la
   visite. La surcharge ne vaut que pour les requêtes de cette page vers l'app, les specs parallèles
   gardent la config normale. Elle couvre les lectures `config.get(...)` faites pendant la requête,
@@ -128,6 +136,20 @@ Règles :
   `fixtures.ts`) porte un commentaire et disparaît avec son correctif.
 - **Page objects** légers dans `tests/e2e/pages/` (ex. `LoginPage`), seulement pour un écran
   repris par plusieurs specs.
+
+## Accessibilité et mobile
+
+`acces/accessibilite.spec.ts` ouvre une trentaine de pages (publiques, candidat, conseiller, super
+admin) : axe (`@axe-core/playwright`, règles WCAG 2.1 A et AA) à la taille d'un ordinateur, puis
+largeur à 320 px, où rien ne doit faire défiler la page de côté.
+
+Une violation qui ne peut pas être corrigée tout de suite s'ajoute à `KNOWN_VIOLATIONS`
+(`acces/accessibilite_exceptions.ts`) : une règle, **une page**, un motif ; jamais de règle
+désactivée pour toute la suite. Une exception devenue inutile fait échouer le spec. Les exceptions
+actuelles (textes trop pâles sur douze pages, lignes de la liste des candidats inaccessibles au
+clavier) sont à résorber dans #243.
+
+axe ne voit qu'une partie des défauts : ni l'ordre de lecture, ni la pertinence d'un libellé.
 
 ## Défauts connus
 
@@ -171,18 +193,18 @@ En CI, le rapport et les résultats sont publiés en artefact `playwright-report
 Chaque sous-dossier de `tests/e2e/specs/` est une **zone** et un projet Playwright (dérivé du
 disque par `playwright.config.ts`) :
 
-| Zone          | Parcours                                                |
-| ------------- | ------------------------------------------------------- |
-| `public`      | pages marketing, contact, santé                         |
-| `auth`        | connexion, déconnexion, inscription, mots de passe      |
-| `acces`       | cloisonnement des espaces, matrice d'accès (transverse) |
-| `candidat`    | candidat B2B : onboarding, profil, exercices, synthèse  |
-| `conseiller`  | candidats, plan, notes, résultats, PDF                  |
-| `cabinet`     | admin de cabinet : équipe, licences, organisation       |
-| `particulier` | B2C : inscription, paiement, expert, chat               |
-| `super-admin` | back-office (organisations clientes pour l'instant)     |
+| Zone          | Parcours                                                                          |
+| ------------- | --------------------------------------------------------------------------------- |
+| `public`      | pages marketing, contact, santé                                                   |
+| `auth`        | connexion, déconnexion, inscription, mots de passe                                |
+| `acces`       | matrice d'accès par rôle, session expirée, limitation de débit, axe, mobile       |
+| `candidat`    | candidat B2B : onboarding, profil, exercices, synthèse                            |
+| `conseiller`  | candidats, plan, notes, résultats, PDF                                            |
+| `cabinet`     | admin de cabinet : équipe, licences, organisation                                 |
+| `particulier` | B2C : inscription, paiement, expert, chat                                         |
+| `super-admin` | back-office : organisations, comptes, « en tant que », contacts, usage, paiements |
 
-Seules `public`, `auth`, `acces`, `candidat`, `conseiller`, `particulier` (chat côté équipe) et `super-admin` ont des specs pour l'instant ; une zone sans dossier ne tourne pas.
+Une zone sans dossier ne tourne pas.
 
 Pour économiser les minutes facturées, le job `plan` lance `scripts/ci_e2e_plan.mjs` sur les
 fichiers modifiés de la PR :
@@ -209,13 +231,17 @@ node scripts/ci_e2e_plan.mjs --all --explain                                # to
 
 ## Couverture
 
-| Lot | Parcours                                                                                  | État    |
-| --- | ----------------------------------------------------------------------------------------- | ------- |
-| 1   | Socle + smoke : pages publiques, santé, connexion / déconnexion par rôle, cloisonnement   | livré   |
-| 2   | Public et authentification : contact, inscription, mot de passe oublié, flags fermés      | livré   |
-| 3   | Candidat B2B : onboarding, profil, documents, 8 exercices, synthèse, RGPD                 | livré   |
-| 4   | Conseiller : candidats, plan d'étapes, notes, résultats, synthèse et PDF, réglages        | livré   |
-| 5   | Admin de cabinet : équipe, licences, organisation, isolement inter-organisations          | à faire |
-| 6   | B2C : inscription, vérification, verrouillage, paiement, expert, chat temps réel          | partiel |
-| 7   | Super admin : organisations, comptes, impersonation, contacts, usage, demandes, paiements | partiel |
-| 8   | Transverse : matrice d'accès, rate limiting, accessibilité (axe), mobile                  | à faire |
+| Lot | Parcours                                                                                  | État  |
+| --- | ----------------------------------------------------------------------------------------- | ----- |
+| 1   | Socle + smoke : pages publiques, santé, connexion / déconnexion par rôle, cloisonnement   | livré |
+| 2   | Public et authentification : contact, inscription, mot de passe oublié, flags fermés      | livré |
+| 3   | Candidat B2B : onboarding, profil, documents, 8 exercices, synthèse, RGPD                 | livré |
+| 4   | Conseiller : candidats, plan d'étapes, notes, résultats, synthèse et PDF, réglages        | livré |
+| 5   | Admin de cabinet : équipe, licences, organisation, isolement inter-organisations          | livré |
+| 6   | B2C : inscription, vérification, verrouillage, paiement, expert, chat temps réel          | livré |
+| 7   | Super admin : organisations, comptes, impersonation, contacts, usage, demandes, paiements | livré |
+| 8   | Transverse : matrice d'accès, session expirée, rate limiting, accessibilité (axe), mobile | livré |
+
+Ce qui reste volontairement hors E2E : les règles déjà couvertes requête par requête dans
+`tests/functional/` (validation, courses, cas de refus), et ce qui demande un vrai prestataire
+(Stripe, e-mails, Cloudinary), à la recette manuelle ([MANUAL_TESTS.md](MANUAL_TESTS.md)).

@@ -44,13 +44,13 @@ export const TeamMember = ({
 
   return (
     <div className="p-4 bg-surface-soft border border-hairline rounded-2xl space-y-3">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <div className="w-10 h-10 bg-surface rounded-xl flex items-center justify-center text-muted font-bold text-sm border border-hairline">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-4">
+          <div className="w-10 h-10 shrink-0 bg-surface rounded-xl flex items-center justify-center text-muted font-bold text-sm border border-hairline">
             {member.name[0]}
           </div>
-          <div>
-            <div className="text-sm font-semibold text-ink flex flex-wrap items-center gap-2">
+          <div className="min-w-0">
+            <div className="text-sm font-semibold text-ink wrap-anywhere flex flex-wrap items-center gap-2">
               {member.name}
               {isMe && <Badge variant="neutral">Moi</Badge>}
               <Badge variant="info">{TEAM_ROLE_LABELS[member.role] ?? 'Inconnu'}</Badge>
@@ -61,11 +61,11 @@ export const TeamMember = ({
                 </Badge>
               )}
             </div>
-            <div className="text-xs text-muted">{member.email}</div>
+            <div className="text-xs text-muted wrap-anywhere">{member.email}</div>
           </div>
         </div>
         {manageable && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {editableRole && !disabled && (
               <SelectField<OrganizationTeamRole>
                 aria-label={`Rôle de ${member.name}`}
@@ -104,7 +104,7 @@ export const TeamMember = ({
       </div>
 
       {manageable && targets.length > 0 && (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <SelectField
             aria-label={`Réassigner les candidats de ${member.name} à`}
             options={[

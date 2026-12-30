@@ -27,4 +27,9 @@ describe('AdvisorNotesField', () => {
     renderWithUser(<AdvisorNotesField employeeId="5" defaultValue={null} />)
     expect(screen.getByRole('textbox')).toHaveValue('')
   })
+
+  test('le champ porte le nom de son titre (#245)', () => {
+    renderWithUser(<AdvisorNotesField employeeId="5" />)
+    expect(screen.getByRole('textbox', { name: "Notes d'accompagnement" })).toBeInTheDocument()
+  })
 })

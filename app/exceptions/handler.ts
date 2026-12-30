@@ -6,6 +6,7 @@ import OrganizationNameAlreadyUsedException from '#exceptions/organization_name_
 import { reportError } from '#services/error_tracking_service'
 import { RATE_LIMIT_ERROR_KEY } from '#shared/helpers/rate_limit'
 import { wantsPage } from '#utils/forbidden_response'
+import { Exception } from '@adonisjs/core/exceptions'
 import app from '@adonisjs/core/services/app'
 import { errors as limiterErrors } from '@adonisjs/limiter'
 import { HttpContext, ExceptionHandler } from '@adonisjs/core/http'
@@ -26,6 +27,12 @@ const UNFLASHED_INPUTS = [
   'password_confirmation',
   'current_password',
 ]
+
+/** Sans i18n, AdonisJS affiche ces deux erreurs en anglais sur la page de connexion. */
+const SESSION_MESSAGES = new Map([
+  ['E_UNAUTHORIZED_ACCESS', 'Connectez-vous pour continuer.'],
+  ['E_BAD_CSRF_TOKEN', 'Votre session a expiré. Recommencez votre action.'],
+])
 
 function isDomainException(
   error: unknown
@@ -144,7 +151,8 @@ export default class HttpExceptionHandler extends ExceptionHandler {
   /**
    * Domain exceptions (auth, validation métier) : en requête Inertia on fait
    * flash + redirect back, plus l'erreur sous le champ si l'exception en
-   * désigne un (`field`) ; en JSON on renvoie status + message.
+   * désigne un (`field`) ; en JSON on renvoie status + message. `withQs()` :
+   * sans lui, `back()` perd `?search=&page=` et une liste filtrée se vide de son filtre.
    */
   async handle(error: unknown, ctx: HttpContext) {
     if (
@@ -161,7 +169,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
         ctx.session.flash('error', message)
         const field = error instanceof DomainException ? error.field : undefined
         if (field) ctx.session.flash('inputErrorsBag', { [field]: [message] })
-        return ctx.response.redirect().back()
+        return ctx.response.redirect().withQs().back()
       }
       return ctx.response.status(status).json({ message })
     }
@@ -170,6 +178,9 @@ export default class HttpExceptionHandler extends ExceptionHandler {
       ctx.request.header('x-inertia') === 'true'
     ) {
       return this.handleInertiaThrottle(error, ctx)
+    }
+    if (error instanceof Exception) {
+      error.message = SESSION_MESSAGES.get(error.code ?? '') ?? error.message
     }
     return super.handle(error, ctx)
   }
@@ -216,7 +227,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     ctx.session.flash('error', message)
     ctx.session.flash('inputErrorsBag', { [RATE_LIMIT_ERROR_KEY]: message })
     // 303 : l'upgrade 302 → 303 du middleware Inertia ne s'applique pas ici.
-    return ctx.response.redirect().status(303).back()
+    return ctx.response.redirect().status(303).withQs().back()
   }
 
   /**

@@ -46,7 +46,7 @@ export default function TeamAdmin({ members }: TeamAdminProps) {
               <p className="text-sm text-muted">Aucun membre pour le moment.</p>
             </Card>
           ) : (
-            <Card padding="none">
+            <Card padding="none" className="relative overflow-x-auto">
               <table className="w-full text-sm" aria-label="Membres de l’équipe interne">
                 <thead>
                   <tr className="border-b border-hairline text-left text-muted">

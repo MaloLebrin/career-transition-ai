@@ -56,11 +56,14 @@ test.group('Liste des candidats (#75)', (group) => {
     await EmployeeFactory.merge({
       organizationId: admin.organizationId,
       name: 'Jean Dupont',
+      // Adresses fixes : la recherche porte aussi sur l'e-mail, et Faker tire parfois « jeanette… ».
+      email: 'j.dupont@example.test',
       status: 'active',
     }).create()
     await EmployeeFactory.merge({
       organizationId: admin.organizationId,
       name: 'Marie Bernard',
+      email: 'm.bernard@example.test',
       status: 'completed',
     }).create()
 

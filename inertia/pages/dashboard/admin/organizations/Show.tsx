@@ -61,7 +61,7 @@ export default function OrganizationShow({ organization }: OrganizationShowProps
             </Card>
           )}
 
-          <Card padding="none" className="overflow-x-auto">
+          <Card padding="none" className="relative overflow-x-auto">
             <table className="w-full text-sm" aria-label="Membres de l’organisation">
               <thead>
                 <tr className="border-b border-hairline text-left text-muted">

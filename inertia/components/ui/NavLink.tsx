@@ -159,7 +159,7 @@ const NavLink = memo(function NavLink({
       </div>
       <span
         className={`min-w-0 break-words text-sm leading-snug transition-colors duration-200 ${
-          active ? 'opacity-100' : 'opacity-70 group-hover:opacity-100'
+          active ? 'opacity-100' : 'opacity-90 group-hover:opacity-100'
         }`}
       >
         {label}

@@ -363,7 +363,7 @@ test.group('SuperAdminController — fiche organisation et comptes (#73)', (grou
     const updateCtx = makeCtx()
     updateCtx.params = { id: String(client.id) }
     updateCtx.request = { validateUsing: async () => ({ name: 'Après fiche' }), qs: () => ({}) }
-    updateCtx.response = { redirect: () => ({ back: () => 'back' }) }
+    updateCtx.response = { redirect: () => ({ withQs: () => ({ back: () => 'back' }) }) }
     // @ts-expect-error minimal context
     await build().updateOrganization(updateCtx)
     await client.refresh()
@@ -400,7 +400,7 @@ test.group('SuperAdminController — fiche organisation et comptes (#73)', (grou
       ctx.params = { id: String(target.id) }
       ctx.auth = { getUserOrFail: () => actor }
       ctx.request = { validateUsing: async () => body, qs: () => ({}) }
-      ctx.response = { redirect: () => ({ back: () => 'back' }) }
+      ctx.response = { redirect: () => ({ withQs: () => ({ back: () => 'back' }) }) }
       return ctx
     }
 
