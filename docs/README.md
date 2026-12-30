@@ -12,7 +12,7 @@ Ce dossier contient la documentation “source of truth” du projet : **dev**, 
 
 ## Parcours produit (support / métier)
 
-- **[Cartographie fonctionnelle](FEATURES.md)** — vision produit par modules.
+- **[Fonctionnalités par rôle](FEATURES.md)** — ce que fait l'application aujourd'hui pour chaque rôle.
 - **[Onboarding candidat](ONBOARDING.md)** — invitation, création mot de passe, onboarding profil.
 
 ## Sous-systèmes (référence)
@@ -21,15 +21,14 @@ Ce dossier contient la documentation “source of truth” du projet : **dev**, 
 - **[Jobs d’analyse IA (serveur)](AI_JOBS.md)** — `AnalyzeExerciseQualitativeJob`, queue `ai`, `AI_PROVIDER`.
 - **[Queues & scheduler](QUEUES.md)** — `@adonisjs/queue`, worker, scheduler, stratégie de test.
 - **[Stockage des fichiers](CLOUDINARY.md)** — Cloudinary (exports PDF, logo, documents candidat), accès privé, fake de test.
-- **[Chat candidat ↔ expert](CHAT.md)** — conversation, file et assignation des experts, Transmit mono-instance, RGPD, limites v1.
+- **[Chat candidat ↔ expert](CHAT.md)** — conversation, file et assignation des experts, temps réel relayé par Postgres, RGPD, limites v1.
 - **[Paiement du forfait particuliers](STRIPE.md)** — Stripe Checkout hébergé, réconciliation, webhook, fake de test.
 
 ## Ops / Runbooks
 
-- **[Déploiement — procédure pas à pas](DEPLOYMENT.md)** — correctifs préalables du repo, procédure VM docker-compose (beta), mise à jour, rollback, sauvegardes, incidents.
-- **[Hébergement à coût minimal](hosting.md)** — analyse des besoins réels (process, DB, env, SSE, disque), options gratuites / quasi-gratuites par scénario, travail préparatoire et checklist post-déploiement.
-- **[Incidents courants](DEPLOYMENT.md#4-incidents-courants)** — symptômes, causes et correctifs (DB, queue, mail, IA, hébergeurs).
-- **[Checklist prod](PRODUCTION_CHECKLIST.md)** — TODOs avant mise en production.
+- **[Déploiement](DEPLOYMENT.md)** — production sur VPS (Docker Compose) : installation, mise en production par tag, retour arrière, sauvegardes, incidents, variables.
+- **[Incidents courants](DEPLOYMENT.md#4-incidents-courants)** — symptômes, causes et correctifs (déploiement, base, queue, e-mails, IA, paiement).
+- **[Checklist de mise en production](PRODUCTION_CHECKLIST.md)** — contrôles avant publication, activation du paiement, ouverture des inscriptions.
 - **[Audit SEO](SEO_AUDIT.md)** — état technique, contenu et légal du site public, plan de correctifs avant ouverture de l'indexation.
 - **[RGPD](RGPD.md)** — sous-traitants et flux de données, opt-out Mistral, durées de conservation, procédures d’accès et d’effacement (`candidate:export`, `candidate:purge`).
 

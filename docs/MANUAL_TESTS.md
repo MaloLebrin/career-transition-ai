@@ -15,38 +15,31 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
 - **Vérifications**
   - Le slogan sur l’IA et la méthodologie apparaît.
   - Les sections Méthodologie / IA sont visibles.
-  - Les boutons “Lancer le Portail” et, le cas échéant, “Accès Expert” sont présents.
+  - Le bouton « Commencer gratuitement » est présent (« Être prévenu de l'ouverture » si `B2C_REGISTRATION_ENABLED=false`) ; `/cabinets` propose « Demander une démo ».
 
 ### 1.2. Navigation landing → auth
 
 - **Étapes**
-  1. Cliquer sur “Lancer le Portail”.
+  1. Cliquer sur « Commencer gratuitement », puis revenir et cliquer sur « Se connecter ».
 - **Vérifications**
-  - Redirection vers l’écran de connexion / inscription.
+  - Le premier mène à `/inscription`, le second à `/auth/login`.
   - Le branding (logo, couleurs) reste cohérent.
 
 ---
 
 ## 2. Authentification
 
-### 2.1. Inscription talent
+### 2.1. Inscription d’un particulier
+
+Voir § 11.1 (`/inscription`, mot de passe d’au moins 8 caractères, case CGU). Un candidat de cabinet ne s’inscrit pas : il est invité par son conseiller.
+
+### 2.2. Inscription d’un cabinet
 
 - **Étapes**
-  1. Depuis la page d’auth, cliquer “Créer un compte” / “S’inscrire”.
-  2. Remplir nom, email valide, mot de passe ≥ 6 caractères.
-  3. Soumettre le formulaire.
+  1. Aller sur `/auth/register` (`REGISTRATION_ENABLED=true`).
+  2. Remplir organisation, nom, email et mot de passe (≥ 6 caractères), puis soumettre.
 - **Vérifications**
   - En cas de champ manquant, message d’erreur approprié.
-  - En cas d’email valide et mot de passe suffisant, inscription réussie (pas d’erreur visible).
-  - Un compte talent est créé (vérification en base ou via interface admin si possible).
-
-### 2.2. Inscription conseiller
-
-- **Étapes**
-  1. Reprendre le flux d’inscription.
-  2. Choisir “Conseiller”.
-  3. Remplir les champs et soumettre.
-- **Vérifications**
   - L’utilisateur est défini comme conseiller (possède accès au Bureau, voir §3).
 
 ### 2.3. Connexion
@@ -87,12 +80,12 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
 - **Vérifications**
   - La liste des candidats apparaît (au moins 1 entrée).
   - Les compteurs “Actifs”, “En attente d’onboarding” et “Étapes ce mois-ci” sont cohérents avec les données, fiches archivées exclues.
-  - Les blocs “Dernières activités” / “Prochains rendez-vous” reflètent les dernières actions effectuées.
+  - Les compteurs, la « Vue des accompagnements » et les prochains rendez-vous reflètent les dernières actions effectuées.
 
 ### 3.2. Navigation latérale
 
 - **Étapes**
-  1. Cliquer successivement sur “Bureau”, “Candidats”, “Réglages”, “Design”.
+  1. Cliquer successivement sur “Bureau”, “Candidats”, “Réglages”, « PDF générés ».
 - **Vérifications**
   - Chaque clic change bien le contenu principal.
   - Le menu reflète l’onglet actif (état visuel).
@@ -497,7 +490,7 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
 
 - **Scénario “aucun export”**
   - **Étapes**
-    1. Accéder à la page **Exports PDF** (menu conseiller « Tâches ») sans export actif.
+    1. Accéder à la page **Exports PDF** (menu conseiller « PDF générés ») sans export actif.
   - **Vérifications**
     - Un message du type « Aucun export PDF pour le moment » est affiché.
 
@@ -525,7 +518,7 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
   - **Étapes**
     1. Sur un candidat avec plusieurs exercices complétés, ouvrir sa page **Synthèse**.
     2. Cliquer sur **“Générer PDF (async)”**.
-    3. Ouvrir la page **Exports PDF** (menu conseiller → “Tâches”) et observer la ligne d’export apparaître.
+    3. Ouvrir la page **Exports PDF** (menu conseiller → « PDF générés ») et observer la ligne d’export apparaître.
     4. Attendre le statut `Terminé`.
     5. Télécharger le PDF depuis :
        - le lien “Télécharger” dans la table des exports, ou
@@ -548,7 +541,7 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
     1. Se connecter en candidat.
     2. Aller sur `/dashboard/candidat/synthesis`.
     3. Cliquer sur **“Générer le PDF (async)”**.
-    4. Revenir côté conseiller sur **Exports PDF** (« Tâches ») et vérifier que la ligne se met à jour en temps réel.
+    4. Revenir côté conseiller sur **Exports PDF** (« PDF générés ») et vérifier que la ligne se met à jour en temps réel.
   - **Vérifications**
     - L’export PDF apparaît et passe en `En cours`, puis `Terminé` (ou `Erreur` avec message).
     - Une fois terminé, le candidat peut télécharger le PDF depuis sa page Synthèse.
@@ -590,7 +583,7 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
 ### 11.1. Inscription et vérification de l'e-mail (#93, #98)
 
 - **Étapes**
-  1. `/particuliers` → « Créer mon compte » → `/inscription` : nom, e-mail, mot de passe, case CGU.
+  1. `/` → « Commencer gratuitement » → `/inscription` : nom, e-mail, mot de passe, case CGU.
   2. Valider ; suivre l'onboarding ; ouvrir le lien `/auth/verify-email/<token>` lu dans les logs.
 - **Vérifications**
   - Compte créé dans l'organisation plateforme, sans conseiller ; bandeau « Confirmez votre adresse » sur l'accueil tant que le lien n'est pas ouvert, puis disparition.

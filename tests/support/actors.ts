@@ -32,7 +32,7 @@ export async function createOrganization(): Promise<Organization> {
 export async function createPlatformOrganization(): Promise<Organization> {
   return Organization.firstOrCreate(
     { slug: PLATFORM_ORGANIZATION_SLUG },
-    { name: 'AI transition carrière', logoUrl: null, isPlatform: true }
+    { name: 'jumpUjob', logoUrl: null, isPlatform: true }
   )
 }
 

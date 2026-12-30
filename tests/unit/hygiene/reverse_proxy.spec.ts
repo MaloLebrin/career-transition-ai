@@ -10,7 +10,7 @@ import { Socket } from 'node:net'
  * Garde de la configuration « derrière un reverse proxy ».
  *
  * L'app est toujours exposée derrière un proxy qui termine le TLS (Caddy,
- * Render, Koyeb, Tailscale Funnel…). Avec le `trustProxy` par défaut
+ * Tailscale Funnel…). Avec le `trustProxy` par défaut
  * d'AdonisJS (`loopback`), `request.protocol()` renvoie `http` pour toute
  * requête relayée depuis une IP non locale : les liens d'onboarding construits
  * avec `${request.protocol()}://${request.hostname()}` partent en `http://`.

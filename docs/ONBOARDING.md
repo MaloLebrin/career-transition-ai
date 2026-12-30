@@ -6,8 +6,8 @@ Ce document décrit le parcours d’invitation des candidats (talents) : créati
 
 ## Vue d’ensemble
 
-1. **Conseiller / Admin** invite un candidat depuis le dashboard (modal « Inviter un Talent »).
-2. Le **système** crée l’employé (Employee), un compte utilisateur (User) et un token d’onboarding, puis envoie (ou log) un lien d’activation.
+1. **Conseiller / Admin** invite un candidat depuis son espace (bouton « Nouveau Candidat »).
+2. Le **système** crée l’employé (Employee), un compte utilisateur (User) et un token d’onboarding, puis envoie le lien d’activation par e-mail.
 3. Le **candidat** reçoit un email contenant un lien unique vers une page « Créer votre mot de passe ».
 4. Le **candidat** définit son mot de passe, est connecté automatiquement et est redirigé vers le dashboard.
 5. Si le candidat n’a pas encore finalisé son profil (`employee.onboarded = false`), il est redirigé vers **l’onboarding** pour compléter ses **données préalables** (profil + CV structuré).
@@ -17,17 +17,17 @@ Ce document décrit le parcours d’invitation des candidats (talents) : créati
 
 ## Côté conseiller (dashboard)
 
-- **Où** : Dashboard → bouton « Inviter un Talent » (modal).
-- **Données** : Nom complet, email professionnel (obligatoires).
-- **Action** : `POST /dashboard/employees` (Inertia, `EmployeesController.storeFromDashboard`).
+- **Où** : bouton « Nouveau Candidat », qui ouvre la fenêtre « Inviter un talent ».
+- **Données** : nom complet, e-mail (obligatoires).
+- **Action** : `POST /dashboard/conseiller/employees` (Inertia, `EmployeesController.storeFromDashboard`).
 - **Effets** :
   - Création d’un **Employee** (organisation, conseiller, nom, email, `onboarded: false`, `userId` renseigné après création du User).
   - Création d’un **User** (même organisation, même nom/email, rôle `employee`, mot de passe temporaire hashé, jamais communiqué).
   - Liaison `Employee.userId = User.id`.
   - Création d’un **OnboardingToken** (`OnboardingToken.createForUser` : secret aléatoire envoyé dans le lien, seule son empreinte SHA-256 est stockée ; expiration 7 jours, `used_at: null`).
-  - Appel au service d’envoi d’email (par défaut : log du lien en console ; à remplacer par un vrai mailer en production).
+  - Envoi du lien par `OnboardingMailService.sendSetPasswordLink`, une fois la transaction validée. En développement (`MAIL_PROVIDER=console`), le lien s’affiche dans la console.
 - **Message utilisateur** : « Candidat ajouté. Un lien d’activation a été envoyé par email. »
-- **Erreur** : Si un utilisateur avec le même email existe déjà dans l’organisation → message d’erreur et redirect back.
+- **Refus** : adresse déjà utilisée par un compte **de la plateforme**, quel que soit le cabinet et sans tenir compte de la casse (`EmailAlreadyUsedException`, 409), ou plus de licence candidat libre. Rien n’est créé.
 
 ---
 
@@ -46,7 +46,7 @@ Ce document décrit le parcours d’invitation des candidats (talents) : créati
 - **Page Inertia** : `onboarding/SetPassword`
 - **Props** : `token`, `userName`
 - **Comportement** :
-  - Si token absent / invalide / expiré / déjà utilisé → affichage de la page `onboarding/InvalidToken` (message « Lien invalide » ou « Lien expiré », lien vers `/auth`).
+  - Si token absent / invalide / expiré / déjà utilisé → affichage de la page `onboarding/InvalidToken` (message « Lien invalide » ou « Lien expiré », lien vers `/auth/login`). Fiche archivée → retour à `/auth/login` avec un message, lien conservé (#213).
   - Sinon : formulaire avec champs « Mot de passe » et « Confirmer le mot de passe » (min. 8 caractères).
 
 ### Soumission du mot de passe
@@ -59,7 +59,7 @@ Ce document décrit le parcours d’invitation des candidats (talents) : créati
   2. Hash du mot de passe (scrypt) et mise à jour du `User`.
   3. Marque du token comme utilisé (`used_at` renseigné).
   4. Connexion automatique : `auth.use('web').login(user)`.
-  5. Redirection vers `/dashboard/candidat` avec flash « Mot de passe créé. Bienvenue ! ».
+  5. Redirection vers l’espace du rôle (`/dashboard/candidat` pour un candidat, `/dashboard/conseiller` pour l’équipe d’un cabinet) avec « Mot de passe créé. Bienvenue ! ».
 
 Après redirection :
 
@@ -84,8 +84,9 @@ Collecter et persister les informations nécessaires à l’accompagnement **ava
   - `GET /dashboard/candidat/onboarding` → `DashboardController.candidatOnboarding`
   - Rend `inertia/pages/dashboard/employee/onboarding/Onboarding.tsx`
 
-- **Sauvegarde des données préalables** (Inertia form) :
-  - `PUT /dashboard/candidat/profile` → `AuthController.updateProfileCandidat`
+- **Fin de l’onboarding** (formulaire Inertia) :
+  - `PUT /dashboard/candidat/onboarding` → `CandidatOnboardingController.complete` : enregistre les données et termine l’onboarding (`CandidatProfileService.updateForUser(…, { forceOnboarded: true })`)
+  - Ensuite, le profil se modifie par `PUT /dashboard/candidat/profile` → `AuthController.updateProfileCandidat`, même validation et même service
   - Valide via `app/validators/profile/candidat_profile_update_validator.ts`
   - Persiste `User` + `Employee` + (`Experience` / `Education` / pivot `employee_skills`) selon payload
   - Ne modifie jamais l'adresse e-mail (ni ici ni à `PUT /dashboard/candidat/onboarding`) : elle se change par `POST /dashboard/candidat/profile/email-change` (mot de passe actuel exigé), confirmée par lien
@@ -126,7 +127,7 @@ Caractéristiques :
 
 ### Persistance & règles (backend)
 
-Dans `AuthController.updateProfileCandidat` :
+Dans `CandidatProfileService.updateForUser` (onboarding et profil) :
 
 - **Transaction** uniquement si `experiences` / `educations` / `skills` sont présents dans le payload.
 - **Synchronisation “exacte”** par tableau :
@@ -139,7 +140,7 @@ Dans `AuthController.updateProfileCandidat` :
 - **Champs facultatifs** (`currentRole`, `targetRole`, `summary`) : absent → conservé, vidé → effacé ; le nom ne peut pas être vidé (#226)
 - **Compétences** : `findOrCreateSkills` (`#services/skills_catalog_service`) réutilise le catalogue global, puis celles du cabinet, sans tenir compte de la casse ni des espaces
 - **Statut onboarding** :
-  - si `onboarded === true`, l’employé passe en `status = active`.
+  - à la fin de l’onboarding, `EmployeesService.completeOnboarding` passe la fiche en `onboarded` et `status = active`, seule voie possible depuis cet état.
 
 ---
 
@@ -184,26 +185,26 @@ L'usage est fixé à la création (`OnboardingToken.createForUser(userId, { purp
 
 ## Envoi d’email (production)
 
-- **Service actuel** : `OnboardingMailService` (`app/services/onboarding_mail_service.ts`) ; `sendOnboardingEmail(user, token)` (`onboarding_notify_service.ts`) n'en est qu'un raccourci.
-- **Comportement par défaut** : log du lien en console (dev / debug).
-- **Pour la production** : remplacer par un envoi réel (ex. `@adonisjs/mail`), en utilisant une vue ou un template d’email avec le lien `{APP_URL}/onboarding/{token}` et un court texte du type « Votre espace jumpUjob est prêt, créez votre mot de passe via le lien ci-dessous ».
+- **Service** : `OnboardingMailService` (`app/services/onboarding_mail_service.ts`), détails dans [MAIL.md](MAIL.md).
+- **Production** : envoi réel par Resend, exigé au démarrage. En développement, `MAIL_PROVIDER=console` écrit le lien dans la console.
 - **Base URL** : variable d’environnement obligatoire `APP_URL` (`appUrl()`, `#utils/app_url`). Jamais dérivée de la requête : avec `trustProxy`, `Host` / `X-Forwarded-Host` sont fournis par le client et permettraient d’envoyer un lien piégé (#64, test `tests/functional/security/email_links.spec.ts`).
 
 ---
 
 ## Fichiers principaux
 
-| Rôle                | Fichier                                                               |
-| ------------------- | --------------------------------------------------------------------- |
-| Migration           | `database/migrations/1771946200000_create_onboarding_tokens_table.ts` |
-| Modèle token        | `app/models/onboarding_token.ts`                                      |
-| Validator           | `app/validators/onboarding_set_password_validator.ts`                 |
-| Contrôleur          | `app/controllers/onboarding_controller.ts`                            |
-| Notify (stub)       | `app/services/onboarding_notify_service.ts`                           |
-| Création User+token | `app/services/employees_service.ts` (option `baseUrl`)                |
-| Invite dashboard    | `app/controllers/employees_controller.ts` → `storeFromDashboard`      |
-| Pages Inertia       | `inertia/pages/onboarding/SetPassword.tsx`, `InvalidToken.tsx`        |
-| Routes              | `start/routes.ts` → préfixe `/onboarding`                             |
+| Rôle                | Fichier                                                                                         |
+| ------------------- | ----------------------------------------------------------------------------------------------- |
+| Migration           | `database/migrations/1771946200000_create_onboarding_tokens_table.ts`                           |
+| Modèle token        | `app/models/onboarding_token.ts`                                                                |
+| Validator           | `app/validators/auth/onboarding_set_password_validator.ts`                                      |
+| Contrôleur          | `app/controllers/onboarding_controller.ts`                                                      |
+| Envoi du lien       | `app/services/onboarding_mail_service.ts`                                                       |
+| Fin de l’onboarding | `app/controllers/candidat_onboarding_controller.ts`, `app/services/candidat_profile_service.ts` |
+| Création User+token | `app/services/employees_service.ts` (`create`)                                                  |
+| Invitation          | `app/controllers/employees_controller.ts` → `storeFromDashboard`                                |
+| Pages Inertia       | `inertia/pages/onboarding/SetPassword.tsx`, `InvalidToken.tsx`                                  |
+| Routes              | `start/routes/onboarding.ts`                                                                    |
 
 ---
 
@@ -211,7 +212,7 @@ L'usage est fixé à la création (`OnboardingToken.createForUser(userId, { purp
 
 - `GET  /onboarding/:token` — Affiche la page « Créer votre mot de passe » ou « Lien invalide ».
 - GET et POST partagent le quota `throttleOnboarding` (10/min par IP, `start/limiter.ts`).
-- `POST /onboarding/:token` — Enregistre le mot de passe, connecte l’utilisateur, redirige vers `/dashboard`.
+- `POST /onboarding/:token` — Enregistre le mot de passe, connecte l’utilisateur, redirige vers son espace.
 
 Ces routes sont **publiques** (pas de middleware auth).
 
@@ -250,7 +251,7 @@ Tests ajoutés/pertinents :
 
 1. **Inviter un candidat**
    - Depuis le dashboard conseiller : créer un candidat.
-   - Récupérer le lien affiché en logs (ou mail en prod).
+   - Récupérer le lien dans la console (développement) ou l’e-mail reçu.
 
 2. **Créer le mot de passe**
    - Ouvrir `GET /onboarding/:token`, définir le mot de passe, valider.

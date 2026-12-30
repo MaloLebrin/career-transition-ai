@@ -6,8 +6,8 @@ import type { HttpContext } from '@adonisjs/core/http'
  * `trustProxy: () => true` (`config/app.ts`) fait renvoyer à `request.ip()`
  * l'entrée la plus à **gauche** de `X-Forwarded-For` : c'est celle que le
  * client écrit lui-même. Un attaquant qui change d'en-tête à chaque requête
- * changerait de compteur. Le reverse proxy devant l'app (Caddy, Render,
- * Tailscale Funnel…) **ajoute** l'IP qu'il voit en fin de liste (ou remplace
+ * changerait de compteur. Le reverse proxy devant l'app (Caddy, Tailscale
+ * Funnel…) **ajoute** l'IP qu'il voit en fin de liste (ou remplace
  * l'en-tête) : l'entrée la plus à droite est la seule non falsifiable.
  *
  * Sans en-tête (appel direct, tests), repli sur `request.ip()`.

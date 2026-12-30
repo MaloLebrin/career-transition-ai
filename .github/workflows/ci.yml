@@ -289,6 +289,7 @@ jobs:
           CLOUDINARY_API_KEY=smoke-key
           CLOUDINARY_API_SECRET=smoke-secret
           ADMIN_PASSWORD=ci-only-admin-password
+          ADMIN_EMAIL=admin@example.com
           EOF
       - name: Mode migrate
         run: docker run --rm --network host --env-file "$RUNNER_TEMP/docker.env" career-transition-ai:ci migrate

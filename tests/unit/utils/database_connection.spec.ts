@@ -9,7 +9,7 @@ import pg from 'pg'
 import { test } from '@japa/runner'
 
 /**
- * Non-régression de l'issue #9 : boot avec `DB_URL` seul (Neon, Render) et
+ * Non-régression de l'issue #9 : boot avec `DB_URL` seul (Postgres managé) et
  * avec le jeu `DB_*` + `DB_SSL=false` (compose local).
  */
 
@@ -84,7 +84,7 @@ test.group('buildPostgresConnection', () => {
     )
   })
 
-  test('le pool ne garde pas de connexion idle que Neon couperait', ({ assert }) => {
+  test('le pool ne garde pas de connexion idle que l’hébergeur couperait', ({ assert }) => {
     const pool = dbConfig.connections.postgres.pool
     assert.equal(pool?.min, 0)
     assert.equal(pool?.idleTimeoutMillis, 20_000)

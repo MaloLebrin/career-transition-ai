@@ -2,7 +2,7 @@
  * Construction de la connexion `pg` à partir des variables d'environnement.
  *
  * Deux modes, exclusifs :
- * - `DB_URL` (connection string, ex. Neon, Render) ;
+ * - `DB_URL` (connection string, ex. Postgres managé) ;
  * - le jeu `DB_HOST` + `DB_PORT` + `DB_USER` + `DB_DATABASE` (+ `DB_PASSWORD`
  *   optionnel), ex. le Postgres du `docker-compose.yml`.
  *
@@ -13,10 +13,9 @@
  * Certificat du serveur vérifié par défaut (#177) : sans vérification, une
  * interception (MITM) vers la base des données candidat reste possible.
  * - `DB_SSL_CA` : CA privée (PEM ; les `\n` littéraux d'une variable d'env sur
- *   une ligne sont convertis), sinon les CA publiques de Node (Neon, Render…) ;
+ *   une ligne sont convertis), sinon les CA publiques de Node ;
  * - `DB_SSL_REJECT_UNAUTHORIZED=false` : option explicite pour un Postgres
  *   local à certificat auto-signé, jamais en production.
- *
  *
  * Les paramètres TLS de `DB_URL` (`sslmode`, `sslrootcert`…) sont retirés :
  * `pg` les relirait et ils primeraient sur cet objet (`sslmode=no-verify`
@@ -91,7 +90,7 @@ export function buildSslConfig(values: DatabaseEnv): SslConfig {
 }
 
 /**
- * TCP keepalive : Neon et le NAT de Render ferment les sockets idle
+ * TCP keepalive : un NAT ou un Postgres managé ferme les sockets idle
  * (« Connection ended unexpectedly »). Le premier probe part avant le
  * `idleTimeoutMillis` du pool (config/database.ts).
  */
