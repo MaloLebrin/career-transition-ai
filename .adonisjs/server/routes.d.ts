@@ -4,6 +4,7 @@ type ParamValue = string | number | bigint | boolean
 
 export type ScannedRoutes = {
   ALL: {
+    'webhooks.stripe': { paramsTuple?: []; params?: {} }
     'super_admin.home': { paramsTuple?: []; params?: {} }
     'super_admin.organizations': { paramsTuple?: []; params?: {} }
     'super_admin.store_organization': { paramsTuple?: []; params?: {} }
@@ -66,7 +67,6 @@ export type ScannedRoutes = {
     'event_stream': { paramsTuple?: []; params?: {} }
     'subscribe': { paramsTuple?: []; params?: {} }
     'unsubscribe': { paramsTuple?: []; params?: {} }
-    'webhooks.stripe': { paramsTuple?: []; params?: {} }
     'auth.login': { paramsTuple?: []; params?: {} }
     'auth.register': { paramsTuple?: []; params?: {} }
     'auth.register_candidate': { paramsTuple?: []; params?: {} }
@@ -126,6 +126,7 @@ export type ScannedRoutes = {
     'employees.show_profile_dashboard': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'employees.download_dossier': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'employees.resend_onboarding_link': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'employees.update_status': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'employees.archive': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'employees.restore': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'organization_team.assign_candidate': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -297,6 +298,7 @@ export type ScannedRoutes = {
     'sitemap': { paramsTuple?: []; params?: {} }
   }
   POST: {
+    'webhooks.stripe': { paramsTuple?: []; params?: {} }
     'super_admin.store_organization': { paramsTuple?: []; params?: {} }
     'super_admin.store_user': { paramsTuple?: []; params?: {} }
     'super_admin.disable_user': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -325,7 +327,6 @@ export type ScannedRoutes = {
     'organization_logos.store': { paramsTuple?: []; params?: {} }
     'subscribe': { paramsTuple?: []; params?: {} }
     'unsubscribe': { paramsTuple?: []; params?: {} }
-    'webhooks.stripe': { paramsTuple?: []; params?: {} }
     'auth.login': { paramsTuple?: []; params?: {} }
     'auth.register': { paramsTuple?: []; params?: {} }
     'auth.register_candidate': { paramsTuple?: []; params?: {} }
@@ -405,6 +406,7 @@ export type ScannedRoutes = {
     'auth.update_from_dashboard': { paramsTuple?: []; params?: {} }
     'notes.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'employees.update_from_dashboard': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'employees.update_status': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'organization_team.assign_candidate': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'employee_syntheses.update_advisor': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'support_plan_steps.update': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'stepId': ParamValue} }

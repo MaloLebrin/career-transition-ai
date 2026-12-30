@@ -14,6 +14,7 @@ import { NOTIFICATION_TYPES } from '#shared/constants/notifications'
 import { createAdvisor, createEmployeeFor } from '#tests/support/actors'
 import { assertPage } from '#tests/support/inertia_page'
 import { assertFieldErrors } from '#tests/support/validation'
+import { RETIRED_EXERCISE_TYPES } from '#tests/support/retired_exercises'
 import { truncateDb } from '#tests/utils/db'
 import { restoreAiProvider, swapFakeAiProvider } from '#tests/support/fake_ai_provider'
 import database from '@adonisjs/lucid/services/db'
@@ -199,7 +200,7 @@ test.group('Conseiller — exercices : pages', (group) => {
     const employee = await createEmployeeFor(advisor)
 
     const response = await client
-      .get(`${exercisesUrl(employee.id)}/${EXERCICE_RESULTS_TYPES.CV_ANALYSIS}`)
+      .get(`${exercisesUrl(employee.id)}/${RETIRED_EXERCISE_TYPES[0]}`)
       .loginAs(advisor)
       .withInertia()
 
@@ -209,7 +210,7 @@ test.group('Conseiller — exercices : pages', (group) => {
       'employee',
       'initialDraftsByType',
     ])
-    assert.equal(props.type, EXERCICE_RESULTS_TYPES.CV_ANALYSIS)
+    assert.equal(props.type, RETIRED_EXERCISE_TYPES[0])
   })
 
   test("candidat d'une autre organisation : 404, comme sa fiche (#230)", async ({ client }) => {
@@ -455,7 +456,7 @@ test.group(
       const advisor = await createAdvisor()
 
       const response = await client
-        .get(`/dashboard/conseiller/exercises/${EXERCICE_RESULTS_TYPES.CV_ANALYSIS}`)
+        .get(`/dashboard/conseiller/exercises/${RETIRED_EXERCISE_TYPES[0]}`)
         .loginAs(advisor)
         .withInertia()
 

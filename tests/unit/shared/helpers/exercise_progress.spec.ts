@@ -115,9 +115,9 @@ test.group('getExerciseProgress — règles par exercice', () => {
   })
 
   test('autre type : 100 % dès que des données existent, sinon 0', ({ assert }) => {
-    assert.equal(getExerciseProgress(T.CV_ANALYSIS, { text: 'CV' }), 100)
-    assert.equal(getExerciseProgress(T.CV_ANALYSIS, {}), 0)
-    assert.equal(getExerciseProgress(T.CV_ANALYSIS, null), 0)
+    assert.equal(getExerciseProgress('inconnu', { text: 'CV' }), 100)
+    assert.equal(getExerciseProgress('inconnu', {}), 0)
+    assert.equal(getExerciseProgress('inconnu', null), 0)
   })
 
   test('le type est insensible à la casse', ({ assert }) => {

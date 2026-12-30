@@ -1,6 +1,7 @@
 import { BaseTransformer } from '@adonisjs/core/transformers'
 import Employee from '#models/employee'
-import { exerciceTypeToFront } from '#mappers/employee_mapper'
+import { associatedExercisesToFront } from '#mappers/employee_mapper'
+import { isExerciceResultType } from '#shared/constants/exercises'
 
 export default class EmployeeTransformer extends BaseTransformer<Employee> {
   toObject() {
@@ -22,18 +23,14 @@ export default class EmployeeTransformer extends BaseTransformer<Employee> {
           level: skill.$extras.pivot_level,
         }
       }),
-      exercises: this.resource.exerciseResults?.map((e) => e.serialize()),
+      exercises: this.resource.exerciseResults
+        ?.filter((e) => isExerciceResultType(e.type))
+        .map((e) => e.serialize()),
       plan: this.resource.supportPlanSteps?.map((p) => {
         const step = p.serialize()
-        const exercises = (p.exercises ?? []) as Array<{ exerciseType: any }>
-
         // The frontend expects `associatedExercises` (mapped types), not the raw `exercises` relation.
-        if (exercises.length > 0) {
-          step.associatedExercises = exercises.map((e) => exerciceTypeToFront(e.exerciseType))
-        } else {
-          step.associatedExercises = undefined
-        }
-
+        delete step.exercises
+        step.associatedExercises = associatedExercisesToFront(p.exercises)
         return step
       }),
       experiences: this.resource.experiences?.map((e) => e.serialize()),

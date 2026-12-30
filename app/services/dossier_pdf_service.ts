@@ -2,6 +2,7 @@ import type Employee from '#models/employee'
 import type ExerciseResult from '#models/exercise_result'
 import { DateTime } from 'luxon'
 import { skillPivotLevel } from '#mappers/employee_mapper'
+import { RETIRED_EXERCISE_LABEL, type ExerciceResultType } from '#shared/constants/exercises'
 import { formatDurationSeconds } from '#shared/helpers/date'
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib'
 
@@ -23,13 +24,11 @@ const COLORS = {
   lightGray: rgb(0.75, 0.76, 0.78),
 } as const
 
-const EXERCISE_TYPE_LABELS: Record<string, string> = {
+const EXERCISE_TYPE_LABELS: Record<ExerciceResultType, string> = {
   motivation: 'Analyse Motivations',
   values: 'Recherche de Valeurs',
   personality: 'Personnalité',
-  competencies: 'Compétences',
   life_curve: 'Courbe de vie',
-  cv_analysis: 'Analyse CV',
   targeting: 'Ciblage',
   disc: 'DISC',
   circle_of_control: 'Cercle de contrôle',
@@ -231,7 +230,7 @@ export async function generateResultPdf(result: ExerciseResult): Promise<Buffer>
   const font = await doc.embedFont(StandardFonts.Helvetica)
   const fontBold = await doc.embedFont(StandardFonts.HelveticaBold)
 
-  const title = EXERCISE_TYPE_LABELS[result.type] || result.type
+  const title = EXERCISE_TYPE_LABELS[result.type] ?? RETIRED_EXERCISE_LABEL
   let page = doc.addPage([PAGE_WIDTH, PAGE_HEIGHT])
   let y = PAGE_HEIGHT - MARGIN
 

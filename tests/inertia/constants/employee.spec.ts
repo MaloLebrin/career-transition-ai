@@ -1,10 +1,12 @@
 import { describe, expect, test } from 'vitest'
 import {
   EMPLOYEE_STATUS_TRANSLATIONS,
+  EMPLOYEE_TRACKING_STATUSES,
   EMPLOYEES_STATUS,
   employeeAdvisorFilterValues,
   employeeAdvisorPath,
   employeeStatusFilterValues,
+  employeeStatusPath,
   employeeStatusValues,
 } from '#shared/constants/employee'
 import { expectConsistentEnum } from './enum_contract.js'
@@ -38,6 +40,11 @@ describe('shared/constants/employee', () => {
     expect(new Set(labels).size).toBe(labels.length)
     expect(EMPLOYEE_STATUS_TRANSLATIONS[EMPLOYEES_STATUS.ON_HOLD]).toBe('En pause')
     expect(EMPLOYEE_STATUS_TRANSLATIONS[EMPLOYEES_STATUS.ARCHIVED]).toBe('Archivé')
+  })
+
+  test('statuts de suivi : ni archivé ni onboarding (#228)', () => {
+    expect(EMPLOYEE_TRACKING_STATUSES).toEqual(['active', 'on-hold', 'completed'])
+    expect(employeeStatusPath(5)).toBe('/dashboard/conseiller/employees/5/status')
   })
 
   test('filtre par conseiller et chemin d’assignation (#230)', () => {
