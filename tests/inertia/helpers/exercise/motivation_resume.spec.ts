@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import {
   MOTIVATION_COUNT,
   MOTIVATION_DUEL_COUNT,
+  completeMotivationMatrix,
   emptyMotivationMatrix,
   motivationDuelNumber,
   motivationResumeState,
@@ -14,6 +15,14 @@ function filledMatrix(upTo = Number.POSITIVE_INFINITY) {
     row.map((_, j) => (j > i && played++ < upTo ? i : null))
   )
 }
+
+describe('completeMotivationMatrix', () => {
+  test('231 duels joués : la matrice ; sinon null', () => {
+    expect(completeMotivationMatrix(filledMatrix())).toEqual(filledMatrix())
+    expect(completeMotivationMatrix(filledMatrix(230))).toBeNull()
+    expect(completeMotivationMatrix(undefined)).toBeNull()
+  })
+})
 
 describe('motivationResumeState', () => {
   test('matrice vide 22 × 22', () => {

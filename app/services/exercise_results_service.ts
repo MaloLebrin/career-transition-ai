@@ -4,6 +4,7 @@ import AnalyzeExerciseQualitativeJob, {
 } from '#jobs/analyze_exercise_qualitative_job'
 import { EmployeeNotFoundError } from '#exceptions/employee_errors'
 import {
+  ExerciseAlreadyCompletedError,
   ExerciseResultNotFoundError,
   QualitativeAnalysisNotRetryableError,
 } from '#exceptions/exercise_result_errors'
@@ -17,12 +18,14 @@ import { teamEmployeeScope } from '#services/team_employee_scope_service'
 import { NotificationService } from '#services/notification_service'
 import { TeamNotificationsService } from '#services/team_notifications_service'
 import {
+  EXERCISE_DRAFT_ORIGINS,
   exerciceResultStatusValues,
   exerciceResultTypesValues,
+  type ExerciseDraftOrigin,
   QUALITATIVE_ANALYSIS_STATUSES,
 } from '#shared/constants/exercises'
 import { getExerciseProgress } from '#shared/helpers/exercise_progress'
-import type { CandidateExerciseState, ExerciseInitialDraft } from '#shared/types/exercise/access'
+import type { ExerciseSavedState } from '#shared/types/exercise/access'
 import type { SavedExerciseResult } from '#shared/types/exercise/saved_result'
 import { QUEUE_NAMES } from '#utils/queues/queue_names'
 import { forNoKeyUpdate } from '#utils/row_lock'
@@ -62,6 +65,8 @@ type SaveDraftInput = {
   employeeId: number
   type: ExerciseResult['type']
   data: Record<string, unknown>
+  /** Ouvre une nouvelle tentative si l'exercice est déjà terminé (#217). */
+  newAttempt?: boolean
 }
 
 @inject()
@@ -172,61 +177,43 @@ export class ExerciseResultsService {
     }
   }
 
-  /** Dernier brouillon d'un candidat pour un type d'exercice, ou `null`. */
-  public async findLatestDraft(
-    employeeId: number,
-    type: ExerciseResult['type']
-  ): Promise<ExerciseInitialDraft | null> {
-    const draft = await ExerciseResult.query()
-      .where('employeeId', employeeId)
-      .andWhere('type', type)
-      .andWhere('status', exerciceResultStatusValues.DRAFT)
-      .orderBy('updatedAt', 'desc')
-      .first()
-
-    return draft ? toInitialDraft(draft, draft.data ?? {}) : null
-  }
-
   /**
-   * État repris par l'outil d'exercice côté candidat : le brouillon en cours,
-   * sinon le résultat terminé pré-rempli à l'étape 2 (les outils attendent
+   * Réponses reprises à l'ouverture d'un exercice, côté candidat comme conseiller
+   * (#217) : le brouillon en cours, sinon la nouvelle tentative commencée après un
+   * résultat terminé, sinon ce résultat (ouvert à l'étape 2 : les outils attendent
    * `step` dans leurs données), sinon rien.
    */
-  public async findDraftOrCompletedForCandidate(
+  public async findSavedState(
     employeeId: number,
     type: ExerciseResult['type']
-  ): Promise<CandidateExerciseState> {
-    const draft = await this.findLatestDraft(employeeId, type)
-    if (draft) {
-      return {
-        initialDraft: draft,
-        exerciseProgressPercent: getExerciseProgress(
-          String(type),
-          draft.data,
-          exerciceResultStatusValues.DRAFT
-        ),
-      }
-    }
-
-    const completed = await ExerciseResult.query()
+  ): Promise<ExerciseSavedState> {
+    const rows = await ExerciseResult.query()
       .where('employeeId', employeeId)
       .andWhere('type', type)
-      .andWhere('status', exerciceResultStatusValues.COMPLETED)
       .orderBy('date', 'desc')
       .orderBy('updatedAt', 'desc')
-      .first()
-    if (!completed) {
-      return { initialDraft: null, exerciseProgressPercent: 0 }
+
+    const draft = rows.find((row) => row.status === exerciceResultStatusValues.DRAFT)
+    if (draft) {
+      return savedState(draft, EXERCISE_DRAFT_ORIGINS.DRAFT, draft.data ?? {}, draft.updatedAt)
     }
 
-    return {
-      initialDraft: toInitialDraft(completed, { ...(completed.data ?? {}), step: 2 }),
-      exerciseProgressPercent: getExerciseProgress(
-        String(type),
-        completed.data ?? {},
-        completed.status
-      ),
-    }
+    const completed = rows.find((row) => row.status === exerciceResultStatusValues.COMPLETED)
+    if (!completed) return { initialDraft: null, exerciseProgressPercent: 0 }
+
+    return completed.attemptData
+      ? savedState(
+          completed,
+          EXERCISE_DRAFT_ORIGINS.ATTEMPT,
+          completed.attemptData,
+          completed.attemptUpdatedAt
+        )
+      : savedState(
+          completed,
+          EXERCISE_DRAFT_ORIGINS.COMPLETED,
+          { ...(completed.data ?? {}), step: 2 },
+          completed.updatedAt
+        )
   }
 
   public async saveResult(input: SaveResultInput): Promise<SavedExerciseResult> {
@@ -258,6 +245,9 @@ export class ExerciseResultsService {
           duration: input.duration ?? existing.duration,
           progressPercent,
           data: input.data,
+          // La tentative validée devient le résultat (#217).
+          attemptData: null,
+          attemptUpdatedAt: null,
         })
         // Réponses modifiées : l'analyse décrivait les anciennes, elle est
         // effacée (relancée ci-dessous si la politique IA le permet).
@@ -354,6 +344,7 @@ export class ExerciseResultsService {
    * Saves or updates a draft for a given employee + exercise type.
    * Uses the same ExerciseResult table with status = "draft".
    * When the exercise is completed, saveResult will overwrite this record.
+   * Exercice déjà terminé : écrit dans `attemptData` de la même ligne (#217).
    * Une analyse IA existante n'est jamais effacée : sinon un retour
    * completed → draft rouvrirait le droit à une analyse gratuite (B2C, #100).
    */
@@ -392,8 +383,21 @@ export class ExerciseResultsService {
         return
       }
 
-      // Un résultat terminé n'est jamais rétrogradé en brouillon.
-      if (latest.some((r) => r.status === exerciceResultStatusValues.COMPLETED)) return
+      // Un résultat terminé n'est jamais rétrogradé en brouillon : la nouvelle
+      // tentative s'écrit à part (#217). Sans tentative ouverte ni demandée (ex.
+      // enregistrement automatique arrivé après « Terminer »), refus explicite.
+      const completed = latest.find((r) => r.status === exerciceResultStatusValues.COMPLETED)
+      if (completed) {
+        if (!completed.attemptData && !input.newAttempt) throw new ExerciseAlreadyCompletedError()
+        // `update` de requête : `updatedAt` reste la date du résultat terminé.
+        await ExerciseResult.query({ client: trx })
+          .where('id', completed.id)
+          .update({
+            attemptData: JSON.stringify(input.data),
+            attemptUpdatedAt: DateTime.now().toSQL(),
+          })
+        return
+      }
 
       await ExerciseResult.create(
         { employeeId: employee.id, type: input.type, ...fields, qualitativeAnalysis: null },
@@ -409,18 +413,26 @@ export class ExerciseResultsService {
   ): Promise<Employee> {
     return forNoKeyUpdate(Employee.query({ client: trx }).where('id', employeeId)).firstOrFail()
   }
-
-  /** @deprecated utiliser `findLatestDraft(employeeId, type)`. */
-  public async fetchDraft(input: SaveDraftInput): Promise<ExerciseInitialDraft | null> {
-    return this.findLatestDraft(input.employeeId, input.type)
-  }
 }
 
-function toInitialDraft(row: ExerciseResult, data: Record<string, unknown>): ExerciseInitialDraft {
+function savedState(
+  row: ExerciseResult,
+  origin: ExerciseDraftOrigin,
+  data: Record<string, unknown>,
+  lastUpdated: DateTime | null
+): ExerciseSavedState {
+  const status =
+    origin === EXERCISE_DRAFT_ORIGINS.COMPLETED
+      ? exerciceResultStatusValues.COMPLETED
+      : exerciceResultStatusValues.DRAFT
   return {
-    employeeId: row.employeeId,
-    type: row.type,
-    lastUpdated: row.updatedAt.toISO() || new Date().toISOString(),
-    data,
+    initialDraft: {
+      employeeId: row.employeeId,
+      type: row.type,
+      lastUpdated: lastUpdated?.toISO() || new Date().toISOString(),
+      origin,
+      data,
+    },
+    exerciseProgressPercent: getExerciseProgress(String(row.type), data, status),
   }
 }

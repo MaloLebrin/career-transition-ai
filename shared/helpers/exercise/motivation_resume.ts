@@ -64,12 +64,19 @@ function isDuel(i: unknown, j: unknown): i is number {
   )
 }
 
+/** Matrice dont les 231 duels sont joués, ou `null` : le classement est alors relu tel quel (#217). */
+export function completeMotivationMatrix(raw: unknown): MotivationMatrix | null {
+  const matrix = normalizeMatrix(raw)
+  const complete = matrix.every((row, i) => row.slice(i + 1).every((cell) => cell !== null))
+  return complete ? matrix : null
+}
+
 /**
  * Reprise de l'exercice Motivations à partir de données enregistrées (brouillon ou
  * résultat terminé). Garde la position enregistrée si elle désigne un duel non joué,
  * sinon reprend au premier duel non joué. Renvoie `null` quand il n'y a rien à
- * reprendre — données absentes, aucun duel joué ou matrice complète (exercice terminé) :
- * l'outil repart alors de l'écran d'accueil avec une matrice vide.
+ * reprendre — données absentes, aucun duel joué ou matrice complète
+ * (cf. `completeMotivationMatrix`).
  */
 export function motivationResumeState(data: unknown): MotivationResumeState | null {
   const source = (data ?? {}) as { matrix?: unknown; currentI?: unknown; currentJ?: unknown }

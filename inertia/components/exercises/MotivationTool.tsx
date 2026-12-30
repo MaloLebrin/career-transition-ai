@@ -10,21 +10,28 @@ import {
   MOTIVATION_DUEL_COUNT,
   motivationDuelNumber,
   motivationScores,
+  completeMotivationMatrix,
   motivationResumeState,
 } from '#shared/helpers/exercise/motivation_resume'
 import { MOTIVATIONS } from '../../constants/motivations'
+import { EXERCISE_DRAFT_ORIGINS } from '#shared/constants/exercises'
 import { useExerciseDraft } from '../../hooks/use_exercise_draft'
 import { useExerciseTimer } from '../../hooks/use_exercise_timer'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
+import { MotivationRankingReview } from './motivation/MotivationRankingReview'
 
 type Props = ExerciseToolProps<MotivationResult, MotivationDraft>
+
+const LABELS = MOTIVATIONS.map((m) => m.label)
 
 const MotivationTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraftPromise }) => {
   const [isStarted, setIsStarted] = useState(false)
   const [currentI, setCurrentI] = useState(0)
   const [currentJ, setCurrentJ] = useState(1)
   const timer = useExerciseTimer({ autoStart: false })
+  /** Classement déjà établi : relu tel quel, sans rejouer les duels (#217). */
+  const [ranking, setRanking] = useState<{ ranked: string[]; canSubmit: boolean } | null>(null)
   const [matrix, setMatrix] = useState<(number | null)[][]>(emptyMotivationMatrix)
 
   const currentDuelNumber = motivationDuelNumber(currentI, currentJ)
@@ -43,9 +50,22 @@ const MotivationTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraftProm
     initialDraftPromise,
     // Rien n'est enregistré avant le premier duel.
     enabled: isStarted,
-    onHydrate: (data) => {
-      // Brouillon en cours : reprise au prochain duel. Résultat terminé ou données
-      // invalides : écran d'accueil, l'exercice repart d'une matrice vide.
+    navigationKeys: ['currentI', 'currentJ'],
+    onHydrate: (data, origin) => {
+      const completed = origin === EXERCISE_DRAFT_ORIGINS.COMPLETED
+      const played = completeMotivationMatrix(data?.matrix)
+      const savedRanking = (data as Partial<MotivationResult> | null)?.ranked
+      if (played) {
+        setMatrix(played)
+        setRanking({ ranked: motivationScores(played, LABELS).ranked, canSubmit: !completed })
+        return
+      }
+      if (completed && savedRanking?.length) {
+        setRanking({ ranked: savedRanking, canSubmit: false })
+        return
+      }
+      // Brouillon en cours : reprise au prochain duel. Données absentes ou invalides :
+      // écran d'accueil, l'exercice part d'une matrice vide.
       const resume = motivationResumeState(data)
       if (!resume) return
       setMatrix(resume.matrix)
@@ -78,10 +98,7 @@ const MotivationTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraftProm
 
   const calculateAndSave = (finalMatrix: (number | null)[][]) => {
     const duration = timer.elapsedSeconds()
-    const { ranked, scores } = motivationScores(
-      finalMatrix,
-      MOTIVATIONS.map((m) => m.label)
-    )
+    const { ranked, scores } = motivationScores(finalMatrix, LABELS)
     void draft.submit(() => onSave({ ranked, scores, matrix: finalMatrix }, duration))
   }
 
@@ -94,6 +111,15 @@ const MotivationTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraftProm
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isStarted, currentI, currentJ])
+
+  if (ranking) {
+    return (
+      <MotivationRankingReview
+        ranked={ranking.ranked}
+        onSubmit={ranking.canSubmit ? () => calculateAndSave(matrix) : undefined}
+      />
+    )
+  }
 
   if (!isStarted) {
     return (

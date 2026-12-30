@@ -37,6 +37,23 @@ export default class ExerciseResult extends BaseModel {
   })
   declare data: Record<string, unknown>
 
+  /**
+   * Réponses de la nouvelle tentative d'un exercice déjà terminé (#217), à part
+   * de `data` : le résultat et son analyse restent intacts jusqu'à sa validation
+   * (`saveResult`). Jamais sérialisées avec la fiche.
+   */
+  @column({
+    serializeAs: null,
+    consume: (value: unknown) => (typeof value === 'string' ? JSON.parse(value) : value),
+    prepare: (value: unknown) =>
+      value !== null && typeof value === 'object' ? JSON.stringify(value) : value,
+  })
+  declare attemptData: Record<string, unknown> | null
+
+  /** Dernier enregistrement de la tentative ; `updatedAt` reste celui du résultat. */
+  @column.dateTime({ serializeAs: null })
+  declare attemptUpdatedAt: DateTime | null
+
   @column()
   declare quantitativeScore: number | null
 

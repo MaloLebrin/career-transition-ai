@@ -5,8 +5,17 @@ import type { ExtractedSkillMappingRow } from '../../../shared/helpers/ai/use_ca
 /**
  * Assistance IA côté navigateur : simples appels aux endpoints serveur
  * (`AiAssistController`). Aucune clé ni SDK fournisseur dans le bundle.
- * Toute erreur (IA désactivée, quota, réseau) donne un résultat vide.
+ * Un appel refusé ou interrompu (IA désactivée, quota, réseau) rejette avec
+ * `AiAssistUnavailableError` : l'écran doit le dire, un résultat vide voudrait dire
+ * « l'IA n'a rien trouvé » (#217).
  */
+
+export class AiAssistUnavailableError extends Error {
+  constructor(options?: ErrorOptions) {
+    super('Assistance IA indisponible', options)
+    this.name = 'AiAssistUnavailableError'
+  }
+}
 
 /** Jeton du cookie `XSRF-TOKEN` posé par shield, attendu en `X-XSRF-TOKEN`. */
 function xsrfToken(): string | null {
@@ -14,7 +23,7 @@ function xsrfToken(): string | null {
   return match ? decodeURIComponent(match[1]) : null
 }
 
-async function postAi<T>(url: string, body: FormData | Record<string, unknown>): Promise<T | null> {
+async function postAi<T>(url: string, body: FormData | Record<string, unknown>): Promise<T> {
   const isForm = body instanceof FormData
   const token = xsrfToken()
   try {
@@ -28,10 +37,11 @@ async function postAi<T>(url: string, body: FormData | Record<string, unknown>):
       },
       body: isForm ? body : JSON.stringify(body),
     })
-    if (!response.ok) return null
+    if (!response.ok) throw new AiAssistUnavailableError()
     return (await response.json()) as T
-  } catch {
-    return null
+  } catch (error) {
+    if (error instanceof AiAssistUnavailableError) throw error
+    throw new AiAssistUnavailableError({ cause: error })
   }
 }
 
@@ -42,7 +52,7 @@ export async function extractSkillMappingFromText(
     AI_ASSIST_ROUTES.SKILL_MAPPING,
     { text }
   )
-  return { mapping: Array.isArray(result?.mapping) ? result.mapping : [] }
+  return { mapping: Array.isArray(result.mapping) ? result.mapping : [] }
 }
 
 export async function suggestTargets(profile: {
@@ -54,15 +64,17 @@ export async function suggestTargets(profile: {
     profile
   )
   return {
-    companies: Array.isArray(result?.companies) ? result.companies : [],
-    sectors: Array.isArray(result?.sectors) ? result.sectors : [],
+    companies: Array.isArray(result.companies) ? result.companies : [],
+    sectors: Array.isArray(result.sectors) ? result.sectors : [],
   }
 }
 
-/** Envoie le fichier du CV (multipart) ; `null` si rien n'a pu être extrait. */
+/** Envoie le fichier du CV (multipart) ; `null` si rien n'a pu être extrait, erreur comprise. */
 export async function extractCVData(file: File): Promise<ExtractedCvData | null> {
   const form = new FormData()
   form.append('cv', file)
-  const result = await postAi<{ data?: ExtractedCvData | null }>(AI_ASSIST_ROUTES.CV, form)
+  const result = await postAi<{ data?: ExtractedCvData | null }>(AI_ASSIST_ROUTES.CV, form).catch(
+    () => null
+  )
   return result?.data ?? null
 }

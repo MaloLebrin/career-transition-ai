@@ -19,7 +19,7 @@ describe('TargetingTool', () => {
   })
 
   test('renders intro and add-manual button', () => {
-    render(<TargetingTool onSave={onSave} />)
+    render(<TargetingTool onSave={onSave} onSaveDraft={vi.fn()} />)
 
     expect(screen.getByText(/Ciblage & Plan d'Action/i)).toBeInTheDocument()
     expect(
@@ -29,7 +29,7 @@ describe('TargetingTool', () => {
   })
 
   test('allows adding a manual target and saving it', () => {
-    render(<TargetingTool onSave={onSave} />)
+    render(<TargetingTool onSave={onSave} onSaveDraft={vi.fn()} />)
 
     const addButton = screen.getByRole('button', { name: /Ajouter manuellement/i })
     act(() => {
@@ -56,7 +56,7 @@ describe('TargetingTool — parcours complet', () => {
   const profile = { skills: ['Pédagogie'], targetRole: 'Formateur' }
 
   test('sans profil, le bouton IA n’est pas proposé', () => {
-    render(<TargetingTool onSave={vi.fn()} />)
+    render(<TargetingTool onSave={vi.fn()} onSaveDraft={vi.fn()} />)
     expect(screen.queryByRole('button', { name: /brainstormer/ })).not.toBeInTheDocument()
     expect(screen.getByText(/Utilisez le bouton IA ou ajoutez manuellement/)).toBeInTheDocument()
   })
@@ -64,7 +64,7 @@ describe('TargetingTool — parcours complet', () => {
   test('les suggestions IA s’affichent et un clic ajoute l’entreprise en cible', async () => {
     const user = userEvent.setup()
     const onSave = vi.fn()
-    render(<TargetingTool onSave={onSave} employeeProfile={profile} />)
+    render(<TargetingTool onSave={onSave} onSaveDraft={vi.fn()} employeeProfile={profile} />)
 
     await user.click(screen.getByRole('button', { name: /Faire brainstormer l'IA/ }))
     expect(suggestTargets).toHaveBeenCalledWith(profile)
@@ -93,22 +93,10 @@ describe('TargetingTool — parcours complet', () => {
     )
   })
 
-  test('une erreur de l’IA est journalisée sans afficher de suggestions', async () => {
-    const user = userEvent.setup()
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-    vi.mocked(suggestTargets).mockRejectedValueOnce(new Error('quota'))
-    render(<TargetingTool onSave={vi.fn()} employeeProfile={profile} />)
-
-    await user.click(screen.getByRole('button', { name: /Faire brainstormer l'IA/ }))
-    expect(consoleError).toHaveBeenCalled()
-    expect(screen.queryByText("Suggestions de l'IA")).not.toBeInTheDocument()
-    consoleError.mockRestore()
-  })
-
   test('refuse d’enregistrer sans cible nommée et ignore les cibles vides', async () => {
     const user = userEvent.setup()
     const onSave = vi.fn()
-    render(<TargetingTool onSave={onSave} />)
+    render(<TargetingTool onSave={onSave} onSaveDraft={vi.fn()} />)
 
     await user.click(screen.getByRole('button', { name: /Valider mon ciblage expert/ }))
     expect(screen.getByRole('alert')).toHaveTextContent(
@@ -131,7 +119,7 @@ describe('TargetingTool — parcours complet', () => {
 
   test('la corbeille supprime une cible', async () => {
     const user = userEvent.setup()
-    render(<TargetingTool onSave={vi.fn()} />)
+    render(<TargetingTool onSave={vi.fn()} onSaveDraft={vi.fn()} />)
     await user.click(screen.getByRole('button', { name: /Ajouter manuellement/ }))
 
     const card = screen.getByPlaceholderText(/AFPA, L'Oréal/).closest('div.group') as HTMLElement

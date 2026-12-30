@@ -11,6 +11,7 @@ import PersonalityExercise from '~/pages/dashboard/shared/exercises/Personality'
 import SkillMappingExercise from '~/pages/dashboard/shared/exercises/SkillMapping'
 import TargetingExercise from '~/pages/dashboard/shared/exercises/Targeting'
 import ValuesExercise from '~/pages/dashboard/shared/exercises/Values'
+import { EXERCISE_DRAFT_ORIGINS } from '#shared/constants/exercises'
 import { resetInertiaMock, routerSpies, setPageProps } from '../../../../support/inertia_mock'
 import { renderWithUser } from '../../../../support/render'
 
@@ -123,7 +124,6 @@ type PageCase = {
   }>
   tool: string
   type: string
-  hasDraft: boolean
   requiresUser: boolean
 }
 
@@ -133,7 +133,6 @@ const pages: PageCase[] = [
     Page: CircleOfControlExercise,
     tool: 'CircleOfControlTool',
     type: 'circle_of_control',
-    hasDraft: true,
     requiresUser: false,
   },
   {
@@ -141,7 +140,6 @@ const pages: PageCase[] = [
     Page: DISCExercise,
     tool: 'DISCTool',
     type: 'disc',
-    hasDraft: true,
     requiresUser: false,
   },
   {
@@ -149,7 +147,6 @@ const pages: PageCase[] = [
     Page: LifeCurveExercise,
     tool: 'LifeCurveTool',
     type: 'life_curve',
-    hasDraft: true,
     requiresUser: true,
   },
   {
@@ -157,7 +154,6 @@ const pages: PageCase[] = [
     Page: MotivationExercise,
     tool: 'MotivationTool',
     type: 'motivation',
-    hasDraft: true,
     requiresUser: true,
   },
   {
@@ -165,7 +161,6 @@ const pages: PageCase[] = [
     Page: PersonalityExercise,
     tool: 'PersonalityTool',
     type: 'personality',
-    hasDraft: false,
     requiresUser: true,
   },
   {
@@ -173,7 +168,6 @@ const pages: PageCase[] = [
     Page: SkillMappingExercise,
     tool: 'SkillMappingTool',
     type: 'skill_mapping',
-    hasDraft: true,
     requiresUser: false,
   },
   {
@@ -181,7 +175,6 @@ const pages: PageCase[] = [
     Page: TargetingExercise,
     tool: 'TargetingTool',
     type: 'targeting',
-    hasDraft: false,
     requiresUser: true,
   },
   {
@@ -189,12 +182,11 @@ const pages: PageCase[] = [
     Page: ValuesExercise,
     tool: 'ValuesTool',
     type: 'values',
-    hasDraft: true,
     requiresUser: false,
   },
 ]
 
-describe.each(pages)('page d’exercice $name', ({ Page, tool, type, hasDraft, requiresUser }) => {
+describe.each(pages)('page d’exercice $name', ({ Page, tool, type, requiresUser }) => {
   beforeEach(() => {
     resetInertiaMock()
     setPageProps({ user: { id: 99, email: 'a@b.c', role: 'advisor' } })
@@ -254,34 +246,48 @@ describe.each(pages)('page d’exercice $name', ({ Page, tool, type, hasDraft, r
     hook.state.isSavingDraft = true
     await renderPage(<Page employeeId="5" />)
     expect(screen.getByRole('status')).toHaveTextContent(/Enregistrement/)
-    if (hasDraft) expect(screen.getByText('Sauvegarde auto...')).toBeInTheDocument()
+    expect(screen.getByText('Sauvegarde auto...')).toBeInTheDocument()
   })
 
-  if (hasDraft) {
-    test('brouillon : l’outil reçoit le brouillon du type et sauvegarde les brouillons', async () => {
-      const draft = {
-        employeeId: '5',
-        type,
-        lastUpdated: '2024-01-01',
-        data: { step: 2 },
-      } as ExerciseDraft
-      const { user } = await renderPage(
-        <Page
-          employeeId="5"
-          initialDraftsByType={{ [type]: draft, autre: { ...draft, data: 'x' } }}
-        />
-      )
-      expect(await screen.findByText('{"step":2}')).toBeInTheDocument()
+  test('brouillon : l’outil reçoit le brouillon du type et sauvegarde les brouillons', async () => {
+    const draft = {
+      employeeId: '5',
+      type,
+      lastUpdated: '2024-01-01',
+      data: { step: 2 },
+    } as ExerciseDraft
+    const { user } = await renderPage(
+      <Page
+        employeeId="5"
+        initialDraftsByType={{ [type]: draft, autre: { ...draft, data: 'x' } }}
+      />
+    )
+    expect(await screen.findByText('{"step":2}')).toBeInTheDocument()
 
-      await user.click(screen.getByRole('button', { name: 'stub-draft' }))
-      expect(hook.saveDraft).toHaveBeenCalledWith(type, { partial: tool })
-    })
+    await user.click(screen.getByRole('button', { name: 'stub-draft' }))
+    expect(hook.saveDraft).toHaveBeenCalledWith(type, { partial: tool }, undefined)
+  })
 
-    test('sans brouillon pour ce type : brouillon initial nul', async () => {
-      await renderPage(<Page employeeId="5" />)
-      expect(await screen.findByText('null')).toBeInTheDocument()
-    })
-  }
+  test('exercice terminé : la première modification ouvre une nouvelle tentative (#217)', async () => {
+    const completed = {
+      employeeId: '5',
+      type,
+      lastUpdated: '2024-01-01',
+      origin: EXERCISE_DRAFT_ORIGINS.COMPLETED,
+      data: { step: 2 },
+    } as ExerciseDraft
+    const { user } = await renderPage(
+      <Page employeeId="5" initialDraftsByType={{ [type]: completed }} />
+    )
+    expect(screen.getByText('Exercice terminé')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'stub-draft' }))
+    expect(hook.saveDraft).toHaveBeenCalledWith(type, { partial: tool }, { newAttempt: true })
+  })
+
+  test('sans brouillon pour ce type : brouillon initial nul', async () => {
+    await renderPage(<Page employeeId="5" />)
+    expect(await screen.findByText('null')).toBeInTheDocument()
+  })
 
   if (requiresUser) {
     test('sans utilisateur connecté : chargement puis redirection vers la connexion', async () => {

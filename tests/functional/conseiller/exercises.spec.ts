@@ -6,6 +6,7 @@ import Notification from '#models/notification'
 import SupportPlanStepExercise from '#models/support_plan_step_exercise'
 import {
   EXERCICE_RESULTS_TYPES,
+  EXERCISE_DRAFT_ORIGINS,
   EXERCISE_LIST,
   exerciceResultStatusValues,
 } from '#shared/constants/exercises'
@@ -143,6 +144,44 @@ test.group('Conseiller — exercices : pages', (group) => {
     assert.deepEqual(drafts[EXERCICE_RESULTS_TYPES.VALUES]?.data, { step: 2 })
     // Sans la fiche, la page ne peut enregistrer ni brouillon ni résultat (#170).
     assert.equal((props.employee as { id: number }).id, employee.id)
+  })
+
+  test('un exercice terminé rouvre sur les réponses enregistrées (#217)', async ({
+    client,
+    assert,
+  }) => {
+    const advisor = await createAdvisor()
+    const employee = await createEmployeeFor(advisor)
+    const type = EXERCICE_RESULTS_TYPES.SKILL_MAPPING
+    const mapping = [{ id: 'a', mission: 'Clôture', activity: 'Rapprochements', proof: '2 jours' }]
+    const result = await ExerciseResultFactory.merge({
+      employeeId: employee.id,
+      type,
+      data: { mapping },
+    }).create()
+
+    const open = async () => {
+      const response = await client
+        .get(`${exercisesUrl(employee.id)}/${type}`)
+        .loginAs(advisor)
+        .withInertia()
+      const props = assertPage(assert, response, 'dashboard/shared/exercises/SkillMapping') as any
+      return props.initialDraftsByType[type]
+    }
+    const completed = await open()
+    assert.equal(completed.origin, EXERCISE_DRAFT_ORIGINS.COMPLETED)
+    assert.deepEqual(completed.data, { mapping, step: 2 })
+
+    await client
+      .post(`${exercisesUrl(employee.id)}/${type}/draft`)
+      .loginAs(advisor)
+      .json({ employeeId: String(employee.id), type, data: { step: 1 }, newAttempt: true })
+      .redirects(0)
+    const attempt = await open()
+    assert.equal(attempt.origin, EXERCISE_DRAFT_ORIGINS.ATTEMPT)
+    assert.deepEqual(attempt.data, { step: 1 })
+    await result.refresh()
+    assert.deepEqual(result.data, { mapping })
   })
 
   test('un type sans page dédiée retombe sur la page générique', async ({ client, assert }) => {
