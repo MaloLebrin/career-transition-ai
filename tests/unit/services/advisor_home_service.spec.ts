@@ -39,7 +39,7 @@ test.group('AdvisorHomeService.home (#176)', (group) => {
       organizationId: advisor.organizationId,
       advisorId: advisor.id,
       name: 'Bruno',
-      status: EMPLOYEES_STATUS.ON_HOLD,
+      status: EMPLOYEES_STATUS.ONBOARDING,
       onboarded: false,
     }).create()
     const now = DateTime.now()
@@ -57,12 +57,13 @@ test.group('AdvisorHomeService.home (#176)', (group) => {
       completed: false,
       title: 'Bientôt',
     }).create()
-    await SupportPlanStepFactory.merge({
-      employeeId: alice.id,
-      status: APPOINTMENTS_STATUSES.COMPLETED,
-      scheduledAt: now.minus({ days: 1 }),
-      completed: true,
-    }).create()
+    await SupportPlanStepFactory.apply('completed')
+      .merge({
+        employeeId: alice.id,
+        status: APPOINTMENTS_STATUSES.COMPLETED,
+        scheduledAt: now.minus({ days: 1 }),
+      })
+      .create()
     // Rendez-vous passé resté « scheduled » : ni prochain RDV ni compteur.
     await SupportPlanStepFactory.merge({
       employeeId: alice.id,
@@ -100,6 +101,38 @@ test.group('AdvisorHomeService.home (#176)', (group) => {
       [next.id, later.id]
     )
     assert.equal(home.upcomingAppointments[0].employeeName, 'Alice')
+  })
+
+  test('étapes du mois : date de validation, mois civil à l’heure de Paris (#220)', async ({
+    assert,
+  }) => {
+    const advisor = await createAdvisor()
+    const employee = await EmployeeFactory.merge({
+      organizationId: advisor.organizationId,
+      advisorId: advisor.id,
+    }).create()
+    await SupportPlanStepFactory.merge(
+      [
+        '2026-11-30T22:59:59Z', // 30 novembre, 23 h 59 à Paris
+        '2026-11-30T23:00:00Z', // 1er décembre, 0 h à Paris, encore novembre en UTC
+        '2026-12-15T10:00:00Z',
+      ].map((date) => ({
+        employeeId: employee.id,
+        completed: true,
+        completedAt: DateTime.fromISO(date),
+      }))
+    ).createMany(3)
+    // Pas validée : jamais comptée.
+    await SupportPlanStepFactory.merge({ employeeId: employee.id }).create()
+
+    const count = async (now: string) => {
+      const { stats } = await service.home(advisor, DateTime.fromISO(now))
+      return stats.completedStepsThisMonth
+    }
+
+    assert.equal(await count('2026-12-20T10:00:00Z'), 2)
+    // 0 h 30 à Paris le 1er décembre : déjà le nouveau mois.
+    assert.equal(await count('2026-11-30T23:30:00Z'), 2)
   })
 
   test('accompagnements et rendez-vous bornés, total exact', async ({ assert }) => {

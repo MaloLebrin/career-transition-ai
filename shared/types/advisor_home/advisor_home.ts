@@ -1,11 +1,24 @@
 import type { EmployeeStatus } from '#shared/constants/employee'
 import type { UserRole } from '#shared/types/advisor/roles'
 
-/** Indicateurs de l'accueil conseiller, calculés en SQL (#176). */
+/**
+ * Indicateurs de l'accueil conseiller, calculés en SQL (#176). **Définition de
+ * référence de chaque compteur** (#220).
+ *
+ * Périmètre commun : fiches suivies (`followedEmployeesScope` : les siennes pour un
+ * conseiller, tout le cabinet pour un admin), ni supprimées ni archivées.
+ */
 export interface AdvisorHomeStats {
+  /** « Actifs » : fiches au statut `active` (onboarding terminé) ; liste filtrée sur « Actif ». */
   totalActive: number
+  /** « En attente d'onboarding » : fiches au statut `onboarding` ; liste filtrée sur « Onboarding ». */
   pendingOnboarding: number
+  /** « Prochains RDV » : rendez-vous `scheduled` dont la date est à venir. */
   upcomingCount: number
+  /**
+   * « Étapes ce mois-ci » : étapes validées dont la date de validation (`completed_at`)
+   * est dans le mois civil en cours, heure de Paris (`startOfAppMonth`).
+   */
   completedStepsThisMonth: number
 }
 
@@ -42,7 +55,7 @@ export interface AdvisorHomeProps {
   stats: AdvisorHomeStats
   /** Au plus `ADVISOR_HOME_LIMITS.ACCOMPANIMENTS` fiches, actives d'abord puis par nom. */
   accompaniments: AccompanimentProgress[]
-  /** Nombre total de fiches suivies (lien « Voir les N candidats » au-delà de la borne). */
+  /** Fiches suivies non archivées : total de la liste `ADVISOR_UNARCHIVED_EMPLOYEES_PATH`. */
   accompanimentsTotal: number
   upcomingAppointments: UpcomingAppointment[]
 }

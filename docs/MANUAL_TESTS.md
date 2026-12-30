@@ -86,7 +86,7 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
   1. Aller sur le Bureau.
 - **Vérifications**
   - La liste des candidats apparaît (au moins 1 entrée).
-  - Les compteurs “Total suivis”, “En attente”, “Étapes validées” sont cohérents avec les données.
+  - Les compteurs “Actifs”, “En attente d’onboarding” et “Étapes ce mois-ci” sont cohérents avec les données, fiches archivées exclues.
   - Les blocs “Dernières activités” / “Prochains rendez-vous” reflètent les dernières actions effectuées.
 
 ### 3.2. Navigation latérale
@@ -266,7 +266,7 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
   1. Se connecter en super admin.
   2. Ouvrir la page d’accueil super admin.
 - **Vérifications**
-  - Les compteurs d’organisations et d’utilisateurs sont cohérents.
+  - Les compteurs d’organisations et d’utilisateurs sont égaux aux totaux des listes correspondantes.
   - Depuis un compte non super admin, l’accès est refusé (page “Accès réservé” ou équivalent).
 
 ### 6.2. Usage des exercices par organisation

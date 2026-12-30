@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import {
   EMPLOYEE_STATUS_TRANSLATIONS,
   EMPLOYEES_STATUS,
+  employeeStatusFilterValues,
   employeeStatusValues,
 } from '#shared/constants/employee'
 import { expectConsistentEnum } from './enum_contract.js'
@@ -15,6 +16,10 @@ describe('shared/constants/employee', () => {
       'archived',
       'onboarding',
     ])
+  })
+
+  test('filtres de la liste : les statuts, plus « hors archivés » (#220)', () => {
+    expect(employeeStatusFilterValues).toEqual([...employeeStatusValues, 'unarchived'])
   })
 
   test('chaque statut a exactement une traduction, non vide', () => {

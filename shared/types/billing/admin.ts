@@ -24,17 +24,25 @@ export interface B2cCandidatesListResult {
 
 /** Indicateurs B2C de l'accueil super admin et de la page des particuliers (#107). */
 export interface B2cStats {
+  /** « Inscrits » : particuliers non supprimés ; total de la liste des particuliers. */
   candidates: number
+  /** « Forfaits réglés » : particuliers avec un paiement `paid` non révoqué, octroi manuel compris. */
   paid: number
-  /** Somme des paiements Stripe `paid` du mois civil en cours, en centimes. */
+  /** Somme des paiements Stripe `paid` du mois civil en cours (heure de Paris), en centimes. */
   monthRevenueCents: number
   currency: string
+  /** Demandes d'accompagnement au statut `pending`. */
   pendingExpertRequests: number
 }
 
-/** Compteurs de l'accueil super admin (#107 : `home` passe par le service). */
+/** Compteurs de l'accueil super admin (#107). **Définition de référence de chaque compteur** (#220). */
 export interface SuperAdminHomeStats {
+  /** « Organisations clientes » : toutes sauf la plateforme ; total de la liste des organisations. */
   organizations: number
+  /**
+   * « Utilisateurs » : comptes des organisations clientes, candidats et comptes désactivés
+   * compris ; total de la liste des utilisateurs. Ni équipe interne ni particuliers.
+   */
   users: number
   /** Demandes de contact / démo à traiter (`status = pending`). */
   pendingContactRequests: number

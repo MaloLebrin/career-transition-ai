@@ -1,6 +1,7 @@
 import SupportPlanStep from '#models/support_plan_step'
 import { APPOINTMENTS_STATUSES } from '#shared/constants/appointment'
 import factory from '@adonisjs/lucid/factories'
+import { DateTime } from 'luxon'
 
 export const SupportPlanStepFactory = factory
   .define(SupportPlanStep, ({ faker }) => {
@@ -16,9 +17,15 @@ export const SupportPlanStepFactory = factory
       status: APPOINTMENTS_STATUSES.SCHEDULED,
       locationOrLink: null,
       completed: false,
+      completedAt: null,
       notes: null,
       sortOrder: 0,
       isLocked: false,
     }
+  })
+  /** Étape validée maintenant (`completed` et `completedAt` vont ensemble, #220). */
+  .state('completed', (step) => {
+    step.completed = true
+    step.completedAt = DateTime.now()
   })
   .build()

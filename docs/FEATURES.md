@@ -52,9 +52,11 @@
 - **Vue synthétique**
   - Liste des **candidats suivis** (nom, email, statut d’accompagnement).
   - Indicateurs clés :
-    - Total de candidats suivis.
-    - Nombre de candidats “en attente” (non onboardés / en début de parcours).
-    - Nombre total d’**étapes validées** (exercices complétés).
+    - Candidats **actifs** (onboarding terminé, statut « Actif »).
+    - Candidats **en attente d’onboarding** (invités, statut « Onboarding »).
+    - **Prochains RDV** planifiés.
+    - **Étapes validées ce mois-ci**, selon la date de validation (mois civil, heure de Paris).
+    - Fiches archivées exclues de tous les compteurs (#220).
 
 - **Timelines métier**
   - **Dernières activités** :
@@ -220,8 +222,9 @@
 ### 6.1 Supervision globale
 
 - **Indicateurs**
-  - Nombre total d’organisations clientes.
-  - Nombre total d’utilisateurs (par rôle).
+  - Nombre d’organisations clientes, organisation plateforme exclue (total de la liste, § 7.1).
+  - Nombre d’utilisateurs des organisations clientes, comptes désactivés compris, ni équipe
+    interne ni particuliers (total de la liste, § 7.2).
   - Nombre d’instances (si multi-instance).
 
 ### 6.2 Usage des exercices par organisation
@@ -230,6 +233,7 @@
   - Pour chaque cabinet :
     - Total des exercices complétés.
     - Répartition par type (Motivation, Valeurs, DISC, etc.).
+  - Organisation plateforme (donc particuliers) exclue du tableau, du filtre et de l’export.
 - **Filtres**
   - Période de temps (Du / Au).
   - Organisation spécifique ou toutes organisations.

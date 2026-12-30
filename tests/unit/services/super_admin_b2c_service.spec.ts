@@ -1,6 +1,7 @@
 import { CandidatePaymentFactory } from '#database/factories/candidate_payment_factory'
 import { ExpertRequestFactory } from '#database/factories/expert_request_factory'
 import CandidatePayment from '#models/candidate_payment'
+import Organization from '#models/organization'
 import {
   ADMIN_LIST_PAGE_SIZE,
   DUPLICATE_PAYMENT_REVOKE_REASON,
@@ -8,6 +9,8 @@ import {
 } from '#shared/constants/billing'
 import { PlatformOrganizationService } from '#services/platform_organization_service'
 import { SuperAdminB2cService } from '#services/super_admin_b2c_service'
+import { SuperAdminOrganizationsService } from '#services/super_admin_organizations_service'
+import { SuperAdminUsersService } from '#services/super_admin_users_service'
 import {
   createAdvisor,
   createB2cCandidate,
@@ -232,5 +235,39 @@ test.group('SuperAdminB2cService (#107)', (group) => {
     assert.equal(stats.organizations, before.organizations + 1)
     assert.equal(stats.users, before.users + 1)
     assert.deepEqual(stats.b2c, await service.stats())
+  })
+
+  test('homeStats : mêmes nombres que les listes, plateforme exclue, comptes désactivés compris (#220)', async ({
+    assert,
+  }) => {
+    const superAdmin = await createSuperAdmin()
+    const before = await service.homeStats()
+    // Plateforme : ni son équipe ni les particuliers ne comptent ici.
+    await createInHouseExpert()
+    await createB2cCandidate()
+    assert.include(await service.homeStats(), {
+      organizations: before.organizations,
+      users: before.users,
+    })
+    // Cabinet client : un conseiller désactivé et un candidat, tous deux listés.
+    const advisor = await createAdvisor()
+    await advisor.merge({ disabledAt: DateTime.now() }).save()
+    await createCandidate({ organization: await Organization.findOrFail(advisor.organizationId) })
+
+    const stats = await service.homeStats()
+
+    assert.equal(stats.organizations, before.organizations + 1)
+    assert.equal(stats.users, before.users + 2)
+    const params = { page: 1, search: '' }
+    const users = await new SuperAdminUsersService({} as never).list(superAdmin.organizationId, {
+      ...params,
+      role: null,
+    })
+    const organizations = await new SuperAdminOrganizationsService({} as never).list(
+      superAdmin.organizationId,
+      { ...params, minEmployees: null }
+    )
+    assert.equal(stats.users, users.pagination.total)
+    assert.equal(stats.organizations, organizations.pagination.total)
   })
 })

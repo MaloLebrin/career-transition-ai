@@ -1,6 +1,8 @@
 import { EmployeeFactory } from '#database/factories/employee_factory'
 import { SupportPlanStepFactory } from '#database/factories/support_plan_step_factory'
+import Employee from '#models/employee'
 import Organization from '#models/organization'
+import type User from '#models/user'
 import { APPOINTMENTS_STATUSES } from '#shared/constants/appointment'
 import {
   createAdmin,
@@ -14,6 +16,10 @@ import { assertPage } from '#tests/support/inertia_page'
 import { truncateDb } from '#tests/utils/db'
 import { countQueries } from '#tests/utils/query_counter'
 import { ADVISOR_HOME_LIMITS } from '#shared/constants/advisor_home'
+import { EMPLOYEE_STATUS_FILTERS, EMPLOYEES_STATUS } from '#shared/constants/employee'
+import type { AdvisorHomeStats } from '#shared/types/advisor_home/advisor_home'
+import type { Assert } from '@japa/assert'
+import type { ApiClient } from '@japa/api-client'
 import { test } from '@japa/runner'
 import { DateTime } from 'luxon'
 
@@ -48,7 +54,7 @@ test.group('Conseiller — accueil', (group) => {
       organizationId: advisor.organizationId,
       advisorId: advisor.id,
       name: 'Bruno',
-      status: 'on-hold',
+      status: 'onboarding',
       onboarded: false,
     }).create()
 
@@ -58,12 +64,13 @@ test.group('Conseiller — accueil', (group) => {
       scheduledAt: DateTime.now().plus({ days: 3 }),
       completed: false,
     }).create()
-    await SupportPlanStepFactory.merge({
-      employeeId: active.id,
-      status: APPOINTMENTS_STATUSES.COMPLETED,
-      scheduledAt: DateTime.now().minus({ days: 1 }),
-      completed: true,
-    }).create()
+    await SupportPlanStepFactory.apply('completed')
+      .merge({
+        employeeId: active.id,
+        status: APPOINTMENTS_STATUSES.COMPLETED,
+        scheduledAt: DateTime.now().minus({ days: 1 }),
+      })
+      .create()
 
     const response = await client.get('/dashboard/conseiller').loginAs(advisor).withInertia()
 
@@ -281,5 +288,126 @@ test.group('Conseiller — accueil : coût borné (#176)', (group) => {
     // Mesuré à 13 : auth, fiche, droits, accueil candidat (fiche et relations),
     // notifications (liste + compte des non lues).
     assert.isAtMost(queries, 13)
+  })
+})
+
+/**
+ * Compteurs de l'accueil (#220) avec des fiches pièges : invité, archivé, étape
+ * modifiée après sa validation, limite de mois. Définitions : `AdvisorHomeStats`.
+ */
+test.group('Conseiller — accueil : compteurs justes (#220)', (group) => {
+  group.each.setup(() => truncateDb())
+
+  const home = async (client: ApiClient, assert: Assert, user: User) => {
+    const response = await client.get('/dashboard/conseiller').loginAs(user).withInertia()
+    return assertPage(assert, response, 'dashboard/conseiller/home/Home') as unknown as {
+      stats: AdvisorHomeStats
+      accompaniments: Accompaniment[]
+      accompanimentsTotal: number
+      upcomingAppointments: unknown[]
+    }
+  }
+
+  const listTotal = async (client: ApiClient, assert: Assert, user: User, status: string) => {
+    const response = await client
+      .get('/dashboard/conseiller/employees')
+      .qs({ status })
+      .loginAs(user)
+      .withInertia()
+    const props = assertPage(assert, response, 'dashboard/conseiller/employees/List')
+    return (props.pagination as { total: number }).total
+  }
+
+  test('un candidat invité est en attente, pas actif', async ({ client, assert }) => {
+    const advisor = await createAdvisor()
+    await client
+      .post('/dashboard/conseiller/employees')
+      .loginAs(advisor)
+      .form({ name: 'Candidat Invité', email: 'invite@example.test' })
+      .redirects(0)
+    const invited = await Employee.findByOrFail('email', 'invite@example.test')
+    assert.equal(invited.status, EMPLOYEES_STATUS.ONBOARDING)
+
+    const { stats } = await home(client, assert, advisor)
+
+    assert.include(stats, { totalActive: 0, pendingOnboarding: 1 })
+    assert.equal(await listTotal(client, assert, advisor, EMPLOYEES_STATUS.ACTIVE), 0)
+    assert.equal(await listTotal(client, assert, advisor, EMPLOYEES_STATUS.ONBOARDING), 1)
+  })
+
+  test('une fiche archivée ne compte nulle part ; le total est celui de la liste liée', async ({
+    client,
+    assert,
+  }) => {
+    const advisor = await createAdvisor()
+    const sheet = { organizationId: advisor.organizationId, advisorId: advisor.id }
+    const kept = await EmployeeFactory.merge({ ...sheet, status: 'active' }).create()
+    const archived = [
+      await EmployeeFactory.merge({ ...sheet, status: 'archived', onboarded: true }).create(),
+      await EmployeeFactory.merge({ ...sheet, status: 'archived', onboarded: false }).create(),
+    ]
+    for (const { id } of archived) {
+      await SupportPlanStepFactory.merge({
+        employeeId: id,
+        status: APPOINTMENTS_STATUSES.SCHEDULED,
+        scheduledAt: DateTime.now().plus({ days: 1 }),
+      }).create()
+      await SupportPlanStepFactory.apply('completed').merge({ employeeId: id }).create()
+    }
+
+    const props = await home(client, assert, advisor)
+
+    assert.deepEqual(props.stats, {
+      totalActive: 1,
+      pendingOnboarding: 0,
+      upcomingCount: 0,
+      completedStepsThisMonth: 0,
+    })
+    assert.deepEqual(
+      props.accompaniments.map((a) => a.employeeId),
+      [kept.id]
+    )
+    assert.isEmpty(props.upcomingAppointments)
+    assert.equal(props.accompanimentsTotal, 1)
+    assert.equal(await listTotal(client, assert, advisor, EMPLOYEE_STATUS_FILTERS.UNARCHIVED), 1)
+    assert.equal(await listTotal(client, assert, advisor, 'all'), 3)
+  })
+
+  test('étape validée avant ce mois puis modifiée : pas recomptée ; validée ce mois : comptée', async ({
+    client,
+    assert,
+  }) => {
+    const advisor = await createAdvisor()
+    const { employee } = await createCandidate({
+      organization: await Organization.findOrFail(advisor.organizationId),
+      advisor,
+    })
+    const old = await SupportPlanStepFactory.merge({
+      employeeId: employee.id,
+      completed: true,
+      completedAt: DateTime.now().minus({ months: 2 }),
+    }).create()
+    const completedThisMonth = async () => {
+      const { stats } = await home(client, assert, advisor)
+      return stats.completedStepsThisMonth
+    }
+    const url = `/dashboard/conseiller/employees/${employee.id}/steps`
+    await client
+      .put(`${url}/${old.id}`)
+      .loginAs(advisor)
+      .form({ title: 'Titre corrigé' })
+      .redirects(0)
+    await old.refresh()
+    assert.equal(old.title, 'Titre corrigé')
+
+    assert.equal(await completedThisMonth(), 0)
+
+    const fresh = await SupportPlanStepFactory.merge({ employeeId: employee.id }).create()
+    const post = (action: string) =>
+      client.post(`${url}/${fresh.id}/${action}`).loginAs(advisor).redirects(0)
+    await post('complete')
+    assert.equal(await completedThisMonth(), 1)
+    await post('reopen')
+    assert.equal(await completedThisMonth(), 0)
   })
 })

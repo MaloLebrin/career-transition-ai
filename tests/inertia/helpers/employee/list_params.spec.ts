@@ -10,6 +10,10 @@ describe('parseEmployeeListParams', () => {
     })
   })
 
+  test('« hors archivés » est un filtre valide (#220)', () => {
+    expect(parseEmployeeListParams({ status: 'unarchived' }).status).toBe('unarchived')
+  })
+
   test('un statut inconnu ou absent donne null', () => {
     expect(parseEmployeeListParams({ status: 'bogus' }).status).toBeNull()
     expect(parseEmployeeListParams({ status: 'all' }).status).toBeNull()

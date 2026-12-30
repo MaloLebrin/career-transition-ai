@@ -1,3 +1,5 @@
+import { EMPLOYEE_STATUS_FILTERS } from '#shared/constants/employee'
+
 /**
  * Bornes de l'espace conseiller (#176) : l'accueil et la barre latérale ne
  * chargent jamais toutes les fiches d'un cabinet. Au-delà, un lien mène à la
@@ -14,3 +16,6 @@ export const ADVISOR_HOME_LIMITS = {
 
 /** Liste paginée des candidats du conseiller (#75), cible des liens « Voir tous ». */
 export const ADVISOR_EMPLOYEES_PATH = '/dashboard/conseiller/employees'
+
+/** Même liste sans les fiches archivées : périmètre de l'accueil conseiller (#220). */
+export const ADVISOR_UNARCHIVED_EMPLOYEES_PATH = `${ADVISOR_EMPLOYEES_PATH}?status=${EMPLOYEE_STATUS_FILTERS.UNARCHIVED}`
