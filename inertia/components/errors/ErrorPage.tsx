@@ -8,6 +8,8 @@ export interface ErrorPageProps {
   message: string
   /** Actions complémentaires (ex. recharger la page). */
   children?: ReactNode
+  /** `secondary` quand `children` porte l'action principale. */
+  homeVariant?: 'primary' | 'secondary'
 }
 
 /**
@@ -15,7 +17,13 @@ export interface ErrorPageProps {
  * Inertia : ni `usePage` ni `PublicLayout`, et un lien natif vers l'accueil pour
  * repartir d'un état client sain.
  */
-export function ErrorPage({ code, title, message, children }: ErrorPageProps) {
+export function ErrorPage({
+  code,
+  title,
+  message,
+  children,
+  homeVariant = 'primary',
+}: ErrorPageProps) {
   return (
     <main className="flex min-h-screen items-center justify-center bg-canvas px-6">
       <div className="w-full max-w-md space-y-6 text-center">
@@ -29,7 +37,7 @@ export function ErrorPage({ code, title, message, children }: ErrorPageProps) {
           <a
             // eslint-disable-next-line no-restricted-syntax -- rechargement complet voulu : après une erreur serveur, l'état client n'est plus fiable
             href="/"
-            className={buttonClassName({ variant: 'primary' })}
+            className={buttonClassName({ variant: homeVariant })}
           >
             Retour à l’accueil
           </a>

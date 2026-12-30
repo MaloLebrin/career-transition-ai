@@ -31,4 +31,25 @@ test.group('registerValidator', () => {
       assert.exists(error.messages)
     }
   })
+
+  test('messages en français, champ par champ (#226)', async ({ assert }) => {
+    const [error] = await registerValidator.tryValidate({
+      email: 'pas-une-adresse',
+      password: 'abc',
+      name: '',
+      role: 'advisor',
+    } as never)
+    const messages = Object.fromEntries(
+      error!.messages.map(({ field, message }: { field: string; message: string }) => [
+        field,
+        message,
+      ])
+    )
+
+    assert.deepInclude(messages, {
+      email: 'Cette adresse e-mail n’est pas valide.',
+      password: 'Le mot de passe doit contenir au moins 6 caractères.',
+      organizationName: 'Indiquez le nom de votre organisation.',
+    })
+  })
 })

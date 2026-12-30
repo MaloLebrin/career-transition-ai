@@ -3,6 +3,7 @@ import Button from '../ui/Button'
 
 interface ProfileHeaderProps {
   isExtracting: boolean
+  isSaving: boolean
   onBack: () => void
   onFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void
   onSave: () => void
@@ -11,6 +12,7 @@ interface ProfileHeaderProps {
 /** En-tête collant du profil : retour, mise à jour par CV, sauvegarde. */
 export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   isExtracting,
+  isSaving,
   onBack,
   onFileChange,
   onSave,
@@ -21,7 +23,14 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
     <div className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-brand-navy/5 px-4 py-4 md:py-6">
       <div className="container mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
         <div className="flex items-center space-x-4">
-          <Button onClick={onBack} variant="ghost" size="sm" className="rounded-full p-2">
+          <Button
+            onClick={onBack}
+            disabled={isSaving}
+            aria-label="Revenir à l’import du CV"
+            variant="ghost"
+            size="sm"
+            className="rounded-full p-2"
+          >
             <svg
               className="w-6 h-6 text-brand-navy/60"
               fill="none"
@@ -47,6 +56,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
             variant="emphasis"
             className="grow md:flex-none"
             isLoading={isExtracting}
+            disabled={isSaving}
             icon={
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
@@ -59,15 +69,23 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
             }
           >
             <span>{isExtracting ? 'Analyse...' : 'Mettre à jour par CV'}</span>
-            <input
-              type="file"
-              ref={fileInputRef}
-              className="hidden"
-              accept=".pdf,.jpg,.jpeg,.png"
-              onChange={onFileChange}
-            />
           </Button>
-          <Button onClick={onSave} size="sm" variant="primary" className="grow md:flex-none px-8">
+          <input
+            type="file"
+            ref={fileInputRef}
+            className="hidden"
+            aria-label="Choisir un CV"
+            accept=".pdf,.jpg,.jpeg,.png"
+            onChange={onFileChange}
+          />
+          <Button
+            onClick={onSave}
+            isLoading={isSaving}
+            disabled={isExtracting}
+            size="sm"
+            variant="primary"
+            className="grow md:flex-none px-8"
+          >
             Sauvegarder
           </Button>
         </div>

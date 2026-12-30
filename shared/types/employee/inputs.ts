@@ -13,9 +13,10 @@ export type CreateEmployeeInput = {
 export type UpdateEmployeeInput = {
   advisorNotes?: string
   status?: EmployeeStatus
-  targetRole?: string
-  summary?: string
+  /** `null` efface le champ, `undefined` le conserve. */
+  targetRole?: string | null
+  summary?: string | null
   name?: string
-  currentRole?: string
+  currentRole?: string | null
   onboarded?: boolean
 }

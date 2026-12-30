@@ -66,7 +66,7 @@ describe('useProfileForm', () => {
     })
   })
 
-  test('compétences : ajout, refus du vide et du doublon (casse ignorée), niveau, retrait', () => {
+  test('compétences : ajout, refus du vide et du doublon (casse et espaces ignorés), niveau, retrait', () => {
     const { result } = renderHook(() => useProfileForm(makeProfile()))
 
     let outcome = ''
@@ -75,7 +75,7 @@ describe('useProfileForm', () => {
     })
     expect(outcome).toBe('empty')
     act(() => {
-      outcome = result.current.addSkill({ name: 'excel', level: 2 })
+      outcome = result.current.addSkill({ name: ' EXCEL ', level: 2 })
     })
     expect(outcome).toBe('duplicate')
     act(() => {

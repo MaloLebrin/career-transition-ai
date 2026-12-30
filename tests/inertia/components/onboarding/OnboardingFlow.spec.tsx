@@ -123,4 +123,22 @@ describe('OnboardingFlow', () => {
 
     expect(screen.getByText(/cv-test\.pdf/i)).toBeInTheDocument()
   })
+
+  // Non-régression #226 : revenir à l'import remettait le profil à zéro.
+  test('revenir à l’étape précédente conserve la saisie', async () => {
+    const user = userEvent.setup()
+    render(
+      <OnboardingFlow
+        employee={{ id: 1, organizationId: 10, name: 'Marie Martin', skills: [] } as never}
+        onComplete={vi.fn()}
+      />
+    )
+    await user.click(screen.getByRole('button', { name: /Compléter mon Profil/i }))
+    await user.click(screen.getByRole('button', { name: /Saisir manuellement/i }))
+    await user.type(screen.getByRole('textbox', { name: 'Poste actuel' }), 'Comptable')
+
+    await user.click(screen.getByRole('button', { name: 'Revenir à l’import du CV' }))
+    await user.click(screen.getByRole('button', { name: /Saisir manuellement/i }))
+    expect(screen.getByRole('textbox', { name: 'Poste actuel' })).toHaveValue('Comptable')
+  })
 })

@@ -71,6 +71,31 @@ test.group('Candidat — compétences : ajout (POST)', (group) => {
     assert.equal(link.level, 3)
   })
 
+  test('réutilise d’abord le catalogue global, puis l’organisation, casse et espaces ignorés (#226)', async ({
+    client,
+    assert,
+  }) => {
+    const { user, employee } = await createCandidate()
+    const own = { organizationId: employee.organizationId }
+    await SkillFactory.merge({ ...own, name: 'gestion de projet' }).create()
+    const global = await SkillFactory.merge({ name: 'Gestion de projet' }).create()
+    const local = await SkillFactory.merge({ ...own, name: 'Accueil client' }).create()
+
+    await client
+      .post(URL)
+      .loginAs(user)
+      .json({ name: ' GESTION  de Projet ', level: 3 })
+      .redirects(0)
+    await client.post(URL).loginAs(user).json({ name: 'accueil CLIENT', level: 4 }).redirects(0)
+
+    const links = await EmployeeSkill.query().where('employeeId', employee.id).orderBy('level')
+    assert.deepEqual(
+      links.map((link) => link.skillId),
+      [global.id, local.id]
+    )
+    assert.lengthOf(await Skill.all(), 3)
+  })
+
   test('ne réutilise pas la compétence homonyme d’une autre organisation', async ({
     client,
     assert,

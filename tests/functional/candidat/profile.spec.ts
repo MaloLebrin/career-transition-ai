@@ -9,7 +9,7 @@ import User from '#models/user'
 import { NOTE_VISIBILITY } from '#shared/constants/note'
 import { createAdvisor, createCandidate, createOrganization } from '#tests/support/actors'
 import { assertPage } from '#tests/support/inertia_page'
-import { assertFieldErrors } from '#tests/support/validation'
+import { assertFieldErrors, inertiaErrors } from '#tests/support/validation'
 import { truncateDb } from '#tests/utils/db'
 import { DateTime } from 'luxon'
 
@@ -214,8 +214,8 @@ test.group('Candidat — profil : mise à jour (PUT)', (group) => {
       .json({
         educations: [
           { degree: 'BTS', school: 'Lycée Voltaire', startDate: '2010-09', endDate: '2012-06' },
-          // Entrée incomplète : ignorée côté serveur, sans erreur.
-          { degree: '', school: 'Sans diplôme', startDate: '2012-09' },
+          // Ligne ajoutée mais jamais remplie : ignorée, sans erreur.
+          { degree: '', school: '', startDate: '' },
         ],
       })
       .redirects(0)
@@ -225,6 +225,47 @@ test.group('Candidat — profil : mise à jour (PUT)', (group) => {
     assert.equal(educations[0].degree, 'BTS')
     assert.equal(educations[0].startDate.toISODate(), '2010-09-01')
     assert.equal(educations[0].endDate?.toISODate(), '2012-06-01')
+  })
+
+  test('un champ facultatif vidé est effacé, un champ absent est conservé (#226)', async ({
+    client,
+    assert,
+  }) => {
+    const { user, employee } = await createCandidate()
+    await employee
+      .merge({ currentRole: 'Comptable', targetRole: 'Contrôleur', summary: 'Résumé' })
+      .save()
+
+    await client.put(URL).loginAs(user).json({ targetRole: '', summary: '  ' }).redirects(0)
+
+    await employee.refresh()
+    assert.isNull(employee.targetRole)
+    assert.isEmpty(employee.summary ?? '')
+    assert.equal(employee.currentRole, 'Comptable')
+
+    await client.put(URL).loginAs(user).json({ currentRole: '' }).redirects(0)
+
+    await employee.refresh()
+    assert.equal(employee.currentRole, '')
+  })
+
+  test('le nom est obligatoire : le vider est refusé sous le champ (#226)', async ({
+    client,
+    assert,
+  }) => {
+    const { user, employee } = await createCandidate()
+
+    const response = await client
+      .put(URL)
+      .loginAs(user)
+      .json({ name: '', targetRole: 'Autre' })
+      .redirects(0)
+
+    assertFieldErrors(assert, response, ['name'])
+    assert.deepEqual(inertiaErrors(response).name, ['Indiquez votre nom complet.'])
+    const reloaded = await Employee.findOrFail(employee.id)
+    assert.equal(reloaded.name, employee.name)
+    assert.notEqual(reloaded.targetRole, 'Autre')
   })
 
   test('refuse un champ invalide sans rien modifier', async ({ client, assert }) => {

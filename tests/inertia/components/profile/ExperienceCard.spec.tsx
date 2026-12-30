@@ -57,4 +57,29 @@ describe('ExperienceCard', () => {
     await user.click(screen.getAllByRole('button')[0])
     expect(onRemove).toHaveBeenCalledOnce()
   })
+
+  test('affiche l’erreur sous son champ (#226)', () => {
+    const errorFor = (key: string) =>
+      key === 'experiences.11.startDate' ? 'Indiquez la date de début.' : undefined
+    renderWithUser(
+      <ExperienceCard
+        experience={{ ...EXPERIENCE, startDate: '' }}
+        onUpdate={vi.fn()}
+        onRemove={vi.fn()}
+        errorFor={errorFor}
+      />
+    )
+    expect(screen.getByRole('textbox', { name: 'Début' })).toHaveAccessibleDescription(
+      'Indiquez la date de début.'
+    )
+    expect(screen.getByRole('textbox', { name: 'Intitulé' })).not.toHaveAttribute(
+      'aria-invalid',
+      'true'
+    )
+  })
+
+  test('type de contrat lu sur le CV hors liste : conservé et affiché (#226)', () => {
+    renderCard({ ...EXPERIENCE, type: 'Vacation' })
+    expect(screen.getByRole('combobox', { name: 'Type de poste' })).toHaveValue('Vacation')
+  })
 })

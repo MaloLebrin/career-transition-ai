@@ -7,7 +7,8 @@ import Experience from '#models/experience'
 import Skill from '#models/skill'
 import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 import { EXPERIENCES_TYPES } from '#shared/constants/experience'
-import { createAdvisor, createCandidate } from '#tests/support/actors'
+import { USERS_ROLES } from '#shared/types/advisor/roles'
+import { createAdvisor, createCandidate, createUser } from '#tests/support/actors'
 import { assertPage } from '#tests/support/inertia_page'
 import { assertFieldErrors } from '#tests/support/validation'
 import { truncateDb } from '#tests/utils/db'
@@ -62,6 +63,48 @@ test.group('Candidat — onboarding : page (GET)', (group) => {
   })
 })
 
+test.group('Compte candidat sans fiche (#226)', (group) => {
+  group.each.setup(() => truncateDb())
+
+  for (const path of ['/dashboard/candidat', URL, '/dashboard/candidat/chat']) {
+    test(`${path} : page d’erreur 404, sans redirection`, async ({ client }) => {
+      const user = await createUser(USERS_ROLES.EMPLOYEE)
+
+      const response = await client.get(path).loginAs(user).withInertia().redirects(0)
+
+      response.assertStatus(404)
+      response.assertInertiaComponent('errors/candidate_profile_missing')
+    })
+  }
+
+  test('navigation du navigateur : la même page, en HTML', async ({ client, assert }) => {
+    const user = await createUser(USERS_ROLES.EMPLOYEE)
+
+    const response = await client
+      .get('/dashboard/candidat')
+      .loginAs(user)
+      .header('accept', 'text/html')
+      .redirects(0)
+
+    response.assertStatus(404)
+    assert.include(response.text(), 'errors/candidate_profile_missing')
+  })
+
+  test('client JSON et écriture : 404 avec un message', async ({ client }) => {
+    const user = await createUser(USERS_ROLES.EMPLOYEE)
+    const page = await client.get('/dashboard/candidat').loginAs(user).redirects(0)
+    const skill = await client
+      .post('/dashboard/candidat/skills')
+      .loginAs(user)
+      .json({ name: 'Excel', level: 3 })
+      .redirects(0)
+
+    page.assertStatus(404)
+    page.assertBodyContains({ message: 'Profil candidat introuvable.' })
+    skill.assertStatus(404)
+  })
+})
+
 test.group('Candidat — onboarding : finalisation (PUT)', (group) => {
   group.each.setup(() => truncateDb())
 
@@ -88,8 +131,8 @@ test.group('Candidat — onboarding : finalisation (PUT)', (group) => {
             isCurrent: true,
             description: 'Gestion administrative',
           },
-          // Incomplète (pas d'entreprise) : ignorée.
-          { title: 'Job étudiant', startDate: '2016-06' },
+          // Ligne ajoutée mais jamais remplie : ignorée.
+          { title: '', company: '', type: 'CDI', startDate: '', description: '' },
         ],
         educations: [
           { degree: 'Licence RH', school: 'Université Lyon 2', startDate: '2015-09-01' },
@@ -149,6 +192,36 @@ test.group('Candidat — onboarding : finalisation (PUT)', (group) => {
     assert.lengthOf(await Skill.query().where('name', 'Excel'), 1)
     const link = await EmployeeSkill.query().where('employeeId', employee.id).firstOrFail()
     assert.equal(link.skillId, global.id)
+  })
+
+  test('une expérience ou une formation sans date lisible est refusée, jamais perdue (#226)', async ({
+    client,
+    assert,
+  }) => {
+    const { user, employee } = await createCandidate({ onboarded: false })
+
+    const response = await client
+      .put(URL)
+      .loginAs(user)
+      .json({
+        experiences: [
+          { title: 'Vendeur', company: 'Boutique', startDate: '2019-03' },
+          { title: 'Stagiaire', company: 'Labo', startDate: 'Printemps 2018' },
+          { title: 'Job étudiant', startDate: '2016-06', endDate: 'un été' },
+        ],
+        educations: [{ degree: 'BTS', school: 'Lycée' }],
+      })
+      .redirects(0)
+
+    assertFieldErrors(assert, response, [
+      'experiences.1.startDate',
+      'experiences.2.company',
+      'experiences.2.endDate',
+      'educations.0.startDate',
+    ])
+    const reloaded = await Employee.findOrFail(employee.id)
+    assert.isFalse(reloaded.onboarded)
+    assert.lengthOf(await Experience.query().where('employeeId', employee.id), 0)
   })
 
   test('un payload vide suffit à terminer l’onboarding', async ({ client, assert }) => {

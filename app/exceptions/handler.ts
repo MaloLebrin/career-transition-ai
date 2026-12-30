@@ -1,9 +1,11 @@
+import { CandidateProfileNotFoundError } from '#exceptions/candidate_data_errors'
 import DomainException from '#exceptions/domain_exception'
 import EmailAlreadyUsedException from '#exceptions/email_already_used_exception'
 import InvalidCredentialsException from '#exceptions/invalid_credentials_exception'
 import OrganizationNameAlreadyUsedException from '#exceptions/organization_name_already_used_exception'
 import { reportError } from '#services/error_tracking_service'
 import { RATE_LIMIT_ERROR_KEY } from '#shared/helpers/rate_limit'
+import { wantsPage } from '#utils/forbidden_response'
 import app from '@adonisjs/core/services/app'
 import { errors as limiterErrors } from '@adonisjs/limiter'
 import { HttpContext, ExceptionHandler } from '@adonisjs/core/http'
@@ -135,6 +137,13 @@ export default class HttpExceptionHandler extends ExceptionHandler {
    * désigne un (`field`) ; en JSON on renvoie status + message.
    */
   async handle(error: unknown, ctx: HttpContext) {
+    if (
+      error instanceof CandidateProfileNotFoundError &&
+      ctx.request.method() === 'GET' &&
+      wantsPage(ctx)
+    ) {
+      return this.renderMissingCandidateProfile(error, ctx)
+    }
     if (isDomainException(error)) {
       const message = error.message
       const status = (error as { status?: number }).status ?? 400
@@ -153,6 +162,18 @@ export default class HttpExceptionHandler extends ExceptionHandler {
       return this.handleInertiaThrottle(error, ctx)
     }
     return super.handle(error, ctx)
+  }
+
+  /**
+   * Compte candidat sans fiche (#226) : une page, pas un retour en arrière. Tout
+   * l'espace candidat lève cette erreur : rediriger bouclerait.
+   */
+  private async renderMissingCandidateProfile(
+    error: CandidateProfileNotFoundError,
+    ctx: HttpContext
+  ) {
+    const page = await ctx.inertia.render('errors/candidate_profile_missing', {})
+    return ctx.response.status(error.status).send(page)
   }
 
   /**

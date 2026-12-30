@@ -37,4 +37,18 @@ describe('ProfileHeader', () => {
     await user.upload(input, new File(['cv'], 'cv.pdf', { type: 'application/pdf' }))
     expect(onFileChange).toHaveBeenCalledOnce()
   })
+
+  test('envoi en cours : retour et sauvegarde désactivés (#226)', () => {
+    renderWithUser(
+      <ProfileHeader
+        isExtracting={false}
+        isSaving
+        onBack={vi.fn()}
+        onFileChange={vi.fn()}
+        onSave={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('button', { name: 'Revenir à l’import du CV' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Sauvegarder/ })).toBeDisabled()
+  })
 })

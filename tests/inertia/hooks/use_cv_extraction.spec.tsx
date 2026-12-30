@@ -43,6 +43,47 @@ describe('useCvExtraction', () => {
     await act(() => result.current.handleFileChange(changeEvent([new File(['cv'], 'cv.pdf')])))
     expect(onExtracted).not.toHaveBeenCalled()
     expect(result.current.isExtracting).toBe(false)
+    expect(result.current.failedFileName).toBe('cv.pdf')
+  })
+
+  test('extraction sans aucune donnée : même échec, effacé au fichier suivant', async () => {
+    const nothing = { name: '', currentRole: ' ', skills: [], experiences: [], educations: [] }
+    vi.mocked(extractCVData).mockResolvedValueOnce(nothing as never)
+    const onExtracted = vi.fn()
+    const { result } = renderHook(() => useCvExtraction(onExtracted))
+
+    await act(() => result.current.handleFileChange(changeEvent([new File(['cv'], 'vide.pdf')])))
+    expect(onExtracted).not.toHaveBeenCalled()
+    expect(result.current.failedFileName).toBe('vide.pdf')
+
+    vi.mocked(extractCVData).mockResolvedValueOnce({ name: 'Zoé' } as never)
+    await act(() => result.current.handleFileChange(changeEvent([new File(['cv'], 'cv.pdf')])))
+    expect(result.current.failedFileName).toBeNull()
+    expect(onExtracted).toHaveBeenCalledOnce()
+  })
+
+  test('vide le sélecteur : le même fichier peut être choisi de nouveau', async () => {
+    vi.mocked(extractCVData).mockResolvedValue(null)
+    const { result } = renderHook(() => useCvExtraction(vi.fn()))
+    const event = changeEvent([new File(['cv'], 'cv.pdf')])
+
+    await act(() => result.current.handleFileChange(event))
+    expect(event.target.value).toBe('')
+  })
+
+  test('écran quitté pendant la lecture : le résultat tardif est ignoré', async () => {
+    let resolve!: (value: { name: string }) => void
+    vi.mocked(extractCVData).mockReturnValue(new Promise((r) => (resolve = r)) as never)
+    const onExtracted = vi.fn()
+    const { result, unmount } = renderHook(() => useCvExtraction(onExtracted))
+
+    const pending = act(() =>
+      result.current.handleFileChange(changeEvent([new File(['cv'], 'cv.pdf')]))
+    )
+    unmount()
+    resolve({ name: 'Zoé' })
+    await pending
+    expect(onExtracted).not.toHaveBeenCalled()
   })
 
   test('aucun fichier : pas d’appel à l’IA', async () => {

@@ -1,4 +1,5 @@
 import React from 'react'
+import { careerFieldKey, profileFieldId } from '../../helpers/profile_issues'
 import type { Education } from '../../types'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
@@ -9,20 +10,27 @@ interface EducationCardProps {
   education: Education
   onUpdate: (field: keyof Education, value: string | boolean) => void
   onRemove: () => void
+  /** Message à afficher sous un champ de la carte. */
+  errorFor?: (field: keyof Education) => string | undefined
 }
+
+const fieldId = (id: number, field: keyof Education) =>
+  profileFieldId(careerFieldKey('educations', id, field))
 
 /** Carte éditable d'une formation. */
 export const EducationCard: React.FC<EducationCardProps> = ({
   education: edu,
   onUpdate,
   onRemove,
+  errorFor = () => undefined,
 }) => (
   <Card className="p-6 relative group">
     <Button
       onClick={onRemove}
+      aria-label={`Retirer la formation ${edu.degree}`.trim()}
       variant="ghost"
       size="sm"
-      className="absolute top-4 right-4 text-brand-navy/20 hover:text-rose-500"
+      className="absolute top-4 right-4 text-muted hover:text-danger"
     >
       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path
@@ -35,26 +43,34 @@ export const EducationCard: React.FC<EducationCardProps> = ({
     </Button>
     <div className="space-y-4">
       <Input
+        id={fieldId(edu.id, 'degree')}
         label="Diplôme"
+        error={errorFor('degree')}
         value={edu.degree}
         onChange={(e) => onUpdate('degree', e.target.value)}
       />
       <Input
+        id={fieldId(edu.id, 'school')}
         label="École"
+        error={errorFor('school')}
         value={edu.school}
         onChange={(e) => onUpdate('school', e.target.value)}
       />
 
       <div className="grid grid-cols-2 gap-4">
         <DatePicker
+          id={fieldId(edu.id, 'startDate')}
           label="Début"
+          error={errorFor('startDate')}
           type="month"
           value={edu.startDate}
           onChange={(val) => onUpdate('startDate', val)}
         />
         {!edu.isCurrent && (
           <DatePicker
+            id={fieldId(edu.id, 'endDate')}
             label="Fin"
+            error={errorFor('endDate')}
             type="month"
             value={edu.endDate ?? ''}
             onChange={(val) => onUpdate('endDate', val)}

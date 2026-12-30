@@ -62,6 +62,7 @@ declare module '@adonisjs/inertia/types' {
     'dashboard/shared/exercises/SkillMapping': ExtractProps<(typeof import('../../inertia/pages/dashboard/shared/exercises/SkillMapping.tsx'))['default']>
     'dashboard/shared/exercises/Targeting': ExtractProps<(typeof import('../../inertia/pages/dashboard/shared/exercises/Targeting.tsx'))['default']>
     'dashboard/shared/exercises/Values': ExtractProps<(typeof import('../../inertia/pages/dashboard/shared/exercises/Values.tsx'))['default']>
+    'errors/candidate_profile_missing': ExtractProps<(typeof import('../../inertia/pages/errors/candidate_profile_missing.tsx'))['default']>
     'errors/forbidden': ExtractProps<(typeof import('../../inertia/pages/errors/forbidden.tsx'))['default']>
     'errors/not_found': ExtractProps<(typeof import('../../inertia/pages/errors/not_found.tsx'))['default']>
     'errors/server_error': ExtractProps<(typeof import('../../inertia/pages/errors/server_error.tsx'))['default']>

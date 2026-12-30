@@ -1,5 +1,5 @@
+import { CandidateProfileNotFoundError } from '#exceptions/candidate_data_errors'
 import { redactEmployeePayload } from '#mappers/results_access_mapper'
-import Employee from '#models/employee'
 import { AdvisorHomeService } from '#services/advisor_home_service'
 import { EmployeesService } from '#services/employees_service'
 import { ExerciseAccessService } from '#services/exercise_access_service'
@@ -54,9 +54,7 @@ export default class DashboardController {
 
     const employee = await this.employeesService.findEmployeeForUser(user, { withAdvisor: true })
 
-    if (!employee) {
-      return response.unauthorized()
-    }
+    if (!employee) throw new CandidateProfileNotFoundError()
 
     const latestStatusByType = new Map<string, { status: string; date: string }>()
     for (const result of employee.exerciseResults || []) {
@@ -105,18 +103,8 @@ export default class DashboardController {
       return response.unauthorized()
     }
 
-    const employee = await Employee.query()
-      .where('user_id', user.id)
-      .preload('skills')
-      .preload('exerciseResults')
-      .preload('supportPlanSteps', (q) => q.preload('exercises'))
-      .preload('experiences')
-      .preload('educations')
-      .first()
-
-    if (!employee) {
-      return response.unauthorized()
-    }
+    const employee = await this.employeesService.findEmployeeForUser(user)
+    if (!employee) throw new CandidateProfileNotFoundError()
 
     if (employee.onboarded) {
       return response.redirect('/dashboard/candidat')

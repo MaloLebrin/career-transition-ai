@@ -1,4 +1,5 @@
 import React from 'react'
+import { careerFieldKey, profileFieldId } from '../../helpers/profile_issues'
 import type { Experience } from '../../types'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
@@ -9,6 +10,18 @@ interface ExperienceCardProps {
   experience: Experience
   onUpdate: (field: keyof Experience, value: string | boolean) => void
   onRemove: () => void
+  /** Message à afficher sous un champ de la carte. */
+  errorFor?: (field: keyof Experience) => string | undefined
+}
+
+const fieldId = (id: number, field: keyof Experience) =>
+  profileFieldId(careerFieldKey('experiences', id, field))
+
+const JOB_TYPES: string[] = ['CDI', 'CDD', 'Alternance', 'Freelance', 'Stage']
+
+/** Types proposés, plus celui de la ligne s'il vient d'un CV (« Intérim ») : ne pas le masquer. */
+function jobTypeOptions(current?: string): string[] {
+  return current && !JOB_TYPES.includes(current) ? [...JOB_TYPES, current] : JOB_TYPES
 }
 
 /** Carte éditable d'une expérience professionnelle. */
@@ -16,13 +29,15 @@ export const ExperienceCard: React.FC<ExperienceCardProps> = ({
   experience: exp,
   onUpdate,
   onRemove,
+  errorFor = () => undefined,
 }) => (
   <Card className="p-6 relative group">
     <Button
       onClick={onRemove}
+      aria-label={`Retirer l’expérience ${exp.title}`.trim()}
       variant="ghost"
       size="sm"
-      className="absolute top-4 right-4 text-brand-navy/20 hover:text-rose-500"
+      className="absolute top-4 right-4 text-muted hover:text-danger"
     >
       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path
@@ -35,45 +50,60 @@ export const ExperienceCard: React.FC<ExperienceCardProps> = ({
     </Button>
     <div className="space-y-4">
       <Input
+        id={fieldId(exp.id, 'title')}
         label="Intitulé"
+        error={errorFor('title')}
         value={exp.title}
         onChange={(e) => onUpdate('title', e.target.value)}
       />
       <div className="grid grid-cols-2 gap-4">
         <Input
+          id={fieldId(exp.id, 'company')}
           label="Entreprise"
+          error={errorFor('company')}
           value={exp.company}
           onChange={(e) => onUpdate('company', e.target.value)}
         />
         <div className="space-y-1">
-          <label htmlFor={`type-${exp.id}`} className="text-sm font-bold text-muted px-2">
+          <label htmlFor={fieldId(exp.id, 'type')} className="text-sm font-bold text-muted px-2">
             Type de poste
           </label>
           <select
-            id={`type-${exp.id}`}
+            id={fieldId(exp.id, 'type')}
+            aria-invalid={errorFor('type') ? true : undefined}
+            aria-describedby={errorFor('type') ? `${fieldId(exp.id, 'type')}-error` : undefined}
             className="w-full p-4 bg-white border border-brand-navy/10 rounded-2xl outline-none focus:ring-2 focus:ring-brand-sage focus:border-brand-sage font-bold transition-all text-sm h-[54px]"
             value={exp.type || 'CDI'}
             onChange={(e) => onUpdate('type', e.target.value)}
           >
-            <option value="CDI">CDI</option>
-            <option value="CDD">CDD</option>
-            <option value="Alternance">Alternance</option>
-            <option value="Freelance">Freelance</option>
-            <option value="Stage">Stage</option>
+            {jobTypeOptions(exp.type).map((type) => (
+              <option key={type} value={type}>
+                {type}
+              </option>
+            ))}
           </select>
+          {errorFor('type') && (
+            <p id={`${fieldId(exp.id, 'type')}-error`} className="px-2 text-sm text-danger">
+              {errorFor('type')}
+            </p>
+          )}
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-4">
         <DatePicker
+          id={fieldId(exp.id, 'startDate')}
           label="Début"
+          error={errorFor('startDate')}
           type="month"
           value={exp.startDate}
           onChange={(val) => onUpdate('startDate', val)}
         />
         {!exp.isCurrent && (
           <DatePicker
+            id={fieldId(exp.id, 'endDate')}
             label="Fin"
+            error={errorFor('endDate')}
             type="month"
             value={exp.endDate ?? ''}
             onChange={(val) => onUpdate('endDate', val)}
@@ -98,11 +128,23 @@ export const ExperienceCard: React.FC<ExperienceCardProps> = ({
       </div>
 
       <textarea
+        id={fieldId(exp.id, 'description')}
+        aria-label="Description des missions"
+        maxLength={5000}
+        aria-invalid={errorFor('description') ? true : undefined}
+        aria-describedby={
+          errorFor('description') ? `${fieldId(exp.id, 'description')}-error` : undefined
+        }
         className="w-full p-4 bg-brand-ivory/50 border border-brand-navy/5 rounded-2xl text-xs text-brand-navy/60 h-24 resize-none"
         placeholder="Description des missions..."
         value={exp.description}
         onChange={(e) => onUpdate('description', e.target.value)}
       />
+      {errorFor('description') && (
+        <p id={`${fieldId(exp.id, 'description')}-error`} className="px-2 text-sm text-danger">
+          {errorFor('description')}
+        </p>
+      )}
     </div>
   </Card>
 )

@@ -32,7 +32,7 @@ describe('OnBoardingStep2', () => {
 
     fireEvent.change(input, { target: { files: [file] } })
 
-    await waitFor(() => expect(onNext).toHaveBeenCalled())
+    await waitFor(() => expect(onNext).toHaveBeenCalledWith(true))
     expect(extractCVData).toHaveBeenCalledWith(file)
     const update = setFormData.mock.calls[0][0]
     expect(update({ name: 'Ancien' })).toMatchObject({
@@ -54,6 +54,21 @@ describe('OnBoardingStep2', () => {
     await waitFor(() => expect(extractCVData).toHaveBeenCalled())
     expect(setFormData).not.toHaveBeenCalled()
     expect(onNext).not.toHaveBeenCalled()
+
+    // Non-régression #226 : l'échec était muet.
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Nous n’avons pas pu lire « cv.png »')
+    expect(alert).toHaveTextContent('10 Mo maximum')
+    fireEvent.click(screen.getByRole('button', { name: /Saisir manuellement/ }))
+    expect(onNext).toHaveBeenCalledWith(false)
+  })
+
+  test('l’import s’ouvre au clavier et annonce la bonne limite', () => {
+    const { input } = renderStep()
+    const open = vi.spyOn(input, 'click')
+
+    fireEvent.click(screen.getByRole('button', { name: /Choisir mon CV.*10 Mo maximum/ }))
+    expect(open).toHaveBeenCalledOnce()
   })
 
   test('informe que le CV importé est conservé dans les documents', () => {

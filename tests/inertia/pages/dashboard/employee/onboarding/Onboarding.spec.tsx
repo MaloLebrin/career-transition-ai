@@ -3,7 +3,12 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import CandidatOnboarding from '~/pages/dashboard/employee/onboarding/Onboarding'
-import { resetInertiaMock, routerSpies, setInertiaOutcome } from '../../../../support/inertia_mock'
+import {
+  resetInertiaMock,
+  routerSpies,
+  setInertiaOutcome,
+  setPageProps,
+} from '../../../../support/inertia_mock'
 import { makeEmployee } from '../../../../support/factories'
 
 vi.mock('@inertiajs/react', async () => {
@@ -17,12 +22,21 @@ vi.mock('~/components/onboarding/OnboardingFlow', () => ({
   default: ({
     employee,
     onComplete,
+    errors,
+    refusal,
+    isSaving,
   }: {
     employee: { name: string }
     onComplete: (e: unknown) => void
+    errors: Record<string, string>
+    refusal: string | null
+    isSaving: boolean
   }) => (
     <button
       type="button"
+      data-errors={JSON.stringify(errors)}
+      data-refusal={refusal}
+      data-saving={isSaving}
       onClick={() =>
         onComplete({
           ...employee,
@@ -41,7 +55,7 @@ vi.mock('~/components/onboarding/OnboardingFlow', () => ({
 describe('Onboarding candidat (page)', () => {
   beforeEach(() => resetInertiaMock())
 
-  test('à la fin du parcours : PUT du profil marqué onboardé puis retour au tableau de bord', async () => {
+  test('à la fin du parcours : PUT du profil marqué onboardé, la redirection vient du serveur', async () => {
     setInertiaOutcome('success')
     render(<CandidatOnboarding employee={makeEmployee({ onboarded: false })} />)
 
@@ -58,8 +72,41 @@ describe('Onboarding candidat (page)', () => {
         experiences: [],
         educations: [],
       }),
-      expect.any(Object)
+      expect.objectContaining({ preserveState: true })
     )
-    expect(routerSpies.visit).toHaveBeenCalledWith('/dashboard/candidat')
+    expect(routerSpies.visit).not.toHaveBeenCalled()
+  })
+
+  const finish = async () => {
+    render(<CandidatOnboarding employee={makeEmployee({ onboarded: false })} />)
+    const button = screen.getByRole('button', { name: /Terminer l’onboarding/ })
+    await userEvent.setup().click(button)
+    return button
+  }
+
+  // Non-régression #226 : sans `onError`, un envoi refusé ne montrait rien.
+  test('envoi refusé par la validation : les erreurs arrivent au parcours', async () => {
+    setInertiaOutcome({ errors: { 'experiences.0.startDate': 'Indiquez la date de début.' } })
+    const button = await finish()
+
+    expect(JSON.parse(button.dataset.errors!)).toEqual({
+      'experiences.0.startDate': 'Indiquez la date de début.',
+    })
+    expect(button).toHaveAttribute('data-saving', 'false')
+  })
+
+  test('refus sans champ (erreur de domaine en flash) : le motif arrive au parcours', async () => {
+    setPageProps({ flash: { error: 'Le plafond de candidats du cabinet est atteint.' } })
+    setInertiaOutcome('success')
+    const button = await finish()
+
+    expect(button).toHaveAttribute(
+      'data-refusal',
+      'Le plafond de candidats du cabinet est atteint.'
+    )
+  })
+
+  test('signale l’envoi en cours', async () => {
+    expect(await finish()).toHaveAttribute('data-saving', 'true')
   })
 })

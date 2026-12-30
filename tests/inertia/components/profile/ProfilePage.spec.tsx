@@ -121,6 +121,8 @@ describe('ProfilePage', () => {
     const { user, onBack } = renderPage()
     await user.click(screen.getAllByRole('button')[0])
     expect(onBack).toHaveBeenCalledTimes(1)
+    // La saisie en cours revient avec, pour ne rien perdre (#226).
+    expect(onBack.mock.calls[0][0]).toMatchObject({ name: 'Camille Martin' })
   })
 
   test('onglet Expériences : modifier, ajouter et supprimer une expérience', async () => {
@@ -337,9 +339,102 @@ describe('ProfilePage', () => {
     await waitFor(() => expect(extractCVData).toHaveBeenCalled())
     await waitFor(() => expect(screen.getByText('Mettre à jour par CV')).toBeInTheDocument())
     expect(screen.getByRole('textbox', { name: 'Nom complet' })).toHaveValue('Camille Martin')
+    expect(screen.getByRole('alert')).toHaveTextContent('Nous n’avons pas pu lire « cv.png »')
 
     // Sélection annulée : rien ne se passe
     fireEvent.change(fileInput, { target: { files: [] } })
     expect(extractCVData).toHaveBeenCalledTimes(1)
+  })
+
+  // Non-régression #226 : une ligne sans date disparaissait, un refus restait muet.
+  describe('champs à corriger', () => {
+    const undated = {
+      id: 12,
+      title: 'Analyste',
+      company: 'Nordis',
+      type: 'CDI',
+      startDate: 'courant 2019',
+      endDate: '',
+      isCurrent: true,
+      description: '',
+    }
+
+    test('expérience sans date lisible : envoi bloqué, signalée, corrigeable', async () => {
+      const { user, onSave } = renderPage(makeProfile({ experiences: [undated] as never }))
+      await user.click(screen.getByRole('button', { name: 'Sauvegarder' }))
+
+      expect(onSave).not.toHaveBeenCalled()
+      const summary = screen.getByRole('alert', { name: /Un champ est à corriger/ })
+      expect(summary.parentElement).toHaveFocus()
+      // L'onglet concerné s'ouvre, l'erreur est sous le champ.
+      const start = screen.getByRole('textbox', { name: 'Début', description: /courant 2019/ })
+      expect(start).toHaveAttribute('aria-invalid', 'true')
+
+      await user.click(within(summary).getByRole('button', { name: /Analyste, Nordis/ }))
+      expect(start).toHaveFocus()
+
+      fireEvent.change(start, { target: { value: '03/2019' } })
+      expect(screen.queryByText(/à corriger/)).not.toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Sauvegarder' }))
+      expect(lastSaved(onSave).experiences[0]).toMatchObject({ startDate: '2019-03-01' })
+    })
+
+    test('nom vidé : refusé avant l’envoi, retour à l’onglet du champ', async () => {
+      const { user, onSave } = renderPage()
+      await user.clear(screen.getByRole('textbox', { name: 'Nom complet' }))
+      await user.click(screen.getByRole('button', { name: 'Compétences' }))
+      await user.click(screen.getByRole('button', { name: 'Sauvegarder' }))
+
+      expect(onSave).not.toHaveBeenCalled()
+      expect(screen.getByRole('textbox', { name: 'Nom complet' })).toHaveAccessibleDescription(
+        'Indiquez votre nom complet.'
+      )
+    })
+
+    test('profil importé : à compléter signalé dès l’ouverture', () => {
+      const employee = makeProfile({ experiences: [undated] as never })
+      renderWithUser(
+        <ProfilePage employee={employee} onSave={vi.fn()} onBack={vi.fn()} isImported />
+      )
+      expect(screen.getByRole('alert')).toHaveTextContent('Analyste, Nordis')
+    })
+
+    test('erreurs du serveur : sous leur champ, saisie conservée, effacées à la correction', async () => {
+      const props = { employee: makeProfile(), onSave: vi.fn(), onBack: vi.fn() }
+      const { user, rerender } = renderWithUser(<ProfilePage {...props} />)
+      await user.type(screen.getByRole('textbox', { name: 'Poste actuel' }), ' senior')
+      await user.click(screen.getByRole('button', { name: 'Compétences' }))
+      await user.click(screen.getByRole('button', { name: 'Sauvegarder' }))
+      expect(props.onSave).toHaveBeenCalledOnce()
+
+      rerender(<ProfilePage {...props} errors={{ currentRole: 'Ce champ est trop long.' }} />)
+      const role = screen.getByRole('textbox', { name: 'Poste actuel' })
+      expect(role).toHaveValue('Comptable senior')
+      expect(role).toHaveAccessibleDescription('Ce champ est trop long.')
+      expect(screen.getByRole('alert', { name: /Un champ/ }).parentElement).toHaveFocus()
+
+      await user.type(role, '.')
+      expect(screen.queryByText('Ce champ est trop long.')).not.toBeInTheDocument()
+    })
+
+    test('refus sans champ : motif affiché, saisie conservée', async () => {
+      const props = { employee: makeProfile(), onSave: vi.fn(), onBack: vi.fn() }
+      const { user, rerender } = renderWithUser(<ProfilePage {...props} />)
+      await user.type(screen.getByRole('textbox', { name: 'Poste actuel' }), ' senior')
+      await user.click(screen.getByRole('button', { name: 'Sauvegarder' }))
+
+      rerender(<ProfilePage {...props} refusal="Le plafond du cabinet est atteint." />)
+      expect(screen.getByRole('alert')).toHaveTextContent('Le plafond du cabinet est atteint.')
+      expect(screen.getByRole('alert').parentElement).toHaveFocus()
+      expect(screen.getByRole('textbox', { name: 'Poste actuel' })).toHaveValue('Comptable senior')
+    })
+
+    test('envoi en cours : ni double envoi ni retour', () => {
+      renderWithUser(
+        <ProfilePage employee={makeProfile()} onSave={vi.fn()} onBack={vi.fn()} isSaving />
+      )
+      expect(screen.getByRole('button', { name: /Sauvegarder/ })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Revenir à l’import du CV' })).toBeDisabled()
+    })
   })
 })

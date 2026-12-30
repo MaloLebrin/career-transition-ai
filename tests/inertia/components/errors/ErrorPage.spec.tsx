@@ -32,4 +32,10 @@ describe('ErrorPage', () => {
     expect(screen.getByRole('img')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Recharger la page' })).toBeInTheDocument()
   })
+
+  test('le retour à l’accueil s’efface derrière une action principale', () => {
+    render(<ErrorPage code={404} title="Erreur" message="…" homeVariant="secondary" />)
+
+    expect(screen.getByRole('link', { name: 'Retour à l’accueil' })).not.toHaveClass('bg-primary')
+  })
 })
