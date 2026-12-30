@@ -559,6 +559,8 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
   - Flash de succès, tous les exercices débloqués, notification « Vos résultats sont débloqués », analyses IA des exercices déjà complétés lancées (worker `ai`).
   - `stripe listen` montre `checkout.session.completed` → 200 ; `stripe trigger checkout.session.completed` rejoué : 200 sans second effet.
   - E-mail non vérifié ou forfait déjà réglé : paiement refusé avec un message.
+  - Page Stripe : carte seulement (Apple Pay / Google Pay possibles selon l'appareil), ni Link ni autre moyen de paiement (#211).
+  - Revenir en arrière puis « Payer » de nouveau : même page Stripe, une seule session ouverte dans le tableau de bord (#211).
 - **Codes promo (#139)** — prérequis : en mode test Stripe, un coupon `-20 %` (durée « une fois ») avec le code promotionnel `BIENVENUE20`, un coupon `100 %` avec le code `OFFERT100`, et un code expiré ou épuisé (date passée ou plafond 1 déjà consommé).
   1. Sur `/dashboard/candidat/offre`, vérifier la mention « Un code promo ? Saisissez-le à l'étape de paiement sécurisé. » (absente si `STRIPE_ENABLED=false`) et l'absence de champ de saisie.
   2. Sur la page Stripe, « Ajouter un code promotionnel » → `BIENVENUE20` : total 39,20 €, payer. Retour : flash de succès, résultats débloqués ; `/dashboard/super-admin/payments` affiche `39,20 €` et « Code BIENVENUE20 · −9,80 € » ; le CA du mois (accueil super admin, page Particuliers) augmente de 39,20 €.

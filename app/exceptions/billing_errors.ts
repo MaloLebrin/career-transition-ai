@@ -54,6 +54,27 @@ export class PaymentGatewayNotConfiguredError extends DomainException {
   }
 }
 
+/**
+ * Session déjà validée par le candidat, règlement en attente ou à vérifier
+ * (#211) : aucune nouvelle session, il paierait deux fois → 409.
+ */
+export class CheckoutProcessingError extends DomainException {
+  constructor(
+    message: string = 'Votre paiement est en cours de confirmation : vos résultats seront débloqués dès sa réception. Inutile de payer une seconde fois.'
+  ) {
+    super(message, { status: 409, code: 'E_CHECKOUT_PROCESSING' })
+  }
+}
+
+/** Autre départ vers Stripe en cours pour le même candidat (double clic, #211) → 409. */
+export class CheckoutStartingError extends DomainException {
+  constructor(
+    message: string = 'La page de paiement est en cours d’ouverture. Réessayez dans quelques instants.'
+  ) {
+    super(message, { status: 409, code: 'E_CHECKOUT_STARTING' })
+  }
+}
+
 /** Session Checkout inconnue, ou qui n'appartient pas au candidat connecté → 404. */
 export class CheckoutSessionNotFoundError extends DomainException {
   constructor(message: string = 'Session de paiement introuvable.') {

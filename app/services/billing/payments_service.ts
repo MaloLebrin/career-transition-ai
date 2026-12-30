@@ -3,7 +3,10 @@ import Employee from '#models/employee'
 import { EntitlementsService } from '#services/entitlements_service'
 import { reportError } from '#services/error_tracking_service'
 import { MailService } from '#services/mail/mail_service'
-import { TeamAlertMailService } from '#services/mail/team_alert_mail_service'
+import {
+  TeamAlertMailService,
+  type PaymentAlertInput,
+} from '#services/mail/team_alert_mail_service'
 import {
   CHECKOUT_PAYMENT_STATUSES,
   DUPLICATE_PAYMENT_REVOKE_REASON,
@@ -19,12 +22,24 @@ import { DateTime } from 'luxon'
 const UNIQUE_VIOLATION = '23505'
 
 /**
+ * Statuts d'où un règlement confirmé par Stripe passe à `paid` (#211) : une
+ * ligne annulée ou en échec localement a pu être encaissée quand même. `paid`
+ * et `refunded` en sont exclus : un webhook rejoué ne rouvre jamais un droit
+ * déjà ouvert, retiré ou remboursé.
+ */
+const SETTLEABLE_STATUSES = [
+  PAYMENT_STATUSES.PENDING,
+  PAYMENT_STATUSES.CANCELED,
+  PAYMENT_STATUSES.FAILED,
+]
+
+/**
  * Cycle de vie d'un paiement du forfait (#102, complété par le webhook #104).
  *
  * `markPaid` est **idempotent** : la mise à jour ne porte que sur une ligne
- * encore `pending`, si bien que la réconciliation de la page de succès et le
- * webhook peuvent arriver dans n'importe quel ordre, ou deux fois, sans
- * ouvrir le droit deux fois ni relancer deux fois les analyses IA.
+ * pas encore réglée (`SETTLEABLE_STATUSES`), si bien que la réconciliation de
+ * la page de succès et le webhook peuvent arriver dans n'importe quel ordre, ou
+ * deux fois, sans ouvrir le droit deux fois ni relancer deux fois les analyses IA.
  */
 @inject()
 export class PaymentsService {
@@ -109,10 +124,10 @@ export class PaymentsService {
    *
    * Doublon : si le candidat a déjà un droit actif, le paiement est encaissé
    * mais posé révoqué (`DUPLICATE_PAYMENT_REVOKE_REASON`) et signalé par
-   * `reportError` ; aucun remboursement automatique (docs/STRIPE.md).
+   * `reportError` et `PAYMENT_ALERT_EMAIL` ; aucun remboursement automatique (docs/STRIPE.md).
    *
    * Règlement (#139) : le montant réellement encaissé, la remise et le code
-   * promo sont écrits dans la même mise à jour `pending → paid` ; une ligne
+   * promo sont écrits dans la même mise à jour vers `paid` ; une ligne
    * déjà réglée n'est pas réécrite.
    */
   public async markPaid(
@@ -121,19 +136,19 @@ export class PaymentsService {
   ): Promise<boolean> {
     const paidAt = (details.paidAt ?? DateTime.now()).toSQL()
     const settlement = settlementColumns(payment, details)
-    const pending = () =>
-      CandidatePayment.query().where('id', payment.id).where('status', PAYMENT_STATUSES.PENDING)
+    const unsettled = () =>
+      CandidatePayment.query().where('id', payment.id).whereIn('status', SETTLEABLE_STATUSES)
 
     if (payment.employeeId) {
       const active = await this.entitlements.findActivePayment(payment.employeeId)
       if (active && active.id !== payment.id) {
-        return this.markDuplicate(payment, pending, settlement, paidAt)
+        return this.markDuplicate(payment, unsettled, settlement, paidAt)
       }
     }
 
     let affected: number
     try {
-      ;[affected] = (await pending().update({
+      ;[affected] = (await unsettled().update({
         status: PAYMENT_STATUSES.PAID,
         paidAt,
         ...settlement,
@@ -141,7 +156,7 @@ export class PaymentsService {
     } catch (error) {
       // Course perdue contre un autre paiement actif (index unique partiel).
       if ((error as { code?: string }).code === UNIQUE_VIOLATION) {
-        return this.markDuplicate(payment, pending, settlement, paidAt)
+        return this.markDuplicate(payment, unsettled, settlement, paidAt)
       }
       throw error
     }
@@ -159,7 +174,14 @@ export class PaymentsService {
     }
 
     await payment.refresh()
-    await this.alertPaid(payment)
+    if (!payment.employeeId) {
+      // Fiche purgée (RGPD) entre-temps : encaissé sans personne à qui ouvrir l'accès.
+      reportError(new Error('Paiement Stripe encaissé sans candidat : à rembourser'), {
+        tags: { feature: 'stripe_payment', step: 'paid_without_candidate' },
+        extra: { paymentId: payment.id, paymentIntentId: payment.stripePaymentIntentId },
+      })
+    }
+    await this.alertTeam('alert_paid', payment, (input) => this.alerts.paymentReceived(input))
     await this.unlockEffects(payment)
     return true
   }
@@ -223,11 +245,15 @@ export class PaymentsService {
     return false
   }
 
-  /** Alerte e-mail de l'équipe, au mieux : un échec d'envoi ne bloque pas l'ouverture du droit. */
-  private async alertPaid(payment: CandidatePayment): Promise<void> {
+  /** Alerte e-mail de l'équipe, au mieux : un échec d'envoi est signalé sans rien bloquer. */
+  private async alertTeam(
+    step: 'alert_paid' | 'alert_duplicate',
+    payment: CandidatePayment,
+    send: (input: PaymentAlertInput) => Promise<boolean>
+  ): Promise<void> {
     if (!payment.employeeId) return
     try {
-      await this.alerts.paymentReceived({
+      await send({
         paymentId: payment.id,
         employeeId: payment.employeeId,
         amountCents: payment.amountCents,
@@ -237,7 +263,7 @@ export class PaymentsService {
       })
     } catch (error) {
       reportError(error, {
-        tags: { feature: 'stripe_payment', step: 'alert_paid' },
+        tags: { feature: 'stripe_payment', step },
         extra: { paymentId: payment.id },
       })
     }
@@ -258,12 +284,12 @@ export class PaymentsService {
   /** Paiement encaissé alors qu'un droit est déjà ouvert : conservé, révoqué, signalé. */
   private async markDuplicate(
     payment: CandidatePayment,
-    pending: () => ReturnType<typeof CandidatePayment.query>,
+    unsettled: () => ReturnType<typeof CandidatePayment.query>,
     settlement: SettlementColumns,
     paidAt: string | null
   ): Promise<boolean> {
     const now = DateTime.now().toSQL()
-    const [affected] = await pending().update({
+    const [affected] = await unsettled().update({
       status: PAYMENT_STATUSES.PAID,
       paidAt,
       ...settlement,
@@ -272,13 +298,16 @@ export class PaymentsService {
       unlockEffectsAt: now,
       revokeEffectsAt: now,
     })
+    await payment.refresh()
     if (Number(affected) > 0) {
       reportError(new Error('Paiement Stripe en double : un droit actif existe déjà'), {
         tags: { feature: 'stripe_payment', step: 'duplicate_paid' },
         extra: { paymentId: payment.id, paymentIntentId: settlement.stripePaymentIntentId },
       })
+      await this.alertTeam('alert_duplicate', payment, (input) =>
+        this.alerts.duplicatePayment(input)
+      )
     }
-    await payment.refresh()
     return false
   }
 
