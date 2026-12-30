@@ -2,6 +2,8 @@ import {
   ROLE_DESCRIPTIONS,
   ROLE_FILTER_ALL_DESCRIPTION,
   SUPER_ADMIN_CREATABLE_ROLES,
+  USER_LIST_ROLE_FILTERS,
+  type UserListRoleFilter,
 } from '#shared/constants/roles'
 import { SUPER_ADMIN_PATHS } from '#shared/constants/super_admin'
 import { ROLE_LABELS, isSuperAdmin } from '#shared/helpers/roles'
@@ -35,7 +37,7 @@ interface UsersAdminProps {
   users: UserItem[]
   organizations: OrganizationOption[]
   pagination: PaginationMeta
-  filters: { search: string; role: UserRole | 'all' }
+  filters: { search: string; role: UserListRoleFilter | 'all' }
 }
 
 const LIST_PATH = SUPER_ADMIN_PATHS.users
@@ -78,38 +80,18 @@ export default function UsersAdmin({ users, organizations, pagination, filters }
     )
   }
 
-  const roleFilterOptions = useMemo<SelectFieldOption<UserRole | 'all'>[]>(
+  const roleFilterOptions = useMemo<SelectFieldOption<UserListRoleFilter | 'all'>[]>(
     () => [
       {
         value: 'all',
         label: 'Tous les rôles',
         description: ROLE_FILTER_ALL_DESCRIPTION,
       },
-      {
-        value: USERS_ROLES.EMPLOYEE,
-        label: ROLE_LABELS[USERS_ROLES.EMPLOYEE],
-        description: ROLE_DESCRIPTIONS[USERS_ROLES.EMPLOYEE],
-      },
-      {
-        value: USERS_ROLES.ADVISOR,
-        label: ROLE_LABELS[USERS_ROLES.ADVISOR],
-        description: ROLE_DESCRIPTIONS[USERS_ROLES.ADVISOR],
-      },
-      {
-        value: USERS_ROLES.EXPERT,
-        label: ROLE_LABELS[USERS_ROLES.EXPERT],
-        description: ROLE_DESCRIPTIONS[USERS_ROLES.EXPERT],
-      },
-      {
-        value: USERS_ROLES.ADMIN,
-        label: ROLE_LABELS[USERS_ROLES.ADMIN],
-        description: ROLE_DESCRIPTIONS[USERS_ROLES.ADMIN],
-      },
-      {
-        value: USERS_ROLES.SUPER_ADMIN,
-        label: ROLE_LABELS[USERS_ROLES.SUPER_ADMIN],
-        description: ROLE_DESCRIPTIONS[USERS_ROLES.SUPER_ADMIN],
-      },
+      ...USER_LIST_ROLE_FILTERS.map((r) => ({
+        value: r,
+        label: ROLE_LABELS[r],
+        description: ROLE_DESCRIPTIONS[r],
+      })),
     ],
     []
   )
@@ -224,7 +206,7 @@ export default function UsersAdmin({ users, organizations, pagination, filters }
               <SelectField<UserRole | 'all'>
                 aria-label="Filtrer par rôle"
                 options={roleFilterOptions}
-                value={values.role as UserRole | 'all'}
+                value={values.role as UserListRoleFilter | 'all'}
                 onChange={(v) => setFilter('role', v)}
                 showSelectedOptionDescription
                 className="shrink-0 w-full sm:min-w-[200px] sm:max-w-[280px]"

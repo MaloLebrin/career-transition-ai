@@ -365,6 +365,21 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
   - Slug ou nom d’une autre organisation → mêmes messages sous le champ, rien n’est enregistré.
   - Changer seulement la casse de son propre nom → accepté.
 
+- **Propriétaire** (#229 : premier administrateur actif, même règle sur la liste et la fiche)
+  - Cabinet avec plusieurs administrateurs → le badge « Propriétaire » est sur le plus ancien compte administrateur non désactivé.
+  - Désactiver le seul administrateur d’un cabinet (page Utilisateurs) → la liste affiche « Aucun administrateur actif », sans impersonation ni lien de réinitialisation, même si le cabinet a des candidats ou des experts.
+  - « Voir les comptes » ouvre la fiche, qui l’annonce aussi ; « Gérer ces comptes » ouvre la page Utilisateurs filtrée sur le cabinet.
+
+- **Lien de réinitialisation** (#229)
+  - Sur une organisation avec propriétaire → l’e-mail part au propriétaire.
+  - `POST /auth/reset-password/:id` vers un super admin ou un membre de l’équipe interne → page introuvable, aucun e-mail.
+
+- **Suppression** (#229)
+  - « Supprimer » ouvre une fenêtre qui nomme l’organisation, focus sur « Annuler ». Au clavier : Tab reste dans la fenêtre, Échap la ferme et rend le focus au bouton.
+  - Organisation vide → supprimée, la fenêtre se ferme.
+  - Organisation avec comptes ou candidats → refus affiché dans la fenêtre, rien n’est supprimé.
+  - À 320 px : la fenêtre tient dans l’écran, les actions du tableau s’atteignent en le faisant défiler.
+
 - **Impersonation**
   - **Étapes**
     1. Sur une organisation, utiliser l’action d’impersonation.
@@ -373,7 +388,7 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
     - L’interface se comporte comme si on était admin de ce cabinet (accès à ses réglages, etc.).
     - Le bandeau « Vous naviguez en tant que … » est visible sur toutes les pages du tableau de bord.
     - Le retour rouvre l’espace super admin sans redemander le mot de passe ; le bandeau disparaît.
-    - Prendre l’identité d’un autre super admin ou d’un compte désactivé est refusé.
+    - Prendre l’identité d’un autre super admin ou d’un compte désactivé est refusé ; un membre de l’équipe interne est introuvable (#229).
 
 - **Changement d’e-mail (conseiller / admin, #143)**
   - **Étapes**
@@ -398,9 +413,10 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
 - **Recherche & filtre**
   - **Étapes**
     1. Chercher par nom ou email.
-    2. Filtrer par rôle (salarié, conseiller, admin, super admin).
+    2. Filtrer par rôle (talent, conseiller, expert, admin orga).
   - **Vérifications**
     - Les résultats correspondent aux filtres et à la recherche.
+    - « Super admin » n’est pas proposé ; un ancien lien `?role=super_admin` affiche la liste complète, sans erreur (#229).
 
 - **Changement de rôle**
   - **Étapes**
@@ -408,7 +424,7 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
   - **Vérifications**
     - Le rôle affiché est mis à jour.
     - Le comportement de l’utilisateur (accès aux écrans) change en conséquence.
-    - Un candidat (« Talent ») et un super admin affichent leur rôle sans sélecteur.
+    - Un candidat (« Talent ») affiche son rôle sans sélecteur.
 
 ### 7.3. Demandes d'accompagnement et équipe interne (B2C, #105)
 

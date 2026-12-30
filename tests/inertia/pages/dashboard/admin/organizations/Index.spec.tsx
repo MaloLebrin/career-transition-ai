@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import OrganizationsAdmin from '../../../../../../inertia/pages/dashboard/admin/organizations/Index'
@@ -82,5 +82,22 @@ describe('OrganizationsAdmin page (#75)', () => {
       { search: 'hor', minEmployees: '2', page: '2' },
       expect.anything()
     )
+  })
+
+  test('supprimer demande confirmation dans une modale, sans `window.confirm` (#229)', () => {
+    const nativeConfirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Supprimer' }))
+
+    expect(nativeConfirm).not.toHaveBeenCalled()
+    expect(routerSpies.delete).not.toHaveBeenCalled()
+    const dialog = screen.getByRole('dialog', { name: 'Supprimer cette organisation ?' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Supprimer' }))
+    expect(routerSpies.delete).toHaveBeenCalledWith(
+      '/dashboard/super-admin/organizations/7',
+      expect.anything()
+    )
+    nativeConfirm.mockRestore()
   })
 })

@@ -26,6 +26,15 @@ export interface ScenarioResults {
     candidate: E2eAccount
     conversationId: number
   }
+  'super-admin-organizations': {
+    superAdmin: E2eAccount
+    admin: E2eAccount
+    candidate: E2eAccount
+    prefix: string
+    withAdmin: string
+    withoutAdmin: string
+    empty: string
+  }
   'super-admin': { superAdmin: E2eAccount }
   'blocked-contact': { email: string }
   'cabinet-full': { organizationName: string; candidate: E2eAccount; superAdmin: E2eAccount }

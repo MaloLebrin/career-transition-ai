@@ -43,3 +43,17 @@ export const PLATFORM_TEAM_ROLES = [
 ] as const satisfies readonly UserRole[]
 
 export type PlatformTeamRole = (typeof PLATFORM_TEAM_ROLES)[number]
+
+/**
+ * Rôles filtrables dans la liste Utilisateurs du super admin, dans l'ordre du menu. Jamais
+ * `super_admin` (#229) : la liste écarte l'organisation plateforme, seule à en porter, donc
+ * ce filtre ne donnait que des listes vides.
+ */
+export const USER_LIST_ROLE_FILTERS = [
+  USERS_ROLES.EMPLOYEE,
+  USERS_ROLES.ADVISOR,
+  USERS_ROLES.EXPERT,
+  USERS_ROLES.ADMIN,
+] as const satisfies readonly UserRole[]
+
+export type UserListRoleFilter = (typeof USER_LIST_ROLE_FILTERS)[number]

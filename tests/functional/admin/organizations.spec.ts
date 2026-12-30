@@ -11,6 +11,7 @@ import {
 import {
   createAdmin,
   createAdvisor,
+  createCandidate,
   createEmployeeFor,
   createOrganization,
   createPlatformOrganization,
@@ -20,6 +21,7 @@ import { assertPage } from '#tests/support/inertia_page'
 import { assertFieldErrors, inertiaErrors } from '#tests/support/validation'
 import { truncateDb } from '#tests/utils/db'
 import { test } from '@japa/runner'
+import { DateTime } from 'luxon'
 
 /**
  * Organisations clientes, côté super admin :
@@ -43,7 +45,7 @@ test.group('Super admin — organisations : liste', (group) => {
     const owner = await createAdmin(org)
     await createEmployeeFor(advisor)
     const empty = await createOrganization()
-    // Inscription en libre-service : le seul compte est un conseiller, pas un admin.
+    // Cabinet sans administrateur : le seul compte est un conseiller.
     const solo = await createAdvisor()
 
     const response = await client.get(ORGS).loginAs(superAdmin).withInertia()
@@ -56,8 +58,8 @@ test.group('Super admin — organisations : liste', (group) => {
       items.map((o) => o.id),
       [org.id, empty.id, solo.organizationId]
     )
-    // `ownerId` : premier admin (même créé après un conseiller), à défaut premier compte.
-    assert.equal(items.find((o) => o.id === solo.organizationId)!.ownerId, solo.id)
+    // `ownerId` : premier admin actif (même créé après un conseiller), sinon personne (#229).
+    assert.isNull(items.find((o) => o.id === solo.organizationId)!.ownerId)
     assert.include(items.find((o) => o.id === org.id)!, {
       ownerId: owner.id,
       usersCount: 2,
@@ -68,6 +70,45 @@ test.group('Super admin — organisations : liste', (group) => {
       usersCount: 0,
       employeesCount: 0,
     })
+  })
+
+  /** Régression #229 : à défaut d'admin, le « propriétaire » pouvait être un candidat. */
+  test('propriétaire : même règle sur la liste et sur la fiche, jamais un candidat ni un expert', async ({
+    client,
+    assert,
+  }) => {
+    const superAdmin = await createSuperAdmin()
+
+    const withoutAdmin = await createOrganization()
+    await createCandidate({ organization: withoutAdmin })
+    const expert = await createAdvisor(withoutAdmin)
+    await expert.merge({ role: USERS_ROLES.EXPERT }).save()
+
+    const adminDisabled = await createOrganization()
+    const former = await createAdmin(adminDisabled)
+    await former.merge({ disabledAt: DateTime.now() }).save()
+    await createCandidate({ organization: adminDisabled })
+
+    const olderCandidate = await createOrganization()
+    await createCandidate({ organization: olderCandidate })
+    const admin = await createAdmin(olderCandidate)
+
+    const list = await client.get(ORGS).loginAs(superAdmin).withInertia()
+    const items = assertPage(assert, list, 'dashboard/admin/organizations/Index', ['organizations'])
+      .organizations as OrgItem[]
+
+    for (const [org, ownerId] of [
+      [withoutAdmin, null],
+      [adminDisabled, null],
+      [olderCandidate, admin.id],
+    ] as const) {
+      assert.equal(items.find((o) => o.id === org.id)!.ownerId, ownerId)
+      const show = await client.get(`${ORGS}/${org.id}`).loginAs(superAdmin).withInertia()
+      const { organization } = assertPage(assert, show, 'dashboard/admin/organizations/Show', [
+        'organization',
+      ])
+      assert.equal((organization as OrgItem).ownerId, ownerId)
+    }
   })
 })
 
