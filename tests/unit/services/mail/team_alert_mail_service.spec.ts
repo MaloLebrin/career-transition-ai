@@ -81,6 +81,43 @@ test.group('TeamAlertMailService.paymentReceived', () => {
   })
 })
 
+test.group('TeamAlertMailService.duplicatePayment (#211)', () => {
+  const input = {
+    paymentId: 12,
+    employeeId: 34,
+    amountCents: 4900,
+    discountCents: 0,
+    currency: 'eur',
+    promoCode: null,
+  }
+
+  test('« doublon à rembourser » envoyé à PAYMENT_ALERT_EMAIL, ids seulement', async ({
+    assert,
+  }) => {
+    const { service, sent } = makeService()
+
+    assert.isTrue(await withEnv(ENV, () => service.duplicatePayment(input)))
+
+    assert.lengthOf(sent, 1)
+    assert.equal(sent[0].to.email, 'paiements@example.test')
+    assert.equal(sent[0].subject, 'Doublon à rembourser — candidat #34')
+    assert.include(sent[0].text!, 'Paiement : #12')
+    assert.match(sent[0].text!, /Montant encaissé : 49,00\s€/)
+    assert.deepEqual(sent[0].tags, ['team-alert', 'payment_duplicate'])
+  })
+
+  test('PAYMENT_ALERT_EMAIL absent : aucun envoi', async ({ assert }) => {
+    const { service, sent } = makeService()
+
+    assert.isFalse(
+      await withEnv({ ...ENV, PAYMENT_ALERT_EMAIL: undefined }, () =>
+        service.duplicatePayment(input)
+      )
+    )
+    assert.lengthOf(sent, 0)
+  })
+})
+
 test.group('TeamAlertMailService.expertRequested', () => {
   test('envoie la demande à EXPERT_REQUEST_ALERT_EMAIL (adresse distincte)', async ({ assert }) => {
     const { service, sent } = makeService()

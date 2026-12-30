@@ -39,7 +39,7 @@ export interface ExpertRequestAlertInput {
 
 /**
  * Alertes e-mail adressées à l'équipe (hors notifications in-app) : un
- * paiement de forfait encaissé, une demande d'accompagnement par un expert.
+ * paiement de forfait encaissé (ou encaissé en double, #211), une demande d'accompagnement par un expert.
  * Chaque alerte part vers sa propre adresse (`PAYMENT_ALERT_EMAIL`,
  * `EXPERT_REQUEST_ALERT_EMAIL`) ; adresse absente → aucun envoi.
  *
@@ -55,17 +55,7 @@ export class TeamAlertMailService {
     const { fromEmail, fromName, payment } = resolveAddresses()
     if (!payment) return false
 
-    const lines = [
-      'Un particulier vient de régler son forfait.',
-      '',
-      `Candidat : #${input.employeeId}`,
-      `Paiement : #${input.paymentId}`,
-      `Montant encaissé : ${formatAmount(input.amountCents, input.currency)}`,
-    ]
-    if (input.discountCents > 0) {
-      lines.push(`Remise : ${formatAmount(input.discountCents, input.currency)}`)
-    }
-    if (input.promoCode) lines.push(`Code promo : ${input.promoCode}`)
+    const lines = ['Un particulier vient de régler son forfait.', '', ...paymentLines(input)]
 
     await this.mail.send({
       from: { email: fromEmail, name: fromName },
@@ -74,6 +64,33 @@ export class TeamAlertMailService {
       text: lines.join('\n'),
       tags: ['team-alert', 'payment_received'],
       metadata: { kind: 'payment_received', paymentId: input.paymentId },
+    })
+    return true
+  }
+
+  /**
+   * Paiement encaissé alors qu'un autre ouvre déjà l'accès (#211) : à
+   * rembourser dans Stripe. `true` si un e-mail a été envoyé.
+   */
+  async duplicatePayment(input: PaymentAlertInput): Promise<boolean> {
+    const { fromEmail, fromName, payment } = resolveAddresses()
+    if (!payment) return false
+
+    const lines = [
+      'Un particulier a payé son forfait deux fois : ce paiement est à rembourser dans Stripe.',
+      '',
+      ...paymentLines(input),
+      '',
+      'Son accès reste ouvert par l’autre paiement. Aucun remboursement n’est lancé automatiquement.',
+    ]
+
+    await this.mail.send({
+      from: { email: fromEmail, name: fromName },
+      to: { email: payment, name: fromName },
+      subject: `Doublon à rembourser — candidat #${input.employeeId}`,
+      text: lines.join('\n'),
+      tags: ['team-alert', 'payment_duplicate'],
+      metadata: { kind: 'payment_duplicate', paymentId: input.paymentId },
     })
     return true
   }
@@ -102,6 +119,18 @@ export class TeamAlertMailService {
     })
     return true
   }
+}
+
+function paymentLines(input: PaymentAlertInput): string[] {
+  return [
+    `Candidat : #${input.employeeId}`,
+    `Paiement : #${input.paymentId}`,
+    `Montant encaissé : ${formatAmount(input.amountCents, input.currency)}`,
+    ...(input.discountCents > 0
+      ? [`Remise : ${formatAmount(input.discountCents, input.currency)}`]
+      : []),
+    ...(input.promoCode ? [`Code promo : ${input.promoCode}`] : []),
+  ]
 }
 
 function formatAmount(cents: number, currency: string): string {

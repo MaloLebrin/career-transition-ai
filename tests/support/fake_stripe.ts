@@ -60,6 +60,8 @@ export class FakeStripeGateway extends StripePaymentGateway {
   >()
   readonly created: CreateCheckoutSessionInput[] = []
   readonly retrieved: string[] = []
+  /** Sessions que l'application a demandé d'expirer (#211), dans l'ordre. */
+  readonly expireRequests: string[] = []
   /** Codes promotionnels connus côté Stripe : id `promo_…` → libellé (#139). */
   readonly promotionCodes = new Map<string, string>()
   readonly retrievedPromotionCodes: string[] = []
@@ -89,6 +91,23 @@ export class FakeStripeGateway extends StripePaymentGateway {
 
   async retrieveCheckoutSession(sessionId: string): Promise<RetrievedCheckoutSession | null> {
     this.retrieved.push(sessionId)
+    return this.view(sessionId)
+  }
+
+  /** Comme Stripe : seule une session `open` expire ; sinon son état réel est rendu (#211). */
+  async expireCheckoutSession(sessionId: string): Promise<RetrievedCheckoutSession | null> {
+    this.expireRequests.push(sessionId)
+    if (this.failNextExpire) {
+      this.failNextExpire = false
+      throw new Error('FakeStripeGateway : panne simulée (expiration)')
+    }
+    this.beforeExpire?.(sessionId)
+    const current = this.view(sessionId)
+    if (current?.status === 'open') this.expire(sessionId)
+    return this.view(sessionId)
+  }
+
+  private view(sessionId: string): RetrievedCheckoutSession | null {
     const session = this.sessions.get(sessionId)
     if (!session) return null
     return {
@@ -144,6 +163,16 @@ export class FakeStripeGateway extends StripePaymentGateway {
     session.paymentIntentId = `pi_test_fake_${sessionId.split('_').pop()}`
   }
 
+  /**
+   * Simule un moyen de paiement différé (#211) : session terminée par le
+   * candidat, règlement encore attendu ; `pay(sessionId)` simule ensuite l'encaissement.
+   */
+  completeUnpaid(sessionId: string): void {
+    const session = this.sessions.get(sessionId)
+    if (!session) throw new Error(`FakeStripeGateway : session inconnue ${sessionId}`)
+    session.status = 'complete'
+  }
+
   /** Simule l'expiration de la session côté Stripe (24 h sans paiement). */
   expire(sessionId: string): void {
     const session = this.sessions.get(sessionId)
@@ -156,6 +185,12 @@ export class FakeStripeGateway extends StripePaymentGateway {
 
   /** Le prochain `retrievePromotionCode` échoue (panne Stripe au moment de relire le libellé). */
   failNextPromotionCodeRetrieve = false
+
+  /** Le prochain `expireCheckoutSession` échoue (panne Stripe). */
+  failNextExpire = false
+
+  /** Appelé juste avant l'expiration : simule un paiement qui aboutit entre-temps (#211). */
+  beforeExpire: ((sessionId: string) => void) | null = null
 
   lastSessionId(): string | null {
     const ids = [...this.sessions.keys()]

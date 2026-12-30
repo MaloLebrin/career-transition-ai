@@ -16,9 +16,11 @@ débloque tous ses résultats (`EntitlementsService`, #94).
 - **Codes promo** (#139) : créés et gérés dans le tableau de bord Stripe, saisis
   par le candidat **sur la page Stripe** (`allow_promotion_codes`), jamais dans
   l'application. Voir « Codes promo » ci-dessous.
+- **Carte bancaire uniquement** (#211), comme l'annoncent les CGV. Voir « Moyens de
+  paiement » ci-dessous.
 - **Webhook** (#104, `POST /webhooks/stripe`) : source de vérité si l'onglet est
-  fermé, remboursements. `PaymentsService.markPaid` est idempotent (une seule
-  ligne `pending` passe `paid`) : réconciliation et webhook peuvent arriver dans
+  fermé, remboursements. `PaymentsService.markPaid` est idempotent (une ligne ne
+  passe `paid` qu'une fois) : réconciliation et webhook peuvent arriver dans
   n'importe quel ordre.
 - Données transmises à Stripe : e-mail du compte (`customer_email`), montant,
   libellé du forfait, **ids seulement** dans `metadata` (`paymentId`, `employeeId`)
@@ -71,17 +73,42 @@ confirmé par le PO.
 
 1. Créer le compte, activer le **mode test**, copier la clé secrète `sk_test_…`.
 2. Aucun produit à créer : le prix est envoyé inline (`price_data`) à chaque session.
-3. Activer les **factures** pour Checkout (`invoice_creation` est demandé par
+3. **Moyens de paiement** : la **carte** doit être activée, sans quoi aucune
+   session ne peut être créée. Apple Pay et Google Pay s'y activent ou s'y
+   désactivent aussi. Les autres moyens n'apparaissent pas, même activés.
+4. Activer les **factures** pour Checkout (`invoice_creation` est demandé par
    session) ; renseigner les informations légales de l'entreprise sur Stripe.
-4. Webhook (#104) : endpoint `https://<domaine>/webhooks/stripe`, événements
+5. Webhook (#104) : endpoint `https://<domaine>/webhooks/stripe`, événements
    `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
    `checkout.session.async_payment_failed`, `checkout.session.expired`,
    `charge.refunded`. Copier le `whsec_…`.
-5. Codes promo (#139, facultatif) : **Catalogue de produits → Coupons** puis
+6. Codes promo (#139, facultatif) : **Catalogue de produits → Coupons** puis
    **Codes promotionnels** — voir la section dédiée. Rien à configurer côté
    application.
-6. Passer en mode live : nouvelles clés, nouveau endpoint webhook, nouveau `whsec_`
+7. Passer en mode live : nouvelles clés, nouveau endpoint webhook, nouveau `whsec_`
    — et recréer les coupons / codes promo (ils ne passent pas du mode test au live).
+
+## Moyens de paiement : carte uniquement (#211)
+
+La session est créée avec `allowed_payment_method_types: ['card']`.
+`payment_method_types`, son équivalent historique, est **refusé (400)** à la
+création d'une session depuis l'API `2026-09-30.endive`, version épinglée par le SDK
+installé ([changelog Stripe](https://docs.stripe.com/changelog/endive/2026-09-30/remove-payment-method-types-checkout-sessions)).
+
+- **Apple Pay et Google Pay** restent proposés : pour Stripe, ce sont des paiements
+  par carte, inclus dans le type `card`. Ils se règlent dans le tableau de bord
+  ([Wallets](https://docs.stripe.com/payments/wallets)).
+- **Link** peut s'afficher même avec la carte seule : il est masqué par
+  `wallet_options.link.display = 'never'`
+  ([Link dans Checkout](https://docs.stripe.com/payments/link/checkout-link)).
+- **Codes promo à 100 %** : aucune incompatibilité documentée avec la restriction à
+  la carte. Stripe termine une commande à 0 € sans demander de moyen de paiement
+  ([No-cost orders](https://docs.stripe.com/payments/checkout/no-cost-orders)). À
+  revérifier en mode test : `docs/MANUAL_TESTS.md` § 11.3, code `OFFERT100`.
+
+La carte est confirmée immédiatement. Le règlement **différé** (`complete` +
+`unpaid`, puis `async_payment_succeeded` / `async_payment_failed`) reste traité : filet
+de sécurité, et sessions créées avant cette restriction.
 
 ## Codes promo (#139)
 
@@ -146,7 +173,7 @@ brut (`request.raw()`, conservé par le bodyparser).
 | Événement                                  | Effet                                                                                                                                                    |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `checkout.session.completed`               | `payment_status = paid` → paiement `paid`, droit ouvert ; `unpaid` (différé) → attente ; `no_payment_required` (code promo à 100 %, #139) → `paid` à 0 € |
-| `checkout.session.async_payment_succeeded` | Paiement différé confirmé → `paid`, droit ouvert                                                                                                         |
+| `checkout.session.async_payment_succeeded` | Paiement différé confirmé → `paid`, droit ouvert, même si la ligne avait été annulée (#211)                                                              |
 | `checkout.session.async_payment_failed`    | Paiement `failed`                                                                                                                                        |
 | `checkout.session.expired`                 | Paiement `canceled`                                                                                                                                      |
 | `charge.refunded`                          | Paiement `refunded` (`refunded_at`, `revoked_at`), accès retiré, candidat prévenu                                                                        |
@@ -160,7 +187,7 @@ Le paiement local est retrouvé par `client_reference_id` (id de
 `livemode`, `processed_at` — jamais de payload). Un id déjà traité est ignoré ;
 une ligne sans `processed_at` (traitement interrompu, 500 renvoyé à Stripe) est
 reprise à la livraison suivante. Les transitions de `PaymentsService` sont
-elles-mêmes idempotentes (`WHERE status = 'pending'` / `'paid'`), si bien que
+elles-mêmes idempotentes (condition sur le statut de départ), si bien que
 webhook et réconciliation de la page de succès peuvent arriver dans n'importe
 quel ordre.
 
@@ -177,7 +204,7 @@ Un échec de traitement est remonté à Sentry (`reportError`, ids seulement).
 amount`) ; un remboursement partiel est accusé (`ignored`) sans retirer le
   droit. Après une révocation manuelle, un remboursement total change le statut
   en `refunded` mais n'écrase ni `revoked_at` ni le motif, et ne renotifie pas.
-- **Effets rejouables.** La transition d'état (`pending → paid`, `paid →
+- **Effets rejouables.** La transition d'état (vers `paid`, `paid →
 refunded`) est atomique et idempotente ; ses effets de bord (jobs IA,
   notification) sont suivis par `candidate_payments.unlock_effects_at` /
   `revoke_effects_at`, posés une fois les effets terminés. Si un effet lève
@@ -195,12 +222,34 @@ refunded`) est atomique et idempotente ; ses effets de bord (jobs IA,
   les plus anciens. Si un paiement Stripe est encaissé alors que le candidat a
   déjà un droit actif, il est conservé `paid` mais révoqué (motif
   « Doublon : paiement à rembourser dans Stripe »), `reportError` alerte
-  (`step: duplicate_paid`) : **aucun remboursement automatique par l'API**, le
+  (`step: duplicate_paid`) et un e-mail « Doublon à rembourser » part vers
+  `PAYMENT_ALERT_EMAIL` (`docs/MAIL.md`) : **aucun remboursement automatique par l'API**, le
   super admin rembourse dans Stripe, sur demande explicite.
-- **Départ vers Stripe.** `CheckoutService.start` réutilise le paiement
-  `pending` dont la session est encore ouverte, annule ceux dont la session a
-  expiré, et passe le paiement en `failed` si Stripe échoue. `throttleCheckout` :
-  10 départs / heure par compte.
+- **Encaissé, donc jamais ignoré (#211).** Un règlement confirmé par Stripe est
+  enregistré depuis `pending`, `canceled` ou `failed` : il ouvre le droit, ou devient
+  un doublon à rembourser. `paid` et `refunded` sont exclus : un webhook rejoué ne
+  rouvre pas un accès remboursé ou retiré. Si la fiche a été purgée entre-temps,
+  `reportError` alerte (`step: paid_without_candidate`).
+- **Départ vers Stripe (#211).** `CheckoutService.start` relit d'abord chez Stripe les
+  sessions des paiements `pending` du candidat :
+
+  | Session chez Stripe           | Effet                                                                                                      |
+  | ----------------------------- | ---------------------------------------------------------------------------------------------------------- |
+  | `open`, la plus récente       | Réutilisée (même page de paiement)                                                                         |
+  | `open`, en trop               | **Expirée chez Stripe**, puis `canceled`. Payée entre-temps : enregistrée. Panne : reste `pending`, erreur |
+  | `complete`, réglée            | `paid`, départ refusé (409, déjà réglé)                                                                    |
+  | `complete`, pas encore réglée | Reste `pending`, départ refusé (409, `E_CHECKOUT_PROCESSING`)                                              |
+  | `expired` ou inexistante      | `canceled`, nouvelle session possible                                                                      |
+
+  Une session réglée dont le montant ne concorde pas reste `pending`, est signalée
+  (voir « Recoupement ») et bloque un nouveau départ : à traiter par le support.
+  Si Stripe échoue à créer la session, le paiement passe `failed`.
+  `throttleCheckout` : 10 départs / heure par compte.
+
+- **Double clic sur « Payer » (#211).** Le paiement `pending` est créé sous un verrou
+  court de la fiche, relâché avant tout appel à Stripe. Le second départ attend la
+  session du premier (10 s au plus) et rend la même page ; au-delà, 409
+  (`E_CHECKOUT_STARTING`).
 - **Recoupement.** Session, prix catalogue et devise sont comparés à la ligne
   locale (webhook et réconciliation) ; un écart donne `unmatched` + `reportError`,
   sans déblocage. Le prix catalogue annoncé par Stripe est `amount_subtotal`
@@ -250,7 +299,9 @@ Les tests ne font **aucun appel réseau** : `swapFakeStripe()` remplace
 `StripePaymentGateway` dans le conteneur (`FakeStripeGateway` : sessions en
 mémoire, `pay(sessionId, { discountCents, promotionCodeId })` simule le paiement
 — une remise égale au prix donne `no_payment_required` —, `promotionCodes`
-(id → libellé) alimente `retrievePromotionCode`, `FAKE_STRIPE_SIGNATURE` pour les
+(id → libellé) alimente `retrievePromotionCode`, `completeUnpaid(sessionId)` simule
+un règlement différé, `expireRequests` liste les expirations demandées et
+`beforeExpire` / `failNextExpire` en simulent la course ou la panne, `FAKE_STRIPE_SIGNATURE` pour les
 webhooks). `StripePaymentGateway.checkoutParams` est pur et testé tel quel ; la
 vérification de signature utilise `stripe.webhooks.generateTestHeaderString`
 (`tests/unit/services/billing/stripe_payment_gateway.spec.ts`). `.env.test` ne
