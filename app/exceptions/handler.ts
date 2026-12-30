@@ -126,6 +126,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     'E_PLATFORM_ORGANIZATION_LOCKED',
     'E_ORGANIZATION_NOT_EMPTY',
     'E_ORGANIZATION_SLUG_ALREADY_USED',
+    'E_ORGANIZATION_SLUG_INVALID',
   ]
 
   /**

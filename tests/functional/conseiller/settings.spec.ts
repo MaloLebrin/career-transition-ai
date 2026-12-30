@@ -1,4 +1,5 @@
 import { DateTime } from 'luxon'
+import { OrganizationSlugInvalidError } from '#exceptions/organization_errors'
 import Organization from '#models/organization'
 import OnboardingToken from '#models/onboarding_token'
 import User from '#models/user'
@@ -90,19 +91,19 @@ test.group('Conseiller — paramètres : cabinet', (group) => {
     assert.notEqual(untouched.name, 'Cabinet Horizon')
   })
 
-  test('renommer régénère le slug, sauf slug explicite', async ({ client, assert }) => {
-    const admin = await createAdmin()
+  test('renommer conserve le slug, sauf slug saisi (#272)', async ({ client, assert }) => {
+    const admin = await createAdmin(await Organization.create({ name: 'Cabinet Horizon' }))
 
     await client
       .put(`${SETTINGS}/organization`)
-      .json({ name: 'Cabinet Atlas' })
+      .json({ name: 'Cabinet Atlas', slug: 'cabinet-horizon' })
       .loginAs(admin)
       .withInertia()
       .redirects(0)
 
     let org = await Organization.findOrFail(admin.organizationId)
     assert.equal(org.name, 'Cabinet Atlas')
-    assert.equal(org.slug, 'cabinet-atlas')
+    assert.equal(org.slug, 'cabinet-horizon')
 
     await client
       .put(`${SETTINGS}/organization`)
@@ -159,6 +160,30 @@ test.group('Conseiller — paramètres : cabinet', (group) => {
     assert.deepEqual(inertiaErrors(response), {
       name: ['Une organisation avec ce nom existe déjà.'],
     })
+  })
+
+  test('slug au mauvais format : erreur sous le champ, rien de modifié (#272)', async ({
+    client,
+    assert,
+  }) => {
+    const org = await Organization.create({ name: 'Cabinet Horizon' })
+    const admin = await createAdmin(org)
+
+    const response = await client
+      .put(`${SETTINGS}/organization`)
+      .header('Referer', SETTINGS)
+      .json({ name: 'Cabinet Atlas', slug: 'Cabinet Élan' })
+      .loginAs(admin)
+      .withInertia()
+      .redirects(0)
+
+    response.assertStatus(303)
+    assert.deepEqual(inertiaErrors(response), {
+      slug: [new OrganizationSlugInvalidError().message],
+    })
+    await org.refresh()
+    assert.equal(org.name, 'Cabinet Horizon')
+    assert.equal(org.slug, 'cabinet-horizon')
   })
 
   test('changer seulement la casse de son nom est permis et garde le slug (#223)', async ({

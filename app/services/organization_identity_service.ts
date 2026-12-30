@@ -1,20 +1,27 @@
-import { OrganizationSlugAlreadyUsedError } from '#exceptions/organization_errors'
+import {
+  OrganizationSlugAlreadyUsedError,
+  OrganizationSlugInvalidError,
+} from '#exceptions/organization_errors'
 import OrganizationNameAlreadyUsedException from '#exceptions/organization_name_already_used_exception'
 import Organization from '#models/organization'
+import { ORGANIZATION_SLUG_PATTERN } from '#shared/constants/organisation'
 import type { OrganizationIdentityInput } from '#shared/types/organization/identity'
 import { onUniqueViolation } from '#utils/unique_violation'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 
 /**
- * Nom et slug d'une organisation (#223) : seul chemin d'écriture, pour
+ * Nom et slug d'une organisation (#223, #272) : seul chemin d'écriture, pour
  * l'inscription, le super admin et le cabinet.
  *
  * - Nom unique sur la plateforme, casse et espaces de bord ignorés. Des doublons
  *   antérieurs à cette règle peuvent exister : pas d'index unique, mais un
  *   contrôle sous verrou. Une organisation garde le droit de réenregistrer son
  *   propre nom ou d'en changer la casse, même si un doublon existe déjà.
- * - Slug saisi : l'index unique tranche, le refus devient une erreur sous `slug`.
- * - Slug absent ou vide : généré depuis le nom, le verrou garantit une valeur libre.
+ * - Slug saisi : format contrôlé, puis l'index unique tranche ; les deux refus
+ *   deviennent une erreur sous `slug`. Un ancien slug hors format renvoyé tel
+ *   quel par le formulaire est accepté.
+ * - Slug absent ou vide : généré depuis le nom à la création (le verrou garantit
+ *   une valeur libre), conservé à la modification, renommage compris.
  */
 
 /** Verrou des écritures : le nom comme le slug sont uniques sur toute la table. */
@@ -61,6 +68,9 @@ async function save(
   const name = input.name?.trim()
   const slug = input.slug?.trim()
 
+  if (slug && slug !== organization.slug && !ORGANIZATION_SLUG_PATTERN.test(slug)) {
+    throw new OrganizationSlugInvalidError()
+  }
   if (name) {
     if (!organization.$isPersisted || nameKey(name) !== nameKey(organization.name)) {
       await assertNameAvailable(trx, name, organization.id, nameField)

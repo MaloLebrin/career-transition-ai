@@ -189,6 +189,25 @@ test.describe('réglages du conseiller', () => {
     await expect(field(page, 'Slug URL')).toHaveAttribute('aria-invalid', 'true')
   })
 
+  test('renommer le cabinet conserve son slug, même vidé dans le formulaire (#272)', async ({
+    page,
+    harness,
+    loginAs,
+  }) => {
+    const { admin } = await harness.scenario('one-per-role')
+    await loginAs(admin, SETTINGS)
+    const slug = await field(page, 'Slug URL').inputValue()
+    const name = `Cabinet Élan ${uniqueSuffix()}`
+
+    await field(page, 'Nom du Cabinet').fill(name)
+    await field(page, 'Slug URL').fill('')
+    await page.getByRole('button', { name: 'Mettre à jour les infos' }).click()
+
+    await expectFlash(page, 'Cabinet mis à jour.')
+    await expect(field(page, 'Slug URL')).toHaveValue(slug)
+    await expect(field(page, 'Nom du Cabinet')).toHaveValue(name)
+  })
+
   test('changement de mot de passe', async ({ page, harness, loginAs, signOutBrowser }) => {
     const { advisor } = await harness.scenario('advisor')
     await loginAs(advisor, SETTINGS)

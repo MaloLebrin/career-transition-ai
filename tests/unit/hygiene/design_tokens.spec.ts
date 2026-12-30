@@ -35,7 +35,7 @@ const BASELINE: Record<string, number> = {
   'inertia/components/layout': 0,
   'inertia/components/marketing': 0,
   // 86 → 59 (#180) : AddEmployeeModal et StepEditorModal migrées sur ui/Modal.
-  'inertia/components/modals': 59,
+  'inertia/components/modals': 50,
   'inertia/components/notifications': 16,
   'inertia/components/onboarding': 10,
   // 60 → 47 (#180) : AddSkillModal, ExperienceCard et ProfileInfoTab (libellés).

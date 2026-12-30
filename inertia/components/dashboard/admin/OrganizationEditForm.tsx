@@ -3,6 +3,8 @@ import { SUPER_ADMIN_PATHS } from '#shared/constants/super_admin'
 import Button from '~/components/ui/Button'
 import Card from '~/components/ui/Card'
 import Input from '~/components/ui/Input'
+import { RefusalAlert } from '~/components/ui/RefusalAlert'
+import { useRefusal } from '~/hooks/use_refusal'
 
 interface OrganizationEditFormProps {
   organization: { id: number; name: string; slug: string }
@@ -10,10 +12,11 @@ interface OrganizationEditFormProps {
 
 /** Renommage d'une organisation cliente par le super admin (#73). */
 export function OrganizationEditForm({ organization }: OrganizationEditFormProps) {
-  const { data, setData, put, processing, errors, isDirty } = useForm({
+  const { data, setData, setDefaults, put, processing, errors, isDirty } = useForm({
     name: organization.name,
     slug: organization.slug,
   })
+  const { refusal, whenAccepted } = useRefusal()
 
   return (
     <Card className="space-y-5">
@@ -23,7 +26,15 @@ export function OrganizationEditForm({ organization }: OrganizationEditFormProps
         aria-label="Modifier l’organisation"
         onSubmit={(event) => {
           event.preventDefault()
-          put(SUPER_ADMIN_PATHS.organization(organization.id), { preserveScroll: true })
+          put(SUPER_ADMIN_PATHS.organization(organization.id), {
+            preserveScroll: true,
+            // Le serveur peut enregistrer autre chose que la saisie (slug vidé = conservé).
+            ...whenAccepted((page) => {
+              const { name, slug } = page.props.organization as typeof organization
+              setData({ name, slug })
+              setDefaults({ name, slug })
+            }),
+          })
         }}
       >
         <Input
@@ -47,6 +58,7 @@ export function OrganizationEditForm({ organization }: OrganizationEditFormProps
           </Button>
         </div>
       </form>
+      <RefusalAlert message={refusal} />
     </Card>
   )
 }

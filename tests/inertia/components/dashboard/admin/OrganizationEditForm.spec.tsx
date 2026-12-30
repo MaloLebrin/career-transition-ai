@@ -30,4 +30,23 @@ describe('OrganizationEditForm (#223)', () => {
     expect(screen.getByRole('textbox', { name: /Nom du cabinet/ })).toHaveValue('Pris')
     expect(screen.getByRole('textbox', { name: /Slug/ })).toHaveValue('slug-pris')
   })
+
+  test('enregistré : le formulaire affiche les valeurs du serveur, slug vidé compris (#272)', async () => {
+    const put = vi.spyOn(router, 'put').mockImplementation(() => undefined)
+    render(<OrganizationEditForm organization={organization} />)
+
+    fireEvent.change(screen.getByRole('textbox', { name: /Nom du cabinet/ }), {
+      target: { value: ' Cabinet Atlas ' },
+    })
+    fireEvent.change(screen.getByRole('textbox', { name: /Slug/ }), { target: { value: '' } })
+    fireEvent.submit(screen.getByRole('form'))
+    const saved = { ...organization, name: 'Cabinet Atlas' }
+    await act(async () => {
+      await put.mock.calls[0][2]!.onSuccess?.({ props: { organization: saved } } as never)
+    })
+
+    expect(screen.getByRole('textbox', { name: /Nom du cabinet/ })).toHaveValue('Cabinet Atlas')
+    expect(screen.getByRole('textbox', { name: /Slug/ })).toHaveValue('cabinet-horizon')
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeDisabled()
+  })
 })

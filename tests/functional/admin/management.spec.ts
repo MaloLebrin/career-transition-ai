@@ -2,6 +2,7 @@ import { assertFieldErrors, inertiaErrors } from '#tests/support/validation'
 import { ContactRequestFactory } from '#database/factories/contact_request_factory'
 import { EmployeeFactory } from '#database/factories/employee_factory'
 import ContactRequest from '#models/contact_request'
+import { OrganizationSlugInvalidError } from '#exceptions/organization_errors'
 import Organization from '#models/organization'
 import Skill from '#models/skill'
 import User from '#models/user'
@@ -83,6 +84,34 @@ test.group('Super admin — organisation : fiche et modification (#73)', (group)
       .header('Accept', 'application/json')
       .json({ name: 'Piraté' })
     forbidden.assertStatus(404)
+  })
+
+  test('PUT /organizations/:id : slug au mauvais format refusé, ancien slug hors format conservé (#272)', async ({
+    client,
+    assert,
+  }) => {
+    const superAdmin = await createSuperAdmin()
+    const org = await Organization.create({ name: 'Avant', slug: 'Ancien Slug' })
+    const put = (name: string, slug: string) =>
+      client
+        .put(SUPER_ADMIN_PATHS.organization(org.id))
+        .loginAs(superAdmin)
+        .withInertia()
+        .header('Referer', SUPER_ADMIN_PATHS.organization(org.id))
+        .form({ name, slug })
+        .redirects(0)
+
+    const refused = await put('Refusé', 'Autre Slug')
+    refused.assertStatus(303)
+    assert.deepEqual(inertiaErrors(refused), {
+      slug: [new OrganizationSlugInvalidError().message],
+    })
+
+    const accepted = await put('Après', 'Ancien Slug')
+    accepted.assertStatus(303)
+    await org.refresh()
+    assert.equal(org.name, 'Après')
+    assert.equal(org.slug, 'Ancien Slug')
   })
 
   test('PUT /organizations/:id : slug déjà pris → erreur sous le champ, rien de modifié (#223)', async ({

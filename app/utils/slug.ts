@@ -1,13 +1,20 @@
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 
+/** Lettres que la décomposition Unicode ne ramène pas à l'alphabet latin de base. */
+const LETTER_EQUIVALENTS: Record<string, string> = { œ: 'oe', æ: 'ae', ß: 'ss', ø: 'o', ł: 'l' }
+
 /**
- * Génère un slug à partir d'une chaîne (minuscules, espaces → tirets, caractères non autorisés supprimés).
+ * Génère un slug à partir d'une chaîne (minuscules, accents retirés des lettres, espaces → tirets,
+ * caractères non autorisés supprimés).
  * Réduit les tirets multiples et supprime les tirets en début/fin.
  */
 export function generateSlug(name: string): string {
   return name
     .toLowerCase()
     .trim()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[œæßøł]/g, (letter) => LETTER_EQUIVALENTS[letter])
     .replace(/\s+/g, '-')
     .replace(/[^a-z0-9-]/g, '')
     .replace(/-+/g, '-')

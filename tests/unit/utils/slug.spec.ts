@@ -16,6 +16,13 @@ test.group('generateSlug', () => {
     assert.equal(generateSlug('Test@2024!'), 'test2024')
   })
 
+  test('convertit les lettres accentuées et les ligatures (#272)', ({ assert }) => {
+    assert.equal(generateSlug('Cabinet Élan Conseil'), 'cabinet-elan-conseil')
+    assert.equal(generateSlug('Çà et là, Œuvre & Cœur'), 'ca-et-la-oeuvre-coeur')
+    // Accents enregistrés en caractères séparés (forme décomposée).
+    assert.equal(generateSlug('E\u0301lan'), 'elan')
+  })
+
   test('trims leading and trailing whitespace', ({ assert }) => {
     assert.equal(generateSlug('  foo bar  '), 'foo-bar')
   })

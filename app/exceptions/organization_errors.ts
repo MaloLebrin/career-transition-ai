@@ -35,3 +35,12 @@ export class OrganizationSlugAlreadyUsedError extends DomainException {
     super(message, { status: 409, code: 'E_ORGANIZATION_SLUG_ALREADY_USED', field: 'slug' })
   }
 }
+
+/** Slug saisi hors format (`ORGANIZATION_SLUG_PATTERN`) → 422, sous le champ `slug`. */
+export class OrganizationSlugInvalidError extends DomainException {
+  constructor(
+    message: string = 'Le slug n’accepte que des minuscules sans accent, des chiffres et des tirets (ex. : cabinet-horizon).'
+  ) {
+    super(message, { status: 422, code: 'E_ORGANIZATION_SLUG_INVALID', field: 'slug' })
+  }
+}

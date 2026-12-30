@@ -1,11 +1,12 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, test, vi } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { CreateOrganizationModal } from '../../../../inertia/components/modals/CreateOrganizationModal'
 
 const mockPost = vi.fn()
 const mockReset = vi.fn()
 const emptyData = { name: '', slug: '', ownerName: '', ownerEmail: '' }
 let mockData = emptyData
+let mockProcessing = false
 let mockErrors: Partial<typeof emptyData> = {}
 
 vi.mock('@inertiajs/react', () => ({
@@ -13,7 +14,7 @@ vi.mock('@inertiajs/react', () => ({
     data: mockData,
     setData: vi.fn(),
     post: mockPost,
-    processing: false,
+    processing: mockProcessing,
     errors: mockErrors,
     reset: mockReset,
     transform: vi.fn(),
@@ -21,43 +22,65 @@ vi.mock('@inertiajs/react', () => ({
 }))
 
 describe('CreateOrganizationModal', () => {
-  test('returns null when closed', () => {
-    const { container } = render(<CreateOrganizationModal isOpen={false} onClose={vi.fn()} />)
-    expect(container.firstChild).toBeNull()
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockData = emptyData
+    mockErrors = {}
+    mockProcessing = false
   })
 
-  test('closes with close button, overlay click, and Escape', () => {
+  test('fermée : rien n’est affiché', () => {
+    render(<CreateOrganizationModal isOpen={false} onClose={vi.fn()} />)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  test('se ferme par le bouton nommé « Fermer », « Annuler » et Échap (#272)', () => {
     const onClose = vi.fn()
     render(<CreateOrganizationModal isOpen onClose={onClose} />)
+    expect(screen.getByRole('dialog', { name: 'Nouvelle organisation' })).toBeInTheDocument()
 
-    const buttons = screen.getAllByRole('button')
-    fireEvent.click(buttons[0])
-    expect(onClose).toHaveBeenCalledTimes(1)
-
-    fireEvent.click(screen.getByRole('dialog'))
-    expect(onClose).toHaveBeenCalledTimes(2)
-
-    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
     expect(onClose).toHaveBeenCalledTimes(3)
   })
 
-  test('submits via post and calls reset and onClose on success', () => {
+  test('ne se ferme pas pendant l’envoi (#272)', () => {
+    mockProcessing = true
     const onClose = vi.fn()
     render(<CreateOrganizationModal isOpen onClose={onClose} />)
 
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(screen.getByRole('button', { name: 'Fermer' })).toBeDisabled()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  const submit = () => {
     fireEvent.submit(screen.getByRole('dialog').querySelector('form') as HTMLFormElement)
+    const [url, options] = mockPost.mock.calls[0]
+    expect(url).toBe('/dashboard/super-admin/organizations')
+    return options as { onSuccess: (page: unknown) => void }
+  }
 
-    expect(mockPost).toHaveBeenCalledWith(
-      '/dashboard/super-admin/organizations',
-      expect.objectContaining({
-        onSuccess: expect.any(Function),
-      })
-    )
+  test('acceptée : la saisie est vidée et la fenêtre fermée', () => {
+    const onClose = vi.fn()
+    render(<CreateOrganizationModal isOpen onClose={onClose} />)
 
-    const options = mockPost.mock.calls[0][1] as { onSuccess?: () => void }
-    options.onSuccess?.()
+    act(() => submit().onSuccess({ props: { flash: {} } }))
+
     expect(mockReset).toHaveBeenCalled()
     expect(onClose).toHaveBeenCalled()
+  })
+
+  test('refus sans champ : motif affiché, fenêtre ouverte et saisie gardée (#272)', () => {
+    const onClose = vi.fn()
+    render(<CreateOrganizationModal isOpen onClose={onClose} />)
+
+    act(() => submit().onSuccess({ props: { flash: { error: 'Création refusée.' } } }))
+
+    expect(screen.getByText('Création refusée.')).toBeInTheDocument()
+    expect(mockReset).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
   })
 
   test('nom ou slug déjà pris : erreur sous le champ, saisie conservée, modale ouverte (#223)', () => {

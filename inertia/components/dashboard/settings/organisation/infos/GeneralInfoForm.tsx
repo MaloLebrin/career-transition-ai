@@ -4,6 +4,8 @@ import { useEffect } from 'react'
 import Button from '~/components/ui/Button'
 import Card from '~/components/ui/Card'
 import Input from '~/components/ui/Input'
+import { RefusalAlert } from '~/components/ui/RefusalAlert'
+import { useRefusal } from '~/hooks/use_refusal'
 import { Organization } from '~/types/organization'
 
 interface GeneralInfoFormProps {
@@ -14,6 +16,7 @@ interface GeneralInfoFormProps {
 
 export const GeneralInfoForm = ({ organization: org, readOnly = false }: GeneralInfoFormProps) => {
   const orgForm = useForm({ name: '', slug: '' })
+  const { refusal, whenAccepted } = useRefusal()
 
   useEffect(() => {
     if (org) orgForm.setData({ name: org.name, slug: org.slug })
@@ -32,7 +35,13 @@ export const GeneralInfoForm = ({ organization: org, readOnly = false }: General
         onSubmit={(e) => {
           e.preventDefault()
           if (readOnly) return
-          orgForm.put('/dashboard/conseiller/settings/organization')
+          orgForm.put('/dashboard/conseiller/settings/organization', {
+            // Le serveur peut enregistrer autre chose que la saisie (slug vidé = conservé).
+            ...whenAccepted((page) => {
+              const { name, slug } = page.props.organization as Organization
+              orgForm.setData({ name, slug })
+            }),
+          })
         }}
         className="space-y-6"
       >
@@ -62,6 +71,8 @@ export const GeneralInfoForm = ({ organization: org, readOnly = false }: General
             </div>
           </div>
         </div>
+
+        <RefusalAlert message={refusal} />
 
         {readOnly ? (
           <p className="text-xs text-slate-500 font-medium">
