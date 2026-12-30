@@ -11,7 +11,7 @@ export const EXPERT_REPLACED_MESSAGE =
 export const EXPERT_REMOVED_MESSAGE =
   'Expert retiré : le particulier peut faire une nouvelle demande, sa conversation revient à la file commune.'
 
-/** Changement ou retrait de l'expert d'un particulier par le super admin (#236). */
+/** Changement ou retrait de l'expert d'un particulier par le super admin (#236) ; `withQs` garde la page de la liste. */
 @inject()
 export default class SuperAdminExpertAssignmentsController {
   constructor(private assignments: ExpertAssignmentService) {}
@@ -21,7 +21,7 @@ export default class SuperAdminExpertAssignmentsController {
     const payload = await request.validateUsing(replaceExpertValidator)
     await this.assignments.replace({ employeeId: Number(params.employeeId), ...payload })
     session.flash('success', EXPERT_REPLACED_MESSAGE)
-    return response.redirect().back()
+    return response.redirect().withQs().back()
   }
 
   /** DELETE /dashboard/super-admin/b2c/:employeeId/expert */
@@ -29,6 +29,6 @@ export default class SuperAdminExpertAssignmentsController {
     const payload = await request.validateUsing(removeExpertValidator)
     await this.assignments.remove({ employeeId: Number(params.employeeId), ...payload })
     session.flash('success', EXPERT_REMOVED_MESSAGE)
-    return response.redirect().back()
+    return response.redirect().withQs().back()
   }
 }

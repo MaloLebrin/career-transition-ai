@@ -86,11 +86,11 @@ test.group('Super admin — expert d’un particulier (#236)', (group) => {
     const response = await client
       .put(path)
       .loginAs(superAdmin)
-      .header('referer', BILLING_ADMIN_PATHS.b2c)
+      .header('referer', `${BILLING_ADMIN_PATHS.b2c}?page=2`)
       .json({ expertUserId: next.id, currentExpertUserId: former.id })
       .redirects(0)
     response.assertStatus(302)
-    response.assertHeader('location', BILLING_ADMIN_PATHS.b2c)
+    response.assertHeader('location', `${BILLING_ADMIN_PATHS.b2c}?page=2`)
     response.assertFlashMessage('success', EXPERT_REPLACED_MESSAGE)
 
     for (const page of [record, chat]) {
@@ -151,10 +151,11 @@ test.group('Super admin — expert d’un particulier (#236)', (group) => {
     const response = await client
       .delete(path)
       .loginAs(superAdmin)
-      .header('referer', BILLING_ADMIN_PATHS.b2c)
+      .header('referer', `${BILLING_ADMIN_PATHS.b2c}?page=2`)
       .json({ currentExpertUserId: former.id })
       .redirects(0)
     response.assertStatus(302)
+    response.assertHeader('location', `${BILLING_ADMIN_PATHS.b2c}?page=2`)
     response.assertFlashMessage('success', EXPERT_REMOVED_MESSAGE)
 
     const denied = await client.get(record).loginAs(former).redirects(0)
@@ -207,7 +208,7 @@ test.group('Super admin — expert d’un particulier (#236)', (group) => {
     const response = await client
       .put(path)
       .loginAs(superAdmin)
-      .header('referer', BILLING_ADMIN_PATHS.b2c)
+      .header('referer', `${BILLING_ADMIN_PATHS.b2c}?page=2`)
       .json({ expertUserId: 0 })
       .redirects(0)
     assertFieldErrors(assert, response, ['expertUserId', 'currentExpertUserId'])

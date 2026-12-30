@@ -20,9 +20,11 @@ function setup(validated: Record<string, unknown>) {
     session: { flash: (key: string, value: string) => flashes.push([key, value]) },
     response: {
       redirect: () => ({
-        back: () => {
-          state.back = true
-        },
+        withQs: () => ({
+          back: () => {
+            state.back = true
+          },
+        }),
       }),
     },
   } as any
