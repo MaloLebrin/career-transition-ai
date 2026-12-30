@@ -66,8 +66,10 @@ async function followedCandidate() {
   }
 }
 
-const typesFor = async (userId: number) =>
-  (await Notification.query().where('userId', userId)).map(({ type }) => type)
+const typesFor = async (userId: number) => {
+  const notifications = await Notification.query().where('userId', userId)
+  return notifications.map(({ type }) => type)
+}
 
 test.group('Super admin — expert d’un particulier (#236)', (group) => {
   group.each.setup(() => truncateDb())
@@ -196,7 +198,8 @@ test.group('Super admin — expert d’un particulier (#236)', (group) => {
       .json({ currentExpertUserId: advisor.id })
       .redirects(0)
     remove.assertStatus(404)
-    assert.equal((await Employee.findOrFail(employee.id)).advisorId, advisor.id)
+    const unchanged = await Employee.findOrFail(employee.id)
+    assert.equal(unchanged.advisorId, advisor.id)
   })
 
   test('validation : expert requis et entier positif', async ({ client, assert }) => {
@@ -221,6 +224,7 @@ test.group('Super admin — expert d’un particulier (#236)', (group) => {
         .redirects(0)
       response.assertStatus(403)
     }
-    assert.equal((await Employee.findOrFail(employee.id)).advisorId, former.id)
+    const unchanged = await Employee.findOrFail(employee.id)
+    assert.equal(unchanged.advisorId, former.id)
   })
 })

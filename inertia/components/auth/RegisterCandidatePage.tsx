@@ -31,7 +31,8 @@ export default function RegisterCandidatePage({ error }: RegisterCandidatePagePr
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    post('/auth/register/candidat', { preserveScroll: true })
+    // Accepté : la page suivante s'ouvre en haut, bandeau de vérification visible (#236).
+    post('/auth/register/candidat', { preserveScroll: 'errors' })
   }
 
   return (

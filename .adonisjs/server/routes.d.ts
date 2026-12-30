@@ -40,6 +40,8 @@ export type ScannedRoutes = {
     'super_admin.team.invite': { paramsTuple?: []; params?: {} }
     'super_admin.b2c.index': { paramsTuple?: []; params?: {} }
     'super_admin.b2c.grant': { paramsTuple: [ParamValue]; params: {'employeeId': ParamValue} }
+    'super_admin.b2c.expert.update': { paramsTuple: [ParamValue]; params: {'employeeId': ParamValue} }
+    'super_admin.b2c.expert.destroy': { paramsTuple: [ParamValue]; params: {'employeeId': ParamValue} }
     'super_admin.payments.index': { paramsTuple?: []; params?: {} }
     'super_admin.payments.revoke': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'educations.store': { paramsTuple?: []; params?: {} }
@@ -395,6 +397,7 @@ export type ScannedRoutes = {
     'super_admin.update_organization': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'super_admin.update_user': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'super_admin_skills.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'super_admin.b2c.expert.update': { paramsTuple: [ParamValue]; params: {'employeeId': ParamValue} }
     'educations.update': { paramsTuple?: []; params?: {} }
     'experiences.update': { paramsTuple?: []; params?: {} }
     'organizations.update_from_dashboard': { paramsTuple?: []; params?: {} }
@@ -413,6 +416,7 @@ export type ScannedRoutes = {
     'super_admin.destroy_organization': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'super_admin.destroy_user': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'super_admin_skills.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'super_admin.b2c.expert.destroy': { paramsTuple: [ParamValue]; params: {'employeeId': ParamValue} }
     'educations.delete': { paramsTuple?: []; params?: {} }
     'experiences.delete': { paramsTuple?: []; params?: {} }
     'organization_logos.destroy': { paramsTuple?: []; params?: {} }

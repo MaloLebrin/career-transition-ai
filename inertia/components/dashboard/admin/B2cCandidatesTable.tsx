@@ -59,7 +59,7 @@ export function B2cCandidatesTable({ candidates, experts }: B2cCandidatesTablePr
 
   return (
     <>
-      <Card padding="none" className="overflow-x-auto">
+      <Card padding="none" className="relative overflow-x-auto">
         <table className="w-full text-sm" aria-label="Particuliers inscrits">
           <thead>
             <tr className="border-b border-hairline text-left text-muted">

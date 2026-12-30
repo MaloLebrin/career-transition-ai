@@ -400,6 +400,7 @@ test.group('Particulier — adresse mal saisie à l’inscription', (group) => {
 
     const stale = await client.get(VERIFY(oldSecret)).redirects(0)
     stale.assertFlashMessage('error', EMAIL_VERIFICATION_INVALID_MESSAGE)
-    assert.equal((await emailsOf(actor)).account, NEW_EMAIL)
+    const final = await emailsOf(actor)
+    assert.equal(final.account, NEW_EMAIL)
   })
 })

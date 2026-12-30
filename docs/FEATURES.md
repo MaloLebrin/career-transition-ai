@@ -60,9 +60,9 @@ Licences par cabinet : 50 candidats et 2 membres. Les ajouts au-delà sont refus
 
 Même espace que le candidat de cabinet, messagerie comprise, sans cabinet ni conseiller au départ ([epics/b2c.md](epics/b2c.md)).
 
-- **Gratuit** : les exercices Motivations et Valeurs, analyse IA comprise. L'adresse e-mail doit être confirmée pour payer, pas pour utiliser ces exercices.
+- **Gratuit** : les exercices Motivations et Valeurs, analyse IA comprise. L'adresse e-mail doit être confirmée pour payer, pas pour utiliser ces exercices ; une adresse mal saisie se corrige seul, dès l'onboarding.
 - **Forfait** : un paiement unique par carte, 49 € TTC par défaut, code promo possible, ouvre les autres exercices, la synthèse et son PDF ([STRIPE.md](STRIPE.md)). Un remboursement ou un retrait referme l'accès.
-- **Accompagnement** : avec le forfait, demande d'un expert interne. Une fois l'expert affecté, sa feuille de route apparaît sur l'accueil, à titre de suivi : elle n'ouvre ni ne ferme aucun exercice.
+- **Accompagnement** : avec le forfait, demande d'un expert interne. Une fois l'expert affecté, sa feuille de route apparaît sur l'accueil, à titre de suivi : elle n'ouvre ni ne ferme aucun exercice. Si l'expert est retiré, une nouvelle demande est possible.
 - **Textes de l'expert** : visibles dans la synthèse après partage seulement.
 
 ## Équipe interne
@@ -77,7 +77,7 @@ Les experts de la plateforme suivent les particuliers qui leur sont affectés, a
 - **Organisations** : création, fiche, renommage.
 - **Utilisateurs** : recherche et filtre par rôle ; création avec invitation (conseiller, administrateur ou expert), modification, désactivation, suppression si le compte n'a rien produit, envoi d'un lien de mot de passe. Le rôle super admin ne s'attribue pas depuis l'application.
 - **Se connecter en tant que** un utilisateur, sauf un super admin, un compte désactivé ou un candidat archivé ; un bandeau permet de revenir à son compte.
-- **Particuliers et paiements** : liste, suivi des encaissements, ouverture ou retrait manuel d'un accès.
+- **Particuliers et paiements** : liste, suivi des encaissements, ouverture ou retrait manuel d'un accès ; changement ou retrait de l'expert d'un particulier.
 - **Demandes d'accompagnement** et **équipe interne** : affecter un expert ou refuser avec un motif ; inviter un membre.
 - **Demandes de contact** et inscriptions à la liste d'attente : statut, blocage d'une adresse, désactivation du compte lié.
 - **Compétences** du catalogue global.

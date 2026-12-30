@@ -37,7 +37,8 @@ export function employeeAdvisor(employee: Employee): EmployeeAdvisor | null {
  * reste dans `TeamMembersService.reassignCandidates`.
  *
  * Sans objet sur l'organisation plateforme, dont les particuliers sont confiés à
- * un expert par `ExpertRequestsService.assign`.
+ * un expert par `ExpertRequestsService.assign`, puis changés ou retirés par
+ * `ExpertAssignmentService`.
  */
 export class AdvisorAssignmentService {
   /** Admin d'un cabinet client, seul à voir qui suit chaque candidat et à en décider. */

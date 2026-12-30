@@ -23,13 +23,13 @@ test('changer d’expert puis le retirer : la conversation suit', async ({
 
   await loginAs(superAdmin, LIST)
   const candidateRow = row(page, candidate.email)
-  await expect(candidateRow).toContainText(expert.name)
+  await expect(candidateRow).toContainText(expert.name!)
   await candidateRow.getByRole('button', { name: /^Changer l’expert/ }).click()
   const change = page.getByRole('dialog', { name: 'Changer d’expert' })
   await change.getByLabel('Nouvel expert').selectOption({ value: String(colleague.id) })
   await change.getByRole('button', { name: 'Changer d’expert' }).click()
   await expect(change).toBeHidden()
-  await expect(candidateRow).toContainText(colleague.name)
+  await expect(candidateRow).toContainText(colleague.name!)
 
   // L'ancien expert n'a plus rien, le nouveau a la fiche et l'historique.
   await otherBrowser.loginAs(expert, '/dashboard/conseiller/chat')
@@ -47,11 +47,11 @@ test('changer d’expert puis le retirer : la conversation suit', async ({
   const remove = page.getByRole('dialog', { name: 'Retirer l’expert ?' })
   await expect(remove.getByRole('button', { name: 'Annuler' })).toBeFocused()
   await remove.getByRole('button', { name: 'Annuler' }).click()
-  await expect(candidateRow).toContainText(colleague.name)
+  await expect(candidateRow).toContainText(colleague.name!)
   await candidateRow.getByRole('button', { name: /^Retirer l’expert/ }).click()
   await remove.getByRole('button', { name: 'Retirer l’expert' }).click()
   await expect(remove).toBeHidden()
-  await expect(candidateRow).not.toContainText(colleague.name)
+  await expect(candidateRow).not.toContainText(colleague.name!)
 
   await visit(otherBrowser.page, '/dashboard/conseiller/chat')
   await expect(

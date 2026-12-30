@@ -467,6 +467,18 @@ Voir § 11.1 (`/inscription`, mot de passe d’au moins 8 caractères, case CGU)
     - Le particulier reçoit « Vos résultats sont débloqués » et voit tous ses exercices.
     - Un second « Ouvrir l'accès » n'est plus proposé (409 côté serveur).
 
+- **Changer ou retirer l'expert d'un particulier (#236)**
+  - **Pré-requis** : un particulier suivi (§ 7.3), un second expert interne, quelques messages dans la conversation.
+  - **Étapes**
+    1. `/dashboard/super-admin/b2c` → « Changer d'expert », choisir l'autre expert, confirmer.
+    2. « Retirer l'expert » : annuler, puis recommencer et confirmer.
+  - **Vérifications**
+    - Après le changement : le nouvel expert lit la fiche et tout l'historique du chat ; l'ancien reçoit une page introuvable sur les deux. Une note privée de l'ancien expert n'est pas visible du nouveau.
+    - Le particulier, le nouvel expert et l'ancien sont prévenus ; les experts lisent « candidat #<id> », jamais un nom.
+    - Après le retrait : la conversation est dans la file commune et le particulier peut refaire une demande d'expert.
+    - Fiche ouverte dans deux onglets : après un changement dans l'un, l'autre est refusé (« l'expert a changé entre-temps ») au lieu d'écraser.
+    - À 320 px de large, le tableau défile dans sa carte, pas la page.
+
 - **Retirer un accès**
   - **Étapes**
     1. `/dashboard/super-admin/payments` → « Retirer l'accès » sur un paiement qui ouvre l'accès, saisir un motif, confirmer.
@@ -627,7 +639,7 @@ Voir § 11.1 (`/inscription`, mot de passe d’au moins 8 caractères, case CGU)
 
 - **Changement d'adresse e-mail (tout candidat, B2B comme B2C)**
   - **Étapes**
-    1. Particulier non vérifié : bandeau de l'accueil → « Modifier mon adresse » ; sinon « Mon profil » → carte « Adresse e-mail ».
+    1. Particulier non vérifié : bandeau → « Adresse incorrecte ? La corriger » (même lien sur la page de l'offre) ; sinon « Mon profil » → carte « Adresse e-mail ».
     2. Saisir une nouvelle adresse et le mot de passe actuel, envoyer ; annuler la demande ; recommencer.
     3. Ouvrir le lien reçu à la nouvelle adresse.
   - **Vérifications**
@@ -637,6 +649,15 @@ Voir § 11.1 (`/inscription`, mot de passe d’au moins 8 caractères, case CGU)
     - Changer ou réinitialiser le mot de passe pendant l'attente annule aussi la demande.
     - Après le clic : compte et fiche portent la nouvelle adresse, vérifiée (bandeau disparu) ; l'ancienne reçoit un second avis, nouvelle adresse masquée.
     - Au plus 5 demandes (refusées comprises) ou renvois de lien par quart d'heure.
+
+- **Adresse mal saisie à l'inscription (#236)**
+  - **Étapes**
+    1. S'inscrire avec une adresse erronée ; dans l'onboarding, commencer à remplir le profil, puis « La corriger » dans le bandeau.
+    2. Saisir la bonne adresse et le mot de passe, fermer la fenêtre, terminer l'onboarding.
+    3. Ouvrir le lien reçu à la bonne adresse, puis l'ancien lien.
+  - **Vérifications**
+    - La saisie de l'onboarding est conservée ; le bandeau annonce la correction en attente.
+    - Le premier lien confirme l'adresse, le second est invalide ; le paiement devient possible.
 
 ### 11.2. Exercices gratuits et verrouillage (#100, #101)
 

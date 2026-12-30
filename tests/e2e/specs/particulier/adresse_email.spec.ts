@@ -11,13 +11,15 @@ const PASSWORD = 'motdepasse-solide'
 const ONBOARDING = /\/dashboard\/candidat\/onboarding$/
 
 async function signUp(page: Page, email: string) {
-  await visit(page, '/auth/register/candidat')
+  await visit(page, '/inscription')
   await field(page, 'Nom complet').fill('Camille Durand')
   await field(page, 'Email').fill(email)
   await field(page, 'Mot de passe').fill(PASSWORD)
   await page.getByRole('checkbox').first().check()
   await page.getByRole('button', { name: 'Créer mon compte' }).click()
   await expect(page).toHaveURL(ONBOARDING)
+  // Le défilement du formulaire d'inscription n'est pas gardé : le bandeau se voit d'emblée.
+  await expect(page.getByText('Confirmez votre adresse e-mail')).toBeInViewport()
 }
 
 test('de l’inscription avec une faute de frappe jusqu’au paiement', async ({ page, harness }) => {

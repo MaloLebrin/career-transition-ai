@@ -89,7 +89,7 @@ Collecter et persister les informations nécessaires à l’accompagnement **ava
   - Ensuite, le profil se modifie par `PUT /dashboard/candidat/profile` → `AuthController.updateProfileCandidat`, même validation et même service
   - Valide via `app/validators/profile/candidat_profile_update_validator.ts`
   - Persiste `User` + `Employee` + (`Experience` / `Education` / pivot `employee_skills`) selon payload
-  - Ne modifie jamais l'adresse e-mail (ni ici ni à `PUT /dashboard/candidat/onboarding`) : elle se change par `POST /dashboard/candidat/profile/email-change` (mot de passe actuel exigé), confirmée par lien
+  - Ne modifie jamais l'adresse e-mail (ni ici ni à `PUT /dashboard/candidat/onboarding`) : elle se change par `POST /dashboard/candidat/profile/email-change` (mot de passe actuel exigé), confirmée par lien. Un particulier non vérifié y accède aussi depuis le bandeau de cette page, sans perdre sa saisie (#236)
 
 ### UX (Inertia)
 
