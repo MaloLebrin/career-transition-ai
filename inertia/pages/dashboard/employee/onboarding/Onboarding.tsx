@@ -13,7 +13,11 @@ export default function CandidatOnboarding({ employee }: { employee: EmployeeDat
     <>
       <Head title="Onboarding" />
       <DashboardLayout>
-        <RefusalAlert message={refusal} />
+        {refusal && (
+          <div className="mb-6">
+            <RefusalAlert message={refusal} />
+          </div>
+        )}
         <OnboardingFlow
           employee={employee as any}
           onComplete={(updated) => {
