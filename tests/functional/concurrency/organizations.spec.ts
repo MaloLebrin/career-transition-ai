@@ -21,7 +21,6 @@ const register = (organizationName: string, index: number) =>
     email: `course${index}@example.com`,
     password: 'secret123',
     name: `Conseiller ${index}`,
-    role: USERS_ROLES.ADMIN,
     organizationName,
   })
 

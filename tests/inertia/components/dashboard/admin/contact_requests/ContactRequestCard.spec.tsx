@@ -42,6 +42,25 @@ describe('ContactRequestCard', () => {
     expect(screen.getByText('À traiter')).toBeInTheDocument()
   })
 
+  test('liste d’attente : l’adresse et le type, ni nom ni message (#227)', () => {
+    render(
+      <ContactRequestCard
+        request={{
+          ...REQUEST,
+          name: null,
+          phone: null,
+          organization: null,
+          message: null,
+          type: 'waitlist',
+        }}
+      />
+    )
+
+    expect(screen.getAllByText('marie@cabinet.fr')).toHaveLength(1)
+    expect(screen.getByText('Liste d’attente')).toBeInTheDocument()
+    expect(screen.queryByText(/null/)).not.toBeInTheDocument()
+  })
+
   test('les actions de statut dépendent du statut courant', async () => {
     render(<ContactRequestCard request={{ ...REQUEST, status: 'archived' }} />)
 

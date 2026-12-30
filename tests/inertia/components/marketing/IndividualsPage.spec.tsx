@@ -94,7 +94,7 @@ describe('IndividualsPage (accueil jumpUjob, planche 47)', () => {
     expect(screen.queryByRole('button', { name: 'Envoyer le message' })).not.toBeInTheDocument()
   })
 
-  test('inscription fermée : formulaire de contact et CTA « Être prévenu » vers #contact', () => {
+  test('inscription fermée : liste d’attente (adresse seule) et CTA « Être prévenu » vers #contact', () => {
     setPageProps({ b2cRegistrationEnabled: false })
     render(<IndividualsPage />)
 
@@ -104,7 +104,8 @@ describe('IndividualsPage (accueil jumpUjob, planche 47)', () => {
     })
     for (const link of waitlist) expect(link).toHaveAttribute('href', '#contact')
     expect(screen.getByText(/ouvre prochainement/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Envoyer le message' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Me prévenir' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Envoyer le message' })).not.toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Forfait particuliers' })).toHaveTextContent('49 €')
   })
 

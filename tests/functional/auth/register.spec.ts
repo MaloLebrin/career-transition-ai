@@ -24,6 +24,7 @@ function validPayload(overrides: Record<string, unknown> = {}) {
     name: 'Nouveau Conseiller',
     organizationName: 'Cabinet Nouveau',
     role: USERS_ROLES.ADVISOR,
+    acceptTerms: 'on',
     ...overrides,
   }
 }
@@ -104,7 +105,14 @@ test.group('Auth — inscription (functional)', (group) => {
   }) => {
     const response = await client.post('/auth/register').withInertia().form({}).redirects(0)
 
-    assertFieldErrors(assert, response, ['email', 'password', 'name', 'organizationName', 'role'])
+    assertFieldErrors(assert, response, [
+      'email',
+      'password',
+      'name',
+      'organizationName',
+      'role',
+      'acceptTerms',
+    ])
   })
 
   test('POST /auth/register rejette un email invalide et un mot de passe trop court', async ({

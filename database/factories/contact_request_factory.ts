@@ -12,8 +12,15 @@ export const ContactRequestFactory = factory
       phone: null,
       organization: faker.company.name(),
       message: faker.lorem.paragraph(),
-      type: faker.helpers.arrayElement(Object.values(CONTACT_REQUEST_TYPES)),
+      type: faker.helpers.arrayElement([CONTACT_REQUEST_TYPES.CONTACT, CONTACT_REQUEST_TYPES.DEMO]),
       status: CONTACT_REQUEST_STATUSES.PENDING,
     }
+  })
+  /** Inscription à la liste d'attente : une adresse, rien d'autre. */
+  .state('waitlist', (request) => {
+    request.type = CONTACT_REQUEST_TYPES.WAITLIST
+    request.name = null
+    request.organization = null
+    request.message = null
   })
   .build()

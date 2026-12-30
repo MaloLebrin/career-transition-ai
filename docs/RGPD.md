@@ -64,6 +64,7 @@ Les durées publiées (3 ans, 1 an) sont des **durées maximales** de conservati
 | Compte particulier (libre-service) et son dossier | 3 ans après la dernière connexion, ou dès la demande d'effacement                                                                                                         |
 | Données de paiement et factures (forfait)         | 10 ans (art. L123-22 Code de commerce) ; enregistrement anonymisé après effacement du compte                                                                              |
 | Demandes de contact (prospection B2B)             | 3 ans après le dernier contact                                                                                                                                            |
+| Liste d'attente des particuliers                  | 3 ans après le dernier contact, ou dès la demande de retrait ; adresse e-mail seule (`contact_requests`, type `waitlist`), pour prévenir de l'ouverture (#227)            |
 | Adresses bloquées pour le formulaire de contact   | 3 ans au maximum après le blocage, ou dès sa levée par un super admin (`blocked_contact_emails`, purge nocturne `PurgeExpiredContactBlocksJob`)                           |
 | Demande d'accompagnement par un expert (B2C)      | Avec le dossier candidat : supprimée en cascade avec la fiche (`expert_requests`, #103)                                                                                   |
 | Messages du chat candidat ↔ expert                | Avec le dossier : 3 ans au maximum après la dernière connexion ou la fin de l'accompagnement ; supprimés en cascade avec la fiche (`chat_conversations`, `chat_messages`) |
@@ -277,10 +278,10 @@ les **sauvegardes** de la base (l'effacement y devient effectif à leur
 expiration — le mentionner dans la réponse), les e-mails déjà envoyés
 (Resend conserve ses logs selon sa propre politique), les logs applicatifs.
 
-### Demande de contact (prospect B2B)
+### Demande de contact (prospect B2B) et liste d'attente des particuliers
 
 ```sql
-DELETE FROM contact_requests WHERE email = 'personne@example.com';
+DELETE FROM contact_requests WHERE lower(email) = lower('personne@example.com');
 ```
 
 ### Répondre

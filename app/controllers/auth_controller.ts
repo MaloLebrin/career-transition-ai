@@ -32,7 +32,13 @@ export default class AuthController {
 
   public async register({ request, auth, response, session }: HttpContext) {
     const payload = await request.validateUsing(registerValidator)
-    await this.authService.register(payload)
+    // Case CGU et rôle : contrôlés par le validateur, imposés par le service.
+    await this.authService.register({
+      email: payload.email,
+      password: payload.password,
+      name: payload.name,
+      organizationName: payload.organizationName,
+    })
     const user = await this.authService.verifyCredentials(payload.email, payload.password)
     await auth.use('web').login(user)
     session.forget(IMPERSONATOR_SESSION_KEY)

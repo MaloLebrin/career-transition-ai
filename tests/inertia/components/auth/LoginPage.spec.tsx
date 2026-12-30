@@ -1,5 +1,6 @@
 import { describe, test, expect, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { router } from '@inertiajs/react'
 import LoginPage from '../../../../inertia/components/auth/LoginPage'
 
 const defaultProps = {
@@ -83,20 +84,23 @@ describe('LoginPage', () => {
     expect(form).toHaveAttribute('action', '/auth/login')
   })
 
-  test('shows validation error when password is too short', async () => {
+  test('accepts an older password shorter than the current rule (#227)', () => {
     render(<LoginPage {...defaultProps} />)
 
     fireEvent.change(screen.getByPlaceholderText(/votre@email/), {
       target: { value: 'user@example.com' },
     })
-    fireEvent.change(screen.getByPlaceholderText(/••••••••/), {
-      target: { value: '12345' },
-    })
+    fireEvent.change(screen.getByPlaceholderText(/••••••••/), { target: { value: 'abcdef' } })
+    const post = vi.spyOn(router, 'post').mockImplementation(() => {})
     fireEvent.click(screen.getByRole('button', { name: /Se connecter/ }))
 
-    await waitFor(() => {
-      expect(screen.getByText(/Le mot de passe doit contenir au moins 6/)).toBeInTheDocument()
-    })
+    expect(post).toHaveBeenCalledWith(
+      '/auth/login',
+      expect.objectContaining({ email: 'user@example.com', password: 'abcdef' }),
+      expect.anything()
+    )
+    expect(screen.queryByText(/caractères/)).not.toBeInTheDocument()
+    post.mockRestore()
   })
 
   test('form has action and method for backend redirect when valid', () => {

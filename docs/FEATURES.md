@@ -14,10 +14,10 @@ Ce que fait l'application aujourd'hui, vu de chaque rôle. Les scénarios de rec
 
 ## Visiteur
 
-- **Pages particuliers** : accueil `/`, `/parcours`, `/tarifs`. Le bouton « Commencer gratuitement » devient « Être prévenu de l'ouverture » tant que `B2C_REGISTRATION_ENABLED` est fermé.
+- **Pages particuliers** : accueil `/`, `/parcours`, `/tarifs`. Le bouton « Commencer gratuitement » devient « Être prévenu de l'ouverture » tant que `B2C_REGISTRATION_ENABLED` est fermé, et mène à la **liste d'attente** : un seul champ, l'adresse e-mail.
 - **Pages cabinets** : `/cabinets` (demande de démo), `/cabinets/tarifs`, `/offre`, `/methodologie`.
 - **Autres pages** : `/qui-sommes-nous`, `/contact`, pages légales. Les formulaires de contact arrivent dans la boîte du super admin.
-- **Compte** : connexion, mot de passe oublié. Il n'y a pas de choix de rôle : `/auth/register` crée un cabinet et son administrateur, `/inscription` un particulier. Chaque inscription a son flag et est fermée par défaut en production.
+- **Compte** : connexion, mot de passe oublié. Il n'y a pas de choix de rôle : `/auth/register` crée un cabinet et son administrateur, `/inscription` un particulier ; les deux demandent d'accepter les CGU. Un mot de passe choisi fait 8 caractères au moins. Chaque inscription a son flag et est fermée par défaut en production.
 
 ## Conseiller de cabinet
 
@@ -79,7 +79,7 @@ Les experts de la plateforme suivent les particuliers qui leur sont affectés, a
 - **Se connecter en tant que** un utilisateur, sauf un super admin, un compte désactivé ou un candidat archivé ; un bandeau permet de revenir à son compte.
 - **Particuliers et paiements** : liste, suivi des encaissements, ouverture ou retrait manuel d'un accès.
 - **Demandes d'accompagnement** et **équipe interne** : affecter un expert ou refuser avec un motif ; inviter un membre.
-- **Demandes de contact** : statut, blocage d'une adresse, désactivation du compte lié.
+- **Demandes de contact** et inscriptions à la liste d'attente : statut, blocage d'une adresse, désactivation du compte lié.
 - **Compétences** du catalogue global.
 - **Usage des exercices** par organisation et par période, avec export CSV (le seul de l'application).
 - **Exports PDF** de toutes les organisations.

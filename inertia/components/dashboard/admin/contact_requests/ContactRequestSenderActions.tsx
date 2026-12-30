@@ -107,7 +107,7 @@ export function ContactRequestSenderActions({ request }: ContactRequestSenderAct
         title={pending === 'disable' ? 'Désactiver ce compte ?' : 'Bloquer cet expéditeur ?'}
         description={
           pending === 'disable'
-            ? `${account?.name ?? request.name} ne pourra plus se connecter et sa session en cours sera coupée. Ses données sont conservées et le compte peut être réactivé.`
+            ? `${account?.name ?? request.name ?? request.email} ne pourra plus se connecter et sa session en cours sera coupée. Ses données sont conservées et le compte peut être réactivé.`
             : `Les prochaines demandes envoyées depuis ${request.email} seront ignorées, sans que l’expéditeur en soit averti. Ses demandes encore à traiter seront archivées.`
         }
         confirmLabel={pending === 'disable' ? 'Désactiver' : 'Bloquer'}

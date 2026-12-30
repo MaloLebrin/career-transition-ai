@@ -130,7 +130,7 @@ test.group('Auth — connexion (functional)', (group) => {
     const response = await client
       .post('/auth/login')
       .withInertia()
-      .form({ email: 'pas-un-email', password: '123' })
+      .form({ email: 'pas-un-email', password: '   ' })
       .redirects(0)
 
     assertFieldErrors(assert, response, ['email', 'password'])

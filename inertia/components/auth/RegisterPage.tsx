@@ -2,11 +2,13 @@ import { router } from '@inertiajs/react'
 import { AlertCircle } from 'lucide-react'
 import React, { useState } from 'react'
 import { B2C_PUBLIC_PATHS } from '#shared/constants/b2c'
+import { PASSWORD_HINT } from '#shared/constants/password'
 import { rateLimitError } from '#shared/helpers/rate_limit'
 import { hasErrors, validateRegister, type RegisterErrors } from '../../helpers/auth_validation'
 import AppLink from '../ui/AppLink'
 import Button from '../ui/Button'
 import Input from '../ui/Input'
+import { AcceptTermsField } from './AcceptTermsField'
 import { AuthShell } from './AuthShell'
 
 interface RegisterPageProps {
@@ -17,7 +19,7 @@ interface RegisterPageProps {
   candidateRegistrationEnabled?: boolean
 }
 
-const FIELDS = ['organizationName', 'name', 'email', 'password'] as const
+const FIELDS = ['organizationName', 'name', 'email', 'password', 'acceptTerms'] as const
 
 const fieldId = (field: (typeof FIELDS)[number]) => `register-${field}`
 
@@ -31,6 +33,7 @@ export default function RegisterPage({
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [organizationName, setOrganizationName] = useState('')
+  const [acceptTerms, setAcceptTerms] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [errors, setErrors] = useState<RegisterErrors>({})
 
@@ -51,7 +54,14 @@ export default function RegisterPage({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    const data = { email, password, name, organizationName, role: 'advisor' as const }
+    const data = {
+      email,
+      password,
+      name,
+      organizationName,
+      role: 'advisor' as const,
+      acceptTerms,
+    }
     const nextErrors = validateRegister(data)
     showErrors(nextErrors)
     if (hasErrors(nextErrors)) {
@@ -67,6 +77,7 @@ export default function RegisterPage({
         name: data.name.trim(),
         organizationName: data.organizationName.trim(),
         role: data.role,
+        acceptTerms: data.acceptTerms,
         ...(csrfToken ? { _csrf: csrfToken } : {}),
       },
       {
@@ -163,7 +174,13 @@ export default function RegisterPage({
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           error={errors.password}
-          hint="Au moins 6 caractères."
+          hint={PASSWORD_HINT}
+        />
+        <AcceptTermsField
+          id={fieldId('acceptTerms')}
+          checked={acceptTerms}
+          onChange={setAcceptTerms}
+          error={errors.acceptTerms}
         />
         <p className="text-sm text-muted">
           Compte conseiller : vous pourrez ensuite inviter votre équipe et vos candidats.

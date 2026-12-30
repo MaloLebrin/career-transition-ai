@@ -179,6 +179,7 @@ export type ScannedRoutes = {
     'onboarding.show': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'onboarding.submit': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'contact_requests.store': { paramsTuple?: []; params?: {} }
+    'contact_requests.join_waitlist': { paramsTuple?: []; params?: {} }
     'health_checks': { paramsTuple?: []; params?: {} }
     'robots': { paramsTuple?: []; params?: {} }
     'sitemap': { paramsTuple?: []; params?: {} }
@@ -388,6 +389,7 @@ export type ScannedRoutes = {
     'conseiller.chat.transfer': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'onboarding.submit': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'contact_requests.store': { paramsTuple?: []; params?: {} }
+    'contact_requests.join_waitlist': { paramsTuple?: []; params?: {} }
   }
   PUT: {
     'super_admin.update_organization': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

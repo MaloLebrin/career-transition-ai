@@ -2,9 +2,8 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { screen } from '@testing-library/react'
 
 import { RATE_LIMIT_ERROR_KEY } from '#shared/helpers/rate_limit'
-import RegisterCandidatePage, {
-  CANDIDATE_PASSWORD_HINT,
-} from '~/components/auth/RegisterCandidatePage'
+import { PASSWORD_HINT } from '#shared/constants/password'
+import RegisterCandidatePage from '~/components/auth/RegisterCandidatePage'
 import { formSubmissions, resetInertiaMock, setInertiaOutcome } from '../../support/inertia_mock'
 import { renderWithUser } from '../../support/render'
 
@@ -24,7 +23,7 @@ describe('RegisterCandidatePage (#93)', () => {
     expect(screen.getByRole('textbox', { name: /Nom complet/ })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: /Email/ })).toBeInTheDocument()
     expect(screen.getByPlaceholderText('••••••••')).toHaveAttribute('type', 'password')
-    expect(screen.getByText(CANDIDATE_PASSWORD_HINT)).toBeInTheDocument()
+    expect(screen.getByText(PASSWORD_HINT)).toBeInTheDocument()
     expect(screen.getByRole('checkbox')).not.toBeChecked()
     expect(screen.queryByPlaceholderText(/Cabinet/)).not.toBeInTheDocument()
   })

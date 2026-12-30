@@ -1,5 +1,7 @@
 import { resolveFromAddress } from '#services/mail/from_address'
 import { MailService } from '#services/mail/mail_service'
+import { CONTACT_REQUEST_TYPES, type ContactFormType } from '#shared/constants/contact_request'
+import { PRIVACY_CONTACT_EMAIL } from '#shared/constants/legal'
 import env from '#start/env'
 import { inject } from '@adonisjs/core'
 
@@ -23,7 +25,7 @@ interface ContactRequestData {
   phone?: string | null
   organization?: string | null
   message: string
-  type: 'contact' | 'demo'
+  type: ContactFormType
 }
 
 @inject()
@@ -57,6 +59,52 @@ export class ContactRequestMailService {
       tags: ['contact-confirmation', data.type],
     })
   }
+
+  /** Liste d'attente (#227) : l'équipe reçoit l'adresse, seule donnée demandée. */
+  async sendWaitlistNotification(email: string): Promise<void> {
+    const { admin, fromEmail, fromName } = resolveAddresses()
+    const intro = 'Une adresse à prévenir de l’ouverture des inscriptions aux particuliers :'
+
+    await this.mailService.send({
+      from: { email: fromEmail, name: fromName },
+      to: { email: admin, name: fromName },
+      subject: `[Liste d’attente] ${email}`,
+      html: buildWaitlistHtml('Liste d’attente', [intro, email]),
+      text: ['Liste d’attente', '', intro, email].join('\n'),
+      tags: ['contact-request', CONTACT_REQUEST_TYPES.WAITLIST],
+    })
+  }
+
+  /** Confirmation à l'inscrit : à quoi sert son adresse et comment la faire retirer. */
+  async sendWaitlistConfirmation(email: string): Promise<void> {
+    const { fromEmail, fromName } = resolveAddresses()
+    const paragraphs = [
+      'Votre adresse est bien enregistrée. Nous vous écrirons dès que les particuliers pourront créer leur compte.',
+      `Elle ne sert qu’à cela. Pour la faire retirer, ou si vous n’êtes pas à l’origine de cette demande, écrivez à ${PRIVACY_CONTACT_EMAIL}.`,
+    ]
+
+    await this.mailService.send({
+      from: { email: fromEmail, name: fromName },
+      to: { email },
+      subject: 'Vous êtes sur la liste d’attente — jumpUjob',
+      html: buildWaitlistHtml('Bonjour,', [...paragraphs, 'À bientôt,', 'L’équipe jumpUjob']),
+      text: ['Bonjour,', '', ...paragraphs, '', 'À bientôt,', 'L’équipe jumpUjob'].join('\n'),
+      tags: ['contact-confirmation', CONTACT_REQUEST_TYPES.WAITLIST],
+    })
+  }
+}
+
+function buildWaitlistHtml(title: string, paragraphs: string[]): string {
+  return `
+<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="UTF-8" /></head>
+<body style="font-family: sans-serif; color: #1e2f3f; max-width: 600px; margin: 0 auto; padding: 24px;">
+  <h2 style="color: #1e2f3f;">${escapeHtml(title)}</h2>
+  ${paragraphs.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join('\n  ')}
+</body>
+</html>
+`
 }
 
 function buildAdminHtml(data: ContactRequestData, typeLabel: string): string {
