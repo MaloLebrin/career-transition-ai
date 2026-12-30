@@ -1,5 +1,5 @@
 import type { AccountType, ExerciseLockReason } from '#shared/constants/b2c'
-import type { ExerciceResultType } from '#shared/constants/exercises'
+import type { ExerciceResultType, ExerciseDraftOrigin } from '#shared/constants/exercises'
 
 /**
  * Accès d'un candidat à ses exercices (#100), calculé par
@@ -30,11 +30,13 @@ export interface ExerciseInitialDraft {
   employeeId: number
   type: ExerciceResultType
   lastUpdated: string
+  /** D'où viennent ces réponses (#217) : l'écran ne traite pas un résultat terminé comme un brouillon. */
+  origin: ExerciseDraftOrigin
   data: Record<string, unknown>
 }
 
-/** Ce que le contrôleur candidat affiche pour un exercice accessible. */
-export interface CandidateExerciseState {
+/** Réponses reprises et progression affichée à l'ouverture d'un exercice. */
+export interface ExerciseSavedState {
   initialDraft: ExerciseInitialDraft | null
   exerciseProgressPercent: number
 }

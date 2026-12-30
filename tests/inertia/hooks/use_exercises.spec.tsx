@@ -122,6 +122,19 @@ describe('useExercises (#170)', () => {
     }
   )
 
+  test('newAttempt n’est envoyé que sur demande (#217)', async () => {
+    const { result } = renderHook(() =>
+      useExercises({ employee, basePath: CANDIDATE_BASE, onComplete })
+    )
+    await act(async () => {
+      await result.current.saveDraft(ExerciseType.DISC, { foo: 1 })
+      await result.current.saveDraft(ExerciseType.DISC, { foo: 2 }, { newAttempt: true })
+    })
+    const [first, second] = routerPost.mock.calls as unknown as [string, object][]
+    expect(first[1]).not.toHaveProperty('newAttempt')
+    expect(second[1]).toMatchObject({ data: { foo: 2 }, newAttempt: true })
+  })
+
   test.each<Outcome>(['error', 'cancelled', 'flash-error'])(
     'saveDraft %s : résout false (le brouillon sera renvoyé)',
     async (outcome) => {

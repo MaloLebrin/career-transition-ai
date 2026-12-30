@@ -36,6 +36,11 @@ export class CandidateExercises {
   /** Après l'envoi final : retour à l'accueil candidat, puis carte « Complété » dans la liste. */
   async expectCompleted(slug: ExerciseSlug) {
     await expect(this.page).toHaveURL(/\/dashboard\/candidat$/, { timeout: 15_000 })
+    await this.expectListedAsCompleted(slug)
+  }
+
+  /** Carte « Complété » dans la liste, y compris pendant une nouvelle tentative (#217). */
+  async expectListedAsCompleted(slug: ExerciseSlug) {
     await visit(this.page, LIST)
     const card = this.page.getByRole('list', { name: 'Exercices' }).getByRole('listitem').filter({
       hasText: EXERCISE_TITLES[slug],

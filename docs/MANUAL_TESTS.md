@@ -234,6 +234,10 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
   4. Fermer la page et revenir plus tard sur le même exercice.
 - **Vérifications**
   - Le contenu précédemment saisi est restauré (texte, sélections, points…).
+- **Exercice terminé (#217)**
+  1. Rouvrir un exercice terminé : les réponses enregistrées s'affichent, bandeau « Exercice terminé ».
+  2. « Recommencer », confirmer, saisir, quitter puis rouvrir : la nouvelle tentative est retrouvée.
+  3. Avant validation, le conseiller voit toujours l'ancien résultat et son analyse ; après, le nouveau.
 
 ---
 

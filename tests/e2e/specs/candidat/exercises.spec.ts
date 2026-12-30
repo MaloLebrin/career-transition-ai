@@ -204,6 +204,72 @@ test.describe('brouillons et accès', () => {
     await expect(page.getByText('Item 4 / 20')).toBeVisible()
   })
 
+  test('un exercice terminé se rouvre, se recommence, se quitte et se reprend (#217)', async ({
+    page,
+    harness,
+    loginAs,
+    signOutBrowser,
+  }) => {
+    test.setTimeout(60_000)
+    const { candidate, advisor } = await harness.scenario('b2b-with-plan', {
+      unlocked: ['skill_mapping'],
+      completed: {
+        skill_mapping: {
+          narrative: 'Récit terminé fictif.',
+          mapping: [{ mission: 'Clôture annuelle', activity: 'Révision', proof: 'Audit validé' }],
+        },
+      },
+    })
+    await loginAs(candidate, '/dashboard/candidat')
+    const exercises = new CandidateExercises(page)
+    const drafts: string[] = []
+    page.on('request', (request) => {
+      if (request.url().endsWith('/skill_mapping/draft')) drafts.push(request.url())
+    })
+
+    // Rouvrir montre les réponses enregistrées ; repartir ne modifie rien.
+    await exercises.open('skill_mapping')
+    await expect(page.getByText('Exercice terminé', { exact: true })).toBeVisible()
+    await expect(page.getByPlaceholder('Mission...')).toHaveValue('Clôture annuelle')
+    await exercises.expectListedAsCompleted('skill_mapping')
+    expect(drafts).toEqual([])
+
+    // Recommencer, saisir, quitter.
+    await exercises.open('skill_mapping')
+    await page.getByRole('button', { name: 'Recommencer' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Recommencer' }).click()
+    await expect(page.getByText('Nouvelle tentative en cours')).toBeVisible()
+    const narrative = page.getByPlaceholder(/^Ex: Dans mon dernier poste/)
+    await expect(narrative).toHaveValue('')
+    const draft = exercises.waitForDraft('skill_mapping')
+    await narrative.fill('Deuxième récit fictif : je pilote le reporting.')
+    const saved = await draft
+    expect(saved.status()).toBeLessThan(400)
+    await exercises.expectListedAsCompleted('skill_mapping')
+
+    // Reprendre : la tentative est là, le conseiller voit toujours le résultat terminé.
+    await exercises.open('skill_mapping')
+    await expect(page.getByText('Nouvelle tentative en cours')).toBeVisible()
+    await expect(narrative).toHaveValue('Deuxième récit fictif : je pilote le reporting.')
+    const resultPage = `/dashboard/conseiller/employees/${candidate.employeeId}/exercises/results/skill_mapping`
+    await signOutBrowser()
+    await loginAs(advisor, resultPage)
+    await expect(page.getByText('Clôture annuelle').first()).toBeVisible()
+
+    // Valider remplace le résultat, et lui seul est relu ensuite.
+    await signOutBrowser()
+    await loginAs(candidate, '/dashboard/candidat')
+    await exercises.open('skill_mapping')
+    await page.getByRole('button', { name: 'Restructurer mon récit' }).click()
+    await page.getByRole('button', { name: 'Ajouter une ligne' }).click()
+    await page.getByPlaceholder('Mission...').first().fill('Reporting mensuel')
+    await page.getByRole('button', { name: 'Valider & Transmettre' }).click()
+    await exercises.expectCompleted('skill_mapping')
+    await exercises.open('skill_mapping')
+    await expect(page.getByText('Exercice terminé', { exact: true })).toBeVisible()
+    await expect(page.getByPlaceholder('Mission...')).toHaveValue('Reporting mensuel')
+  })
+
   test('un exercice d’une étape verrouillée reste fermé', async ({ page, harness, loginAs }) => {
     const { candidate } = await harness.scenario('b2b-with-plan', {
       unlocked: ['motivation'],

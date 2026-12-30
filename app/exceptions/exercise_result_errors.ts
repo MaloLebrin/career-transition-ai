@@ -23,3 +23,16 @@ export class QualitativeAnalysisNotRetryableError extends DomainException {
     super(message, { status: 409, code: 'E_QUALITATIVE_ANALYSIS_NOT_RETRYABLE' })
   }
 }
+
+/**
+ * Brouillon reçu pour un exercice déjà terminé, sans nouvelle tentative ouverte
+ * (#217) : rien n'est écrit et l'interface doit le savoir. Cas courant : un
+ * enregistrement automatique arrivé après « Terminer ».
+ */
+export class ExerciseAlreadyCompletedError extends DomainException {
+  constructor(
+    message: string = 'Cet exercice est déjà terminé : ce brouillon n’a pas été enregistré.'
+  ) {
+    super(message, { status: 409, code: 'E_EXERCISE_ALREADY_COMPLETED' })
+  }
+}

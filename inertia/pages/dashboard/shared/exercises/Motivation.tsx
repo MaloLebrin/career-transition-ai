@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import 'react-datepicker/dist/react-datepicker.css'
 import DashboardLayout from '~/components/dashboard/DashboardLayout'
 import { ExerciseSaveOverlay } from '~/components/exercises/ExerciseSaveOverlay'
+import { ExerciseSession } from '~/components/exercises/ExerciseSession'
 import MotivationTool from '~/components/exercises/MotivationTool'
 import AppLink from '~/components/ui/AppLink'
 import Button from '~/components/ui/Button'
@@ -76,8 +77,8 @@ export default function MotivationExercise({
               </Button>
             </AppLink>
             {isSavingDraft && (
-              <div className="flex items-center space-x-2 text-slate-400">
-                <div className="w-3 h-3 border-2 border-slate-300 border-t-transparent rounded-full animate-spin" />
+              <div className="flex items-center space-x-2 text-muted">
+                <div className="w-3 h-3 border-2 border-hairline-strong border-t-transparent rounded-full animate-spin" />
                 <span className="text-[10px] font-black uppercase tracking-widest italic">
                   Sauvegarde auto...
                 </span>
@@ -86,11 +87,13 @@ export default function MotivationExercise({
           </div>
           <ExerciseSaveOverlay open={isAnalyzing} />
           <div className="w-full">
-            <MotivationTool
-              onSave={(data, duration) => saveResult(ExerciseType.MOTIVATION, data, duration)}
-              onSaveDraft={(data) => saveDraft(ExerciseType.MOTIVATION, data)}
-              initialDraftPromise={Promise.resolve(getInitialDraft())}
-            />
+            <ExerciseSession
+              initialDraft={getInitialDraft()}
+              saveDraft={(data, options) => saveDraft(ExerciseType.MOTIVATION, data, options)}
+              saveResult={(data, duration) => saveResult(ExerciseType.MOTIVATION, data, duration)}
+            >
+              {(tool) => <MotivationTool {...tool} />}
+            </ExerciseSession>
           </div>
         </div>
       </DashboardLayout>
