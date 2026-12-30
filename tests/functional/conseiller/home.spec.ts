@@ -285,9 +285,9 @@ test.group('Conseiller — accueil : coût borné (#176)', (group) => {
     response!.assertStatus(200)
     assert.notProperty(response!.inertiaProps, 'sidebarEmployees')
     assert.notProperty(response!.inertiaProps, 'employees')
-    // Mesuré à 13 : auth, fiche, droits, accueil candidat (fiche et relations),
-    // notifications (liste + compte des non lues).
-    assert.isAtMost(queries, 13)
+    // Mesuré à 14 : auth, archivage de la fiche (#213), fiche, droits, accueil candidat
+    // (fiche et relations), notifications (liste + compte des non lues).
+    assert.isAtMost(queries, 14)
   })
 })
 

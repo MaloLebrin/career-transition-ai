@@ -1,9 +1,14 @@
 import type { EmployeeDto } from '#dtos/employee_dto'
 import { mapEmployee } from '#mappers/employee_mapper'
+import { CandidateArchivedError } from '#exceptions/auth_errors'
 import { CandidateProfileNotFoundError } from '#exceptions/candidate_data_errors'
 import EmailAlreadyUsedException from '#exceptions/email_already_used_exception'
 import EmployeeAlreadyExistsException from '#exceptions/employee_already_exists_exception'
-import { EmployeeAlreadyOnboardedError, EmployeeNotFoundError } from '#exceptions/employee_errors'
+import {
+  EmployeeAlreadyOnboardedError,
+  EmployeeArchivedError,
+  EmployeeNotFoundError,
+} from '#exceptions/employee_errors'
 import { CandidateLicenseLimitReachedError } from '#exceptions/team_errors'
 import Employee from '#models/employee'
 import OnboardingToken, { ONBOARDING_TOKEN_PURPOSES } from '#models/onboarding_token'
@@ -16,6 +21,7 @@ import {
   unarchivedEmployeesScope,
 } from '#services/team_employee_scope_service'
 import { UserEmailService } from '#services/user_email_service'
+import { isAccessClosedByArchive } from '#shared/helpers/employee/archive'
 import { EMPLOYEE_STATUS_FILTERS, EMPLOYEES_STATUS } from '#shared/constants/employee'
 import { MAX_LICENSES_CANDIDATES } from '#shared/constants/organisation'
 import { LIST_PAGE_SIZE } from '#shared/constants/pagination'
@@ -54,7 +60,11 @@ export class EmployeesService {
     return employee
   }
 
-  /** Archive la fiche (statut `archived`) : réversible, aucune donnée supprimée. */
+  /**
+   * Archive la fiche (statut `archived`) : réversible, aucune donnée supprimée.
+   * Coupe la connexion et les notifications du candidat, sauf particulier
+   * (`CandidateArchiveService`, #213) : le statut suffit, le compte n'est pas touché.
+   */
   public async archive(employee: Employee): Promise<void> {
     employee.status = EMPLOYEES_STATUS.ARCHIVED
     await employee.save()
@@ -81,7 +91,8 @@ export class EmployeesService {
   /**
    * Fin de l'onboarding du candidat : fiche `onboarded` et `active`. Onboarding déjà
    * terminé → statut inchangé (une requête rejouée ne sort pas la fiche des archives).
-   * Plus de licence libre → `CandidateLicenseLimitReachedError`, fiche inchangée (#214).
+   * Fiche archivée entre-temps → `CandidateArchivedError`, fiche inchangée (#213) : seule la
+   * restauration par le cabinet la rouvre. Un particulier archivé, lui, garde son accès.
    * Rend la fiche relue sous verrou, à utiliser pour la suite de `trx`.
    */
   public async completeOnboarding(
@@ -89,6 +100,7 @@ export class EmployeesService {
     trx: TransactionClientContract
   ): Promise<Employee> {
     const fresh = await this.lockSheet(employee, trx)
+    if (isAccessClosedByArchive(fresh)) throw new CandidateArchivedError()
     if (fresh.onboarded) return fresh
     await this.openSheet(fresh, EMPLOYEES_STATUS.ACTIVE, trx, { onboarded: true })
     return fresh
@@ -153,8 +165,10 @@ export class EmployeesService {
    * - Ensures there is a linked User (creates one if missing)
    * - Creates a fresh onboarding token
    * - Sends/logs the onboarding email
+   * Archived employee → `EmployeeArchivedError` (#213): restore the record first.
    */
   public async resendOnboardingLink(employee: Employee): Promise<void> {
+    if (employee.status === EMPLOYEES_STATUS.ARCHIVED) throw new EmployeeArchivedError()
     if (employee.onboarded) {
       throw new EmployeeAlreadyOnboardedError()
     }
@@ -225,7 +239,7 @@ export class EmployeesService {
       .where('userId', account.id)
       .whereNot('id', employee.id)
       .first()
-    if (other) throw new EmployeeAlreadyExistsException({ onboarded: other.onboarded })
+    if (other) throw new EmployeeAlreadyExistsException(other)
   }
 
   /**
@@ -292,7 +306,7 @@ export class EmployeesService {
           .first()
 
         if (existingEmployee) {
-          throw new EmployeeAlreadyExistsException({ onboarded: existingEmployee.onboarded })
+          throw new EmployeeAlreadyExistsException(existingEmployee)
         }
       }
     }

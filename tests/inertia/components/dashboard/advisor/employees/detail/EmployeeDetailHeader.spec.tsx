@@ -22,6 +22,7 @@ const employee = (overrides: Partial<Employee> = {}) =>
     currentRole: 'Comptable',
     status: 'active',
     onboarded: true,
+    accountType: 'b2b',
     plan: [planStep({ completed: true })],
     exercises: [],
     skills: [],
@@ -52,6 +53,14 @@ describe('EmployeeDetailHeader', () => {
       '/dashboard/conseiller/employees/5/dossier'
     )
     expect(screen.getByRole('button', { name: 'Archiver' })).toBeInTheDocument()
+  })
+
+  test('particulier : la confirmation d’archivage reprend son type de compte (#213)', async () => {
+    const { user } = renderWithUser(
+      <EmployeeDetailHeader employeeId="5" employee={employee({ accountType: 'b2c' })} />
+    )
+    await user.click(screen.getByRole('button', { name: 'Archiver' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('Ce particulier garde son accès')
   })
 
   test('rapport expert désactivé tant qu’aucune étape n’est validée', () => {

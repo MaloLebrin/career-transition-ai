@@ -1,3 +1,4 @@
+import type { AccountType } from '#shared/constants/b2c'
 import { type EmployeeStatus } from '#shared/constants/employee'
 import { type ExperienceType } from '#shared/constants/experience'
 import { Education } from './Education'
@@ -21,6 +22,7 @@ export interface Employee {
   educations: Education[]
   status: EmployeeStatus
   onboarded: boolean
+  accountType: AccountType
   exercises: ExerciseResult[]
   plan: SupportPlanStep[]
 }

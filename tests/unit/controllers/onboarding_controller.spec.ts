@@ -2,6 +2,7 @@ import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import OnboardingController from '#controllers/onboarding_controller'
 import OnboardingToken, { ONBOARDING_TOKEN_PURPOSES } from '#models/onboarding_token'
+import { CandidateArchiveService } from '#services/candidate_archive_service'
 import { OnboardingTokensService } from '#services/onboarding_tokens_service'
 import Organization from '#models/organization'
 import User from '#models/user'
@@ -65,7 +66,10 @@ test.group('OnboardingController.submit', (group) => {
       purpose: ONBOARDING_TOKEN_PURPOSES.ACTIVATION,
     })
 
-    const controller = new OnboardingController(new OnboardingTokensService())
+    const controller = new OnboardingController(
+      new OnboardingTokensService(),
+      new CandidateArchiveService()
+    )
     const response = makeResponse()
     const session = makeSession()
     const loginCalls: any[] = []

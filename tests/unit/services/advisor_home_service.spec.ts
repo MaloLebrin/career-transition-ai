@@ -239,7 +239,13 @@ test.group('AdvisorHomeService.sidebarFor (#176)', (group) => {
         deletedAt: DateTime.now(),
       },
       { organizationId: advisor.organizationId, advisorId: other.id, name: 'Autre' },
-    ]).createMany(4)
+      {
+        organizationId: advisor.organizationId,
+        advisorId: advisor.id,
+        name: 'Archivée',
+        status: EMPLOYEES_STATUS.ARCHIVED,
+      },
+    ]).createMany(5)
 
     const sidebar = await service.sidebarFor(advisor)
 

@@ -172,6 +172,7 @@ export const mapEmployee = (employee: Employee): EmployeeDto => {
     educations,
     status: employee.status as EmployeeDto['status'],
     onboarded: employee.onboarded,
+    accountType: employee.accountType,
     exercises,
     plan: steps,
   }

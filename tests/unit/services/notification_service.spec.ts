@@ -1,3 +1,5 @@
+import { EMPLOYEES_STATUS } from '#shared/constants/employee'
+import { createB2cCandidate, createCandidate } from '#tests/support/actors'
 import Notification from '#models/notification'
 import Organization from '#models/organization'
 import User from '#models/user'
@@ -234,4 +236,28 @@ test.group('NotificationService.notify — destinataire inactif (#216)', (group)
       assert.lengthOf(await Notification.query().where('userId', user.id), 0)
     })
   }
+})
+
+test.group('NotificationService.notify — candidat archivé (#213)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  const notify = (userId: number) =>
+    new NotificationService().notify({
+      userId,
+      type: NOTIFICATION_TYPES.STEP_UNLOCKED,
+      title: 'Test',
+      meta: { href: '/dashboard/candidat' },
+    })
+
+  test('aucune notification pour un candidat de cabinet, un particulier reste prévenu', async ({
+    assert,
+  }) => {
+    const b2b = await createCandidate()
+    const b2c = await createB2cCandidate()
+    await b2b.employee.merge({ status: EMPLOYEES_STATUS.ARCHIVED }).save()
+    await b2c.employee.merge({ status: EMPLOYEES_STATUS.ARCHIVED }).save()
+
+    assert.isNull(await notify(b2b.user.id))
+    assert.isNotNull(await notify(b2c.user.id))
+  })
 })

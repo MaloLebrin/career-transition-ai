@@ -71,7 +71,7 @@ export interface SidebarEmployee {
 export interface SidebarEmployees {
   /** Au plus `ADVISOR_HOME_LIMITS.SIDEBAR_EMPLOYEES` fiches, par nom. */
   items: SidebarEmployee[]
-  /** Nombre total de fiches du périmètre. */
+  /** Fiches suivies non archivées : total de la liste `ADVISOR_UNARCHIVED_EMPLOYEES_PATH`. */
   total: number
 }
 

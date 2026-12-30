@@ -56,7 +56,12 @@
     - Candidats **en attente d’onboarding** (invités, statut « Onboarding »).
     - **Prochains RDV** planifiés.
     - **Étapes validées ce mois-ci**, selon la date de validation (mois civil, heure de Paris).
-    - Fiches archivées exclues de tous les compteurs (#220).
+    - Fiches archivées exclues de tous les compteurs (#220) et de la barre latérale (#213).
+
+- **Archivage d’un candidat** (#213, réversible)
+  - Le candidat du cabinet ne peut plus se connecter, sa session ouverte est coupée à la requête suivante, et il ne reçoit plus ni notification ni e-mail.
+  - La fiche reste consultable depuis la liste filtrée « Archivés ». La restaurer (sous réserve d’une licence libre) rend l’accès, sans perte de données.
+  - Un particulier (`b2c`) garde sa connexion et ses notifications : l’archivage ne range que sa fiche.
 
 - **Timelines métier**
   - **Dernières activités** :

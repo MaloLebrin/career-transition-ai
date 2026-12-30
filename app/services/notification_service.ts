@@ -1,5 +1,6 @@
 import Notification from '#models/notification'
 import User from '#models/user'
+import { CandidateArchiveService } from '#services/candidate_archive_service'
 import {
   NOTIFICATION_STATUSES,
   type NotificationStatus,
@@ -36,9 +37,11 @@ function serialize(n: Notification): SerializedNotification {
 
 @inject()
 export class NotificationService {
+  constructor(private candidateArchive: CandidateArchiveService = new CandidateArchiveService()) {}
+
   /**
    * Notifie un compte (cloche, temps réel, e-mail). Un compte désactivé ou
-   * supprimé ne reçoit rien (#216) : contrôle fait ici, une fois pour tous les
+   * supprimé (#216), ou un candidat archivé (#213), ne reçoit rien : contrôle fait ici, une fois pour tous les
    * appelants, et `null` rendu.
    */
   async notify(input: NotifyInput): Promise<Notification | null> {
@@ -46,9 +49,9 @@ export class NotificationService {
       .where('id', input.userId)
       .whereNull('disabledAt')
       .whereNull('deletedAt')
-      .select('id')
+      .select('id', 'role')
       .first()
-    if (!recipient) return null
+    if (!recipient || (await this.candidateArchive.isAccessClosed(recipient))) return null
 
     const notification = await Notification.create({
       userId: input.userId,

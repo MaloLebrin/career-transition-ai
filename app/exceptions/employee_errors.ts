@@ -22,15 +22,19 @@ export class EmployeeAlreadyOnboardedError extends DomainException {
   }
 }
 
+export const EMPLOYEE_ARCHIVED_MESSAGES = {
+  TEAM: 'Ce candidat est archivé : restaurez sa fiche avant de lui envoyer un lien.',
+  SUPER_ADMIN:
+    'Ce candidat est archivé : son cabinet doit restaurer sa fiche avant tout envoi de lien.',
+} as const
+
 /**
- * Fin d'onboarding d'une fiche archivée quand le cabinet n'a plus de licence
- * candidat (#214) → 409. S'adresse au candidat : sa saisie est enregistrée, il
- * n'a rien d'autre à faire que joindre son conseiller.
+ * Invitation ou lien de mot de passe demandé par l'équipe ou le super admin pour
+ * un candidat archivé (#213) → 409 : le lien serait refusé, il faut d'abord
+ * restaurer la fiche.
  */
-export class CandidateActivationUnavailableError extends DomainException {
-  constructor(
-    message: string = 'Votre profil est enregistré, mais votre espace ne peut pas être ouvert pour le moment. Contactez votre conseiller, puis cliquez de nouveau sur « Sauvegarder ».'
-  ) {
-    super(message, { status: 409, code: 'E_CANDIDATE_ACTIVATION_UNAVAILABLE' })
+export class EmployeeArchivedError extends DomainException {
+  constructor(message: string = EMPLOYEE_ARCHIVED_MESSAGES.TEAM) {
+    super(message, { status: 409, code: 'E_EMPLOYEE_ARCHIVED' })
   }
 }

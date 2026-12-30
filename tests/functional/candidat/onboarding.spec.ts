@@ -1,7 +1,7 @@
 import { test } from '@japa/runner'
 import { EmployeeFactory } from '#database/factories/employee_factory'
 import { SkillFactory } from '#database/factories/skill_factory'
-import { CandidateActivationUnavailableError } from '#exceptions/employee_errors'
+import { CandidateArchivedError } from '#exceptions/auth_errors'
 import Education from '#models/education'
 import Employee from '#models/employee'
 import EmployeeSkill from '#models/employee_skill'
@@ -285,18 +285,6 @@ test.group('Candidat — onboarding : finalisation (PUT)', (group) => {
 test.group('Candidat — onboarding : plafond de licences du cabinet (#214)', (group) => {
   group.each.setup(() => truncateDb())
 
-  /** Invité archivé avant d'avoir terminé son onboarding, dans un cabinet de `others` autres fiches. */
-  async function archivedInvitee(others: number) {
-    const organization = await createOrganization()
-    await EmployeeFactory.merge({
-      organizationId: organization.id,
-      status: EMPLOYEES_STATUS.ACTIVE,
-    }).createMany(others)
-    const { user, employee } = await createCandidate({ organization, onboarded: false })
-    await employee.merge({ status: EMPLOYEES_STATUS.ARCHIVED }).save()
-    return { user, employee }
-  }
-
   const payload = {
     name: 'Camille Martin',
     currentRole: 'Comptable',
@@ -304,51 +292,31 @@ test.group('Candidat — onboarding : plafond de licences du cabinet (#214)', (g
     skills: [{ name: 'Excel', level: 4 }],
   }
 
-  test('cabinet au plafond : fiche non activée, saisie conservée, message clair', async ({
+  /** #213 : seule la restauration par le cabinet rouvre la fiche, même avec une licence libre. */
+  test('invité archivé : onboarding refusé, puis possible après restauration', async ({
     client,
     assert,
   }) => {
-    const { user, employee } = await archivedInvitee(MAX_LICENSES_CANDIDATES)
+    const { user, employee } = await createCandidate({ onboarded: false })
+    await employee.merge({ status: EMPLOYEES_STATUS.ARCHIVED }).save()
 
-    const response = await client
-      .put(URL)
-      .loginAs(user)
-      .json(payload)
-      .header('referer', URL)
-      .withInertia()
-      .redirects(0)
+    const refused = await client.put(URL).loginAs(user).json(payload).redirects(0)
 
-    response.assertStatus(303)
-    response.assertHeader('location', URL)
-    response.assertFlashMessage('error', new CandidateActivationUnavailableError().message)
-    response.assertFlashMissing('success')
-
+    refused.assertHeader('location', '/auth/login')
+    refused.assertFlashMessage('error', new CandidateArchivedError().message)
     await employee.refresh()
     assert.equal(employee.status, EMPLOYEES_STATUS.ARCHIVED)
     assert.isFalse(employee.onboarded)
-    assert.equal(employee.currentRole, 'Comptable')
-    assert.lengthOf(await Experience.query().where('employeeId', employee.id), 1)
-    assert.lengthOf(await EmployeeSkill.query().where('employeeId', employee.id), 1)
+    assert.lengthOf(await Experience.query().where('employeeId', employee.id), 0)
 
-    // La saisie enregistrée revient dans la page, prête pour un nouvel essai.
-    const page = await client.get(URL).loginAs(user).withInertia()
-    const props = assertPage(assert, page, PAGE, ['employee'])
-    const dto = props.employee as { experiences: Array<{ company: string }> }
-    assert.deepEqual(
-      dto.experiences.map((e) => e.company),
-      ['Initech']
-    )
-  })
+    await employee.merge({ status: EMPLOYEES_STATUS.ONBOARDING }).save()
+    await client.put(URL).loginAs(user).json(payload).redirects(0)
 
-  test('une licence libre : l’invité termine son onboarding', async ({ client, assert }) => {
-    const { user, employee } = await archivedInvitee(MAX_LICENSES_CANDIDATES - 1)
-
-    const response = await client.put(URL).loginAs(user).json(payload).redirects(0)
-
-    response.assertHeader('location', '/dashboard/candidat')
     await employee.refresh()
     assert.equal(employee.status, EMPLOYEES_STATUS.ACTIVE)
     assert.isTrue(employee.onboarded)
+    assert.lengthOf(await Experience.query().where('employeeId', employee.id), 1)
+    assert.lengthOf(await EmployeeSkill.query().where('employeeId', employee.id), 1)
   })
 
   test('cabinet au plafond : un invité non archivé occupe déjà sa licence et termine', async ({

@@ -24,9 +24,15 @@ export interface UpdateProfileResult {
  * - `verified` : l'adresse actuelle est confirmée ;
  * - `email_changed` : la nouvelle adresse remplace l'ancienne ;
  * - `email_taken` : la nouvelle adresse a été prise par un autre compte entre-temps ;
+ * - `archived` : candidat archivé (#213), rien n'est confirmé et le lien reste valable ;
  * - `invalid` : lien inconnu, expiré ou déjà utilisé.
  */
-export type EmailVerificationOutcome = 'verified' | 'email_changed' | 'email_taken' | 'invalid'
+export type EmailVerificationOutcome =
+  | 'verified'
+  | 'email_changed'
+  | 'email_taken'
+  | 'archived'
+  | 'invalid'
 
 export interface EmailVerificationResult {
   outcome: EmailVerificationOutcome

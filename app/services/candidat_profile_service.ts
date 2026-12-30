@@ -1,6 +1,4 @@
 import { CandidateProfileNotFoundError } from '#exceptions/candidate_data_errors'
-import { CandidateActivationUnavailableError } from '#exceptions/employee_errors'
-import { CandidateLicenseLimitReachedError } from '#exceptions/team_errors'
 import Education from '#models/education'
 import Employee from '#models/employee'
 import EmployeeSkill from '#models/employee_skill'
@@ -45,8 +43,8 @@ type Payload = {
 
 type UpdateOptions = {
   /**
-   * Fin de l'onboarding : active la fiche (`EmployeesService.completeOnboarding`). Sans
-   * licence libre, la saisie est enregistrée quand même, puis `CandidateActivationUnavailableError`.
+   * Fin de l'onboarding : active la fiche (`EmployeesService.completeOnboarding`).
+   * Fiche archivée entre-temps → `CandidateArchivedError`, rien n'est enregistré (#213).
    */
   forceOnboarded?: boolean
 }
@@ -93,7 +91,6 @@ export class CandidatProfileService {
    */
   public async updateForUser(user: User, effectivePayload: Payload, options?: UpdateOptions) {
     const forceOnboarded = options?.forceOnboarded === true
-    let activated = true
 
     // Compte, fiche et listes en une transaction, que des listes soient envoyées
     // ou non (#173) : jamais un nom enregistré sur le compte et pas sur la fiche.
@@ -106,12 +103,7 @@ export class CandidatProfileService {
 
       if (forceOnboarded) {
         // En premier : le verrou du cabinet se prend avant toute écriture.
-        try {
-          employee = await this.employeesService.completeOnboarding(employee, trx)
-        } catch (error) {
-          if (!(error instanceof CandidateLicenseLimitReachedError)) throw error
-          activated = false
-        }
+        employee = await this.employeesService.completeOnboarding(employee, trx)
       }
 
       // Update user
@@ -207,9 +199,6 @@ export class CandidatProfileService {
 
       return employee
     })
-
-    // Après la validation : la saisie est conservée (#214).
-    if (!activated) throw new CandidateActivationUnavailableError()
 
     return { user, employee: saved }
   }
