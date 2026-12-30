@@ -1,6 +1,10 @@
 import Employee from '#models/employee'
 import SupportPlanStep from '#models/support_plan_step'
-import { FRENCH_NAME_ORDER, followedEmployeesScope } from '#services/team_employee_scope_service'
+import {
+  FRENCH_NAME_ORDER,
+  followedEmployeesScope,
+  unarchivedEmployeesScope,
+} from '#services/team_employee_scope_service'
 import { ADVISOR_HOME_LIMITS } from '#shared/constants/advisor_home'
 import { APPOINTMENTS_STATUSES } from '#shared/constants/appointment'
 import { EMPLOYEES_STATUS, type EmployeeStatus } from '#shared/constants/employee'
@@ -13,6 +17,7 @@ import type {
   SidebarEmployees,
   UpcomingAppointment,
 } from '#shared/types/advisor_home/advisor_home'
+import { startOfAppMonth } from '#utils/app_month'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
 
@@ -72,8 +77,16 @@ export class AdvisorHomeService {
     return Employee.query().where(followedEmployeesScope(user))
   }
 
-  public async home(user: AdvisorHomeViewer): Promise<AdvisorHomeProps> {
-    const now = DateTime.now()
+  /** Périmètre de l'accueil : fiches suivies non archivées (#220), filtre `unarchived` de la liste. */
+  private homeEmployees(user: AdvisorHomeViewer) {
+    return this.scopedEmployees(user).where(unarchivedEmployeesScope)
+  }
+
+  /** Compteurs : définitions dans `AdvisorHomeStats`. `now` n'est fourni que par les tests. */
+  public async home(
+    user: AdvisorHomeViewer,
+    now: DateTime = DateTime.now()
+  ): Promise<AdvisorHomeProps> {
     const [employeeStats, stepStats, accompaniments, upcomingAppointments] = await Promise.all([
       this.employeeStats(user),
       this.stepStats(user, now),
@@ -96,14 +109,16 @@ export class AdvisorHomeService {
   }
 
   private async employeeStats(user: AdvisorHomeViewer): Promise<EmployeeStatsRow> {
-    const [row] = await this.scopedEmployees(user)
+    const [row] = await this.homeEmployees(user)
       .pojo<EmployeeStatsRow>()
       .select(
         db.raw('count(*)::int AS total'),
         db.raw('count(*) FILTER (WHERE status = ?)::int AS total_active', [
           EMPLOYEES_STATUS.ACTIVE,
         ]),
-        db.raw('count(*) FILTER (WHERE NOT onboarded)::int AS pending_onboarding')
+        db.raw('count(*) FILTER (WHERE status = ?)::int AS pending_onboarding', [
+          EMPLOYEES_STATUS.ONBOARDING,
+        ])
       )
     return row
   }
@@ -111,15 +126,15 @@ export class AdvisorHomeService {
   private async stepStats(user: AdvisorHomeViewer, now: DateTime): Promise<StepStatsRow> {
     const [row] = await SupportPlanStep.query()
       .pojo<StepStatsRow>()
-      .whereIn('employeeId', this.scopedEmployees(user).select('id'))
+      .whereIn('employeeId', this.homeEmployees(user).select('id'))
       .select(
         db.raw('count(*) FILTER (WHERE status = ? AND scheduled_at > ?)::int AS upcoming_count', [
           APPOINTMENTS_STATUSES.SCHEDULED,
           now.toJSDate(),
         ]),
         db.raw(
-          'count(*) FILTER (WHERE completed AND updated_at >= ?)::int AS completed_this_month',
-          [now.startOf('month').toJSDate()]
+          'count(*) FILTER (WHERE completed AND completed_at >= ?)::int AS completed_this_month',
+          [startOfAppMonth(now)]
         )
       )
     return row
@@ -134,7 +149,7 @@ export class AdvisorHomeService {
     user: AdvisorHomeViewer,
     now: DateTime
   ): Promise<AccompanimentProgress[]> {
-    const rows = await this.scopedEmployees(user)
+    const rows = await this.homeEmployees(user)
       .pojo<AccompanimentRow>()
       .select('employees.id', 'name', 'email', 'employees.status', 'onboarded', 'target_role')
       .select(
@@ -190,7 +205,7 @@ export class AdvisorHomeService {
     const rows = await SupportPlanStep.query()
       .pojo<UpcomingRow>()
       .join('employees', 'employees.id', 'support_plan_steps.employee_id')
-      .whereIn('support_plan_steps.employee_id', this.scopedEmployees(user).select('id'))
+      .whereIn('support_plan_steps.employee_id', this.homeEmployees(user).select('id'))
       .where('support_plan_steps.status', APPOINTMENTS_STATUSES.SCHEDULED)
       .where('support_plan_steps.scheduled_at', '>', now.toJSDate())
       .select(

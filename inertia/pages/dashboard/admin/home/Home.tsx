@@ -27,7 +27,7 @@ export default function SuperAdminHome({ stats }: SuperAdminHomeProps) {
           {stats && (
             <>
               <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-                <StatCard label="Organisations actives" value={stats.organizations} color="navy" />
+                <StatCard label="Organisations clientes" value={stats.organizations} color="navy" />
                 <StatCard label="Utilisateurs" value={stats.users} color="sage" />
                 <StatCard
                   label="Demandes de contact à traiter"

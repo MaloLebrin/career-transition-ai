@@ -213,7 +213,7 @@ describe('AdvisorHome', () => {
     )
     expect(screen.getByRole('link', { name: 'Voir les 40 candidats' })).toHaveAttribute(
       'href',
-      '/dashboard/conseiller/employees'
+      '/dashboard/conseiller/employees?status=unarchived'
     )
   })
 

@@ -106,6 +106,37 @@ test.group('SupportPlanCompletionService (#219)', (group) => {
     assert.equal(step.updatedAt.toUTC().year, 2020)
   })
 
+  test('`completedAt` : posée à la validation, gardée ensuite, effacée à la réouverture (#220)', async ({
+    assert,
+  }) => {
+    const computed = await seedStep([DISC])
+    const manual = await seedStep([])
+    const dates = async () => {
+      await Promise.all([computed.refresh(), manual.refresh()])
+      return [computed.completedAt, manual.completedAt].map((date) => date?.toISO() ?? null)
+    }
+    const setManually = (completed: boolean) =>
+      db.transaction((trx) => service.setManually(manual, completed, trx))
+    assert.deepEqual(await dates(), [null, null])
+
+    const result = await seedResult(DISC)
+    await recompute(DISC)
+    await setManually(true)
+    const validated = await dates()
+    assert.notInclude(validated, null)
+
+    // Étape modifiée, exercice refait, « Valider » rejoué : même date.
+    await computed.merge({ title: 'Corrigé' }).save()
+    await recompute(DISC)
+    await setManually(true)
+    assert.deepEqual(await dates(), validated)
+
+    await result.delete()
+    await recompute(DISC)
+    await setManually(false)
+    assert.deepEqual(await dates(), [null, null])
+  })
+
   test('étape sans exercice : la validation manuelle résiste au recalcul', async ({ assert }) => {
     const step = await seedStep([], { completed: true })
 

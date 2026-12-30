@@ -13,9 +13,10 @@ import {
   FRENCH_NAME_ORDER,
   followedEmployeesScope,
   teamEmployeeScope,
+  unarchivedEmployeesScope,
 } from '#services/team_employee_scope_service'
 import { UserEmailService } from '#services/user_email_service'
-import { EMPLOYEES_STATUS } from '#shared/constants/employee'
+import { EMPLOYEE_STATUS_FILTERS, EMPLOYEES_STATUS } from '#shared/constants/employee'
 import { MAX_LICENSES_CANDIDATES } from '#shared/constants/organisation'
 import { LIST_PAGE_SIZE } from '#shared/constants/pagination'
 import type { EmployeeListParams } from '#shared/types/employee/list'
@@ -130,7 +131,11 @@ export class EmployeesService {
   ): Promise<Paginated<EmployeeDto>> {
     const query = Employee.query()
       .where(followedEmployeesScope(user))
-      .if(params.status !== null, (q) => q.where('status', params.status!))
+      .if(params.status !== null, (q) =>
+        params.status === EMPLOYEE_STATUS_FILTERS.UNARCHIVED
+          ? q.where(unarchivedEmployeesScope)
+          : q.where('status', params.status!)
+      )
       .preload('supportPlanSteps')
       .orderByRaw(FRENCH_NAME_ORDER)
       .orderBy('id', 'asc')
@@ -324,6 +329,8 @@ export class EmployeesService {
             targetRole: input.targetRole ?? null,
             summary: input.summary ?? null,
             advisorNotes: null,
+            // `active` seulement à la fin de l'onboarding (`completeOnboarding`, #220).
+            status: EMPLOYEES_STATUS.ONBOARDING,
             onboarded: false,
           },
           { client: trx }

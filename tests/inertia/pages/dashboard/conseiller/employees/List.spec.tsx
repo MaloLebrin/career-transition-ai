@@ -166,6 +166,13 @@ describe('DashboardEmployees (List)', () => {
     )
   })
 
+  test('filtre « Hors archivés », cible du compteur de l’accueil (#220)', () => {
+    renderList({ filters: { search: '', status: 'unarchived' } })
+
+    expect(screen.getByTestId('status-select')).toHaveValue('unarchived')
+    expect(screen.getByRole('option', { name: 'Hors archivés' })).toBeInTheDocument()
+  })
+
   test('affiche la pagination et change de page en gardant les filtres', () => {
     renderList({
       pagination: { page: 1, pageSize: 25, total: 60, lastPage: 3 },

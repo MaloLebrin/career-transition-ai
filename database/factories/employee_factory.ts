@@ -1,5 +1,6 @@
 import Employee from '#models/employee'
 import { ACCOUNT_TYPES } from '#shared/constants/b2c'
+import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 import factory from '@adonisjs/lucid/factories'
 
 export const EmployeeFactory = factory
@@ -18,8 +19,13 @@ export const EmployeeFactory = factory
         | 'active'
         | 'completed'
         | 'on-hold',
-      onboarded: faker.datatype.boolean(),
+      // Fiche activée ; invité jamais activé : état `invited`.
+      onboarded: true,
       accountType: ACCOUNT_TYPES.B2B,
     }
+  })
+  .state('invited', (employee) => {
+    employee.status = EMPLOYEES_STATUS.ONBOARDING
+    employee.onboarded = false
   })
   .build()
