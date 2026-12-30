@@ -59,7 +59,10 @@ describe('EmployeeHome roadmap', () => {
       />
     )
 
-    expect(screen.getByRole('link', { name: /life curve/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /life curve|courbe de vie/i })).toHaveAttribute(
+      'href',
+      '/dashboard/candidat/exercises/life_curve'
+    )
     expect(screen.queryByRole('link', { name: /voir le résultat/i })).not.toBeInTheDocument()
   })
 })
