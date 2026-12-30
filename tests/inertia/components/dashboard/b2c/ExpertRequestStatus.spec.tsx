@@ -48,4 +48,10 @@ describe('ExpertRequestStatus (#103)', () => {
     expect(screen.getByText('Refusée')).toBeInTheDocument()
     expect(screen.getByText(/Demande refusée : Aucun expert disponible/)).toBeInTheDocument()
   })
+
+  test('clôturée (#212) : le candidat sait que sa demande est sans suite', () => {
+    render(<ExpertRequestStatus request={{ ...base, status: 'closed' }} expert={null} />)
+
+    expect(screen.getByText(/Demande clôturée sans suite/)).toBeInTheDocument()
+  })
 })

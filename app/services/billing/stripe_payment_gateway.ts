@@ -8,11 +8,17 @@ import { checkoutDiscountCents, stripeIdOf } from '#shared/helpers/billing/check
 import type {
   CheckoutSessionRef,
   CreateCheckoutSessionInput,
+  FindCheckoutSessionInput,
   PaymentGatewayWebhookEvent,
   RetrievedCheckoutSession,
   RetrievedPromotionCode,
 } from '#shared/types/billing/checkout'
 import Stripe from 'stripe'
+
+/** Fenêtre de recherche autour de la création de la ligne locale (#212), en secondes. */
+const SESSION_SEARCH_BEFORE_SECONDS = 5 * 60
+const SESSION_SEARCH_AFTER_SECONDS = 30 * 60
+const SESSION_SEARCH_LIMIT = 1000
 
 /**
  * Stripe Checkout hébergé, `mode: payment`, one-shot (#102). Aucun Stripe.js
@@ -76,6 +82,32 @@ export class StripePaymentGateway implements PaymentGateway {
       if ((error as Stripe.errors.StripeError).code === 'resource_missing') return null
       throw error
     }
+  }
+
+  /**
+   * L'API ne filtre pas sur `client_reference_id` : on parcourt les sessions
+   * créées autour de la ligne locale. Au-delà de la limite, l'absence ne
+   * prouverait rien : erreur plutôt que `null`.
+   */
+  async findCheckoutSessionId(input: FindCheckoutSessionInput): Promise<string | null> {
+    const createdAt = Math.floor(input.createdAt.getTime() / 1000)
+    const sessions = await this.stripe()
+      .checkout.sessions.list({
+        created: {
+          gte: createdAt - SESSION_SEARCH_BEFORE_SECONDS,
+          lte: createdAt + SESSION_SEARCH_AFTER_SECONDS,
+        },
+        limit: 100,
+      })
+      .autoPagingToArray({ limit: SESSION_SEARCH_LIMIT })
+    const found = sessions.find(
+      (session) => session.client_reference_id === String(input.paymentId)
+    )
+    if (found) return found.id
+    if (sessions.length >= SESSION_SEARCH_LIMIT) {
+      throw new Error('Stripe : trop de sessions pour conclure à une absence.')
+    }
+    return null
   }
 
   async expireCheckoutSession(sessionId: string): Promise<RetrievedCheckoutSession | null> {

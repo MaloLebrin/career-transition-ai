@@ -9,6 +9,7 @@ import { ACCOUNT_TYPES } from '#shared/constants/b2c'
 import {
   ADMIN_LIST_PAGE_SIZE,
   BILLING_CURRENCY,
+  DUPLICATE_PAYMENT_REVOKE_REASON,
   PAYMENT_PROVIDERS,
   PAYMENT_STATUSES,
 } from '#shared/constants/billing'
@@ -119,6 +120,12 @@ export class SuperAdminB2cService {
       .where('status', PAYMENT_STATUSES.PAID)
       .where('provider', PAYMENT_PROVIDERS.STRIPE)
       .where('paid_at', '>=', startOfMonth)
+      // Un doublon est encaissé mais à rembourser (#212) : ce n'est pas un revenu.
+      .where((query) =>
+        query
+          .whereNull('revoke_reason')
+          .orWhereNot('revoke_reason', DUPLICATE_PAYMENT_REVOKE_REASON)
+      )
       .sum('amount_cents as total')
     const [pendingRequests] = await db
       .from('expert_requests')

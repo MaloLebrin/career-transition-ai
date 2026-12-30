@@ -6,6 +6,7 @@ import { isCheckoutSettled } from '#shared/helpers/billing/checkout_session'
 import type {
   CheckoutSessionRef,
   CreateCheckoutSessionInput,
+  FindCheckoutSessionInput,
   PaymentGatewayWebhookEvent,
   RetrievedCheckoutSession,
   RetrievedPromotionCode,
@@ -91,7 +92,16 @@ export class FakeStripeGateway extends StripePaymentGateway {
 
   async retrieveCheckoutSession(sessionId: string): Promise<RetrievedCheckoutSession | null> {
     this.retrieved.push(sessionId)
+    if (this.down) throw new Error('FakeStripeGateway : panne simulée (lecture)')
     return this.view(sessionId)
+  }
+
+  async findCheckoutSessionId(input: FindCheckoutSessionInput): Promise<string | null> {
+    if (this.down) throw new Error('FakeStripeGateway : panne simulée (recherche)')
+    const found = [...this.sessions].find(
+      ([, session]) => session.input.paymentId === input.paymentId
+    )
+    return found?.[0] ?? null
   }
 
   /** Comme Stripe : seule une session `open` expire ; sinon son état réel est rendu (#211). */
@@ -185,6 +195,9 @@ export class FakeStripeGateway extends StripePaymentGateway {
 
   /** Le prochain `retrievePromotionCode` échoue (panne Stripe au moment de relire le libellé). */
   failNextPromotionCodeRetrieve = false
+
+  /** Stripe injoignable en lecture, jusqu'à nouvel ordre (#212). */
+  down = false
 
   /** Le prochain `expireCheckoutSession` échoue (panne Stripe). */
   failNextExpire = false

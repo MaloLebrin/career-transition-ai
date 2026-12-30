@@ -328,6 +328,7 @@ Jobs existants :
 - `log_exercise_usage_export.ts` → queue `analytics`
 - `purge_expired_contact_blocks_job.ts` → queue `default` (planifié, `start/scheduler.ts`)
 - `process_pending_file_deletions_job.ts` → queue `default` (planifié chaque heure : outbox `pending_file_deletions`, #175)
+- `sweep_stale_payments_job.ts` → queue `default` (planifié chaque heure : paiements `pending` anciens recoupés avec Stripe, effets de déblocage manquants, #212)
 - `recover_stale_pdf_exports_job.ts` → queue `pdfs` (planifié toutes les 10 min, exports PDF bloqués, #174)
 
 Export PDF de synthèse (#174, `docs/QUEUES.md`) : création uniquement via `EmployeeSynthesisService.requestPdfExport` (organisation de la fiche) ; le job prend l'export par `UPDATE … WHERE status = 'pending'` (`claimPendingPdfExport`, rejouable sans effet), motif d'échec affiché générique (`PDF_EXPORT_FAILED_MESSAGE`, détail via `reportError`) ; balayage `#services/stale_pdf_exports_service`. Dossier ZIP conseiller (PDF générés dans la requête) limité par `throttleDossierDownload` (10/h par compte).

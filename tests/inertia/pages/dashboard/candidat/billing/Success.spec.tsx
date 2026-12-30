@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
 
+import { checkoutReturnStateValues } from '#shared/constants/billing'
 import CheckoutSuccessPage from '../../../../../../inertia/pages/dashboard/candidat/billing/Success'
 import { routerSpies, resetInertiaMock } from '../../../../support/inertia_mock'
 
@@ -23,7 +24,7 @@ describe('Checkout success page (#102)', () => {
   afterEach(() => vi.useRealTimers())
 
   test('paiement confirmé : remerciement, liens, aucun rechargement', () => {
-    render(<CheckoutSuccessPage paid />)
+    render(<CheckoutSuccessPage state="paid" paymentId={12} />)
 
     expect(screen.getByRole('status')).toHaveTextContent('Merci, vos résultats sont débloqués')
     expect(document.querySelector('svg[data-pose="cheer"]')).not.toBeNull()
@@ -36,23 +37,31 @@ describe('Checkout success page (#102)', () => {
     expect(routerSpies.reload).not.toHaveBeenCalled()
   })
 
-  test('paiement en cours : explication et retour à l’offre', () => {
-    render(<CheckoutSuccessPage paid={false} />)
+  test('paiement en cours : explication et contact', () => {
+    render(<CheckoutSuccessPage state="processing" paymentId={12} />)
 
     expect(screen.getByRole('status')).toHaveTextContent(/en cours de confirmation/)
     expect(document.querySelector('svg[data-pose="think"]')).not.toBeNull()
-    expect(screen.getByRole('link', { name: 'Revoir l’offre' })).toHaveAttribute(
-      'href',
-      '/dashboard/candidat/offre'
-    )
+    expect(screen.getByRole('link', { name: 'Écrire à l’équipe' })).toBeInTheDocument()
   })
 
-  test('paiement en cours : recharge la prop paid, puis s’arrête après 5 essais', () => {
-    render(<CheckoutSuccessPage paid={false} />)
+  test('paiement en cours : recharge la prop state, puis s’arrête après 5 essais', () => {
+    render(<CheckoutSuccessPage state="processing" paymentId={12} />)
 
     act(() => vi.advanceTimersByTime(3000))
-    expect(routerSpies.reload).toHaveBeenCalledWith({ only: ['paid'] })
+    expect(routerSpies.reload).toHaveBeenCalledWith({ only: ['state'] })
     act(() => vi.advanceTimersByTime(60_000))
     expect(routerSpies.reload).toHaveBeenCalledTimes(5)
   })
+
+  test.each(checkoutReturnStateValues.filter((state) => state !== 'processing'))(
+    'état %s (#212) : issue connue, jamais « en cours », aucun rechargement',
+    (state) => {
+      render(<CheckoutSuccessPage state={state} paymentId={12} />)
+
+      expect(screen.getByRole('status')).not.toHaveTextContent(/en cours/)
+      act(() => vi.advanceTimersByTime(60_000))
+      expect(routerSpies.reload).not.toHaveBeenCalled()
+    }
+  )
 })

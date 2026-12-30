@@ -6,6 +6,7 @@ import type Employee from '#models/employee'
 import { CheckoutService } from '#services/billing/checkout_service'
 import { PaymentsService } from '#services/billing/payments_service'
 import { StripeWebhooksService } from '#services/billing/stripe_webhooks_service'
+import { StalePaymentsService } from '#services/billing/stale_payments_service'
 import { EntitlementsService } from '#services/entitlements_service'
 import { setErrorReporter, type ErrorContext } from '#services/error_tracking_service'
 import {
@@ -25,6 +26,7 @@ import {
 import { truncateDb } from '#tests/utils/db'
 import app from '@adonisjs/core/services/app'
 import { test } from '@japa/runner'
+import { DateTime } from 'luxon'
 import { setTimeout as wait } from 'node:timers/promises'
 
 /**
@@ -35,6 +37,8 @@ import { setTimeout as wait } from 'node:timers/promises'
 class SpyEntitlements extends EntitlementsService {
   unlocked: number[] = []
   async unlockResults(_employee: Employee, payment: CandidatePayment) {
+    // Mise en file lente : laisse à l'autre chemin le temps d'arriver.
+    await wait(50)
     this.unlocked.push(payment.id)
   }
 }
@@ -55,6 +59,35 @@ test.group('Concurrence — paiement du forfait (#211)', (group) => {
       app.container.restore(EntitlementsService)
       restoreStripe()
     }
+  })
+
+  test('deux balayages simultanés (#212) : un paiement réglé, un droit repris, une seule fois chacun', async ({
+    assert,
+  }) => {
+    const settled = await createB2cCandidate({ emailVerified: true })
+    const checkout = await app.container.make(CheckoutService)
+    const { paymentId } = await checkout.start(settled.user)
+    stripe.pay(stripe.lastSessionId()!)
+    const { user, employee } = await createB2cCandidate({ emailVerified: true })
+    const missed = await CandidatePaymentFactory.merge({
+      employeeId: employee.id,
+      userId: user.id,
+      organizationId: employee.organizationId,
+    })
+      .apply('paid')
+      .create()
+    const longAgo = DateTime.now().minus({ hours: 3 }).toSQL()
+    await CandidatePayment.query().update({ createdAt: longAgo, updatedAt: longAgo })
+    await CandidatePayment.query()
+      .where('id', missed.id)
+      .update({ paidAt: longAgo, unlockEffectsAt: null })
+    const sweeps = await Promise.all([1, 2].map(() => app.container.make(StalePaymentsService)))
+
+    const results = await Promise.all(sweeps.map((service) => service.sweep()))
+
+    assert.sameMembers(spy.unlocked, [paymentId, missed.id])
+    assert.equal(results[0].checked + results[1].checked, 1)
+    assert.equal(results[0].effectsReplayed + results[1].effectsReplayed, 1)
   })
 
   test('double clic sur « Payer » : une seule session, la même page pour les deux', async ({
@@ -119,10 +152,12 @@ test.group('Concurrence — paiement du forfait (#211)', (group) => {
     ])
 
     assert.equal(webhook.status, 'fulfilled')
-    assert.deepEqual(reconciled, { status: 'fulfilled', value: { paymentId, paid: true } })
+    assert.deepEqual(reconciled, { status: 'fulfilled', value: { paymentId, state: 'paid' } })
     assert.equal(restarted.status, 'rejected')
     assert.instanceOf((restarted as PromiseRejectedResult).reason, EntitlementAlreadyGrantedError)
     assert.isTrue(await spy.hasResultsAccess(employee.id))
+    // Effets du déblocage (analyses IA, notification) : une seule fois (#212).
+    assert.deepEqual(spy.unlocked, [paymentId])
     assert.lengthOf(stripe.created, 1)
     assert.lengthOf(await CandidatePayment.query().where('employeeId', employee.id), 1)
   })

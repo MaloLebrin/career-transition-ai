@@ -3,6 +3,7 @@ import { ExpertRequestFactory } from '#database/factories/expert_request_factory
 import {
   ExpertAlreadyAssignedError,
   ExpertNotEligibleError,
+  ExpertRequestAccessRevokedError,
   ExpertRequestAlreadyPendingError,
   ExpertRequestNotAvailableError,
   ExpertRequestNotFoundError,
@@ -11,6 +12,7 @@ import {
 } from '#exceptions/expert_request_errors'
 import { countQueries } from '#tests/utils/query_counter'
 import { CandidateProfileNotFoundError } from '#exceptions/candidate_data_errors'
+import CandidatePayment from '#models/candidate_payment'
 import Employee from '#models/employee'
 import ExpertRequest from '#models/expert_request'
 import type User from '#models/user'
@@ -26,6 +28,7 @@ import { PlatformOrganizationService } from '#services/platform_organization_ser
 import { PlatformTeamService } from '#services/platform_team_service'
 import { SuperAdminUsersService } from '#services/super_admin_users_service'
 import { NotificationService } from '#services/notification_service'
+import { PAYMENT_STATUSES } from '#shared/constants/billing'
 import {
   EXPERT_REQUEST_STATUSES,
   EXPERT_SUPPORT_LOCK_REASONS,
@@ -357,6 +360,32 @@ test.group('ExpertRequestsService — back-office (#105)', (group) => {
     assert.lengthOf(notifications.assigned, 0)
     const stillPending = await ExpertRequest.findOrFail(deleted.request.id)
     assert.equal(stillPending.status, EXPERT_REQUEST_STATUSES.PENDING)
+  })
+
+  test('assign (#212) : droit perdu depuis la demande → 409, demande clôturée, personne assigné ni prévenu', async ({
+    assert,
+  }) => {
+    const { service, notifications } = makeService()
+    const superAdmin = await createSuperAdmin()
+    const expert = await createInHouseExpert()
+    const { employee, request } = await pendingRequest()
+    await CandidatePayment.query()
+      .where('employeeId', employee.id)
+      .update({ status: PAYMENT_STATUSES.REFUNDED, revokedAt: DateTime.now().toSQL() })
+
+    await assert.rejects(
+      () => service.assign(superAdmin, { requestId: request.id, expertUserId: expert.id }),
+      ExpertRequestAccessRevokedError
+    )
+
+    await request.refresh()
+    assert.equal(request.status, EXPERT_REQUEST_STATUSES.CLOSED)
+    assert.equal(request.handledByUserId, superAdmin.id)
+    assert.isNotNull(request.handledAt)
+    await employee.refresh()
+    assert.isNull(employee.advisorId)
+    assert.lengthOf(notifications.assigned, 0)
+    assert.lengthOf(notifications.candidateAssignments, 0)
   })
 
   test('listForAdmin : nombre de requêtes constant (pas de N+1)', async ({ assert }) => {

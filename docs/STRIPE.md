@@ -40,16 +40,16 @@ débloque tous ses résultats (`EntitlementsService`, #94).
 
 ## Fichiers
 
-| Rôle               | Fichier                                                                                                                           |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| Flag et prix       | `config/billing.ts` (`STRIPE_ENABLED`, `B2C_RESULTS_PRICE_CENTS`)                                                                 |
-| Clés et garde prod | `config/stripe.ts`                                                                                                                |
-| Passerelle         | `app/services/billing/payment_gateway.ts` (interface), `stripe_payment_gateway.ts`                                                |
-| Checkout           | `app/services/billing/checkout_service.ts`, `app/controllers/billing_controller.ts`, `start/routes/dashboard/candidat/billing.ts` |
-| Paiements          | `app/services/billing/payments_service.ts`, modèle `CandidatePayment`                                                             |
-| Codes promo        | `app/services/billing/promotion_codes_service.ts` (libellé), `shared/helpers/billing/checkout_session.ts` (lectures pures)        |
-| Pages              | `inertia/pages/dashboard/candidat/billing/{Offer,Success}.tsx`, `inertia/components/dashboard/b2c/CheckoutConsentForm.tsx`        |
-| Fake de test       | `tests/support/fake_stripe.ts` (`swapFakeStripe()` / `restoreStripe()`)                                                           |
+| Rôle               | Fichier                                                                                                                                         |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Flag et prix       | `config/billing.ts` (`STRIPE_ENABLED`, `B2C_RESULTS_PRICE_CENTS`)                                                                               |
+| Clés et garde prod | `config/stripe.ts`                                                                                                                              |
+| Passerelle         | `app/services/billing/payment_gateway.ts` (interface), `stripe_payment_gateway.ts`                                                              |
+| Checkout           | `app/services/billing/checkout_service.ts`, `app/controllers/billing_controller.ts`, `start/routes/dashboard/candidat/billing.ts`               |
+| Paiements          | `app/services/billing/payments_service.ts`, modèle `CandidatePayment`                                                                           |
+| Codes promo        | `app/services/billing/promotion_codes_service.ts` (libellé), `shared/helpers/billing/checkout_session.ts` (lectures pures)                      |
+| Pages              | `inertia/pages/dashboard/candidat/billing/{Offer,Success}.tsx`, `inertia/components/dashboard/b2c/{CheckoutConsentForm,CheckoutReturnCard}.tsx` |
+| Fake de test       | `tests/support/fake_stripe.ts` (`swapFakeStripe()` / `restoreStripe()`)                                                                         |
 
 ## Variables d'environnement
 
@@ -154,7 +154,8 @@ seulement) et laisse `promo_code` nul **sans bloquer le déblocage**.
 La réconciliation et le webhook la traitent comme réglée (`isCheckoutSettled`).
 Rien à rembourser : `charge.refunded` ne concerne jamais ces paiements. Le
 chiffre d'affaires du back-office (`SuperAdminB2cService.stats`, somme des
-`amount_cents`) reflète donc les montants réellement perçus. Le back-office
+`amount_cents`) reflète donc les montants réellement perçus. Un doublon à rembourser
+n'y compte pas (#212) ; un paiement dont l'accès a été retiré sans remboursement, si. Le back-office
 (`/dashboard/super-admin/payments`) affiche le code et la remise sous le montant ;
 l'export RGPD du candidat les inclut.
 
@@ -213,7 +214,8 @@ refunded`) est atomique et idempotente ; ses effets de bord (jobs IA,
   marqueur nul : ils **rejouent les effets** (les jobs ne partent que pour les
   exercices sans analyse). La notification est « au mieux » : son échec est
   signalé (`reportError`) mais ne bloque ni ne rejoue les jobs, donc pas de
-  doublon. Octroi et révocation manuels : effets lancés après commit, une
+  doublon. L'exécution du déblocage verrouille la ligne et revérifie le marqueur :
+  webhook, retour et balayage simultanés ne le lancent qu'une fois (#212). Octroi et révocation manuels : effets lancés après commit, une
   erreur est signalée sans 500 pour l'admin.
 - **Un seul droit actif.** Index unique partiel
   `candidate_payments_one_active_per_employee` (`employee_id` où `status =
@@ -261,6 +263,47 @@ refunded`) est atomique et idempotente ; ses effets de bord (jobs IA,
 - **Révocation manuelle.** Auteur dans `revoked_by_user_id` (plus de suffixe dans
   `revoke_reason`, borné à `REVOKE_REASON_MAX`) ; l'export RGPD inclut
   `revokeReason` et `withdrawalWaivedAt`.
+
+## Paiements sans issue (#212)
+
+**Page de retour.** `CheckoutService.reconcile` rend un état (`CHECKOUT_RETURN_STATES`),
+affiché par `CheckoutReturnCard` avec une sortie : réessayer ou écrire à l'équipe (le
+numéro du paiement sert de référence).
+
+| État           | Situation                                                                      |
+| -------------- | ------------------------------------------------------------------------------ |
+| `paid`         | Réglé, accès ouvert                                                            |
+| `processing`   | Validé, règlement attendu, ou Stripe injoignable ; seul état relu par la page  |
+| `incomplete`   | Page de paiement encore ouverte                                                |
+| `failed`       | Règlement refusé                                                               |
+| `canceled`     | Session expirée ou abandonnée                                                  |
+| `refunded`     | Remboursé                                                                      |
+| `duplicate`    | Encaissé alors que l'accès était déjà ouvert : à rembourser                    |
+| `revoked`      | Accès retiré par l'équipe                                                      |
+| `inconsistent` | Réglé, mais le montant ou la devise ne correspond pas : ne pas payer à nouveau |
+
+Une ligne `canceled` ou `failed` est relue chez Stripe avant d'inviter à réessayer : si
+elle a été réglée, l'accès s'ouvre.
+
+**Balayage horaire** (`SweepStalePaymentsJob`, `StalePaymentsService`, seuils
+`PAYMENT_SWEEP`) :
+
+- `pending` de plus d'une heure : recoupé avec Stripe. Réglé → `paid` ; session expirée →
+  `canceled` ; ouverte, en attente de règlement ou incohérente → inchangé. Sans id de
+  session, elle est cherchée par `client_reference_id` parmi les sessions créées au même
+  moment ; `canceled` seulement si elle n'existe pas. Stripe injoignable, recherche
+  incomplète ou session enregistrée mais inconnue de Stripe : aucun changement de statut,
+  erreur signalée ;
+- droit ouvert depuis plus de 15 minutes sans `unlock_effects_at` (attribution manuelle
+  comprise) : effets repris.
+
+Chaque ligne est réservée par une mise à jour conditionnelle de `updated_at` : deux
+instances ne traitent pas la même.
+
+**Demande d'accompagnement.** Quand le droit disparaît (remboursement ou retrait manuel),
+une demande encore en attente est clôturée. Un expert déjà assigné le reste : l'équipe
+décide. `ExpertRequestsService.assign` revérifie le droit (409,
+`E_EXPERT_REQUEST_ACCESS_REVOKED`, demande clôturée).
 
 ## Support (#107)
 

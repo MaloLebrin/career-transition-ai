@@ -89,6 +89,10 @@ export class HarnessClient {
     await this.json(await this.request.post('/__e2e/rate-limits/clear'))
   }
 
+  async expireStripeSession(sessionId: string): Promise<void> {
+    await this.json(await this.request.post(`/__e2e/stripe/sessions/${sessionId}/expire`))
+  }
+
   async payStripeSession(sessionId: string): Promise<{ successUrl: string }> {
     return this.json(await this.request.post(`/__e2e/stripe/sessions/${sessionId}/pay`))
   }

@@ -2,6 +2,7 @@ import { CandidateProfileNotFoundError } from '#exceptions/candidate_data_errors
 import {
   ExpertAlreadyAssignedError,
   ExpertNotEligibleError,
+  ExpertRequestAccessRevokedError,
   ExpertRequestAlreadyPendingError,
   ExpertRequestNotAvailableError,
   ExpertRequestNotFoundError,
@@ -182,7 +183,8 @@ export class ExpertRequestsService {
   /**
    * Assigne un membre de l'équipe interne : `employees.advisor_id` posé, demande
    * acceptée, candidat et expert prévenus. 404 demande inconnue, 409 déjà
-   * traitée, 422 utilisateur hors équipe interne.
+   * traitée, 422 utilisateur hors équipe interne. Le droit est revérifié (#212) :
+   * remboursé ou retiré depuis la demande, celle-ci est clôturée (409).
    */
   public async assign(actor: User, input: AssignExpertInput): Promise<ExpertRequest> {
     const outcome = await db.transaction(async (trx) => {
@@ -199,13 +201,12 @@ export class ExpertRequestsService {
 
       // Le candidat est déjà suivi : la demande n'a plus d'objet, on la clôt.
       if (employee.advisorId !== null) {
-        request.merge({
-          status: EXPERT_REQUEST_STATUSES.CLOSED,
-          handledByUserId: actor.id,
-          handledAt: DateTime.now(),
-        })
-        await request.save()
-        return { closed: true as const }
+        await this.close(request, actor)
+        return { closed: new ExpertAlreadyAssignedError() }
+      }
+      if ((await this.lockedReasonFor(employee, trx)) === EXPERT_SUPPORT_LOCK_REASONS.PAYMENT) {
+        await this.close(request, actor)
+        return { closed: new ExpertRequestAccessRevokedError() }
       }
 
       // Éligibilité revérifiée dans la transaction (rôle ou compte changé entre-temps).
@@ -222,13 +223,25 @@ export class ExpertRequestsService {
         declineReason: null,
       })
       await request.save()
-      return { closed: false as const, request, employee, expert }
+      return { closed: null, request, employee, expert }
     })
 
-    if (outcome.closed) throw new ExpertAlreadyAssignedError()
+    // Levée après le commit : la clôture doit être conservée.
+    if (outcome.closed) throw outcome.closed
     await this.notifications.expertAssigned(outcome.employee, outcome.expert)
     await this.notifications.candidateAssigned(outcome.expert, outcome.employee)
     return outcome.request
+  }
+
+  /** Clôt une demande devenue sans objet, dans la transaction qui l'a verrouillée. */
+  private async close(request: ExpertRequest, actor: User): Promise<void> {
+    await request
+      .merge({
+        status: EXPERT_REQUEST_STATUSES.CLOSED,
+        handledByUserId: actor.id,
+        handledAt: DateTime.now(),
+      })
+      .save()
   }
 
   /** Refuse une demande en attente avec un motif ; le candidat est prévenu et peut redemander. */
@@ -265,9 +278,12 @@ export class ExpertRequestsService {
     return request
   }
 
-  private async lockedReasonFor(employee: Employee): Promise<ExpertSupportLockReason | null> {
+  private async lockedReasonFor(
+    employee: Employee,
+    client?: TransactionClientContract
+  ): Promise<ExpertSupportLockReason | null> {
     if (employee.accountType !== ACCOUNT_TYPES.B2C) return EXPERT_SUPPORT_LOCK_REASONS.B2B
-    if (!(await this.entitlements.hasResultsAccess(employee.id))) {
+    if (!(await this.entitlements.hasResultsAccess(employee.id, client))) {
       return EXPERT_SUPPORT_LOCK_REASONS.PAYMENT
     }
     return null

@@ -1,7 +1,11 @@
 import { CandidatePaymentFactory } from '#database/factories/candidate_payment_factory'
 import { ExpertRequestFactory } from '#database/factories/expert_request_factory'
 import CandidatePayment from '#models/candidate_payment'
-import { ADMIN_LIST_PAGE_SIZE } from '#shared/constants/billing'
+import {
+  ADMIN_LIST_PAGE_SIZE,
+  DUPLICATE_PAYMENT_REVOKE_REASON,
+  PAYMENT_STATUSES,
+} from '#shared/constants/billing'
 import { PlatformOrganizationService } from '#services/platform_organization_service'
 import { SuperAdminB2cService } from '#services/super_admin_b2c_service'
 import {
@@ -164,6 +168,30 @@ test.group('SuperAdminB2cService (#107)', (group) => {
     // Seul le paiement Stripe payé ce mois-ci compte ; l'octroi manuel (0 €) et les anciens non.
     const [recent] = await CandidatePayment.query().where('employeeId', paid.employee.id)
     assert.equal(stats.monthRevenueCents, recent.amountCents)
+  })
+
+  test('stats (#212) : un doublon à rembourser ne compte pas dans le CA ; un paiement retiré à la main, si', async ({
+    assert,
+  }) => {
+    await createSuperAdmin()
+    const { employee } = await createB2cCandidate()
+    const make = (revokeReason: string | null, amountCents: number) =>
+      CandidatePaymentFactory.merge({
+        employeeId: employee.id,
+        organizationId: employee.organizationId,
+        status: PAYMENT_STATUSES.PAID,
+        amountCents,
+        paidAt: DateTime.now(),
+        revokedAt: revokeReason ? DateTime.now() : null,
+        revokeReason,
+      }).create()
+    await make(null, 4900)
+    await make(DUPLICATE_PAYMENT_REVOKE_REASON, 4900)
+    await make('Accès retiré par l’équipe', 3000)
+
+    const stats = await service.stats()
+
+    assert.equal(stats.monthRevenueCents, 4900 + 3000)
   })
 
   test('stats (#139) : le CA du mois additionne les montants réellement encaissés (remises déduites, code à 100 % à 0 €)', async ({
