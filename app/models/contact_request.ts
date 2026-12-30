@@ -18,8 +18,9 @@ export default class ContactRequest extends BaseModel {
   @column({ isPrimary: true })
   declare id: number
 
+  /** `null` seulement pour la liste d'attente (contrainte `contact_requests_content_check`). */
   @column()
-  declare name: string
+  declare name: string | null
 
   @column()
   declare email: string
@@ -30,8 +31,9 @@ export default class ContactRequest extends BaseModel {
   @column()
   declare organization: string | null
 
+  /** `null` seulement pour la liste d'attente. */
   @column()
-  declare message: string
+  declare message: string | null
 
   @column()
   declare type: ContactRequestType

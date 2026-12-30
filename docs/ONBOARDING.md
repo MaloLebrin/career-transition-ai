@@ -46,7 +46,7 @@ Ce document décrit le parcours d’invitation des candidats (talents) : créati
 - **Page Inertia** : `onboarding/SetPassword`
 - **Props** : `token`, `userName`
 - **Comportement** :
-  - Si token absent / invalide / expiré / déjà utilisé → affichage de la page `onboarding/InvalidToken` (message « Lien invalide » ou « Lien expiré », lien vers `/auth/login`). Fiche archivée → retour à `/auth/login` avec un message, lien conservé (#213).
+  - Si token absent / invalide / expiré / déjà utilisé → affichage de la page `onboarding/InvalidToken` (message « Lien invalide » ou « Lien expiré », lien vers `/auth/login`). Le conseil affiché suit l'invité (`#shared/helpers/invitation_audience`, #227) : candidat, membre d'une équipe, ou neutre si le lien est inconnu. Fiche archivée → retour à `/auth/login` avec un message, lien conservé (#213).
   - Sinon : formulaire avec champs « Mot de passe » et « Confirmer le mot de passe » (min. 8 caractères).
 
 ### Soumission du mot de passe

@@ -2,6 +2,7 @@ import { CandidateArchivedError } from '#exceptions/auth_errors'
 import { CandidateArchiveService } from '#services/candidate_archive_service'
 import { IMPERSONATOR_SESSION_KEY } from '#services/impersonation_service'
 import { OnboardingTokensService } from '#services/onboarding_tokens_service'
+import { invitationAudience } from '#shared/helpers/invitation_audience'
 import { isConseillerDashboardRole } from '#shared/helpers/roles'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import { onboardingSetPasswordValidator } from '#validators/auth/onboarding_set_password_validator'
@@ -17,18 +18,22 @@ export default class OnboardingController {
   ) {}
 
   /**
-   * GET /onboarding/:token — Show set-password page (guest).
+   * GET /onboarding/:token — Show set-password page (guest). Lien périmé : seul le public
+   * (candidat ou équipe) est transmis, ni nom, ni e-mail, ni état du compte (#227).
    */
   public async show({ params, inertia, response, session }: HttpContext) {
     const tokenRecord = await this.onboardingTokens.findForOnboarding(String(params.token))
 
     if (!tokenRecord) {
-      return (inertia as any).render('onboarding/InvalidToken', {})
+      return (inertia as any).render('onboarding/InvalidToken', { audience: null })
     }
 
     if (!tokenRecord.isValid()) {
       const expired = !tokenRecord.usedAt && tokenRecord.expiresAt < DateTime.now()
-      return (inertia as any).render('onboarding/InvalidToken', { expired })
+      return (inertia as any).render('onboarding/InvalidToken', {
+        expired,
+        audience: invitationAudience(tokenRecord.user.role),
+      })
     }
 
     // Lien encore valable, mais fiche archivée (#213) : il resservira après la restauration.

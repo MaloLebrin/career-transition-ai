@@ -1,6 +1,7 @@
 import { Head, useForm } from '@inertiajs/react'
 import { TriangleAlert } from 'lucide-react'
 import React from 'react'
+import { PASSWORD_MIN_LENGTH, PASSWORD_PLACEHOLDER } from '#shared/constants/password'
 import { rateLimitError } from '#shared/helpers/rate_limit'
 import { AuthShell } from '~/components/auth/AuthShell'
 import AppLink from '~/components/ui/AppLink'
@@ -51,8 +52,8 @@ function ResetForm({ token }: { token: string }) {
           type="password"
           autoComplete="new-password"
           required
-          minLength={8}
-          placeholder="Minimum 8 caractères"
+          minLength={PASSWORD_MIN_LENGTH}
+          placeholder={PASSWORD_PLACEHOLDER}
           value={data.password}
           onChange={(e) => setData('password', e.target.value)}
           error={errors.password}

@@ -1,19 +1,18 @@
 import { useForm } from '@inertiajs/react'
 import { AlertCircle } from 'lucide-react'
 import React from 'react'
+import { PASSWORD_HINT } from '#shared/constants/password'
 import { rateLimitError } from '#shared/helpers/rate_limit'
 import AppLink from '../ui/AppLink'
 import Button from '../ui/Button'
 import Input from '../ui/Input'
+import { AcceptTermsField } from './AcceptTermsField'
 import { AuthShell } from './AuthShell'
 
 export interface RegisterCandidatePageProps {
   /** Message d'erreur global (flash : e-mail déjà utilisé…). */
   error: string | null
 }
-
-/** Même règle que `registerCandidateValidator` (serveur). */
-export const CANDIDATE_PASSWORD_HINT = 'Au moins 8 caractères.'
 
 /**
  * Inscription d'un particulier (#93, `/inscription`) : compte candidat créé
@@ -98,42 +97,14 @@ export default function RegisterCandidatePage({ error }: RegisterCandidatePagePr
           value={data.password}
           onChange={(e) => setData('password', e.target.value)}
           error={errors.password}
-          hint={CANDIDATE_PASSWORD_HINT}
+          hint={PASSWORD_HINT}
         />
 
-        <div>
-          <label className="flex items-start gap-3 text-sm text-ink-soft">
-            <input
-              type="checkbox"
-              name="acceptTerms"
-              checked={data.acceptTerms}
-              onChange={(e) => setData('acceptTerms', e.target.checked)}
-              aria-invalid={Boolean(errors.acceptTerms)}
-              aria-describedby={errors.acceptTerms ? 'accept-terms-error' : undefined}
-              className="mt-0.5 h-4 w-4 shrink-0 rounded border-hairline-strong accent-primary focus:ring-accent"
-            />
-            <span>
-              J’ai lu et j’accepte les{' '}
-              <AppLink href="/cgu" external className="font-medium text-accent hover:underline">
-                conditions générales d’utilisation
-              </AppLink>{' '}
-              et la{' '}
-              <AppLink
-                href="/confidentialite"
-                external
-                className="font-medium text-accent hover:underline"
-              >
-                politique de confidentialité
-              </AppLink>
-              .
-            </span>
-          </label>
-          {errors.acceptTerms && (
-            <p id="accept-terms-error" role="alert" className="mt-2 text-sm text-danger">
-              {errors.acceptTerms}
-            </p>
-          )}
-        </div>
+        <AcceptTermsField
+          checked={data.acceptTerms}
+          onChange={(checked) => setData('acceptTerms', checked)}
+          error={errors.acceptTerms}
+        />
 
         <p className="text-sm text-muted">
           Compte particulier : vous avancez seul, et pourrez demander l’accompagnement d’un expert

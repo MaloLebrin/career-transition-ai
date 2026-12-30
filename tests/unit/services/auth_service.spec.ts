@@ -81,7 +81,6 @@ test.group('AuthService', (group) => {
       email: uniqueEmail,
       password,
       name: 'Valid User',
-      role: USERS_ROLES.ADVISOR,
       organizationName: `Org ${Date.now()}`,
     })
 
@@ -100,7 +99,6 @@ test.group('AuthService', (group) => {
       email,
       password: 'secret123',
       name: 'Disabled User',
-      role: USERS_ROLES.ADVISOR,
       organizationName: `Org disabled ${Date.now()}`,
     })
     await User.query().where('email', email).update({ disabledAt: new Date() })
@@ -131,7 +129,6 @@ test.group('AuthService', (group) => {
       email: uniqueEmail,
       password: 'secret123',
       name: 'New User',
-      role: USERS_ROLES.ADVISOR,
       organizationName: `Org ${Date.now()}`,
     })
 
@@ -142,6 +139,8 @@ test.group('AuthService', (group) => {
     assert.equal(dto.id, user.id)
     assert.equal(dto.organizationId, user.organizationId)
     assert.isNotNull(user.onboardingCompletedAt)
+    assert.isNotNull(user.termsAcceptedAt, 'acceptation des CGU horodatée (#227)')
+    assert.equal(user.termsVersion, TERMS_VERSION)
     assert.equal(user.role, USERS_ROLES.ADMIN, 'le propriétaire du cabinet en est l’administrateur')
     assert.equal(dto.role, USERS_ROLES.ADMIN)
   })
@@ -167,7 +166,6 @@ test.group('AuthService', (group) => {
         email: 'dup@example.com',
         password: 'secret123',
         name: 'Other User',
-        role: USERS_ROLES.ADVISOR,
         organizationName: 'Other Org',
       })
       assert.fail('Expected register to throw')
