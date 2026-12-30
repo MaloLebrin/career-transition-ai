@@ -64,7 +64,13 @@ const OrganizationSettings: React.FC<Props> = ({
     <div className="animate-fadeIn mx-auto space-y-10 pb-20">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center space-x-4">
-          <Button onClick={onBack} variant="ghost" size="sm" className="rounded-full p-2">
+          <Button
+            onClick={onBack}
+            variant="ghost"
+            size="sm"
+            className="rounded-full p-2"
+            aria-label="Retour"
+          >
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
                 strokeLinecap="round"

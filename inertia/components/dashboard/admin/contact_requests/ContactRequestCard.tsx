@@ -40,12 +40,12 @@ export function ContactRequestCard({ request }: ContactRequestCardProps) {
   return (
     <Card className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0 wrap-anywhere">
           {request.name && <p className="font-medium text-ink">{request.name}</p>}
           <p className="text-sm text-muted">
             <a
               href={`mailto:${request.email}`}
-              className="text-accent underline-offset-4 hover:underline"
+              className="text-accent underline underline-offset-4 hover:no-underline"
             >
               {request.email}
             </a>
@@ -53,7 +53,7 @@ export function ContactRequestCard({ request }: ContactRequestCardProps) {
             {request.organization && ` · ${request.organization}`}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge variant={TYPE_TONES[request.type]}>
             {CONTACT_REQUEST_TYPE_LABELS[request.type]}
           </Badge>
@@ -67,7 +67,7 @@ export function ContactRequestCard({ request }: ContactRequestCardProps) {
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-muted">{formatDateTimeFR(request.createdAt)}</p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {request.status !== CONTACT_REQUEST_STATUSES.TREATED && (
             <Button
               type="button"

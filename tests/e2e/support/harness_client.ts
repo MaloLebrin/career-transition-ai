@@ -1,6 +1,10 @@
 import type { APIRequestContext } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
 import type { CapturedMail } from '../server/mail_outbox.js'
 import type { E2eAccount } from '../server/scenarios.js'
+
+/** Copie de `tests/support/fake_stripe.ts`, qui importe l'application (absente côté Playwright). */
+const FAKE_STRIPE_SIGNATURE = 'fake-stripe-signature'
 
 export type { CapturedMail, E2eAccount }
 
@@ -15,6 +19,10 @@ export interface ScenarioResults {
     b2c: E2eAccount
   }
   'advisor': { advisor: E2eAccount }
+  'cabinet-licences': { admin: E2eAccount; advisor: E2eAccount; seats: number }
+  'contact-request': { superAdmin: E2eAccount; name: string; email: string }
+  'exercises-usage': { superAdmin: E2eAccount; busy: string; quiet: string }
+  'expert-request': { superAdmin: E2eAccount; expert: E2eAccount; candidate: E2eAccount }
   'b2b-candidate': { advisor: E2eAccount; candidate: E2eAccount }
   'b2c-candidate': { expert: E2eAccount; candidate: E2eAccount }
   'b2c-with-expert': { expert: E2eAccount; candidate: E2eAccount }
@@ -111,7 +119,24 @@ export class HarnessClient {
     await this.json(await this.request.post(`/__e2e/stripe/sessions/${sessionId}/expire`))
   }
 
-  async payStripeSession(sessionId: string): Promise<{ successUrl: string }> {
+  /** Page de paiement validée, règlement encore attendu (moyen de paiement différé, #211). */
+  async completeStripeSessionUnpaid(sessionId: string): Promise<void> {
+    await this.json(await this.request.post(`/__e2e/stripe/sessions/${sessionId}/complete-unpaid`))
+  }
+
+  /** Stripe prévient l'application : événement signé, envoyé à la vraie route du webhook. */
+  async stripeWebhook(type: string, object: Record<string, unknown>): Promise<void> {
+    await this.json(
+      await this.request.post('/webhooks/stripe', {
+        headers: { 'stripe-signature': FAKE_STRIPE_SIGNATURE },
+        data: { id: `evt_e2e_${randomUUID()}`, type, livemode: false, data: { object } },
+      })
+    )
+  }
+
+  async payStripeSession(
+    sessionId: string
+  ): Promise<{ successUrl: string; paymentIntentId: string | null }> {
     return this.json(await this.request.post(`/__e2e/stripe/sessions/${sessionId}/pay`))
   }
 }

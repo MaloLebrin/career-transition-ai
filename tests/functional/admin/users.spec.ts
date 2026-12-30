@@ -260,12 +260,13 @@ test.group('Super admin — utilisateurs : création et relance', (group) => {
 
     const response = await client
       .post(`${USERS}/${user.id}/resend-onboarding`)
+      .header('referer', `${USERS}?search=dupont&page=2`)
       .loginAs(superAdmin)
       .withInertia()
       .redirects(0)
 
     response.assertStatus(302)
-    response.assertHeader('location', USERS)
+    response.assertHeader('location', `${USERS}?search=dupont&page=2`)
     assert.equal(response.flashMessage('success'), `Lien d’invitation renvoyé à ${user.email}.`)
 
     const tokens = await OnboardingToken.query().where('userId', user.id)
@@ -326,12 +327,14 @@ test.group('Super admin — utilisateurs : changement de rôle', (group) => {
     const response = await client
       .post(`${USERS}/${user.id}/role`)
       .json({ role: USERS_ROLES.ADMIN })
+      .header('referer', `${USERS}?search=dupont`)
       .loginAs(superAdmin)
       .withInertia()
       .redirects(0)
 
     response.assertStatus(302)
-    response.assertHeader('location', USERS)
+    // La liste filtrée d'où part l'action garde son filtre (#245).
+    response.assertHeader('location', `${USERS}?search=dupont`)
     assert.equal(response.flashMessage('success'), `Rôle mis à jour pour ${user.name}.`)
     await user.refresh()
     assert.equal(user.role, USERS_ROLES.ADMIN)

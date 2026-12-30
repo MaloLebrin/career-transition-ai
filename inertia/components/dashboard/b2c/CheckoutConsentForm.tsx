@@ -72,7 +72,11 @@ export function CheckoutConsentForm({
         />
         <span>
           J’ai lu et j’accepte les{' '}
-          <AppLink href="/cgv" external className="font-medium text-accent hover:underline">
+          <AppLink
+            href="/cgv"
+            external
+            className="font-medium text-accent underline hover:no-underline"
+          >
             conditions générales de vente
           </AppLink>
           .

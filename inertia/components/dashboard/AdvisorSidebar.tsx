@@ -26,7 +26,7 @@ function SuperAdminSidebarContent() {
       <div className="bg-white rounded-[24px] border border-brand-navy/5 p-3 flex flex-col flex-1 min-h-0 lg:sticky lg:top-24 shadow-sm">
         <nav className="flex flex-col flex-1 min-h-0 space-y-0.5">
           <div className="px-3 py-2 mb-2">
-            <h3 className="text-xs font-bold text-muted-soft">Supervision</h3>
+            <h3 className="text-xs font-bold text-muted">Supervision</h3>
           </div>
           <NavLink href="/dashboard/super-admin" icon="dashboard" label="Supervision plateforme" />
           <NavLink
@@ -83,7 +83,7 @@ function AdvisorSidebarContent({
       <div className="bg-white rounded-[24px] border border-brand-navy/5 p-3 flex flex-col flex-1 min-h-0 lg:sticky lg:top-24 shadow-sm">
         <nav className="flex flex-col flex-1 min-h-0 space-y-0.5">
           <div className="px-3 py-2 mb-2">
-            <h3 className="text-xs font-bold text-muted-soft">Navigation</h3>
+            <h3 className="text-xs font-bold text-muted">Navigation</h3>
           </div>
           <NavLink href="/dashboard/conseiller" icon="dashboard" label="Bureau" />
           <NavLink href="/dashboard/conseiller/employees" icon="users" label="Candidats" />
@@ -100,7 +100,7 @@ function AdvisorSidebarContent({
 
           <div className="pt-4 mt-4 border-t border-brand-navy/5 flex flex-col flex-1 min-h-0">
             <div className="px-3 py-2 shrink-0">
-              <h4 className="text-xs font-bold text-muted-soft">Candidats</h4>
+              <h4 className="text-xs font-bold text-muted">Candidats</h4>
             </div>
             <div className="px-2 mb-3 shrink-0">
               <Input
@@ -138,7 +138,7 @@ function AdvisorSidebarContent({
                 })
               ) : (
                 <div className="py-6 px-4 text-center">
-                  <p className="text-xs text-muted-soft">
+                  <p className="text-xs text-muted">
                     {/* Liste bornée (#176) : « aucun résultat » mentirait au-delà des premiers noms. */}
                     {truncated && term
                       ? `Pas parmi les ${employees.length} premiers noms`

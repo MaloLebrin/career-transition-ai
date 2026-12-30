@@ -59,6 +59,7 @@ export const AddAdvisorModal: React.FC<Props> = ({ onClose }) => {
       }}
       aria-modal="true"
       role="dialog"
+      aria-labelledby="add-advisor-modal-title"
     >
       <Card className="w-full max-w-xl relative animate-slideUp overflow-hidden">
         <Button
@@ -66,6 +67,7 @@ export const AddAdvisorModal: React.FC<Props> = ({ onClose }) => {
           variant="ghost"
           size="sm"
           className="absolute top-8 right-8 text-slate-400 hover:text-slate-600 z-10 p-2"
+          aria-label="Fermer"
         >
           <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path
@@ -88,7 +90,10 @@ export const AddAdvisorModal: React.FC<Props> = ({ onClose }) => {
               />
             </svg>
           </div>
-          <h2 className="text-3xl font-black text-slate-900 tracking-tight leading-none">
+          <h2
+            id="add-advisor-modal-title"
+            className="text-3xl font-black text-slate-900 tracking-tight leading-none"
+          >
             Nouveau Collaborateur
           </h2>
           <p className="text-slate-500 mt-3 font-medium">
@@ -118,14 +123,22 @@ export const AddAdvisorModal: React.FC<Props> = ({ onClose }) => {
           </div>
 
           <div className="space-y-4">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2">
+            <p
+              id="add-advisor-role-label"
+              className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2"
+            >
               Rôle et permissions
-            </label>
-            <div className="grid grid-cols-1 gap-3">
+            </p>
+            <div
+              role="group"
+              aria-labelledby="add-advisor-role-label"
+              className="grid grid-cols-1 gap-3"
+            >
               {roles.map((r) => (
                 <button
                   key={r.id}
                   type="button"
+                  aria-pressed={data.role === r.id}
                   onClick={() => setData('role', r.id)}
                   className={`p-4 rounded-2xl border-2 text-left transition-all flex items-center justify-between group cursor-pointer disabled:cursor-not-allowed ${
                     data.role === r.id

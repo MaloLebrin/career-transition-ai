@@ -42,13 +42,19 @@ export default function RegisterCandidatePage({ error }: RegisterCandidatePagePr
         <div className="space-y-2">
           <p>
             Vous avez déjà un compte ?{' '}
-            <AppLink href="/auth/login" className="font-medium text-accent hover:underline">
+            <AppLink
+              href="/auth/login"
+              className="font-medium text-accent underline hover:no-underline"
+            >
               Se connecter
             </AppLink>
           </p>
           <p>
             Vous êtes un cabinet ?{' '}
-            <AppLink href="/cabinets" className="font-medium text-accent hover:underline">
+            <AppLink
+              href="/cabinets"
+              className="font-medium text-accent underline hover:no-underline"
+            >
               Espace cabinet
             </AppLink>
           </p>

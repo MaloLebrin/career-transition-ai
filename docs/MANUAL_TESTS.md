@@ -2,6 +2,8 @@
 
 Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalités décrites dans `FEATURES.md`.
 
+Document utilisé comme **checklist de recette** : dérouler les sections concernées par la version, puis reporter le résultat dans le tableau du § 12. Une partie des parcours est aussi rejouée automatiquement ([E2E.md](E2E.md), « Couverture ») ; la recette reste utile pour ce qu’un navigateur piloté ne voit pas (vrai Stripe, vrais e-mails, rendu).
+
 ---
 
 ## 1. Landing & acquisition
@@ -76,6 +78,17 @@ Voir § 11.1 (`/inscription`, mot de passe d’au moins 8 caractères, case CGU)
 - **Vérifications**
   - Étape 2 : la modale se ferme, on reste connecté.
   - Étape 4 : la session est fermée, on retourne vers une page publique / login.
+
+### 2.5. Session expirée
+
+- **Préalable** : une session s'éteint après deux jours sans activité (`config/session.ts`). Pour ne pas attendre, supprimer le cookie `adonis-session` dans les outils du navigateur, page ouverte.
+- **Étapes**
+  1. Connecté en candidat, ouvrir « Mon profil », modifier un champ sans enregistrer, supprimer le cookie, puis enregistrer.
+  2. Se reconnecter.
+  3. Supprimer de nouveau le cookie, puis changer de page.
+- **Vérifications**
+  - Étapes 1 et 3 : retour à la page de connexion avec « Connectez-vous pour continuer. », sans page d'erreur.
+  - Étape 2 : arrivée sur l'accueil de son espace, et non sur la page quittée ; la saisie non enregistrée est perdue, les données déjà enregistrées sont intactes.
 
 ---
 
@@ -213,6 +226,22 @@ Voir § 11.1 (`/inscription`, mot de passe d’au moins 8 caractères, case CGU)
   - Le formulaire de note dit qui pourra la lire. L'admin voit la note partagée de A, pas sa note privée, et inversement.
   - La fiche confiée apparaît chez A et sort du filtre « Sans conseiller actif ».
   - Après l'étape 5, B ouvre la fiche, A reçoit une 404 ; B lit les notes partagées de A, pas ses notes privées.
+
+### 4.6. Départ d'un conseiller : accès retiré et réassignation (#71, #216)
+
+- **Préconditions**
+  - Un admin de cabinet, deux conseillers A et B ; A suit au moins un candidat et reste connecté dans un second navigateur.
+- **Étapes**
+  1. En admin, « Réglages » : « Retirer l’accès » de A, confirmer.
+  2. Dans le navigateur de A, changer de page, puis tenter de se reconnecter.
+  3. En admin, sur la ligne de A : choisir B dans « Réassigner ses candidats à… », puis « Réassigner ».
+  4. En B : ouvrir la liste et la fiche d'un candidat repris.
+  5. En admin : « Rétablir l’accès » de A.
+- **Vérifications**
+  - Étape 1 : A porte « Accès retiré » et « N candidat(s) à réassigner » ; ses fiches ne changent pas de main toutes seules.
+  - Étape 2 : session coupée, connexion refusée avec « Ce compte est désactivé ».
+  - Étape 3 : le badge « à réassigner » disparaît ; **tous** les candidats de A passent à B (pour un seul candidat : § 4.5, étape 5).
+  - Étape 5 : A se reconnecte mais ne retrouve pas les candidats confiés à B. Refusé si toutes les licences conseiller sont prises.
 
 ---
 
@@ -706,6 +735,18 @@ Voir § 11.1 (`/inscription`, mot de passe d’au moins 8 caractères, case CGU)
   4. Code expiré ou épuisé : refusé par Stripe sur sa page, le paiement plein tarif reste possible.
   5. Export RGPD du particulier (`/dashboard/candidat/data/export`) : la pièce de paiement porte `discountCents`, `promoCode`, `stripePromotionCodeId`.
 
+### 11.3 bis. Paiement différé
+
+- **Préalable** : la page Stripe ne propose que la carte (#211), dont l'encaissement est immédiat. Le cas n'est donc **pas atteignable** en l'état ; il est couvert par `tests/e2e/specs/particulier/paiement.spec.ts`. À dérouler à la main le jour où un moyen différé (prélèvement SEPA…) est autorisé, avec les IBAN de test de la documentation Stripe (un qui réussit, un qui échoue).
+- **Étapes**
+  1. Payer avec l'IBAN de test qui réussit ; revenir sur la page de retour avant l'encaissement.
+  2. Attendre `checkout.session.async_payment_succeeded` dans `stripe listen`.
+  3. Avec un autre particulier, payer avec l'IBAN qui échoue et attendre `checkout.session.async_payment_failed`.
+- **Vérifications**
+  - Avant l'encaissement : « Votre paiement est en cours de confirmation », exercices du forfait toujours verrouillés.
+  - Après le succès : résultats débloqués et notification, sans action du particulier.
+  - Après l'échec : paiement « Échoué » côté super admin, exercices verrouillés, nouveau paiement possible.
+
 ### 11.4. Remboursement et retrait d'accès (#104, #107)
 
 - **Étapes**
@@ -716,6 +757,14 @@ Voir § 11.1 (`/inscription`, mot de passe d’au moins 8 caractères, case CGU)
   - Demande d'accompagnement en attente : clôturée (#212) ; expert déjà assigné : inchangé.
   - Octroi manuel (`/dashboard/super-admin/b2c` → « Ouvrir l'accès ») : mêmes effets qu'un paiement (§ 7.4).
 
+- **Remboursement partiel**
+  - **Étapes**
+    1. Dans le tableau de bord Stripe, rembourser une partie seulement d'un paiement (par ex. 10 €).
+    2. Rembourser ensuite le reste.
+  - **Vérifications**
+    - Étape 1 : `charge.refunded` → 200, sans effet ; le particulier garde son accès et le paiement reste « Payé », pour son montant d'origine (le montant remboursé ne se lit que dans Stripe).
+    - Étape 2 : mêmes effets qu'un remboursement total.
+
 ### 11.5. Accompagnement par un expert (#103, #105)
 
 - **Étapes**
@@ -725,6 +774,8 @@ Voir § 11.1 (`/inscription`, mot de passe d’au moins 8 caractères, case CGU)
   - Super admins notifiés (id du candidat seulement) ; une seconde demande refusée tant que la première est en attente.
   - Après assignation : « Votre expert : X » sur l'accueil du particulier ; l'expert voit le particulier dans `/dashboard/conseiller` ; après refus : motif affiché, nouvelle demande possible.
   - Candidat non payé : carte « réservé au forfait », dépôt refusé.
+
+  - Désactivation d'un expert : ses candidats sont à réassigner (§ 4.6), et ses conversations retournent dans la file (§ 11.7).
 
 ### 11.5 bis. Textes de l'expert dans la synthèse
 
@@ -759,5 +810,31 @@ Voir § 11.1 (`/inscription`, mot de passe d’au moins 8 caractères, case CGU)
   - `donnees.json` contient `payments`, `expertRequests`, `notes` (partagées) et `advisorPrivateNotes` (ou `null` avec le flag).
   - La purge affiche les demandes supprimées et les paiements conservés anonymisés ; en base, `candidate_payments.employee_id` est `NULL` pour l'ancien particulier.
 
-Ce document doit être utilisé comme **checklist de recette manuelle**.  
-Pour chaque scénario, tu peux noter : _OK_, _KO_, commentaires, date de test, et version de l’application.
+### 11.7. Chat avec un expert (`CHAT.md`)
+
+- **Préconditions**
+  - Un candidat (particulier, payé ou non, ou candidat de cabinet), deux experts internes A et B et l'admin de l'organisation plateforme, chacun dans son navigateur.
+- **Étapes**
+  1. Candidat : `/dashboard/candidat/chat`, envoyer un message.
+  2. A et B : `/dashboard/conseiller/chat`, ouvrir la conversation ; A clique sur « Prendre » (ou répond directement).
+  3. A et le candidat s'écrivent, pages ouvertes des deux côtés, sans recharger.
+  4. B : recharger la liste, puis coller l'URL de la conversation.
+  5. Admin : « Transférer » la conversation à B, puis « Libérer ».
+  6. Conseiller d'un cabinet client : ouvrir `/dashboard/conseiller/chat`.
+- **Vérifications**
+  - Étape 1 : la conversation est dans la « File d'attente » de tous les experts, qui sont notifiés avec l'id du candidat, jamais son nom.
+  - Étape 3 : chaque message apparaît chez l'autre en direct. En production, vérifier aussi à travers Caddy, et avec deux instances web s'il y en a.
+  - Étape 4 : conversation absente de la liste de B, URL en 404.
+  - Étape 5 : après le transfert, B la voit et A ne la voit plus ; après « Libérer », elle revient dans la file. Une conversation qui suit l'expert de la fiche ne se libère pas : elle se transfère.
+  - Étape 6 : accès refusé.
+  - Message vide impossible à envoyer, 2 000 caractères au plus ; 30 messages par minute et par compte.
+
+---
+
+## 12. Résultats de recette
+
+Une ligne par section déroulée et par version (tag `vX.Y.Z` ou commit). N'inscrire que ce qui a été constaté : une section non déroulée n'a pas de ligne. Résultat : `OK`, `KO` (avec le numéro d'issue) ou `Bloqué` (avec la raison).
+
+| Date | Version | Environnement | Section | Résultat | Testé par | Remarques / issue |
+| ---- | ------- | ------------- | ------- | -------- | --------- | ----------------- |
+|      |         |               |         |          |           |                   |

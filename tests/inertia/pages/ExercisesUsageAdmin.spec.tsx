@@ -73,11 +73,9 @@ describe('ExercisesUsageAdmin page', () => {
 
     render(<ExercisesUsageAdmin {...props} />)
 
-    const dateInputs = document.querySelectorAll(
-      'input[type="date"]'
-    ) as NodeListOf<HTMLInputElement>
-    const fromInput = dateInputs[0]
-    const toInput = dateInputs[1]
+    const fromInput = screen.getByLabelText('Du')
+    const toInput = screen.getByLabelText('Au')
+    expect(screen.getByRole('combobox', { name: 'Organisation' })).toBeInTheDocument()
     const submitButton = screen.getByRole('button', { name: /Mettre à jour/i })
 
     fireEvent.change(fromInput, { target: { value: '2025-02-01' } })

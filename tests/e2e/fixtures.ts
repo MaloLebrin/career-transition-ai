@@ -1,6 +1,7 @@
 import { test as base, expect, type Page } from '@playwright/test'
+import { randomBytes } from 'node:crypto'
 import { waitForHydration } from './pages/hydration.js'
-import { CONFIG_OVERRIDE_HEADER } from './support/protocol.js'
+import { CONFIG_OVERRIDE_HEADER, RATE_LIMIT_CLIENT_NETWORK } from './support/protocol.js'
 import { type E2eAccount, HarnessClient } from './support/harness_client.js'
 
 /**
@@ -26,6 +27,11 @@ interface Fixtures {
    * par `tests/e2e/server/config_overrides.ts`) : ex. un flag d'inscription fermé.
    */
   withConfig: (overrides: Record<string, unknown>) => Promise<void>
+  /**
+   * Adresse IP propre à ce test, pour épuiser un quota de `start/limiter.ts` sans gêner les specs
+   * parallèles (même IP locale) ni voir ses compteurs effacés par leur `clearRateLimits()`.
+   */
+  withOwnClientIp: () => Promise<void>
   /**
    * Second navigateur, à la session indépendante (ex. le candidat pendant que
    * `page` est le conseiller), surveillé comme `page` (erreurs JS, console, 5xx).
@@ -74,6 +80,16 @@ export const test = base.extend<Fixtures>({
             [CONFIG_OVERRIDE_HEADER]: JSON.stringify(overrides),
           },
         })
+      )
+    })
+  },
+
+  withOwnClientIp: async ({ page, baseURL }, use) => {
+    await use(async () => {
+      const suffix = randomBytes(8).toString('hex').match(/.{4}/g)!.join(':')
+      const ip = `${RATE_LIMIT_CLIENT_NETWORK}:${suffix}`
+      await page.route(`${baseURL}/**`, (route) =>
+        route.continue({ headers: { ...route.request().headers(), 'x-forwarded-for': ip } })
       )
     })
   },

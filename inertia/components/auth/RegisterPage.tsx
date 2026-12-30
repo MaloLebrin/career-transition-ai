@@ -98,7 +98,7 @@ export default function RegisterPage({
             <button
               type="button"
               onClick={onGoToLogin}
-              className="font-medium text-accent hover:underline cursor-pointer"
+              className="font-medium text-accent underline hover:no-underline cursor-pointer"
             >
               Se connecter
             </button>
@@ -108,7 +108,7 @@ export default function RegisterPage({
               Vous êtes un particulier ?{' '}
               <AppLink
                 href={B2C_PUBLIC_PATHS.register}
-                className="font-medium text-accent hover:underline"
+                className="font-medium text-accent underline hover:no-underline"
               >
                 Créer mon compte
               </AppLink>

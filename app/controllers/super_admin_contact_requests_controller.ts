@@ -37,7 +37,7 @@ export default class SuperAdminContactRequestsController {
     const payload = await request.validateUsing(contactRequestStatusValidator)
     await this.contactRequests.updateStatus(Number(params.id), payload.status)
     session.flash('success', 'Demande mise à jour.')
-    return response.redirect().back()
+    return response.redirect().withQs().back()
   }
 
   /** POST /dashboard/super-admin/contact-requests/:id/block-sender */
@@ -47,14 +47,14 @@ export default class SuperAdminContactRequestsController {
       'success',
       `${contactRequest.email} est bloquée : ses prochaines demandes seront ignorées.`
     )
-    return response.redirect().back()
+    return response.redirect().withQs().back()
   }
 
   /** POST /dashboard/super-admin/contact-requests/:id/unblock-sender */
   public async unblockSender({ params, response, session }: HttpContext) {
     const contactRequest = await this.blocklist.unblockSender(Number(params.id))
     session.flash('success', `${contactRequest.email} est débloquée.`)
-    return response.redirect().back()
+    return response.redirect().withQs().back()
   }
 
   /** GET /dashboard/super-admin/contact-requests/blocked */
@@ -76,7 +76,7 @@ export default class SuperAdminContactRequestsController {
       'success',
       email ? `${email} est débloquée.` : 'Cette adresse n’est plus bloquée.'
     )
-    return response.redirect().back()
+    return response.redirect().withQs().back()
   }
 
   /** POST /dashboard/super-admin/contact-requests/:id/disable-account */
@@ -88,7 +88,7 @@ export default class SuperAdminContactRequestsController {
       true
     )
     session.flash('success', `Compte de ${user.name} désactivé.`)
-    return response.redirect().back()
+    return response.redirect().withQs().back()
   }
 
   /** POST /dashboard/super-admin/contact-requests/:id/enable-account */
@@ -100,6 +100,6 @@ export default class SuperAdminContactRequestsController {
       false
     )
     session.flash('success', `Compte de ${user.name} réactivé.`)
-    return response.redirect().back()
+    return response.redirect().withQs().back()
   }
 }

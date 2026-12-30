@@ -68,7 +68,8 @@ test.describe('réglages du conseiller', () => {
       loginAs,
     }) => {
       await page.setViewportSize({ width, height: 844 })
-      const { advisor } = await harness.scenario('advisor')
+      // Adresse longue toujours : tirée au hasard, elle n'élargissait la page qu'une fois sur N.
+      const { advisor } = await harness.scenario('advisor', { longEmail: true })
       await loginAs(advisor, SETTINGS)
       const form = profileForm(page)
       const save = form.getByRole('button', { name: 'Mettre à jour mon profil' })

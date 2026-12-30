@@ -159,4 +159,13 @@ test.group('Auth — connexion (functional)', (group) => {
     response.assertHeader('location', '/dashboard')
     assert.equal(response.session(SESSION_KEY), candidate.id)
   })
+
+  test('page protégée sans session : renvoi à la connexion, message en français', async ({
+    client,
+  }) => {
+    const response = await client.get('/dashboard/candidat').withInertia().redirects(0)
+
+    response.assertHeader('location', '/auth/login')
+    response.assertFlashMessage('error', 'Connectez-vous pour continuer.')
+  })
 })

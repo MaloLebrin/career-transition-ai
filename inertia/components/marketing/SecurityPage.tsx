@@ -51,7 +51,7 @@ export default function SecurityPage() {
           dans la{' '}
           <AppLink
             href="/confidentialite"
-            className="font-medium text-accent underline-offset-4 hover:underline"
+            className="font-medium text-accent underline underline-offset-4 hover:no-underline"
           >
             politique de confidentialité
           </AppLink>

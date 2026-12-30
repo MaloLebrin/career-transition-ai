@@ -181,7 +181,7 @@ export default function UsersAdmin({ users, organizations, pagination, filters }
           />
 
           <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
-            <div className="space-y-2">
+            <div className="min-w-0 space-y-2">
               <p className="text-[10px] font-bold text-brand-navy/40 uppercase tracking-[0.25em]">
                 Vue Super Admin
               </p>
@@ -194,7 +194,7 @@ export default function UsersAdmin({ users, organizations, pagination, filters }
               </p>
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto md:items-center md:justify-end">
+            <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto md:shrink-0 md:items-center md:justify-end">
               <Button type="button" size="sm" onClick={() => setCreateOpen(true)}>
                 Créer un utilisateur
               </Button>

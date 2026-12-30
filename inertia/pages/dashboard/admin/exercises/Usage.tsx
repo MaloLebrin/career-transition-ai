@@ -136,19 +136,30 @@ export default function ExercisesUsageAdmin({
                 <span className="text-[10px] font-bold text-brand-navy/40 uppercase tracking-[0.2em]">
                   Du
                 </span>
-                <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+                <Input
+                  type="date"
+                  aria-label="Du"
+                  value={from}
+                  onChange={(e) => setFrom(e.target.value)}
+                />
               </div>
               <div className="flex flex-col gap-1">
                 <span className="text-[10px] font-bold text-brand-navy/40 uppercase tracking-[0.2em]">
                   Au
                 </span>
-                <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+                <Input
+                  type="date"
+                  aria-label="Au"
+                  value={to}
+                  onChange={(e) => setTo(e.target.value)}
+                />
               </div>
               <div className="flex flex-col gap-1">
                 <span className="text-[10px] font-bold text-brand-navy/40 uppercase tracking-[0.2em]">
                   Organisation
                 </span>
                 <select
+                  aria-label="Organisation"
                   value={organizationId}
                   onChange={(e) => setOrganizationId(e.target.value)}
                   className="border border-brand-navy/10 rounded-xl text-xs px-3 py-2 text-brand-navy/80 bg-white min-w-[180px]"

@@ -54,7 +54,7 @@ export default function CandidateChatPage({
               Pour être suivi dans la durée par un expert,{' '}
               <AppLink
                 href={EXPERT_REQUEST_PATHS.page}
-                className="font-medium text-accent hover:underline"
+                className="font-medium text-accent underline hover:no-underline"
               >
                 découvrez l’accompagnement
               </AppLink>

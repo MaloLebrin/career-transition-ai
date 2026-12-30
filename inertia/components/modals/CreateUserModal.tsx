@@ -93,6 +93,7 @@ export const CreateUserModal: React.FC<Props> = ({ isOpen, onClose, organization
           variant="ghost"
           size="sm"
           className="absolute top-6 right-6 text-slate-400 hover:text-slate-600 z-10 p-2"
+          aria-label="Fermer"
         >
           <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path
@@ -124,10 +125,14 @@ export const CreateUserModal: React.FC<Props> = ({ isOpen, onClose, organization
         ) : (
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
-              <label className="text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest px-2 block mb-2">
+              <label
+                htmlFor="create-user-organization"
+                className="text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest px-2 block mb-2"
+              >
                 Organisation
               </label>
               <select
+                id="create-user-organization"
                 value={data.organizationId === '' ? '' : String(data.organizationId)}
                 onChange={(e) => setData('organizationId', e.target.value)}
                 className="w-full border border-brand-navy/10 rounded-2xl text-sm px-4 py-3 text-brand-navy bg-white outline-none focus:ring-2 focus:ring-brand-sage/30"
@@ -166,10 +171,14 @@ export const CreateUserModal: React.FC<Props> = ({ isOpen, onClose, organization
             />
 
             <div>
-              <label className="text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest px-2 block mb-2">
+              <label
+                htmlFor="create-user-role"
+                className="text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest px-2 block mb-2"
+              >
                 Rôle
               </label>
               <select
+                id="create-user-role"
                 value={data.role}
                 onChange={(e) => setData('role', e.target.value as UserRole)}
                 className="w-full border border-brand-navy/10 rounded-2xl text-sm px-4 py-3 text-brand-navy bg-white outline-none focus:ring-2 focus:ring-brand-sage/30"

@@ -158,8 +158,10 @@ test.group('PostgresTransmitTransport', (group) => {
       `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = ?`,
       ['transmit_spec_web']
     )
-    await waitFor(() => !web.isConnected())
-    await waitFor(() => web.isConnected())
+    // Compteur, jamais l'état : la coupure ne dure que ~20 ms, une attente active
+    // sur `!isConnected()` peut ne jamais la voir si la boucle est occupée.
+    await waitFor(() => reconnections === 1)
+    assert.isTrue(web.isConnected())
 
     await worker.publish(CHANNEL, 'après coupure')
 

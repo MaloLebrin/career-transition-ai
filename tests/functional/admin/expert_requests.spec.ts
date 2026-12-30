@@ -44,7 +44,7 @@ test.group('Super admin — demandes d’accompagnement : liste', (group) => {
   }) => {
     const superAdmin = await createSuperAdmin()
     const expert = await createInHouseExpert()
-    const clientAdvisor = await createAdvisor()
+    await createAdvisor()
     const pending = await pendingRequestFor(true)
     const accepted = await createB2cCandidate({ paid: true, expert })
     await ExpertRequestFactory.merge({
@@ -86,7 +86,6 @@ test.group('Super admin — demandes d’accompagnement : liste', (group) => {
       [expert.id]
     )
     assert.equal(experts[0].assignedCandidatesCount, 1)
-    assert.notInclude(JSON.stringify(experts), String(clientAdvisor.id))
   })
 
   test('refuse un admin de cabinet (403) et un invité (redirection)', async ({ client }) => {

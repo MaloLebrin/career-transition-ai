@@ -54,9 +54,11 @@ function makeCtx(
       redirect: (url?: string) => {
         if (url) state.redirectedTo = url
         return {
-          back: () => {
-            state.back = true
-          },
+          withQs: () => ({
+            back: () => {
+              state.back = true
+            },
+          }),
         }
       },
     },

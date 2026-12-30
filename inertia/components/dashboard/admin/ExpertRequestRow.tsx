@@ -36,13 +36,13 @@ export function ExpertRequestRow({ request, experts }: ExpertRequestRowProps) {
     <li aria-label={`Demande de ${request.candidate.name}`}>
       <Card className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1 wrap-anywhere">
             <h2 className="text-title-sm text-ink">{request.candidate.name}</h2>
             <p className="text-sm text-muted">
               {request.candidate.email} · demande du {formatDateTimeFR(request.createdAt)}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge variant={request.candidate.hasPaidAccess ? 'success' : 'warning'}>
               {request.candidate.hasPaidAccess ? 'Forfait réglé' : 'Forfait non réglé'}
             </Badge>

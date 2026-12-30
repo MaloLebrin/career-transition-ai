@@ -39,7 +39,7 @@ describe('PublicHeader', () => {
       'href',
       '/auth/login'
     )
-    expect(screen.getByRole('link', { name: 'Accueil' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'jumpUjob, accueil' })).toHaveAttribute('href', '/')
   })
 
   test('opens a panel of rich entries, the current page marked', async () => {
@@ -146,7 +146,7 @@ describe('PublicHeader', () => {
       renderWithUser(<PublicHeader />)
 
       expect(screen.getByRole('link', { name: 'Mon espace' })).toHaveAttribute('href', '/dashboard')
-      expect(screen.getByRole('link', { name: 'Accueil de mon espace' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: 'jumpUjob, accueil de mon espace' })).toHaveAttribute(
         'href',
         '/dashboard'
       )

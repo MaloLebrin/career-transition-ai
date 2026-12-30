@@ -90,7 +90,7 @@ const NavButton = memo(function NavButton({
       </div>
       <span
         className={`text-[11px] uppercase tracking-wider transition-colors duration-200 ${
-          active ? 'opacity-100' : 'opacity-70 group-hover:opacity-100'
+          active ? 'opacity-100' : 'opacity-90 group-hover:opacity-100'
         }`}
       >
         {label}

@@ -22,7 +22,7 @@ export const TeamCard = ({
 }: TeamProps) => {
   return (
     <Card className="p-10 space-y-6">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap justify-between items-center gap-3">
         <h3 className="text-xl font-black text-slate-900 flex items-center">
           <span className="w-8 h-8 bg-orange-50 text-orange-600 rounded-lg flex items-center justify-center mr-3">
             👥

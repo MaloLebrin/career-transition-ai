@@ -65,7 +65,7 @@ export default function LoginPage({
               Vous n’avez pas encore de compte ?{' '}
               <AppLink
                 href={B2C_PUBLIC_PATHS.register}
-                className="font-medium text-accent hover:underline"
+                className="font-medium text-accent underline hover:no-underline"
               >
                 Créer mon compte
               </AppLink>
@@ -75,7 +75,7 @@ export default function LoginPage({
             Vous êtes un cabinet ?{' '}
             <AppLink
               href={CABINETS_ACTION.href}
-              className="font-medium text-accent hover:underline"
+              className="font-medium text-accent underline hover:no-underline"
             >
               Espace cabinet
             </AppLink>

@@ -6,7 +6,9 @@ import { SCENARIOS, SCENARIO_NAMES } from './scenarios.js'
 import { swapFakeCloudinary } from '#tests/support/fake_cloudinary'
 import { swapFakeAiProvider } from '#tests/support/fake_ai_provider'
 import { type FakeStripeGateway, swapFakeStripe } from '#tests/support/fake_stripe'
+import { RATE_LIMIT_CLIENT_NETWORK } from '../support/protocol.js'
 import app from '@adonisjs/core/services/app'
+import db from '@adonisjs/lucid/services/db'
 import router from '@adonisjs/core/services/router'
 import type { HttpContext } from '@adonisjs/core/http'
 import { DateTime } from 'luxon'
@@ -18,9 +20,13 @@ export const E2E_PREFIX = '/__e2e'
 
 let stripe: FakeStripeGateway
 
+/**
+ * Remet les compteurs à zéro, sauf ceux des adresses réservées aux specs de limitation de débit :
+ * chaque spec appelle cette remise à zéro, qui effacerait sinon un quota qu'un autre worker est en
+ * train d'épuiser. Les clés portent l'IP du client (`start/limiter.ts`).
+ */
 async function clearRateLimits() {
-  const { default: limiter } = await import('@adonisjs/limiter/services/main')
-  await limiter.clear()
+  await db.from('rate_limits').whereNot('key', 'like', `%${RATE_LIMIT_CLIENT_NETWORK}%`).delete()
 }
 
 /**
@@ -106,7 +112,19 @@ function registerRoutes() {
         const session = stripe.sessions.get(params.id)
         if (!session) return response.notFound({ message: `Session inconnue : ${params.id}` })
         stripe.pay(params.id)
-        return { successUrl: session.input.successUrl.replace('{CHECKOUT_SESSION_ID}', params.id) }
+        return {
+          successUrl: session.input.successUrl.replace('{CHECKOUT_SESSION_ID}', params.id),
+          paymentIntentId: session.paymentIntentId,
+        }
+      })
+
+      /** Paiement différé : page validée par le client, encaissement encore attendu (#211). */
+      router.post('/stripe/sessions/:id/complete-unpaid', ({ params, response }: HttpContext) => {
+        if (!stripe.sessions.has(params.id)) {
+          return response.notFound({ message: `Session inconnue : ${params.id}` })
+        }
+        stripe.completeUnpaid(params.id)
+        return { completed: params.id }
       })
 
       /** Simule l'expiration de la session Stripe (fake), sans prévenir l'application. */
@@ -129,6 +147,7 @@ function registerRoutes() {
     `${E2E_PREFIX}/password-resets/expire`,
     `${E2E_PREFIX}/stripe/sessions/:id/pay`,
     `${E2E_PREFIX}/stripe/sessions/:id/expire`,
+    `${E2E_PREFIX}/stripe/sessions/:id/complete-unpaid`,
   ])
 }
 

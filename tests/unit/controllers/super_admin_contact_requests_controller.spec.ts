@@ -26,7 +26,7 @@ function makeCtx(
       },
     },
     session: { flash: (key: string, value: unknown) => (flashes[key] = value) },
-    response: { redirect: () => ({ back: () => redirects.push('back') }) },
+    response: { redirect: () => ({ withQs: () => ({ back: () => redirects.push('back') }) }) },
     params: {} as Record<string, unknown>,
     auth: { getUserOrFail: () => actor },
     flashes,

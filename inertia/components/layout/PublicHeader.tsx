@@ -77,7 +77,7 @@ const PublicHeader: React.FC<PublicHeaderProps> = ({
         <AppLink
           href={user ? SPACE_ACTION.href : '/'}
           className="shrink-0"
-          aria-label={user ? 'Accueil de mon espace' : 'Accueil'}
+          aria-label={user ? 'jumpUjob, accueil de mon espace' : 'jumpUjob, accueil'}
         >
           <Logo size="md" />
         </AppLink>
