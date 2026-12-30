@@ -545,7 +545,7 @@ test.group('Rate limiting — sauvegarde d’exercice, M5 (functional)', (group)
       .redirects(0)
 
     result.assertStatus(302)
-    result.assertHeader('location', '/dashboard/candidat')
+    result.assertHeader('location', '/dashboard/candidat/exercises/values/result')
     const saved = await ExerciseResult.query()
       .where('employeeId', employee.id)
       .where('type', EXERCICE_RESULTS_TYPES.VALUES)

@@ -220,7 +220,7 @@ test.group('CandidateNotificationsService.aiAnalysisReady (#100)', (group) => {
     assert.deepEqual(notification.meta, {
       exerciseResultId: result.id,
       exerciseType: EXERCICE_RESULTS_TYPES.VALUES,
-      href: '/dashboard/candidat/exercises/values',
+      href: '/dashboard/candidat/exercises/values/result',
     })
   })
 

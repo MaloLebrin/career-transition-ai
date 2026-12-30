@@ -22,6 +22,7 @@ export interface B2cEmployeeHomeProps {
   totalExercises: number
   exerciseCompletionPercent: number
   exerciseProgressByType: Record<string, number>
+  completedExerciseSlugs: string[]
 }
 
 /**
@@ -37,6 +38,7 @@ export function B2cEmployeeHome({
   totalExercises,
   exerciseCompletionPercent,
   exerciseProgressByType,
+  completedExerciseSlugs,
 }: B2cEmployeeHomeProps) {
   const firstName = employee.name.split(' ')[0]
   const freeCount = exerciseAccess.freeExerciseTypes.length
@@ -59,7 +61,7 @@ export function B2cEmployeeHome({
               ) : null}
               {exerciseAccess.hasPaidAccess
                 ? 'Tous les exercices et vos résultats sont débloqués.'
-                : `Commencez par les ${freeCount} exercices offerts : vos résultats sont visibles immédiatement.`}
+                : `Commencez par les ${freeCount} exercices offerts : vos résultats s’affichent dès que vous les terminez.`}
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -105,7 +107,7 @@ export function B2cEmployeeHome({
           <B2cSupportPlan
             plan={employee.plan ?? []}
             exerciseAccess={exerciseAccess}
-            progressByType={exerciseProgressByType}
+            completedSlugs={completedExerciseSlugs}
           />
           <Card className="space-y-6">
             <div className="space-y-3">
@@ -133,6 +135,7 @@ export function B2cEmployeeHome({
               exercises={EXERCISE_LIST}
               exerciseAccess={exerciseAccess}
               progressByType={exerciseProgressByType}
+              completedSlugs={completedExerciseSlugs}
             />
           </Card>
         </div>

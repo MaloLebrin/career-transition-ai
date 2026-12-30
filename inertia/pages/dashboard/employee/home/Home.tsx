@@ -14,6 +14,7 @@ export default function CandidatHome({
   totalExercises,
   exerciseCompletionPercent,
   exerciseProgressByType,
+  completedExerciseSlugs = [],
   advisor = null,
   exerciseAccess,
 }: {
@@ -22,6 +23,8 @@ export default function CandidatHome({
   totalExercises: number
   exerciseCompletionPercent: number
   exerciseProgressByType: Record<string, number>
+  /** Exercices terminés, dont le résultat est consultable (#236). */
+  completedExerciseSlugs?: string[]
   /** Expert assigné (#100), `null` sans accompagnement. */
   advisor?: { name: string } | null
   /** Accès aux exercices (plan B2B ou forfait B2C, #100). */
@@ -46,6 +49,7 @@ export default function CandidatHome({
               totalExercises={totalExercises}
               exerciseCompletionPercent={exerciseCompletionPercent}
               exerciseProgressByType={exerciseProgressByType}
+              completedExerciseSlugs={completedExerciseSlugs}
             />
           ) : (
             <EmployeeHome

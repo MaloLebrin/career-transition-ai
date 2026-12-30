@@ -1,4 +1,4 @@
-import { redactEmployeePayload } from '#mappers/results_access_mapper'
+import { redactEmployeePayload, redactExerciseResult } from '#mappers/results_access_mapper'
 import Employee from '#models/employee'
 import { mapNoteForTeam } from '#mappers/note_mapper'
 import { EmployeesService } from '#services/employees_service'
@@ -9,20 +9,22 @@ import { EXERCISE_LOCK_REASONS } from '#shared/constants/b2c'
 import {
   EXERCICE_RESULTS_TYPES,
   EXERCISE_LIST,
+  exerciceResultStatusValues,
   exerciceResultTypesValues,
   type ExerciceResultType,
 } from '#shared/constants/exercises'
 import { isB2cAccount, orderExercisesForB2c } from '#shared/helpers/b2c_access'
 import { canAccessExercise } from '#shared/helpers/exercise_access'
-import { getExerciseTitle } from '#shared/helpers/exercises'
+import { candidateExerciseResultPath, getExerciseTitle } from '#shared/helpers/exercises'
 import type { ExerciseAccess } from '#shared/types/exercise/access'
 import EmployeeTransformer, { employeeToObject } from '#transformers/employee_transformer'
 import { saveExerciseDraftValidator } from '#validators/exercise/exercise_draft_validator'
 import { saveExerciseResultValidator } from '#validators/exercise/exercise_result_save_validator'
+import { targetActionsValidator } from '#validators/exercise/target_actions_validator'
 import { teamEmployeeScope } from '#services/team_employee_scope_service'
 import type User from '#models/user'
 import { inject } from '@adonisjs/core'
-import type { HttpContext } from '@adonisjs/core/http'
+import { errors, type HttpContext } from '@adonisjs/core/http'
 
 /** L'analyse IA n'est annoncée que si elle est vraiment lancée (#221). */
 function savedExerciseFlash(type: string, { analysisQueued }: { analysisQueued: boolean }) {
@@ -410,6 +412,71 @@ export default class ExerciseResultsController {
   }
 
   /**
+   * Candidat : page de résultat d'un exercice terminé (#236).
+   *
+   * Seulement ses propres résultats terminés, sinon 404. Cabinet : l'exercice
+   * doit être ouvert par une étape déverrouillée, comme sur la page d'étape.
+   * Particulier : exercice réservé au forfait → carte verrouillée, sans contenu.
+   */
+  public async showResultCandidat({ auth, params, request, inertia, response }: HttpContext) {
+    if (!auth.user) {
+      return response.unauthorized()
+    }
+
+    const employee = await this.employeesService.getEmployeeForUser(auth.user)
+    const type = String(params.type).toLowerCase()
+    const access = await this.access.resolve(employee)
+    const lockedByPlan =
+      access.lockedReason === EXERCISE_LOCK_REASONS.PLAN &&
+      isExerciseType(type) &&
+      !canAccessExercise(access, type)
+    if (!isExerciseType(type) || lockedByPlan) {
+      throw new errors.E_ROUTE_NOT_FOUND([request.method(), request.url()])
+    }
+
+    const latest = await this.service.findCompletedResultOrFail(employee.id, type)
+    const result = redactExerciseResult(
+      {
+        id: latest.id,
+        type,
+        date: (latest.date ?? latest.updatedAt).toISO()!,
+        duration: latest.duration ?? 0,
+        data: latest.data ?? {},
+        qualitativeAnalysis: latest.qualitativeAnalysis ?? undefined,
+      },
+      access
+    )
+
+    return (inertia as any).render('dashboard/candidat/ExerciseResult', {
+      result,
+      exerciseTitle: getExerciseTitle(type),
+      analysis: result.locked ? null : await this.service.analysisViewForCandidate(employee, type),
+    })
+  }
+
+  /**
+   * Candidat : remplace les actions d'une cible de son ciblage (#236).
+   * PUT /dashboard/candidat/exercises/targeting/actions
+   */
+  public async updateTargetActionsCandidat({ auth, request, response, session }: HttpContext) {
+    if (!auth.user) {
+      return response.unauthorized()
+    }
+
+    const employee = await this.employeesService.getEmployeeForUser(auth.user)
+    const access = await this.access.resolve(employee)
+    if (!canAccessExercise(access, EXERCICE_RESULTS_TYPES.TARGETING)) {
+      session.flash('error', lockedFlashMessage(access))
+      return response.redirect().back()
+    }
+
+    const payload = await request.validateUsing(targetActionsValidator)
+    await this.service.updateTargetActions({ employeeId: employee.id, ...payload })
+
+    return response.redirect().back()
+  }
+
+  /**
    * Candidat : lance une analyse IA en échec ou indisponible (#225).
    * POST /dashboard/candidat/exercises/:type/analysis/retry
    */
@@ -480,6 +547,11 @@ export default class ExerciseResultsController {
     })
 
     session.flash('success', savedExerciseFlash(payload.type, saved))
-    return response.redirect('/dashboard/candidat')
+    // Exercice terminé : son résultat, tout de suite (#236).
+    return response.redirect(
+      payload.status === exerciceResultStatusValues.COMPLETED
+        ? candidateExerciseResultPath(payload.type)
+        : '/dashboard/candidat'
+    )
   }
 }

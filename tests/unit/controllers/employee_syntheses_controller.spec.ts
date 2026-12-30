@@ -39,7 +39,16 @@ const ADVISOR_PAYLOAD = {
 }
 
 const CANDIDATE_PAYLOAD = {
-  employee: { id: 0, name: 'Payload candidat', currentRole: 'Dev', email: 'c@example.com' },
+  employee: {
+    id: 0,
+    name: 'Payload candidat',
+    currentRole: 'Dev',
+    email: 'c@example.com',
+    skills: [],
+    experiences: [],
+    educations: [],
+    exercises: [],
+  },
   synthesis: {
     shareStatus: EMPLOYEE_SYNTHESIS_SHARE_STATUSES.SHARED,
     sharedAt: '2026-09-01T00:00:00.000Z',
@@ -499,7 +508,16 @@ test.group('EmployeeSynthesesController.showCandidate', (group) => {
           shared: true,
           lockedReason: null,
           employeeId: String(own.id),
-          employee: { name: 'Payload candidat', currentRole: 'Dev' },
+          employee: {
+            name: 'Payload candidat',
+            email: 'c@example.com',
+            roleText: 'Dev',
+            summary: null,
+            experiences: [],
+            educations: [],
+            skills: [],
+            results: [],
+          },
           synthesis: CANDIDATE_PAYLOAD.synthesis,
           latestPdfJob: {
             id: pdf.id,

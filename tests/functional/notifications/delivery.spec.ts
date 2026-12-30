@@ -269,10 +269,11 @@ test.group('Notifications — analyse IA et candidat (#221)', (group) => {
     assert.include(notification.body, 'Recherche de Valeurs')
     const page = await client.get(hrefOf(notification)!).loginAs(user).withInertia().redirects(0)
     page.assertStatus(200)
-    const { employee: shown } = page.body().props as {
-      employee: { exercises: Array<{ type: string; qualitativeAnalysis: string | null }> }
+    const { result: shown } = page.body().props as {
+      result: { type: string; qualitativeAnalysis: string | null }
     }
-    assert.isNotEmpty(shown.exercises.find(({ type }) => type === 'values')?.qualitativeAnalysis)
+    assert.equal(shown.type, 'values')
+    assert.isNotEmpty(shown.qualitativeAnalysis)
   })
 
   test('candidat B2B : exercice saisi par le conseiller hors plan ouvert, pas de notification', async ({

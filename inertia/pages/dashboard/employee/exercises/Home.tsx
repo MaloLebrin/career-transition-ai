@@ -1,7 +1,7 @@
 import { Head, router } from '@inertiajs/react'
 import { Lock } from 'lucide-react'
 import type { ExerciseLockReason } from '#shared/constants/b2c'
-import { latestExerciseAnalysis } from '#shared/helpers/exercises'
+import { candidateExerciseResultPath, latestExerciseAnalysis } from '#shared/helpers/exercises'
 import type { ExerciseAccess } from '#shared/types/exercise/access'
 import type { ExerciseAnalysisView } from '#shared/types/exercise/analysis'
 import 'react-datepicker/dist/react-datepicker.css'
@@ -83,13 +83,13 @@ export default function CandidatExercise({
     basePath: '/dashboard/candidat/exercises',
     onComplete: async () => {
       await refreshEmployee()
-      router.visit('/dashboard/candidat')
+      router.visit(candidateExerciseResultPath(type))
     },
   })
 
   const exerciseType = EXERCISE_TYPES[type.toUpperCase()] ?? null
 
-  // Page ouverte par la notification « analyse prête » (#221).
+  // Les anciennes notifications « analyse prête » ouvrent encore cette page (#236).
   const analysis = latestExerciseAnalysis(selectedEmployee?.exercises ?? [], type)
 
   if (accessGranted === false) {

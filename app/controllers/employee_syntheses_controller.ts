@@ -1,10 +1,10 @@
+import { mapCandidateSynthesis } from '#mappers/candidate_synthesis_mapper'
 import { ResultsLockedError } from '#exceptions/billing_errors'
 import { EMPLOYEE_SYNTHESIS_SHARE_STATUSES } from '#models/employee_synthesis'
 import { CandidateNotificationsService } from '#services/candidate_notifications_service'
 import { EmployeeSynthesisService } from '#services/employee_synthesis_service'
 import { EntitlementsService } from '#services/entitlements_service'
 import { ACCOUNT_TYPES, EXERCISE_LOCK_REASONS } from '#shared/constants/b2c'
-import type { CandidateSynthesisEmployee } from '#shared/types/employee_synthesis/candidate_view'
 import type { HttpContext } from '@adonisjs/core/http'
 import { updateSynthesisValidator } from '#validators/employee_synthesis/update_synthesis_validator'
 import { inject } from '@adonisjs/core'
@@ -120,19 +120,16 @@ export default class EmployeeSynthesesController {
 
     const {
       employee: profile,
+      latestCompletedByType,
       synthesis: content,
       contentFingerprint,
     } = await this.synthesisService.buildForCandidate(scope)
-    const identity: CandidateSynthesisEmployee = {
-      name: profile.name,
-      currentRole: profile.currentRole,
-    }
-
     return (ctx.inertia as any).render('dashboard/candidat/Synthesis', {
       shared: true,
       lockedReason: null,
       employeeId: String(employee.id),
-      employee: identity,
+      // Contenu du PDF, pas davantage (#236).
+      employee: mapCandidateSynthesis(profile, Object.values(latestCompletedByType)),
       synthesis: content,
       latestPdfJob: await this.synthesisService.findLatestPdfExportForCandidate(
         user,

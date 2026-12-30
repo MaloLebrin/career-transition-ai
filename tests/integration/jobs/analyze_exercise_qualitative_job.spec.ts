@@ -105,6 +105,34 @@ test.group('AnalyzeExerciseQualitativeJob', (group) => {
     })
   })
 
+  test('le plan d’action du ciblage n’entre pas dans le prompt (#236)', async ({ assert }) => {
+    const { employee } = await createCandidate()
+    const result = await createResult(employee.id, exerciceResultStatusValues.COMPLETED)
+    const actions = [{ id: 'a1', label: 'Appeler Mme Exemple', dueDate: null, done: false }]
+    await result
+      .merge({
+        type: EXERCICE_RESULTS_TYPES.TARGETING,
+        data: { targets: [{ id: 't1', name: 'AFPA', type: 'Entreprise', actions }] } as any,
+      })
+      .save()
+    const prompts: string[] = []
+    const { completeText } = MistralTextProvider.prototype
+    MistralTextProvider.prototype.completeText = async function (prompt: string) {
+      prompts.push(prompt)
+      return FAKE_ANALYSIS
+    }
+
+    try {
+      await run(result.id)
+    } finally {
+      MistralTextProvider.prototype.completeText = completeText
+    }
+
+    assert.lengthOf(prompts, 1)
+    assert.include(prompts[0], 'AFPA')
+    assert.notInclude(prompts[0], 'Mme Exemple')
+  })
+
   test("ne modifie pas la durée de l'exercice pendant l'analyse IA", async ({ assert }) => {
     const { employee } = await createCandidate()
     const result = await createResult(employee.id, exerciceResultStatusValues.COMPLETED)
@@ -159,7 +187,7 @@ test.group('AnalyzeExerciseQualitativeJob', (group) => {
     assert.equal(notifications[0].type, NOTIFICATION_TYPES.AI_ANALYSIS_READY_CANDIDATE)
     assert.equal(
       (notifications[0].meta as { href: string }).href,
-      `/dashboard/candidat/exercises/${EXERCICE_RESULTS_TYPES.MOTIVATION}`
+      `/dashboard/candidat/exercises/${EXERCICE_RESULTS_TYPES.MOTIVATION}/result`
     )
   })
 

@@ -83,6 +83,7 @@ export default class DashboardController {
       employee: redactEmployeePayload(employeeToObject(employee), exerciseAccess),
       ...exerciseCompletion(exerciseAccess, completedTypes),
       exerciseProgressByType,
+      completedExerciseSlugs: [...completedTypes],
       advisor: employee.advisor ? { name: employee.advisor.name } : null,
       exerciseAccess,
     })

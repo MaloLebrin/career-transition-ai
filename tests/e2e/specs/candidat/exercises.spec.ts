@@ -1,5 +1,6 @@
 import { expect, test } from '../../fixtures.js'
 import { CandidateExercises, type ExerciseSlug } from '../../pages/candidate_exercises.js'
+import { visit } from '../../pages/hydration.js'
 import type { HarnessClient } from '../../support/harness_client.js'
 import type { Page } from '@playwright/test'
 
@@ -140,6 +141,19 @@ test.describe('exercices du candidat', () => {
       .fill('Pôle finance en croissance')
     await page.getByRole('button', { name: 'Valider mon ciblage expert' }).click()
     await exercises.expectCompleted('targeting')
+
+    // Plan d'action (#236) : ajouté et coché sur la page de résultat, conservé au rechargement.
+    const resultPage = '/dashboard/candidat/exercises/targeting/result'
+    await visit(page, resultPage)
+    const plan = page.getByRole('region', { name: 'Plan d’action pour Groupe Atlas' })
+    await plan.getByRole('textbox', { name: 'Nouvelle action' }).fill('Envoyer ma candidature')
+    await plan.getByRole('button', { name: 'Ajouter l’action' }).click()
+    const action = plan.getByRole('checkbox', { name: 'Envoyer ma candidature' })
+    await expect(action).not.toBeChecked()
+    await action.click()
+    await expect(action).toBeChecked()
+    await visit(page, resultPage)
+    await expect(action).toBeChecked()
   })
 
   test('Cartographie : récit restructuré puis tableau des acquis', async ({

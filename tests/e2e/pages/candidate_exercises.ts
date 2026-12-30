@@ -33,9 +33,10 @@ export class CandidateExercises {
     )
   }
 
-  /** Après l'envoi final : retour à l'accueil candidat, puis carte « Complété » dans la liste. */
+  /** Après l'envoi final : page de résultat (#236), puis carte « Complété » dans la liste. */
   async expectCompleted(slug: ExerciseSlug) {
-    await expect(this.page).toHaveURL(/\/dashboard\/candidat$/, { timeout: 15_000 })
+    await expect(this.page).toHaveURL(new RegExp(`${LIST}/${slug}/result$`), { timeout: 15_000 })
+    await expect(this.page.getByRole('heading', { name: EXERCISE_TITLES[slug] })).toBeVisible()
     await this.expectListedAsCompleted(slug)
   }
 
