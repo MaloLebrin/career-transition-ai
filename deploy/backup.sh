@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sauvegarde Postgres du compose de production (docs/DEPLOYMENT.md §2.6).
-# Cron conseillé : 15 3 * * * /home/<user>/jumpujob/backup.sh >> /home/<user>/jumpujob/backups/backup.log 2>&1
+# Cron conseillé : 15 3 * * * /opt/stacks/jumpujob/backup.sh >> /opt/stacks/jumpujob/backup.log 2>&1
 set -euo pipefail
 # Un dump contient des données personnelles : lisible par son propriétaire seul.
 umask 077
@@ -18,5 +18,5 @@ docker compose exec -T postgres pg_dump -U "$DB_USER" "$DB_DATABASE" | gzip > "$
 find backups -name '*.sql.gz' -mtime +14 -delete
 echo "$F"
 
-# Copie hors machine (Cloudflare R2 ou Backblaze B2, 10 Go gratuits) :
-# rclone copy "$F" r2:jumpujob-backups/
+# Copie hors machine : dans une ligne de cron séparée (docs/DEPLOYMENT.md §2.6),
+# deploy.sh remplace ce fichier à chaque mise en production.

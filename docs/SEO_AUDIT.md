@@ -1,49 +1,46 @@
-# Audit SEO — 2026-10-04
+# Audit SEO
 
-Audit technique, contenu et conformité en vue de la commercialisation B2B (cabinets de transition,
-RH, outplacement). État du dépôt au 2026-10-04 ; aucun changement de code associé.
+Audit du 2026-10-04 (technique, contenu, conformité, en vue de la vente aux cabinets), état revu
+dans le code le 2026-12-30.
 
-**Verdict.** Le site est rendu côté serveur (SSR), ce qui est la bonne base, mais il est volontairement
-`noindex` partout et il manque l'essentiel de l'équipement SEO (meta par page, sitemap, canonical,
-Open Graph, JSON-LD). Côté vente B2B, les mentions légales vides et l'absence totale de preuves de
-confiance sont plus bloquantes que le technique.
+**Verdict.** Le site est rendu côté serveur et l'équipement de base est en place (meta par page,
+sitemap, canonical, `robots.txt`). Il reste volontairement `noindex` partout. Avant d'ouvrir
+l'indexation, il manque surtout les mentions légales et des polices servies par le site.
 
 ## 1. Technique
 
-| Sujet                        | État                                                                                                                                                                            |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Indexation                   | `SEO_INDEXING=false` par défaut (`config/seo.ts`, `render.yaml`) : meta `noindex, nofollow` et `robots.txt` `Disallow: /`. Décision PO ouverte (`PRODUCTION_CHECKLIST.md`).     |
-| `robots.txt` une fois activé | `Allow: /` sans exclusion de `/dashboard`, `/auth`, `/onboarding`, sans ligne `Sitemap:` (`app/utils/seo.ts`).                                                                  |
-| `sitemap.xml`                | Absent.                                                                                                                                                                         |
-| Canonical                    | Absent ; `/tarifs/` et `/tarifs` répondent tous deux 200.                                                                                                                       |
-| Meta description             | Une seule, statique, orientée particuliers, sur toutes les pages (`resources/views/inertia_layout.edge`) ; aucune `<Head>` ne la surcharge, y compris sur les pages cabinet.    |
-| Titles                       | Présents mais génériques (« Offre », « Tarifs », « Méthodologie »), suffixe ajouté par `inertia/app.tsx`.                                                                       |
-| Open Graph, Twitter, visuel  | Absents.                                                                                                                                                                        |
-| JSON-LD                      | Absent. Candidats : Organization, WebSite, Offer (`/tarifs`, `/cabinets/tarifs`), FAQPage (ces deux pages ont déjà une FAQ).                                                    |
-| `noindex` des pages d'auth   | Absent : `/auth/*`, `/inscription`, `/onboarding/:token` deviendraient indexables avec le flag.                                                                                 |
-| SSR                          | Actif (`config/inertia.ts`, `inertia/ssr.tsx`) : point fort.                                                                                                                    |
-| Cache des assets             | `config/static.ts` sans `maxAge`/`immutable` ; aucune règle de cache dans `deploy/Caddyfile`.                                                                                   |
-| Compression                  | Assurée par Caddy uniquement (`encode zstd gzip`), pas par l'app (donc dépend de l'hébergeur sur Render).                                                                       |
-| Redirections                 | Pas de www → apex dans le dépôt ; un seul 301 (`/particuliers`).                                                                                                                |
-| Polices                      | Google Fonts bloquantes, 7 graisses (`inertia_layout.edge`) : coût LCP/CLS et transfert de l'IP des visiteurs à Google (point RGPD, contredit « aucun tiers »).                 |
-| Manifest                     | `theme-color` incohérent (`#f7f5ee` dans le layout, `#1b2140` dans le manifest), pas de `start_url`, pas d'icône maskable.                                                      |
-| Images                       | Aucune image de contenu ; `inertia/assets/images/logo.png` (839 Ko) inutilisé ; l'ancien avatar DiceBear bloqué par la CSP est remplacé par des initiales locales (2026-11-30). |
-| Mesure                       | Aucun analytics ; Search Console par balise (`GOOGLE_SITE_VERIFICATION`) ; pas de Lighthouse CI ; la CSP interdit tout script tiers.                                            |
+| Sujet                       | État                                                                                                                                                                     |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Indexation                  | `SEO_INDEXING=false` par défaut (`config/seo.ts`) : meta `noindex, nofollow` et `robots.txt` `Disallow: /`. À passer à `true` sur le domaine final, une fois le P0 clos. |
+| `robots.txt` une fois actif | `Allow: /`, `Disallow` de `/auth`, `/dashboard`, `/onboarding` et `/inscription`, ligne `Sitemap:` (`app/utils/seo.ts`).                                                 |
+| Espaces privés              | `X-Robots-Tag: noindex` sur ces quatre préfixes, quel que soit le flag (`security_headers_middleware.ts`).                                                               |
+| `sitemap.xml`               | 14 pages publiques (`SITEMAP_PATHS`). Une nouvelle page publique s'y ajoute.                                                                                             |
+| Canonical                   | Absolu, dérivé de `APP_URL` ; un slash final est redirigé en 301.                                                                                                        |
+| Titres et descriptions      | Propres à chaque page publique (`PageSeo`), avec des descriptions distinctes pour les pages cabinet.                                                                     |
+| Open Graph, Twitter         | Présents par page, **sans image** (`twitter:card` = `summary`).                                                                                                          |
+| JSON-LD                     | Absent. Candidats : Organization, WebSite, Offer et FAQPage (`/tarifs`, `/cabinets/tarifs`).                                                                             |
+| Rendu serveur               | Actif (`config/inertia.ts`, `inertia/ssr.tsx`).                                                                                                                          |
+| Cache des assets            | `config/static.ts` sans `maxAge` ni `immutable`, aucune règle dans `deploy/Caddyfile`.                                                                                   |
+| Compression                 | Faite par le proxy (`encode zstd gzip`), pas par l'application.                                                                                                          |
+| Redirections                | `/particuliers` → `/` (301). Pas de www → domaine nu dans le dépôt.                                                                                                      |
+| Polices                     | Nunito chargée depuis Google Fonts, feuille bloquante (`inertia_layout.edge`) : coût d'affichage et adresse IP des visiteurs transmise à Google (point RGPD).            |
+| Manifest                    | Nom et icônes 192/512 corrects ; pas de `start_url` ni d'icône maskable, `theme_color` différent de celui du layout.                                                     |
+| Images                      | Pas d'image de contenu ; `inertia/assets/images/logo.png` (839 Ko) inutilisé.                                                                                            |
+| Mesure                      | Aucun outil d'audience ; Search Console par balise (`GOOGLE_SITE_VERIFICATION`) ; la CSP interdit tout script tiers.                                                     |
 
-## 2. Contenu et on-page
+## 2. Contenu
 
-- Un seul `<h1>` par page marketing, hiérarchie Hn cohérente, `lang="fr"`, landmarks corrects.
-  Les `<h2>` du pied de page (`PublicFooter.tsx`) ajoutent du bruit sémantique.
-- Positionnement : l'accueil `/` s'adresse aux particuliers ; l'offre B2B n'est que sur `/cabinets`,
-  `/cabinets/tarifs`, `/offre`, `/methodologie`.
-- Mots-clés « outplacement » et « reconversion » uniquement dans `meta keywords` (ignoré par Google) ;
-  « RH », « CPF », « changement de carrière » absents du contenu.
-- Quasi-duplication entre `/cabinets`, `/offre` et `/methodologie` (bloc « IA copilote », H1 voisins).
-- Aucun lien externe ni source ; le « cadre scientifique » n'est étayé par aucune référence.
-- « Huit exercices » écrit en dur (`HeroSection.tsx`) alors que le compteur existe ailleurs.
-- Pages absentes : FAQ, cas clients, à propos, pages par persona B2B, blog, une URL par exercice,
-  pages d'intention B2C. `/contact` figure au README mais n'existe pas.
-- Contenu mince tant que `b2cRegistrationEnabled` est faux (« ouvre prochainement »).
+- Positionnement : l'accueil `/` s'adresse aux particuliers ; l'offre cabinet est sur `/cabinets`,
+  `/cabinets/tarifs`, `/offre` et `/methodologie`, trois pages aux contenus proches.
+- « Outplacement » figure dans les descriptions des pages cabinet et sur `/qui-sommes-nous` ;
+  « reconversion » et « CPF » n'apparaissent nulle part.
+- Aucun lien externe ni source n'étaye le cadre scientifique.
+- « Huit exercices » est écrit en dur à plusieurs endroits (`HeroSection.tsx`,
+  `CabinetLandingPage.tsx`, `marketing.ts`) : à mettre à jour si le catalogue change.
+- Les titres de colonnes du pied de page sont des `<h2>`, présents sur chaque page.
+- Pages absentes : FAQ dédiée, cas clients, blog, pages par type de cabinet, une page par exercice
+  (hors périmètre pour l'instant, décision #76).
+- Tant que `B2C_REGISTRATION_ENABLED` est faux, l'accueil propose « Être prévenu de l'ouverture ».
 
 ## 3. Légal et confiance (bloquant pour la vente B2B)
 
@@ -51,35 +48,30 @@ confiance sont plus bloquantes que le technique.
 - CGV : SIREN, adresse, médiateur de la consommation en placeholder (`shared/constants/legal.ts`) ;
   CGU « à valider par un conseil juridique ».
 - Le terme « bilan de compétences » est encadré (CPF, Qualiopi, L6313-4) : usage à faire valider.
-- E-E-A-T quasi nul : aucun témoignage, logo client, auteur, expert ou éditeur identifié ;
-  tarifs cabinets sans preuve commerciale ; la FAQ évoque une « période d'essai » non définie.
+- Preuves de confiance : l'équipe est présentée sur `/qui-sommes-nous`, mais aucun témoignage ni
+  logo client ; la FAQ des tarifs cabinet évoque une « période d'essai » non définie.
 - Cookies : pas de bandeau, acceptable tant qu'aucun traceur n'est posé (`RGPD.md`). À rouvrir dès
   l'ajout d'un outil de mesure (`legal.ts`, `RGPD.md`).
 
-## 4. Plan de correctifs priorisé
+## 4. Plan de correctifs
 
-Une issue = une branche = une PR par lot (cf. `process/pr-checklist.md`).
+Livré le 2026-10-04 (`changelog/2026-10-04-1200-seo-p0-indexation.md`) : meta par page, sitemap et
+`robots.txt`, `X-Robots-Tag` des espaces privés, canonical et slash final.
 
-**P0 — avant d'ouvrir l'indexation** (points 1 à 4 livrés, voir `changelog/2026-10-04-1200-seo-p0-indexation.md`)
+**P0 — avant d'ouvrir l'indexation**
 
-1. Meta par page : description, canonical, Open Graph et Twitter par `<Head>` (composant dédié),
-   descriptions B2B distinctes pour les pages cabinet.
-2. `GET /sitemap.xml` ; `Sitemap:` et `Disallow` `/dashboard`, `/auth`, `/onboarding` dans `robots.txt`.
-3. `X-Robots-Tag: noindex` sur auth, onboarding, inscription, dashboard et erreurs, quel que soit le flag.
-4. Canonical absolu dérivé de `APP_URL` ; redirection 301 des variantes avec slash final.
-5. Compléter mentions légales et `SELLER_IDENTITY` (données à fournir) ; valider CGU/CGV.
-6. Auto-héberger les polices et adapter la CSP.
+1. Compléter les mentions légales et `SELLER_IDENTITY` (données à fournir), valider CGU et CGV.
+2. Héberger les polices sur le site et adapter la CSP.
+3. Passer `SEO_INDEXING=true` sur le domaine final.
 
-**P1 — SEO B2B**
+**P1 — référencement des pages cabinet**
 
-7. JSON-LD (Organization, WebSite, Offer, FAQPage).
-8. Cache long des assets, règles Caddy, redirection www → apex.
-9. Image Open Graph 1200×630, logo SVG, manifest corrigé.
-10. Titres et H1 retravaillés avec les mots-clés cibles ; dédoublonnage des trois pages cabinet.
-11. Pages `/faq`, `/a-propos`, `/cas-clients` et pages par persona B2B.
+4. JSON-LD (Organization, WebSite, Offer, FAQPage).
+5. Cache long des assets, redirection www → domaine nu.
+6. Image Open Graph 1200×630, `start_url` et icône maskable du manifest.
+7. Titres retravaillés avec les mots-clés cibles ; dédoublonnage des pages cabinet.
 
 **P2 — croissance et mesure**
 
-12. Analytics sans cookie, Search Console, Lighthouse CI.
-13. Blog, pages par exercice, témoignages, références scientifiques, présentation des experts.
-14. Passer `SEO_INDEXING=true` sur le domaine final une fois le P0 livré.
+8. Mesure d'audience sans cookie, Search Console, Lighthouse en CI.
+9. FAQ, cas clients, blog, pages par exercice, témoignages, références scientifiques.

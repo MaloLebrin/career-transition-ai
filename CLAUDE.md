@@ -4,7 +4,7 @@
 
 Application SaaS de transition de carrière. Stack :
 
-- **Backend** : AdonisJS v6 (TypeScript, Lucid ORM, Japa tests)
+- **Backend** : AdonisJS v7 (TypeScript, Lucid ORM, Japa tests)
 - **Base de données** : PostgreSQL via Lucid (PostgreSQL aussi en test — service `postgres_test` du `docker-compose.yml`, jamais SQLite)
 - **Frontend** : React 19 via Inertia.js (TypeScript, Vitest + Testing Library)
 - **Queue** : `@adonisjs/queue` — workers : `default`, `ai`, `pdfs`, `analytics`
@@ -104,7 +104,7 @@ scripts/
   smoke_compose_prod.sh # test de fumée du compose de prod (job docker-image, CI)
   release.mjs         # pnpm release : tag vX.Y.Z + Release GitHub (commun à plusieurs dépôts ; réglages : release_config.mjs)
 
-deploy/           # compose de production (Caddy, migrate/seed, backup.sh, deploy.sh lancé par un tag `vX.Y.Z`) — fichiers sur Cloudinary, aucun volume app/worker
+deploy/           # compose de production (Caddy, migrate/seed, backup.sh, deploy.sh lancé par un tag `vX.Y.Z`, seul hébergement : `docs/DEPLOYMENT.md`) — fichiers sur Cloudinary, aucun volume app/worker
 start/
   routes/         # fichiers de routes par domaine
   kernel.ts       # middlewares nommés
@@ -121,7 +121,7 @@ Modèles principaux (voir `database/schema.ts` pour le schéma complet) :
 
 Parcours particulier (épic B2C #90, `docs/epics/b2c.md`, recette `docs/MANUAL_TESTS.md` § 11, mise en production `docs/PRODUCTION_CHECKLIST.md`) : flags `B2C_REGISTRATION_ENABLED` (inscription) et `STRIPE_ENABLED` (paiement), tous deux fermés par défaut en production ; seeds de démo `database/seeders/b2c_candidate_seeder.ts` (expert interne, particulier payé / non payé, demande d'accompagnement en attente).
 
-Organisation plateforme (épic B2C #90, `docs/epics/b2c.md`) : `organizations.is_platform` (unique), lue via `#services/platform_organization_service` — jamais via le `organizationId` du super admin connecté. Fiches candidat : `employees.account_type` (`ACCOUNT_TYPES` de `#shared/constants/b2c`, `b2b` par défaut, `b2c` = particulier inscrit seul) ; règles d'accès B2C pures dans `#shared/helpers/b2c_access`.
+Organisation plateforme (épic B2C #90, `docs/epics/b2c.md`) : `organizations.is_platform` (unique), lue via `#services/platform_organization_service` — jamais via le `organizationId` du super admin connecté. Slug `ai-transition-carriere` et racine Cloudinary `career-transition` : ancien nom conservé, ils désignent des données de production — ne pas les renommer. Super admin créé par `admin_seeder` (`ADMIN_EMAIL` et `ADMIN_PASSWORD` obligatoires). Fiches candidat : `employees.account_type` (`ACCOUNT_TYPES` de `#shared/constants/b2c`, `b2b` par défaut, `b2c` = particulier inscrit seul) ; règles d'accès B2C pures dans `#shared/helpers/b2c_access`.
 
 ---
 
@@ -138,6 +138,8 @@ Organisation plateforme (épic B2C #90, `docs/epics/b2c.md`) : `organizations.is
 | `middleware.candidate()`             | Candidat                                                                                                                                                                                      |
 | `middleware.checkOnboarding()`       | Vérification onboarding                                                                                                                                                                       |
 | `middleware.registrationOpen()`      | Inscription publique ouverte (`REGISTRATION_ENABLED`, fermée par défaut en prod) ; `registrationOpen({ kind: 'candidate' })` : inscription des particuliers (`B2C_REGISTRATION_ENABLED`, #93) |
+| `middleware.silentAuth()`            | Charge l'utilisateur s'il est connecté, sans l'exiger (pages publiques, liens de vérification d'e-mail)                                                                                       |
+| `middleware.clientErrorBeacon()`     | `POST /client-errors` : requête du site lui-même seulement (#178)                                                                                                                             |
 
 Ordre standard : `auth()` → middleware de rôle.
 
@@ -342,6 +344,8 @@ Jobs existants :
 - `analyze_exercise_qualitative_job.ts` → queue `ai`
 - `generate_employee_synthesis_pdf.ts` → queue `pdfs`
 - `log_exercise_usage_export.ts` → queue `analytics`
+- `send_notification_email_job.ts` → queue `default` (e-mail d'une notification, compte revérifié à l'envoi)
+- `purge_expired_pdf_exports_job.ts` → queue `pdfs` (planifié chaque nuit : PDF expirés)
 - `purge_expired_contact_blocks_job.ts` → queue `default` (planifié, `start/scheduler.ts`)
 - `process_pending_file_deletions_job.ts` → queue `default` (planifié chaque heure : outbox `pending_file_deletions`, #175)
 - `sweep_stale_payments_job.ts` → queue `default` (planifié chaque heure : paiements `pending` anciens recoupés avec Stripe, effets de déblocage manquants, #212)

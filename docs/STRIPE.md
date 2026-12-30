@@ -67,7 +67,8 @@ Hors production, l'app démarre sans clés et seul un appel à Stripe échoue
 
 **Prérequis avant `STRIPE_ENABLED=true` en production** : CGV (`/cgv`) validées
 juridiquement (#95), identité du vendeur renseignée (`SELLER_IDENTITY`), prix TTC
-confirmé par le PO.
+confirmé par le PO. Procédure complète, dans l'ordre :
+[PRODUCTION_CHECKLIST.md](PRODUCTION_CHECKLIST.md#4-activer-le-paiement).
 
 ## Configuration Stripe (tableau de bord)
 
@@ -313,7 +314,10 @@ décide. `ExpertRequestsService.assign` revérifie le droit (409,
 - **Ouvrir un accès sans paiement** (geste commercial, incident) :
   `/dashboard/super-admin/b2c` → « Ouvrir l'accès » — paiement `manual` à 0 €,
   mêmes effets qu'un paiement (analyses IA, notification).
-- **Retirer un accès sans rembourser** (litige, erreur) :
+- **Contestation bancaire** : aucun événement `charge.dispute.*` n'est traité,
+  l'application n'est pas prévenue. Suivre les litiges dans le tableau de bord Stripe,
+  y répondre, puis retirer l'accès à la main si besoin.
+- **Retirer un accès sans rembourser** (contestation, erreur) :
   `/dashboard/super-admin/payments` → « Retirer l'accès » avec un motif consigné
   sur le paiement (`revoke_reason`) ; le paiement garde son statut, l'accès est
   fermé, le particulier prévenu.

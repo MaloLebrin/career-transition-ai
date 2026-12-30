@@ -43,7 +43,7 @@ QUEUE_DRIVER=database
 
 - Sans cette option, `@boringnode/queue` supprime un job dès qu'il se termine
   (`true` par défaut) : aucune trace d'un échec. `false` garderait tout,
-  indéfiniment — à ne jamais utiliser (quota Neon, polling du worker).
+  indéfiniment — à ne jamais utiliser (taille de la base, polling du worker).
 - L'élagage est fait par l'adaptateur **à la fin de chaque job de la même
   queue** (âge puis nombre) : une queue inactive garde son historique jusqu'au
   job suivant, dans la limite des 1 000 lignes. Pas de tâche planifiée.
@@ -87,7 +87,7 @@ Job : `app/jobs/generate_employee_synthesis_pdf.ts`
 - **Idempotence** (#174) : le job prend l'export par un passage conditionnel `UPDATE … SET status = 'processing' WHERE id = ? AND status = 'pending'` (`claimPendingPdfExport`) et sort aussitôt si l'export n'est plus `pending` (rejoué après `completed`, doublon remis en file par le balayage). La valeur de `started_at` posée à la prise sert de jeton : succès, échec et remise en attente ne s'écrivent que si l'export est encore `processing` avec ce jeton. Un export balayé ou relancé pendant une génération lente n'est donc pas écrasé ; le fichier écrit est retiré, sauf si un autre job a terminé le même export. Un job redistribué après l'arrêt de son worker (`stalledCount > 0`) reprend l'export resté `processing` (`reclaimStalledPdfExport`). Toute erreur après la prise remet l'export en `pending` pour le nouvel essai (2 au plus). Essais épuisés : `failed()` pose `failed` sur un export resté `pending` (jamais sur un `processing`, détenu par un autre job), avec le motif générique `PDF_EXPORT_FAILED_MESSAGE` ; le détail technique part dans le logger et `reportError` (id de l'export seulement). Diffusions temps réel et notifications « PDF prêt » ne sont jamais bloquantes.
 - **Suivi temps réel** :
   - Des événements sont diffusés via Transmit (SSE) sur les channels `users/{id}/pdf-exports` et `organizations/{orgId}/pdf-exports`
-  - Badge de menu et page **Exports PDF** (menu conseiller « Tâches ») : seuls les exports suivis par le connecté (canal `users/{id}/pdf-exports`) se mettent à jour sans refresh. Le super admin n'a pas de canal : sa page demande de la recharger (#222)
+  - Badge de menu et page **Exports PDF** (menu conseiller « PDF générés ») : seuls les exports suivis par le connecté (canal `users/{id}/pdf-exports`) se mettent à jour sans refresh. Le super admin n'a pas de canal : sa page demande de la recharger (#222)
 
 #### Déclenchement (Inertia)
 

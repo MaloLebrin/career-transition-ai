@@ -58,7 +58,7 @@ export const GeneralInfoForm = ({ organization: org, readOnly = false }: General
             label="Slug URL"
             value={orgForm.data.slug}
             onChange={(e) => orgForm.setData('slug', e.target.value)}
-            placeholder="ftc-paris"
+            placeholder="mon-cabinet"
             error={orgForm.errors.slug}
             disabled={readOnly}
           />

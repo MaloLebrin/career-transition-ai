@@ -49,7 +49,7 @@ router.post('/contact-requests', [ContactRequestsController, 'store']).use(throt
 // déjà partagée, reste valable.
 router.get('/particuliers', ({ response }) => response.redirect().status(301).toPath('/'))
 
-// Hors du groupe `guest` : sondé sans session par Docker, Render, UptimeRobot…
+// Hors du groupe `guest` : sondé sans session par Docker, deploy.sh, UptimeRobot…
 router.get('/health', [HealthChecksController])
 
 // Hors du groupe `guest` : un robot n'a pas de session, et le fichier ne doit

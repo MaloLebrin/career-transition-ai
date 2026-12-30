@@ -1,6 +1,6 @@
 # Emails (abstraction provider-agnostic)
 
-Ce projet utilise une couche d’abstraction pour l’envoi d’emails, afin de pouvoir changer de provider facilement (console/dev aujourd’hui, provider “réel” demain) sans impacter le code métier.
+Ce projet utilise une couche d’abstraction pour l’envoi d’emails, afin de pouvoir changer de fournisseur sans toucher au code métier : `console` en développement, **Resend** en production.
 
 ---
 
@@ -15,7 +15,7 @@ Ce projet utilise une couche d’abstraction pour l’envoi d’emails, afin de 
   - Choisit un provider via `MAIL_PROVIDER` (défaut: `console`)
 
 - **Provider dev** : `app/services/mail/providers/console_mail_provider.ts`
-  - Loggue le destinataire, le sujet et le texte en console
+  - En développement, écrit le destinataire, le sujet et le texte en console ; ailleurs, sortie masquée (voir `MAIL_PROVIDER`)
 
 ---
 
@@ -98,8 +98,8 @@ await mail.send({
 
 ### Exemple: onboarding
 
-- `app/services/onboarding_notify_service.ts` expose `sendOnboardingEmail(user, token, baseUrl)`
-- Cette fonction construit le message (lien d’activation) puis passe par `MailService`
+- `OnboardingMailService` (`app/services/onboarding_mail_service.ts`), injecté dans les services : `sendSetPasswordLink({ user, token })` (candidat) et `sendInviteAdvisorLink({ … })` (équipe). Le lien est bâti sur `APP_URL`, jamais passé en paramètre.
+- `sendOnboardingEmail(user, token)` (`app/services/onboarding_notify_service.ts`) n’est qu’un raccourci ancien vers `sendSetPasswordLink`.
 
 ### E-mails transactionnels existants
 
@@ -111,6 +111,7 @@ await mail.send({
 | `#services/mail/email_verification_mail_service` | Changement d'adresse (#143), conseiller ou candidat : lien à la nouvelle adresse et avis à l'actuelle dès la demande, second avis à l'ancienne après confirmation | `/auth/verify-email/:token` (`OnboardingToken`, usage `email_change`, `new_email` renseigné)                                  |
 | `#services/mail/notification_mail_service`       | Notifications (étapes, analyses, demandes RGPD…)                                                                                                                  | `meta.href` de la notification (`NOTIFICATION_LINKS`, #221) ; rien n'est envoyé à un compte désactivé ou supprimé entre-temps |
 | `#services/mail/contact_request_mail_service`    | Demandes de contact et de démo (formulaire public)                                                                                                                | —                                                                                                                             |
+| `#services/mail/team_alert_mail_service`         | Alertes à l'équipe : forfait réglé, doublon à rembourser, demande d'accompagnement                                                                                | Aucun envoi si la variable d'adresse est vide                                                                                 |
 
 Un échec d'envoi du lien de vérification **n'annule pas l'inscription** (`EmailVerificationService.sendLinkSafely` : log + `reportError`) ; le candidat redemande le lien depuis le bandeau de son accueil (5 / 15 min par compte, demandes de changement d'adresse comprises).
 
@@ -187,7 +188,7 @@ Sans domaine vérifié, Resend n'envoie qu'à l'adresse de ton propre compte : l
 2. Resend → **Domains → Add domain**, région **EU (`eu-west-1`)** (données hébergées dans l'UE, cf. [RGPD.md](RGPD.md)). Un sous-domaine d'envoi (`mail.<domaine>`) isole la réputation d'envoi du domaine principal.
 3. Chez le registrar, créer les enregistrements DNS affichés par Resend : **DKIM** (TXT `resend._domainkey`), **SPF** (MX + TXT sur le sous-domaine `send`). Ajouter un **DMARC** (`_dmarc`, TXT `v=DMARC1; p=none;`) : recommandé, il améliore la délivrabilité.
 4. Attendre le statut **Verified** (quelques minutes à quelques heures), puis créer une clé API (_Sending access_, limitée au domaine).
-5. Variables de production (`~/jumpujob/.env` sur la VM, `docs/DEPLOYMENT.md` §2.3) :
+5. Variables de production (`/opt/stacks/jumpujob/.env` sur le serveur, [DEPLOYMENT.md](DEPLOYMENT.md) §2.4) :
 
    ```bash
    MAIL_PROVIDER=resend

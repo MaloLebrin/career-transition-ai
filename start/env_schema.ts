@@ -169,7 +169,8 @@ export const envSchema = {
   | Compte super admin — database/seeders/admin_seeder.ts
   |----------------------------------------------------------
   | Requis seulement pour `node ace db:seed --files …admin_seeder`.
-  | `ADMIN_EMAIL` remplace l'e-mail par défaut du super admin.
+  | Les deux sont alors obligatoires ; `ADMIN_EMAIL` est l'adresse du super
+  | admin, celle du compte existant s'il y en a déjà un.
   */
   ADMIN_PASSWORD: Env.schema.string.optional(),
   ADMIN_EMAIL: Env.schema.string.optional(),
