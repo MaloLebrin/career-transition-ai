@@ -8,8 +8,8 @@ import { join, relative } from 'node:path'
  *
  * Une fiche candidat désignée par son id (paramètre de route, le plus souvent)
  * se lit avec `teamEmployeeScope(user)` : filtrer par `organizationId` seul
- * laisse un conseiller ou un expert de l'organisation plateforme atteindre,
- * par énumération d'ids, les particuliers assignés à un autre expert.
+ * laisse un conseiller ou un expert atteindre, par énumération d'ids, les
+ * candidats assignés à un collègue (#230).
  *
  * Règle lue dans le source de `app/services` et `app/controllers` :
  * - toute expression `Employee.query(…)` (transaction comprise) qui filtre sur
@@ -32,7 +32,7 @@ const ALLOWED: Record<string, { count: number; reason: string }> = {
   'app/services/exercise_results_service.ts': {
     count: 2,
     reason:
-      'fiche déjà résolue par l’appelant (rechargement, saveResult / saveDraft : id venu de employeeIdInOrganization ou de la fiche du candidat, relue sous verrou par lockEmployee, #173)',
+      'fiche déjà résolue par l’appelant (rechargement, saveResult / saveDraft : id venu de employeeIdInScope ou de la fiche du candidat, relue sous verrou par lockEmployee, #173)',
   },
   'app/services/employees_service.ts': {
     count: 1,

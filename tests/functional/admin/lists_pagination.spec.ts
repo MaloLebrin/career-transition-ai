@@ -45,7 +45,7 @@ test.group('Liste des candidats (#75)', (group) => {
       total: LIST_PAGE_SIZE + 2,
       lastPage: 2,
     })
-    assert.deepEqual(firstProps.filters, { search: '', status: 'all' })
+    assert.deepEqual(firstProps.filters, { search: '', status: 'all', advisor: 'all' })
   })
 
   test('recherche et statut côté serveur ; entrées invalides ignorées', async ({
@@ -83,6 +83,7 @@ test.group('Liste des candidats (#75)', (group) => {
     assert.deepEqual(assertPage(assert, byStatus, 'dashboard/conseiller/employees/List').filters, {
       search: '',
       status: 'completed',
+      advisor: 'all',
     })
   })
 

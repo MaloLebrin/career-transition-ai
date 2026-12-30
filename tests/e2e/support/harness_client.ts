@@ -28,6 +28,14 @@ export interface ScenarioResults {
   'super-admin': { superAdmin: E2eAccount }
   'blocked-contact': { email: string }
   'cabinet-full': { organizationName: string; candidate: E2eAccount; superAdmin: E2eAccount }
+  'advisor-team': {
+    admin: E2eAccount
+    advisor: E2eAccount
+    colleague: E2eAccount
+    mine: E2eAccount
+    theirs: E2eAccount
+    orphan: E2eAccount
+  }
   'advisor-with-candidates': { advisor: E2eAccount; zoeEmail: string }
   'advisor-candidate-results': { advisor: E2eAccount; candidate: E2eAccount }
   'advisor-failed-pdf': { advisor: E2eAccount; candidate: E2eAccount }

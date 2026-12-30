@@ -212,10 +212,7 @@ test.group('Conseiller — exercices : pages', (group) => {
     assert.equal(props.type, EXERCICE_RESULTS_TYPES.CV_ANALYSIS)
   })
 
-  test("un conseiller d'une autre organisation est renvoyé vers sa liste", async ({
-    client,
-    assert,
-  }) => {
+  test("candidat d'une autre organisation : 404, comme sa fiche (#230)", async ({ client }) => {
     const employee = await createEmployeeFor(await createAdvisor())
     const intruder = await createAdvisor()
 
@@ -230,9 +227,7 @@ test.group('Conseiller — exercices : pages', (group) => {
         .withInertia()
         .redirects(0)
 
-      response.assertStatus(302)
-      response.assertHeader('location', '/dashboard/conseiller/employees')
-      assert.equal(response.flashMessage('error'), 'Candidat introuvable.', path)
+      response.assertStatus(404)
     }
   })
 })

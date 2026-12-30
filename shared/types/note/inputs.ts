@@ -13,3 +13,9 @@ export interface UpdateNoteInput {
   content?: string
   visibility?: NoteVisibility
 }
+
+/** Ressources auxquelles une note peut être liée ; plusieurs = l'une ou l'autre. */
+export interface NoteLinks {
+  supportPlanStepId?: number
+  exerciseResultIds?: number[]
+}

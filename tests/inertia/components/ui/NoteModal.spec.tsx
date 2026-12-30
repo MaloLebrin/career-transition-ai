@@ -99,4 +99,13 @@ describe('NoteModal', () => {
     await user.keyboard('{Escape}')
     expect(onCancel).not.toHaveBeenCalled()
   })
+
+  test('dit qui lira la note, privée puis partagée (#230)', async () => {
+    const { user } = renderWithUser(<NoteModal isOpen onSubmit={vi.fn()} onCancel={vi.fn()} />)
+    expect(screen.getByText(/ni vos collègues, ni l'administrateur/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Partagée/ }))
+    expect(screen.getByText(/membres de l'équipe qui ont accès à sa fiche/)).toBeInTheDocument()
+    expect(screen.queryByText(/ni vos collègues/)).not.toBeInTheDocument()
+  })
 })

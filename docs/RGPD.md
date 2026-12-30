@@ -151,6 +151,17 @@ statu quo : elles sont incluses (`PRIVATE_NOTES_IN_EXPORT`,
 `advisorPrivateNotesWithheld` donne leur nombre ; `syntheses[].expertNotesInternal`
 est aussi mis à `null`).
 
+**Qui lit une note (#230).** Une note `private` n'est lue, modifiée et supprimée
+que par son auteur : ni les autres conseillers, ni l'admin du cabinet, ni le
+candidat ne la voient dans l'application (filtre `readableNotesScope` de
+`#services/notes_service`, dans la requête). Elle n'entre ni dans le dossier ZIP,
+ni dans la synthèse, ni dans les PDF. L'export du droit d'accès ci-dessus la
+contient toujours : le formulaire le dit à l'auteur. Quand l'auteur quitte le
+cabinet ou ne suit plus le candidat, ses notes privées restent en base telles
+quelles, sans que personne ne les lise dans l'application ; elles suivent la durée
+du dossier et partent avec lui à la purge. Réinitialiser un exercice détache les
+notes privées des autres membres au lieu de les effacer.
+
 **Notes supprimées (#175).** La suppression d'une note par son auteur est
 **définitive** (ligne effacée, plus de colonne `deleted_at`) : aucune note
 masquée ne reste en base hors de l'export ni au-delà de la durée du dossier.

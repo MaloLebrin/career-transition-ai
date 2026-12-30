@@ -1,9 +1,10 @@
 import { redactEmployeePayload } from '#mappers/results_access_mapper'
 import Employee from '#models/employee'
-import Note from '#models/note'
+import { mapNoteForTeam } from '#mappers/note_mapper'
 import { EmployeesService } from '#services/employees_service'
 import { ExerciseAccessService } from '#services/exercise_access_service'
 import { ExerciseResultsService } from '#services/exercise_results_service'
+import { NotesService } from '#services/notes_service'
 import { EXERCISE_LOCK_REASONS } from '#shared/constants/b2c'
 import {
   EXERCICE_RESULTS_TYPES,
@@ -70,16 +71,17 @@ export default class ExerciseResultsController {
   constructor(
     private service: ExerciseResultsService,
     private employeesService: EmployeesService,
-    private access: ExerciseAccessService
+    private access: ExerciseAccessService,
+    private notes: NotesService
   ) {}
 
   /**
-   * L'id du candidat vient de l'URL : il doit appartenir à l'organisation du
-   * conseiller connecté, sinon 404. Sans ce filtre, un conseiller de n'importe
-   * quelle organisation écrivait des résultats (et déclenchait l'analyse IA et
-   * les notifications) sur le candidat d'une autre.
+   * L'id du candidat vient de l'URL : il doit être dans le périmètre du
+   * conseiller connecté (`teamEmployeeScope`), sinon 404. Sans ce filtre, un
+   * conseiller écrivait des résultats (et déclenchait l'analyse IA et les
+   * notifications) sur le candidat d'un collègue ou d'une autre organisation.
    */
-  private async employeeIdInOrganization(user: User, id: string) {
+  private async employeeIdInScope(user: User, id: string) {
     const employee = await Employee.query()
       .select('id')
       .where('id', Number(id))
@@ -96,7 +98,7 @@ export default class ExerciseResultsController {
       return response.unauthorized()
     }
 
-    const employeeId = await this.employeeIdInOrganization(auth.user, params.id)
+    const employeeId = await this.employeeIdInScope(auth.user, params.id)
     const payload = await request.validateUsing(saveExerciseDraftValidator)
 
     await this.service.saveDraft({
@@ -117,7 +119,7 @@ export default class ExerciseResultsController {
       return response.unauthorized()
     }
 
-    const employeeId = await this.employeeIdInOrganization(auth.user, params.id)
+    const employeeId = await this.employeeIdInScope(auth.user, params.id)
     const payload = await request.validateUsing(saveExerciseResultValidator)
 
     const saved = await this.service.saveResult({
@@ -180,22 +182,16 @@ export default class ExerciseResultsController {
   /**
    * Conseiller: Inertia page listing exercise results for an employee (only realized exercises).
    */
-  public async exerciseListConseiller({ auth, params, inertia, response, session }: HttpContext) {
+  public async exerciseListConseiller({ auth, params, inertia, response }: HttpContext) {
     if (!auth.user) {
       return response.unauthorized()
     }
     const employeeId = Number(params.id)
-    let employee: Employee
-    try {
-      employee = await Employee.query()
-        .where('id', employeeId)
-        .where(teamEmployeeScope(auth.user))
-        .preload('exerciseResults')
-        .firstOrFail()
-    } catch {
-      session.flash('error', 'Candidat introuvable.')
-      return response.redirect('/dashboard/conseiller/employees')
-    }
+    const employee = await Employee.query()
+      .where('id', employeeId)
+      .where(teamEmployeeScope(auth.user))
+      .preload('exerciseResults')
+      .firstOrFail()
     const titleBySlug: Record<string, string> = {}
     for (const entry of EXERCISE_LIST) {
       titleBySlug[entry.slug] = entry.title
@@ -254,22 +250,12 @@ export default class ExerciseResultsController {
   /**
    * Conseiller: Inertia page showing one exercise result (read-only) for an employee.
    */
-  public async showExerciseResultConseiller({
-    auth,
-    params,
-    inertia,
-    response,
-    session,
-  }: HttpContext) {
+  public async showExerciseResultConseiller({ auth, params, inertia, response }: HttpContext) {
     if (!auth.user) {
       return response.unauthorized()
     }
     const typeParam = String(params.type).toLowerCase()
-    const employee = await this.service.findTeamEmployee(auth.user, Number(params.id))
-    if (!employee) {
-      session.flash('error', 'Candidat introuvable.')
-      return response.redirect('/dashboard/conseiller/employees')
-    }
+    const employee = await this.service.findTeamEmployeeOrFail(auth.user, Number(params.id))
     // Même ligne que la relance d'analyse (#171) : `findLatestResult`.
     const latest = await this.service.findLatestResult(employee.id, typeParam)
     const exerciseTitle = EXERCISE_LIST.find((e) => e.slug === typeParam)?.title ?? typeParam
@@ -285,11 +271,7 @@ export default class ExerciseResultsController {
         }
       : null
     const notes = latest
-      ? await Note.query()
-          .where('employeeId', employee.id)
-          .where('exerciseResultId', latest.id)
-          .preload('author')
-          .orderBy('createdAt', 'desc')
+      ? await this.notes.listForTeam(auth.user, employee.id, { exerciseResultIds: [latest.id] })
       : []
     return (inertia as any).render('dashboard/conseiller/exercises/ResultDetail', {
       employeeId: String(employee.id),
@@ -297,25 +279,14 @@ export default class ExerciseResultsController {
       result: resultPayload,
       exerciseType: typeParam,
       exerciseTitle,
-      notes: notes.map((note) => ({
-        id: note.id,
-        content: note.content,
-        visibility: note.visibility,
-        supportPlanStepId: note.supportPlanStepId,
-        exerciseResultId: note.exerciseResultId,
-        authorId: note.authorId,
-        authorName: note.author?.name ?? 'Unknown',
-        createdAt: note.createdAt.toISO(),
-        updatedAt: note.updatedAt.toISO(),
-        canEdit: note.authorId === auth.user!.id,
-      })),
+      notes: notes.map((note) => mapNoteForTeam(note, auth.user!.id)),
     })
   }
 
   /**
    * Inertia page: exercise with initial draft/result for supported types.
    */
-  public async showDashboard({ auth, params, inertia, response, session }: HttpContext) {
+  public async showDashboard({ auth, params, inertia, response }: HttpContext) {
     if (!auth.user) {
       return response.unauthorized()
     }
@@ -323,23 +294,15 @@ export default class ExerciseResultsController {
     const employeeId = Number(params.id)
     const typeParam = String(params.type).toLowerCase()
 
-    let employee: Employee | null
-    try {
-      employee = await Employee.query()
-        .where('id', employeeId)
-        .where(teamEmployeeScope(auth.user))
-        .preload('skills', (q) => q.pivotColumns(['level']))
-        .preload('exerciseResults')
-        .preload('supportPlanSteps', (q) => q.preload('exercises'))
-        .preload('experiences')
-        .preload('educations')
-        .firstOrFail()
-    } catch {
-      session.flash('error', 'Candidat introuvable.')
-      return response.redirect('/dashboard/conseiller/employees')
-    }
-
-    const employeeRecord = employee
+    const employeeRecord = await Employee.query()
+      .where('id', employeeId)
+      .where(teamEmployeeScope(auth.user))
+      .preload('skills', (q) => q.pivotColumns(['level']))
+      .preload('exerciseResults')
+      .preload('supportPlanSteps', (q) => q.preload('exercises'))
+      .preload('experiences')
+      .preload('educations')
+      .firstOrFail()
 
     const initialDraftsByType: Record<string, any> = {}
     if (isDraftableType(typeParam)) {

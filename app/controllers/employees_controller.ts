@@ -14,11 +14,13 @@ import {
   CandidateDocumentsService,
   advisorDocumentsUrl,
 } from '#services/candidate_documents_service'
+import { AdvisorAssignmentService } from '#services/advisor_assignment_service'
 import { buildDossierArchive, dossierZipFilename } from '#services/dossier_export_service'
 import type { CandidateDataRights } from '#shared/types/candidate_data/requests'
 import { EmailVerificationService } from '#services/email_verification_service'
 import { EmployeesService } from '#services/employees_service'
 import { ExerciseAccessService } from '#services/exercise_access_service'
+import { NotesService } from '#services/notes_service'
 import { SupportPlanStepDetailsService } from '#services/support_plan_step_details_service'
 import { parseEmployeeListParams } from '#shared/helpers/employee/list_params'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
@@ -35,7 +37,9 @@ export default class EmployeesController {
     private candidateDocuments: CandidateDocumentsService,
     private exerciseAccess: ExerciseAccessService,
     private emailVerification: EmailVerificationService,
-    private stepDetails: SupportPlanStepDetailsService
+    private stepDetails: SupportPlanStepDetailsService,
+    private notes: NotesService,
+    private assignments: AdvisorAssignmentService
   ) {}
 
   /**
@@ -141,12 +145,20 @@ export default class EmployeesController {
     }
 
     const params = parseEmployeeListParams(ctx.request.qs())
-    const { items, pagination } = await this.employeesService.listForTeam(user, params)
+    const { items, pagination, showsAdvisor } = await this.employeesService.listForTeam(
+      user,
+      params
+    )
 
     return (ctx.inertia as any).render('dashboard/conseiller/employees/List', {
       employees: items,
       pagination,
-      filters: { search: params.search, status: params.status ?? 'all' },
+      filters: {
+        search: params.search,
+        status: params.status ?? 'all',
+        // `null` : pas de filtre par conseiller pour ce rôle (#230).
+        advisor: showsAdvisor ? (params.advisor ?? 'all') : null,
+      },
     })
   }
 
@@ -235,7 +247,7 @@ export default class EmployeesController {
 
   /**
    * Download dossier ZIP (profil + results) for the given employee.
-   * Same access rules as showDashboard: org-scoped.
+   * Same access rules as showDashboard: `teamEmployeeScope`.
    */
   public async downloadDossier(ctx: HttpContext) {
     const user = ctx.auth.user
@@ -282,16 +294,14 @@ export default class EmployeesController {
       .preload('supportPlanSteps', (q) => q.preload('exercises'))
 
     const employee = await employeeQuery.firstOrFail()
-    const notes = await Note.query()
-      .where('employeeId', employee.id)
-      .preload('author')
-      .orderBy('createdAt', 'desc')
+    const notes = await this.notes.listForTeam(user, employee.id)
     const data = mapEmployee(employee)
 
     return (ctx.inertia as any).render('dashboard/conseiller/employees/Detail', {
       employeeId: String(employee.id),
       employee: data,
       notes: notes.map((note) => mapNoteForTeam(note, user.id)),
+      advisorAssignment: await this.assignments.viewFor(user, employee),
     })
   }
 

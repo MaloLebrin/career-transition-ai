@@ -1,7 +1,9 @@
 import {
+  EMPLOYEE_ADVISOR_FILTERS,
   EMPLOYEE_STATUS_TRANSLATIONS,
   EMPLOYEE_STATUS_FILTERS,
   EMPLOYEES_STATUS,
+  type EmployeeAdvisorFilter,
   type EmployeeStatusFilter,
 } from '#shared/constants/employee'
 import type { PaginationMeta } from '#shared/types/pagination'
@@ -20,7 +22,12 @@ import type { Employee } from '~/types/employee'
 interface DashboardEmployeesProps {
   employees: Employee[]
   pagination: PaginationMeta
-  filters: { search: string; status: EmployeeStatusFilter | 'all' }
+  filters: {
+    search: string
+    status: EmployeeStatusFilter | 'all'
+    /** `null` : pas de filtre par conseiller, réservé à l'admin du cabinet (#230). */
+    advisor: EmployeeAdvisorFilter | 'all' | null
+  }
 }
 
 const LIST_PATH = '/dashboard/conseiller/employees'
@@ -48,6 +55,12 @@ const STATUS_OPTIONS: SelectFieldOption<EmployeeStatusFilter | 'all'>[] = [
   },
 ]
 
+const ADVISOR_OPTIONS: SelectFieldOption<EmployeeAdvisorFilter | 'all'>[] = [
+  { value: 'all', label: 'Tous les candidats' },
+  { value: EMPLOYEE_ADVISOR_FILTERS.MINE, label: 'Mes candidats' },
+  { value: EMPLOYEE_ADVISOR_FILTERS.UNASSIGNED, label: 'Sans conseiller actif' },
+]
+
 export default function DashboardEmployees({
   employees,
   pagination,
@@ -55,11 +68,15 @@ export default function DashboardEmployees({
 }: DashboardEmployeesProps) {
   const { values, setSearch, setFilter, goToPage } = useServerList(
     LIST_PATH,
-    { search: filters.search, status: filters.status },
+    { search: filters.search, status: filters.status, advisor: filters.advisor ?? 'all' },
     LIST_ONLY
   )
   const [addOpen, setAddOpen] = useState(false)
-  const hasFilters = filters.search !== '' || filters.status !== 'all'
+  const showsAdvisor = filters.advisor !== null
+  const hasFilters =
+    filters.search !== '' ||
+    filters.status !== 'all' ||
+    (filters.advisor !== null && filters.advisor !== 'all')
 
   return (
     <>
@@ -68,7 +85,7 @@ export default function DashboardEmployees({
         <div className="space-y-8 animate-fadeIn">
           {addOpen && <AddEmployeeModal onClose={() => setAddOpen(false)} />}
 
-          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+          <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="space-y-2">
               <p className="text-[10px] font-bold text-brand-navy/40 uppercase tracking-[0.25em]">
                 Dashboard conseiller
@@ -84,7 +101,7 @@ export default function DashboardEmployees({
               </p>
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto md:items-center md:justify-end">
+            <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto sm:items-center">
               <Button type="button" size="sm" onClick={() => setAddOpen(true)}>
                 + Nouveau candidat
               </Button>
@@ -94,17 +111,30 @@ export default function DashboardEmployees({
                 placeholder="Rechercher par nom ou email…"
                 type="search"
               />
+              {showsAdvisor && (
+                <SelectField<EmployeeAdvisorFilter | 'all'>
+                  aria-label="Filtrer par conseiller"
+                  options={ADVISOR_OPTIONS}
+                  value={values.advisor as EmployeeAdvisorFilter | 'all'}
+                  onChange={(v) => setFilter('advisor', v)}
+                  className="w-full sm:w-[200px] sm:shrink-0"
+                />
+              )}
               <SelectField<EmployeeStatusFilter | 'all'>
                 aria-label="Filtrer par statut"
                 options={STATUS_OPTIONS}
                 value={values.status as EmployeeStatusFilter | 'all'}
                 onChange={(v) => setFilter('status', v)}
-                className="shrink-0 w-full sm:min-w-[180px] sm:max-w-[240px]"
+                className="w-full sm:w-[200px] sm:shrink-0"
               />
             </div>
           </div>
 
-          <EmployeesTable employees={employees} hasFilters={hasFilters} />
+          <EmployeesTable
+            employees={employees}
+            hasFilters={hasFilters}
+            showsAdvisor={showsAdvisor}
+          />
           <Pagination
             page={pagination.page}
             lastPage={pagination.lastPage}

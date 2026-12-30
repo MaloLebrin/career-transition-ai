@@ -15,9 +15,7 @@ test.group('Équipe plateforme — candidats B2C non assignés', (group) => {
     `/dashboard/conseiller/employees/${id}/synthesis`,
   ]
 
-  test('expert non assigné → 404 sur profil et synthèse, redirection sur les exercices', async ({
-    client,
-  }) => {
+  test('expert non assigné → 404 sur profil, synthèse et exercices (#230)', async ({ client }) => {
     const expert = await createInHouseExpert()
     const { employee } = await createB2cCandidate({ paid: true })
 
@@ -30,8 +28,7 @@ test.group('Équipe plateforme — candidats B2C non assignés', (group) => {
       .loginAs(expert)
       .withInertia()
       .redirects(0)
-    exercises.assertStatus(302)
-    exercises.assertHeader('location', '/dashboard/conseiller/employees')
+    exercises.assertStatus(404)
   })
 
   test('expert assigné → accès au profil et à la synthèse', async ({ client }) => {

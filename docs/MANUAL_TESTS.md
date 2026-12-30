@@ -158,6 +158,22 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
   - La progression du candidat ne compte que les exercices ouverts ; sans exercice ouvert, un
     message remplace la barre.
 
+### 4.5. Périmètre du conseiller et notes privées (#230)
+
+- **Préconditions**
+  - Un cabinet avec un admin et deux conseillers A et B, un candidat suivi par chacun et un candidat sans conseiller.
+- **Étapes**
+  1. En A : ouvrir la liste, l'accueil et « PDF générés », puis coller l'URL de la fiche du candidat de B.
+  2. En A, sur sa fiche : ajouter une note privée et une note partagée.
+  3. En admin : ouvrir la même fiche, y ajouter une note privée.
+  4. En admin : filtrer la liste sur « Sans conseiller actif », ouvrir la fiche et la confier à A.
+  5. En admin : confier le candidat de A à B.
+- **Vérifications**
+  - A ne voit que ses candidats et leurs PDF ; l'URL du candidat de B répond 404 (synthèse, exercices et dossier ZIP compris).
+  - Le formulaire de note dit qui pourra la lire. L'admin voit la note partagée de A, pas sa note privée, et inversement.
+  - La fiche confiée apparaît chez A et sort du filtre « Sans conseiller actif ».
+  - Après l'étape 5, B ouvre la fiche, A reçoit une 404 ; B lit les notes partagées de A, pas ses notes privées.
+
 ---
 
 ## 5. Exercices & diagnostics (par talent)

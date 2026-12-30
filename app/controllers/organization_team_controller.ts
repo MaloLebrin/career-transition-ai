@@ -1,3 +1,4 @@
+import { AdvisorAssignmentService } from '#services/advisor_assignment_service'
 import { TeamMembersService } from '#services/team_members_service'
 import {
   reassignCandidatesValidator,
@@ -14,7 +15,10 @@ const SETTINGS_URL = '/dashboard/conseiller/settings'
  */
 @inject()
 export default class OrganizationTeamController {
-  constructor(private team: TeamMembersService) {}
+  constructor(
+    private team: TeamMembersService,
+    private assignments: AdvisorAssignmentService
+  ) {}
 
   public async updateRole({ auth, params, request, response, session }: HttpContext) {
     const { role } = await request.validateUsing(updateMemberRoleValidator)
@@ -47,5 +51,14 @@ export default class OrganizationTeamController {
       moved === 0 ? 'Aucun candidat à réassigner.' : `${moved} candidat(s) réassigné(s).`
     )
     return response.redirect(SETTINGS_URL)
+  }
+
+  /** Confie une seule fiche à un membre, depuis la fiche elle-même (#230). */
+  public async assignCandidate({ auth, params, request, response, session }: HttpContext) {
+    const { toUserId } = await request.validateUsing(reassignCandidatesValidator)
+    const advisor = await this.assignments.assign(auth.user!, Number(params.id), toUserId)
+
+    session.flash('success', `Candidat confié à ${advisor.name ?? advisor.email}.`)
+    return response.redirect().back()
   }
 }

@@ -47,12 +47,19 @@ vi.mock('../../../../../../inertia/components/ui/SelectField', () => ({
     value,
     onChange,
     options,
+    'aria-label': label,
   }: {
-    value: string
-    onChange: (v: string) => void
-    options: { value: string; label: string }[]
+    'value': string
+    'onChange': (v: string) => void
+    'options': { value: string; label: string }[]
+    'aria-label'?: string
   }) => (
-    <select data-testid="status-select" value={value} onChange={(e) => onChange(e.target.value)}>
+    <select
+      aria-label={label}
+      data-testid={label === 'Filtrer par statut' ? 'status-select' : undefined}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    >
       {options.map((o) => (
         <option key={o.value} value={o.value}>
           {o.label}
@@ -88,13 +95,13 @@ function makeEmployee(overrides: Partial<Employee> = {}): Employee {
 }
 
 const PAGINATION = { page: 1, pageSize: 25, total: 2, lastPage: 1 }
-const NO_FILTERS = { search: '', status: 'all' as const }
+const NO_FILTERS = { search: '', status: 'all' as const, advisor: null }
 
 function renderList(
   props: Partial<{
     employees: Employee[]
     pagination: typeof PAGINATION
-    filters: { search: string; status: string }
+    filters: { search: string; status: string; advisor?: string | null }
   }> = {}
 ) {
   return render(
@@ -103,7 +110,7 @@ function renderList(
         props.employees ?? [makeEmployee(), makeEmployee({ id: 2, name: 'Marie Bernard' })]
       }
       pagination={props.pagination ?? PAGINATION}
-      filters={(props.filters ?? NO_FILTERS) as never}
+      filters={{ ...NO_FILTERS, ...props.filters } as never}
     />
   )
 }
@@ -171,6 +178,33 @@ describe('DashboardEmployees (List)', () => {
 
     expect(screen.getByTestId('status-select')).toHaveValue('unarchived')
     expect(screen.getByRole('option', { name: 'Hors archivés' })).toBeInTheDocument()
+  })
+
+  test('filtre par conseiller absent sans droit d’admin (#230)', () => {
+    renderList()
+    expect(
+      screen.queryByRole('combobox', { name: 'Filtrer par conseiller' })
+    ).not.toBeInTheDocument()
+  })
+
+  test('admin : « Tous » par défaut, « Mes candidats » part au serveur (#230)', () => {
+    renderList({ filters: { search: '', status: 'all', advisor: 'all' } })
+    const select = screen.getByRole('combobox', { name: 'Filtrer par conseiller' })
+    expect(select).toHaveValue('all')
+    expect(screen.getByTestId('employees-table')).toHaveAttribute('data-has-filters', 'false')
+
+    fireEvent.change(select, { target: { value: 'mine' } })
+    expect(routerSpies.get).toHaveBeenCalledWith(
+      '/dashboard/conseiller/employees',
+      { advisor: 'mine' },
+      expect.anything()
+    )
+  })
+
+  test('« Sans conseiller actif » compte comme un filtre (#230)', () => {
+    renderList({ filters: { search: '', status: 'all', advisor: 'unassigned' } })
+    expect(screen.getByTestId('employees-table')).toHaveAttribute('data-has-filters', 'true')
+    expect(screen.getByRole('option', { name: 'Sans conseiller actif' })).toBeInTheDocument()
   })
 
   test('affiche la pagination et change de page en gardant les filtres', () => {

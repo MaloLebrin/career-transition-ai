@@ -132,6 +132,57 @@ export const SCENARIOS: Record<string, Scenario> = {
     }
   },
 
+  /**
+   * Cabinet à deux conseillers (#230) : un candidat chacun, un troisième sans
+   * conseiller, et sur celui de `advisor` une note privée de l'admin, une du
+   * conseiller et une partagée. Le candidat de `colleague` a un export PDF.
+   */
+  async 'advisor-team'() {
+    const organization = await createOrganization()
+    const named = async (user: User, name: string) => user.merge({ name }).save()
+    const admin = await named(await createAdmin(organization), 'Dominique Caron')
+    const advisor = await named(await createAdvisor(organization), 'Camille Durand')
+    const colleague = await named(await createAdvisor(organization), 'Alex Martin')
+    const candidateOf = async (owner: User, name: string) => {
+      const { user, employee } = await createCandidate({ organization, advisor: owner })
+      await user.merge({ name }).save()
+      await employee.merge({ name, currentRole: 'Comptable' }).save()
+      return { user, employee }
+    }
+    const mine = await candidateOf(advisor, 'Claire Moreau')
+    const theirs = await candidateOf(colleague, 'Hugo Bernard')
+    const orphan = await candidateOf(advisor, 'Inès Laurent')
+    await orphan.employee.merge({ advisorId: null }).save()
+
+    const note = (author: User, visibility: 'private' | 'shared', content: string) =>
+      NoteFactory.merge({
+        organizationId: organization.id,
+        employeeId: mine.employee.id,
+        authorId: author.id,
+        visibility,
+        content,
+      }).create()
+    await note(admin, NOTE_VISIBILITY.PRIVATE, 'Privée admin : point budget à prévoir.')
+    await note(advisor, NOTE_VISIBILITY.PRIVATE, 'Privée conseiller : hésite entre deux pistes.')
+    await note(advisor, NOTE_VISIBILITY.SHARED, 'Préparez trois exemples concrets.')
+    await PdfExportFactory.merge({
+      userId: colleague.id,
+      organizationId: organization.id,
+      employeeId: theirs.employee.id,
+      status: PDF_EXPORT_STATUSES.FAILED,
+      errorMessage: PDF_EXPORT_FAILED_MESSAGE,
+    }).create()
+
+    return {
+      admin: account(admin),
+      advisor: account(advisor),
+      colleague: account(colleague),
+      mine: account(mine.user, mine.employee.id),
+      theirs: account(theirs.user, theirs.employee.id),
+      orphan: account(orphan.user, orphan.employee.id),
+    }
+  },
+
   /** Adresse bloquée depuis la boîte des demandes de contact (`{ email }`). */
   async 'blocked-contact'(params) {
     const email = String(params.email ?? '').toLowerCase()

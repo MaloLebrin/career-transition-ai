@@ -19,6 +19,7 @@ import ExerciseResult from '#models/exercise_result'
 import type User from '#models/user'
 import { isAiAnalysisConfigured } from '#services/ai/resolve_ai_text_provider'
 import { ExerciseAccessService } from '#services/exercise_access_service'
+import { NotesService } from '#services/notes_service'
 import { SupportPlanCompletionService } from '#services/support_plan_completion_service'
 import { teamEmployeeScope } from '#services/team_employee_scope_service'
 import { NotificationService } from '#services/notification_service'
@@ -80,6 +81,7 @@ type SaveDraftInput = {
 @inject()
 export class ExerciseResultsService {
   private readonly planCompletion = new SupportPlanCompletionService()
+  private readonly notes = new NotesService()
 
   /**
    * L'accès aux exercices (plan B2B / forfait B2C) vit dans
@@ -89,9 +91,10 @@ export class ExerciseResultsService {
 
   /**
    * Réinitialise un exercice : supprime les résultats et brouillons du type
-   * donné pour ce candidat (les notes liées partent en cascade), qui peut alors
-   * le refaire. Les étapes du plan qui portent cet exercice sont recalculées dans
-   * la même transaction (#219).
+   * donné pour ce candidat (les notes liées partent en cascade, sauf les notes
+   * privées des autres membres, détachées — #230), qui peut alors le refaire. Les
+   * étapes du plan qui portent cet exercice sont recalculées dans la même
+   * transaction (#219).
    */
   public async resetForEmployee(user: User, employeeId: number, type: string): Promise<void> {
     const employee = await this.findTeamEmployee(user, employeeId)
@@ -101,11 +104,14 @@ export class ExerciseResultsService {
 
     await db.transaction(async (trx) => {
       await this.lockEmployee(employee.id, trx)
-      const deleted = await ExerciseResult.query({ client: trx })
+      const results = await ExerciseResult.query({ client: trx })
+        .select('id')
         .where('employeeId', employee.id)
         .where('type', normalized)
-        .delete()
-      if (!deleted[0]) throw new ExerciseResultNotFoundError()
+      if (results.length === 0) throw new ExerciseResultNotFoundError()
+      const exerciseResultIds = results.map(({ id }) => id)
+      await this.notes.detachPrivateNotesOfOthers(user, exerciseResultIds, trx)
+      await ExerciseResult.query({ client: trx }).whereIn('id', exerciseResultIds).delete()
       await this.planCompletion.recomputeForExercise(employee.id, normalized, trx)
     })
   }
@@ -113,6 +119,11 @@ export class ExerciseResultsService {
   /** Candidat du périmètre de l'utilisateur (`teamEmployeeScope`), ou `null`. */
   public async findTeamEmployee(user: User, employeeId: number): Promise<Employee | null> {
     return Employee.query().where('id', employeeId).where(teamEmployeeScope(user)).first()
+  }
+
+  /** Même lecture pour une page : hors périmètre, une vraie page 404 (#230). */
+  public async findTeamEmployeeOrFail(user: User, employeeId: number): Promise<Employee> {
+    return Employee.query().where('id', employeeId).where(teamEmployeeScope(user)).firstOrFail()
   }
 
   /**

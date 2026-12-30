@@ -15,7 +15,7 @@ import { test } from '@japa/runner'
 
 /**
  * Suivi des exports PDF :
- * - GET /dashboard/conseiller/pdf-exports   (scopé à l'organisation)
+ * - GET /dashboard/conseiller/pdf-exports   (périmètre d'équipe, #230)
  * - GET /dashboard/super-admin/pdf-exports  (toutes organisations)
  */
 type ExportItem = { id: number; employeeName: string | null; downloadUrl: string | null }
@@ -23,6 +23,7 @@ type ExportItem = { id: number; employeeName: string | null; downloadUrl: string
 async function exportFor(user: User, status: PdfExportStatus, employeeName = 'Candidat') {
   const employee = await EmployeeFactory.merge({
     organizationId: user.organizationId,
+    advisorId: user.id,
     name: employeeName,
   }).create()
   return PdfExportFactory.merge({
@@ -37,7 +38,10 @@ async function exportFor(user: User, status: PdfExportStatus, employeeName = 'Ca
 test.group('Exports PDF — liste', (group) => {
   group.each.setup(() => truncateDb())
 
-  test('un conseiller ne voit que les exports de son organisation', async ({ client, assert }) => {
+  test('un conseiller ne voit que les exports de ses candidats (#230)', async ({
+    client,
+    assert,
+  }) => {
     const advisor = await createAdvisor()
     const mine = await exportFor(advisor, PDF_EXPORT_STATUSES.COMPLETED, 'Alice')
     await exportFor(await createAdvisor(), PDF_EXPORT_STATUSES.COMPLETED)

@@ -1,3 +1,4 @@
+import type { EmployeeAdvisor } from '#shared/types/employee/advisor'
 import type { ExerciceResultStatus } from '#shared/constants/exercises'
 
 export type EmployeeStatus = 'active' | 'completed' | 'on-hold'
@@ -78,6 +79,8 @@ export type EmployeeDto = {
   id: number
   organizationId: number
   advisorId?: number
+  /** Conseiller de la fiche, dans la liste de l'admin du cabinet seulement (#230). */
+  advisor?: EmployeeAdvisor | null
   name: string
   email: string
   currentRole: string

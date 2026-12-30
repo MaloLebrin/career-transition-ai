@@ -1,5 +1,6 @@
 import { type EmployeeStatus } from '#shared/constants/employee'
 import { type ExperienceType } from '#shared/constants/experience'
+import type { EmployeeAdvisor } from '#shared/types/employee/advisor'
 import { Education } from './Education'
 import { ExerciseResult } from './ExerciseResult'
 import { Experience } from './Experience'
@@ -10,6 +11,8 @@ export interface Employee {
   id: number
   organizationId: number
   advisorId?: number
+  /** Conseiller de la fiche, dans la liste de l'admin du cabinet seulement. */
+  advisor?: EmployeeAdvisor | null
   name: string
   email: string
   currentRole: string

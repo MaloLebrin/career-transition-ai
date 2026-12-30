@@ -57,6 +57,22 @@ describe('EmployeesTable', () => {
     expect(screen.getByText('Accompagné')).toBeInTheDocument()
   })
 
+  test('colonne « Conseiller » pour l’admin seulement, fiches à assigner signalées (#230)', () => {
+    const employees = [
+      makeEmployee({ advisor: { name: 'Camille Durand', active: true } }),
+      makeEmployee({ id: 2, advisor: { name: 'Alex Martin', active: false } }),
+      makeEmployee({ id: 3, advisor: null }),
+    ]
+    const { rerender } = render(<EmployeesTable employees={employees} />)
+    expect(screen.queryByText('Conseiller')).not.toBeInTheDocument()
+
+    rerender(<EmployeesTable employees={employees} showsAdvisor />)
+    expect(screen.getByText('Conseiller')).toBeInTheDocument()
+    expect(screen.getByText('Camille Durand')).toBeInTheDocument()
+    expect(screen.getByText('Alex Martin (inactif)')).toBeInTheDocument()
+    expect(screen.getByText('Sans conseiller')).toBeInTheDocument()
+  })
+
   test('affiche nom, email et rôle actuel du candidat', () => {
     render(<EmployeesTable employees={[makeEmployee()]} />)
     expect(screen.getByText('Jean Dupont')).toBeInTheDocument()

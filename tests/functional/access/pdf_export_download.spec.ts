@@ -57,10 +57,10 @@ test.group('Téléchargement d’un export PDF — portée', (group) => {
     return () => restoreCloudinary()
   })
 
-  test('un conseiller télécharge un export de son organisation', async ({ client, assert }) => {
+  test('un conseiller télécharge un export de son candidat (#230)', async ({ client, assert }) => {
     const org = await createOrganization()
     const advisor = await createAdvisor(org)
-    const { employee } = await createCandidate({ organization: org })
+    const { employee } = await createCandidate({ organization: org, advisor })
     const pdfExport = await exportOf(employee, advisor)
 
     const response = await client.get(url(pdfExport.id)).loginAs(advisor)
@@ -70,12 +70,12 @@ test.group('Téléchargement d’un export PDF — portée', (group) => {
     assert.include(response.header('content-disposition'), 'filename="Synthese.pdf"')
   })
 
-  test('un expert télécharge un export de son organisation', async ({ client }) => {
+  test('un expert télécharge un export de son candidat (#230)', async ({ client }) => {
     const org = await createOrganization()
     const advisor = await createAdvisor(org)
-    const { employee } = await createCandidate({ organization: org })
-    const pdfExport = await exportOf(employee, advisor)
     const expert = await createUser(USERS_ROLES.EXPERT, org)
+    const { employee } = await createCandidate({ organization: org, advisor: expert })
+    const pdfExport = await exportOf(employee, advisor)
 
     const response = await client.get(url(pdfExport.id)).loginAs(expert)
 
@@ -99,7 +99,7 @@ test.group('Téléchargement d’un export PDF — portée', (group) => {
   }) => {
     const org = await createOrganization()
     const advisor = await createAdvisor(org)
-    const { employee } = await createCandidate({ organization: org })
+    const { employee } = await createCandidate({ organization: org, advisor })
     const pending = await exportOf(employee, advisor, PDF_EXPORT_STATUSES.PENDING)
 
     const outsider = await client.get(url(pending.id)).loginAs(await createAdmin())

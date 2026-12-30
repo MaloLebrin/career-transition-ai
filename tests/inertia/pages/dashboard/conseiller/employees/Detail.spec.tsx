@@ -314,4 +314,20 @@ describe('Fiche candidat — actions du conseiller (#72)', () => {
     expect(screen.getByRole('button', { name: 'Restaurer' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Archiver' })).not.toBeInTheDocument()
   })
+
+  test('bloc « Conseiller » seulement pour qui peut assigner (#230)', () => {
+    const { rerender } = renderWithUser(
+      <DashboardEmployeeDetail employeeId="5" employee={makeEmployee()} advisorAssignment={null} />
+    )
+    expect(screen.queryByRole('heading', { name: 'Conseiller' })).not.toBeInTheDocument()
+
+    rerender(
+      <DashboardEmployeeDetail
+        employeeId="5"
+        employee={makeEmployee()}
+        advisorAssignment={{ advisorId: null, advisor: null, members: [{ id: 3, name: 'Alex' }] }}
+      />
+    )
+    expect(screen.getByRole('heading', { name: 'Conseiller' })).toBeInTheDocument()
+  })
 })
