@@ -41,11 +41,10 @@ function experience(type: string | null) {
 }
 
 test.group('employee_mapper — conversions', () => {
-  test('exerciceTypeToFront couvre chaque type et replie sur MOTIVATION', ({ assert }) => {
+  test('exerciceTypeToFront couvre chaque type', ({ assert }) => {
     for (const type of exerciceResultTypesValues) {
       assert.equal(exerciceTypeToFront(type), type.toUpperCase())
     }
-    assert.equal(exerciceTypeToFront('inconnu' as any), 'MOTIVATION')
   })
 
   test('mapEmployee traduit les types de contrat vers les libellés front', ({ assert }) => {

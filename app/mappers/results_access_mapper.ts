@@ -1,5 +1,5 @@
 import { ACCOUNT_TYPES } from '#shared/constants/b2c'
-import { exerciceResultTypesValues, type ExerciceResultType } from '#shared/constants/exercises'
+import { isExerciceResultType, type ExerciceResultType } from '#shared/constants/exercises'
 import { redactLockedExercise } from '#shared/helpers/b2c_access'
 import { canSeeExerciseAiAnalysis, canSeeExerciseResults } from '#shared/helpers/exercise_access'
 import type { ExerciseAccess } from '#shared/types/exercise/access'
@@ -34,9 +34,7 @@ export type RedactedResult<T extends RedactableResult> = T & {
 
 export function normalizeExerciseType(type: string): ExerciceResultType | null {
   const slug = String(type).toLowerCase()
-  return (exerciceResultTypesValues as string[]).includes(slug)
-    ? (slug as ExerciceResultType)
-    : null
+  return isExerciceResultType(slug) ? slug : null
 }
 
 export function redactExerciseResult<T extends RedactableResult>(

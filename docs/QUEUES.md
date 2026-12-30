@@ -61,15 +61,19 @@ FROM queue_jobs WHERE status = 'failed' ORDER BY finished_at DESC LIMIT 20;
 
 ## Exemples de jobs
 
-### Job “analytics” (export usage exercices)
+### Queue “analytics”
 
-Job : `app/jobs/log_exercise_usage_export.ts`
+Aucun job ne l'utilise aujourd'hui ; son worker reste lancé (`docker/entrypoint.sh`,
+`pnpm dev:worker:all`). La trace d'un export d'usage des exercices est une ligne du logger
+Adonis écrite par `SuperAdminController.exerciseUsageExport` (ids et période, aucune donnée
+personnelle).
 
-- Payload : `{ userId, from, to, organizationId }`
-- Queue : `analytics`
-- Comportement : log structuré quand un super admin déclenche un export d’usage.
+### Retirer un job
 
-Il est dispatché depuis `SuperAdminController.exerciseUsageExport`.
+Un job encore en file dont la classe n'existe plus passe une fois en `failed`
+(`E_JOB_NOT_FOUND`), sans nouvel essai ni arrêt du worker, puis disparaît avec la rétention
+des échecs. C'est le cas d'un `LogExerciseUsageExport` (#228) en attente au moment du
+déploiement : rien à faire, seule sa ligne de log est perdue.
 
 ### Job “pdfs” (synthèse partageable – PDF individuel)
 

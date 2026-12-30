@@ -9,7 +9,7 @@ import { EXERCISE_LOCK_REASONS } from '#shared/constants/b2c'
 import {
   EXERCICE_RESULTS_TYPES,
   EXERCISE_LIST,
-  exerciceResultTypesValues,
+  isExerciceResultType,
   type ExerciceResultType,
 } from '#shared/constants/exercises'
 import { isB2cAccount, orderExercisesForB2c } from '#shared/helpers/b2c_access'
@@ -50,13 +50,9 @@ export const EXERCISE_LOCKED_MESSAGES = {
     'Cet exercice fait partie du forfait. Débloquez vos résultats pour y accéder.',
 } as const
 
-function isExerciseType(value: string): value is ExerciceResultType {
-  return (exerciceResultTypesValues as string[]).includes(value)
-}
-
 /** Types dont l'outil reprend un brouillon ou un résultat (ceux qui ont une page dédiée). */
 function isDraftableType(value: string): value is ExerciceResultType {
-  return isExerciseType(value) && value in EXERCISE_TYPE_TO_PAGE
+  return isExerciceResultType(value) && value in EXERCISE_TYPE_TO_PAGE
 }
 
 /** Flash court après un POST refusé : l'étape (B2B) ou le forfait (B2C). */
@@ -148,7 +144,8 @@ export default class ExerciseResultsController {
 
     const latestStatusByType = new Map<string, { status: string; date: string }>()
     for (const r of employee.exerciseResults || []) {
-      const type = String(r.type)
+      if (!isExerciceResultType(r.type)) continue
+      const type = r.type
       const date = r.date ? r.date.toISO()! : (r.updatedAt?.toISO() ?? '')
       const current = latestStatusByType.get(type)
 
@@ -192,13 +189,11 @@ export default class ExerciseResultsController {
       .where(teamEmployeeScope(auth.user))
       .preload('exerciseResults')
       .firstOrFail()
-    const titleBySlug: Record<string, string> = {}
-    for (const entry of EXERCISE_LIST) {
-      titleBySlug[entry.slug] = entry.title
-    }
     const byType = new Map<string, { date: string; status: string }>()
     for (const r of employee.exerciseResults || []) {
-      const slug = String(r.type)
+      // Type retiré (#228) : aucun écran ne sait afficher ce résultat.
+      if (!isExerciceResultType(r.type)) continue
+      const slug = r.type
       const existing = byType.get(slug)
       const dateStr = r.date ? r.date.toISO()! : (r.updatedAt?.toISO() ?? '')
       if (!existing || dateStr > existing.date) {
@@ -208,7 +203,7 @@ export default class ExerciseResultsController {
     const results = Array.from(byType.entries())
       .map(([slug, { date, status }]) => ({
         slug,
-        title: titleBySlug[slug] ?? slug,
+        title: getExerciseTitle(slug),
         date,
         status,
       }))
@@ -375,7 +370,7 @@ export default class ExerciseResultsController {
     const typeParam = String(params.type).toLowerCase()
     const access = await this.access.resolve(employee)
 
-    if (!isExerciseType(typeParam) || !canAccessExercise(access, typeParam)) {
+    if (!isExerciceResultType(typeParam) || !canAccessExercise(access, typeParam)) {
       const blockedMessage = EXERCISE_LOCKED_MESSAGES[access.lockedReason]
       session.flash('error', blockedMessage)
       return (inertia as any).render('dashboard/employee/exercises/Home', {

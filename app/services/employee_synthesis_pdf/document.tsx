@@ -1,4 +1,5 @@
 import { Document, Page, Text, View } from '@react-pdf/renderer'
+import type { ExerciseResultDto } from '#dtos/employee_dto'
 import type { CandidateSynthesisPayload } from '#services/employee_synthesis_service'
 import {
   Footer,
@@ -16,13 +17,11 @@ export type SynthesisPdfProps = CandidateSynthesisPayload
 
 // ─── exercise labels ──────────────────────────────────────────────────────────
 
-const EXERCISE_LABELS: Record<string, string> = {
+const EXERCISE_LABELS: Record<ExerciseResultDto['type'], string> = {
   MOTIVATION: 'Analyse Motivations',
   VALUES: 'Recherche de Valeurs',
   PERSONALITY: 'Personnalité',
-  COMPETENCIES: 'Compétences',
   LIFE_CURVE: 'Courbe de vie',
-  CV_ANALYSIS: 'Analyse CV',
   TARGETING: 'Ciblage',
   DISC: 'DISC',
   CIRCLE_OF_CONTROL: 'Cercle de contrôle',
@@ -173,7 +172,7 @@ export function SynthesisPdfDocument({
           <View style={s.sectionBlock}>
             <SectionTitle label="Résultats des exercices" />
             {exercisesToShow.map((ex) => {
-              const label = EXERCISE_LABELS[ex.type] ?? ex.type
+              const label = EXERCISE_LABELS[ex.type]
               const metaParts: string[] = []
               if (ex.date) metaParts.push(formatDate(ex.date))
               if (ex.duration) metaParts.push(formatDurationSeconds(ex.duration))

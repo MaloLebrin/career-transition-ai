@@ -1,4 +1,3 @@
-import LogExerciseUsageExport from '#jobs/log_exercise_usage_export'
 import { PlatformOrganizationService } from '#services/platform_organization_service'
 import { SuperAdminB2cService } from '#services/super_admin_b2c_service'
 import { SuperAdminExerciseUsageService } from '#services/super_admin_exercise_usage_service'
@@ -91,12 +90,10 @@ export default class SuperAdminController {
     )
     const rows = await this.exerciseUsageService.rows({ from, to, organizationId })
 
-    await LogExerciseUsageExport.dispatch({
-      userId: auth.getUserOrFail().id,
-      from,
-      to,
-      organizationId,
-    }).toQueue('analytics')
+    logger.info(
+      { userId: auth.getUserOrFail().id, from, to, organizationId },
+      'Super admin requested exercise usage export'
+    )
 
     response.header('content-type', 'text/csv; charset=utf-8')
     response.header(

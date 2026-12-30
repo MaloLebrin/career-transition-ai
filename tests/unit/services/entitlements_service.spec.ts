@@ -22,6 +22,7 @@ import {
 import config from '@adonisjs/core/services/config'
 import testUtils from '@adonisjs/core/services/test_utils'
 import db from '@adonisjs/lucid/services/db'
+import { allowRetiredExercises, createRetiredResult } from '#tests/support/retired_exercises'
 import { test } from '@japa/runner'
 import { DateTime } from 'luxon'
 
@@ -329,7 +330,14 @@ test.group('EntitlementsService — déblocage et retrait (#104)', (group) => {
       .apply('paid')
       .create()
 
+    await allowRetiredExercises()
+    const retired = await createRetiredResult(employee.id, 'competencies')
+
     await service.unlockResults(employee, payment)
+
+    // Type retiré (#228) : aucune analyse demandée.
+    await retired.refresh()
+    assert.isNull(retired.qualitativeAnalysisStatus)
 
     await result.refresh()
     assert.isNull(result.qualitativeAnalysis)

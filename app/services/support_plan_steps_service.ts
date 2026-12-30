@@ -12,7 +12,7 @@ import { SupportPlanCompletionService } from '#services/support_plan_completion_
 import { teamEmployeeScope } from '#services/team_employee_scope_service'
 import { forNoKeyUpdate } from '#utils/row_lock'
 import { APPOINTMENTS_STATUSES } from '#shared/constants/appointment'
-import type { ExerciceResultType } from '#shared/constants/exercises'
+import { exerciceResultTypesValues, type ExerciceResultType } from '#shared/constants/exercises'
 import { isB2cAccount } from '#shared/helpers/b2c_access'
 import { canManageSupportPlan } from '#shared/helpers/support_plan'
 import type {
@@ -273,7 +273,8 @@ export class SupportPlanStepsService {
 
   /**
    * Remplace les exercices associés, dans l'ordre donné, dans la transaction.
-   * Renvoie `true` si l'étape en avait déjà.
+   * Renvoie `true` si l'étape en avait déjà. Un type retiré (#228), invisible à
+   * l'écran, n'est ni supprimé ni compté.
    */
   private async replaceExercises(
     step: SupportPlanStep,
@@ -282,6 +283,7 @@ export class SupportPlanStepsService {
   ): Promise<boolean> {
     const deleted = await SupportPlanStepExercise.query({ client: trx })
       .where('supportPlanStepId', step.id)
+      .whereIn('exerciseType', exerciceResultTypesValues)
       .delete()
     const hadExercises = Number(deleted[0]) > 0
     if (exerciseTypes.length === 0) return hadExercises
