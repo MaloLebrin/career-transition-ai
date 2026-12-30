@@ -47,7 +47,7 @@ const TYPE_OPTIONS: SelectFieldOption<ContactRequestType | 'all'>[] = [
   })),
 ]
 
-/** Boîte des demandes de contact et de démo du site public (#73). */
+/** Boîte des demandes de contact et de démo du site public, liste d'attente comprise (#73, #227). */
 export default function ContactRequestsAdmin({
   requests,
   pagination,
@@ -68,8 +68,9 @@ export default function ContactRequestsAdmin({
           <div className="space-y-1">
             <h1 className="font-display text-display-sm text-ink">Demandes de contact</h1>
             <p className="text-sm text-muted">
-              Messages et demandes de démo envoyés depuis le site public. Marquez-les comme traitées
-              une fois la réponse envoyée, ou bloquez un expéditeur indésirable.{' '}
+              Messages, demandes de démo et inscriptions à la liste d’attente envoyés depuis le site
+              public. Marquez-les comme traitées une fois la réponse envoyée, ou bloquez un
+              expéditeur indésirable.{' '}
               <AppLink
                 href={SUPER_ADMIN_PATHS.blockedContactEmails}
                 className="text-accent underline-offset-4 hover:underline"

@@ -52,6 +52,7 @@ describe('Pricing page (forfait particuliers)', () => {
     expect(screen.queryByRole('link', { name: 'Commencer gratuitement' })).not.toBeInTheDocument()
     const waitlist = screen.getAllByRole('link', { name: 'Être prévenu de l’ouverture' })
     expect(waitlist.map((link) => link.getAttribute('href'))).toContain('#contact')
+    expect(screen.getByRole('button', { name: 'Me prévenir' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Forfait particuliers' })).toHaveTextContent('49 €')
   })
 

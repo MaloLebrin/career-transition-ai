@@ -1,5 +1,6 @@
 import { useForm } from '@inertiajs/react'
 import React from 'react'
+import { PASSWORD_MIN_LENGTH, PASSWORD_PLACEHOLDER } from '#shared/constants/password'
 import { rateLimitError } from '#shared/helpers/rate_limit'
 import Button from '~/components/ui/Button'
 import Input from '~/components/ui/Input'
@@ -43,8 +44,8 @@ export function PasswordForm() {
           type="password"
           autoComplete="new-password"
           required
-          minLength={8}
-          placeholder="Minimum 8 caractères"
+          minLength={PASSWORD_MIN_LENGTH}
+          placeholder={PASSWORD_PLACEHOLDER}
           value={form.data.password}
           onChange={(e) => form.setData('password', e.target.value)}
           error={form.errors.password}

@@ -1,4 +1,4 @@
-import type { ContactRequestType } from '#shared/constants/contact_request'
+import type { CONTACT_REQUEST_TYPES, ContactFormType } from '#shared/constants/contact_request'
 
 /** Données d'une demande de contact / démo (payload de `createContactRequestValidator`). */
 export interface CreateContactRequestInput {
@@ -7,5 +7,11 @@ export interface CreateContactRequestInput {
   phone?: string | null
   organization?: string | null
   message: string
-  type: ContactRequestType
+  type: ContactFormType
+}
+
+/** Inscription à la liste d'attente (`joinWaitlistValidator`) : aucune autre donnée collectée. */
+export interface WaitlistAttributes {
+  email: string
+  type: typeof CONTACT_REQUEST_TYPES.WAITLIST
 }

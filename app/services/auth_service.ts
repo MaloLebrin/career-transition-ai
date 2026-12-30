@@ -16,22 +16,15 @@ import { UserEmailService } from '#services/user_email_service'
 import { ACCOUNT_TYPES } from '#shared/constants/b2c'
 import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 import { TERMS_VERSION } from '#shared/constants/legal'
-import { USERS_ROLES, type UserRole } from '#shared/types/advisor/roles'
+import { USERS_ROLES } from '#shared/types/advisor/roles'
 import type { UpdateProfileInput, UpdateProfileResult } from '#shared/types/auth/email_change'
+import type { RegisterCabinetInput } from '#shared/types/auth/register_cabinet'
 import type { RegisterCandidateInput } from '#shared/types/auth/register_candidate'
 import { toSessionDto } from '#utils/dto'
 import { inject } from '@adonisjs/core'
 import hash from '@adonisjs/core/services/hash'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
-
-type RegisterInput = {
-  email: string
-  password: string
-  name: string
-  role: UserRole
-  organizationName: string
-}
 
 @inject()
 export class AuthService {
@@ -78,9 +71,11 @@ export class AuthService {
 
   /**
    * Registers a new organization and its owner, who becomes its administrator.
+   * L'acceptation des CGU est horodatée avec la version en vigueur, comme pour un
+   * particulier (#227) ; les comptes antérieurs gardent `null`.
    * Throws if email or organization name is already used.
    */
-  public async register(input: RegisterInput): Promise<UserSessionDto> {
+  public async register(input: RegisterCabinetInput): Promise<UserSessionDto> {
     await this.userEmails.assertAvailable(input.email)
 
     const trx = await db.transaction()
@@ -99,6 +94,8 @@ export class AuthService {
             password: input.password,
             role: USERS_ROLES.ADMIN,
             onboardingCompletedAt: DateTime.now(),
+            termsAcceptedAt: DateTime.now(),
+            termsVersion: TERMS_VERSION,
           },
           { client: trx }
         )

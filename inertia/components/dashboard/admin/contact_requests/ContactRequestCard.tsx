@@ -5,6 +5,7 @@ import {
   CONTACT_REQUEST_TYPES,
   CONTACT_REQUEST_TYPE_LABELS,
   type ContactRequestStatus,
+  type ContactRequestType,
 } from '#shared/constants/contact_request'
 import { SUPER_ADMIN_PATHS } from '#shared/constants/super_admin'
 import { formatDateTimeFR } from '#shared/helpers/date'
@@ -24,6 +25,12 @@ const STATUS_TONES: Record<ContactRequestStatus, BadgeVariant> = {
   [CONTACT_REQUEST_STATUSES.ARCHIVED]: 'neutral',
 }
 
+const TYPE_TONES: Record<ContactRequestType, BadgeVariant> = {
+  [CONTACT_REQUEST_TYPES.CONTACT]: 'neutral',
+  [CONTACT_REQUEST_TYPES.DEMO]: 'info',
+  [CONTACT_REQUEST_TYPES.WAITLIST]: 'primary',
+}
+
 function setStatus(id: number, status: ContactRequestStatus) {
   router.post(SUPER_ADMIN_PATHS.contactRequestStatus(id), { status }, { preserveScroll: true })
 }
@@ -34,7 +41,7 @@ export function ContactRequestCard({ request }: ContactRequestCardProps) {
     <Card className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="font-medium text-ink">{request.name}</p>
+          {request.name && <p className="font-medium text-ink">{request.name}</p>}
           <p className="text-sm text-muted">
             <a
               href={`mailto:${request.email}`}
@@ -47,7 +54,7 @@ export function ContactRequestCard({ request }: ContactRequestCardProps) {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Badge variant={request.type === CONTACT_REQUEST_TYPES.DEMO ? 'info' : 'neutral'}>
+          <Badge variant={TYPE_TONES[request.type]}>
             {CONTACT_REQUEST_TYPE_LABELS[request.type]}
           </Badge>
           <Badge variant={STATUS_TONES[request.status]}>
@@ -55,7 +62,9 @@ export function ContactRequestCard({ request }: ContactRequestCardProps) {
           </Badge>
         </div>
       </div>
-      <p className="whitespace-pre-line text-sm text-ink-soft">{request.message}</p>
+      {request.message && (
+        <p className="whitespace-pre-line text-sm text-ink-soft">{request.message}</p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-muted">{formatDateTimeFR(request.createdAt)}</p>
         <div className="flex gap-2">

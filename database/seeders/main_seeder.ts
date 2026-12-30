@@ -1,5 +1,6 @@
 import B2cCandidateSeeder from '#database/seeders/b2c_candidate_seeder'
 import BlockedContactEmailSeeder from '#database/seeders/blocked_contact_email_seeder'
+import ContactRequestWaitlistSeeder from '#database/seeders/contact_request_waitlist_seeder'
 import EmployeeSeeder from '#database/seeders/employee_seeder'
 import EmployeeSynthesisSeeder from '#database/seeders/employee_synthesis_seeder'
 import MaloExercisesSeeder from '#database/seeders/malo_exercise_seeder'
@@ -23,6 +24,7 @@ export default class MainSeeder extends BaseSeeder {
     await new MediaSeeder(this.client).run()
     await new B2cCandidateSeeder(this.client).run()
     await new BlockedContactEmailSeeder(this.client).run()
+    await new ContactRequestWaitlistSeeder(this.client).run()
     await new PendingFileDeletionSeeder(this.client).run()
   }
 }

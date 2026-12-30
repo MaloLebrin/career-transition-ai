@@ -1,7 +1,5 @@
-import {
-  CANDIDATE_PASSWORD_MIN_LENGTH,
-  registerCandidateValidator,
-} from '#validators/auth/auth_register_candidate_validator'
+import { PASSWORD_MIN_LENGTH } from '#shared/constants/password'
+import { registerCandidateValidator } from '#validators/auth/auth_register_candidate_validator'
 import { test } from '@japa/runner'
 
 async function errorsOf(payload: unknown): Promise<string[]> {
@@ -55,10 +53,10 @@ test.group('registerCandidateValidator (#93)', () => {
     }
   })
 
-  test(`refuse un mot de passe de moins de ${CANDIDATE_PASSWORD_MIN_LENGTH} caractères`, async ({
+  test(`refuse un mot de passe de moins de ${PASSWORD_MIN_LENGTH} caractères`, async ({
     assert,
   }) => {
-    assert.equal(CANDIDATE_PASSWORD_MIN_LENGTH, 8)
+    assert.equal(PASSWORD_MIN_LENGTH, 8)
     assert.include(
       await errorsOf({ email: 'c@example.com', password: 'court7!', name: 'C', acceptTerms: 'on' }),
       'password'

@@ -220,6 +220,7 @@ test.group('Rate limiting — POST /auth/register (functional)', (group) => {
           name: `Conseiller ${i}`,
           organizationName: `Cabinet ${i}`,
           role: USERS_ROLES.ADVISOR,
+          acceptTerms: 'on',
         })
         .redirects(0)
       response.assertStatus(303)
@@ -234,6 +235,7 @@ test.group('Rate limiting — POST /auth/register (functional)', (group) => {
         name: 'De Trop',
         organizationName: 'Cabinet De Trop',
         role: USERS_ROLES.ADVISOR,
+        acceptTerms: 'on',
       })
       .redirects(0)
 
@@ -268,6 +270,32 @@ test.group('Rate limiting — POST /contact-requests (functional)', (group) => {
     response.assertStatus(429)
     assert.exists(response.header('retry-after'))
     assert.equal(response.body().errors[0].message, rateLimitMessage(3600))
+    assert.lengthOf(await ContactRequest.all(), CONTACT_LIMIT)
+  })
+
+  test('la liste d’attente partage le même compteur (#227)', async ({ assert, client }) => {
+    const join = (email: string) =>
+      client
+        .post('/contact-requests/waitlist')
+        .header('X-Forwarded-For', '203.0.113.34')
+        .header('Accept', 'application/json')
+        .json({ email })
+        .redirects(0)
+
+    for (let i = 0; i < CONTACT_LIMIT; i++) {
+      const accepted = await join(`attente${i}@exemple.test`)
+      accepted.assertStatus(302)
+    }
+
+    const refused = await join('attente-de-trop@exemple.test')
+    refused.assertStatus(429)
+
+    const contact = await client
+      .post('/contact-requests')
+      .header('X-Forwarded-For', '203.0.113.34')
+      .header('Accept', 'application/json')
+      .json(contactPayload())
+    contact.assertStatus(429)
     assert.lengthOf(await ContactRequest.all(), CONTACT_LIMIT)
   })
 

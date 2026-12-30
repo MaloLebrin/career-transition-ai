@@ -159,3 +159,75 @@ test.group('Demandes de contact — POST /contact-requests (functional)', (group
     assert.lengthOf(await ContactRequest.all(), 0)
   })
 })
+
+test.group('Liste d’attente — POST /contact-requests/waitlist (functional, #227)', (group) => {
+  group.each.setup(() => truncateDb())
+
+  test('l’adresse suffit : demande de type waitlist, sans nom ni message', async ({
+    assert,
+    client,
+  }) => {
+    const response = await client
+      .post('/contact-requests/waitlist')
+      .withInertia()
+      .header('referer', '/tarifs')
+      .form({ email: ' camille@example.com ' })
+      .redirects(0)
+
+    response.assertStatus(302)
+    response.assertHeader('location', '/tarifs')
+    assert.deepEqual(inertiaErrors(response), {})
+    const saved = await ContactRequest.findByOrFail('email', 'camille@example.com')
+    assert.equal(saved.type, 'waitlist')
+    assert.equal(saved.status, CONTACT_REQUEST_STATUSES.PENDING)
+    assert.isNull(saved.name)
+    assert.isNull(saved.message)
+  })
+
+  test('adresse absente ou invalide : erreur sur email, rien d’enregistré', async ({
+    assert,
+    client,
+  }) => {
+    for (const payload of [{}, { email: 'pas-une-adresse' }]) {
+      const response = await client
+        .post('/contact-requests/waitlist')
+        .withInertia()
+        .form(payload)
+        .redirects(0)
+      assert.deepEqual(Object.keys(inertiaErrors(response)), ['email'])
+    }
+    assert.lengthOf(await ContactRequest.all(), 0)
+  })
+
+  test('adresse bloquée : même réponse, rien d’enregistré', async ({ assert, client }) => {
+    await BlockedContactEmailFactory.merge({ email: 'spam@exemple.test' }).create()
+
+    const send = (email: string) =>
+      client
+        .post('/contact-requests/waitlist')
+        .withInertia()
+        .header('referer', '/')
+        .form({ email })
+        .redirects(0)
+    const accepted = await send('camille@example.com')
+    const blocked = await send('Spam@Exemple.test')
+
+    assert.equal(blocked.status(), accepted.status())
+    assert.equal(blocked.header('location'), accepted.header('location'))
+    assert.deepEqual(blocked.flashMessages(), accepted.flashMessages())
+    assert.lengthOf(await ContactRequest.all(), 1)
+  })
+
+  test('le formulaire de contact complet ne crée pas d’inscription à la liste', async ({
+    assert,
+    client,
+  }) => {
+    const response = await client
+      .post('/contact-requests')
+      .withInertia()
+      .form(validPayload({ type: 'waitlist' }))
+      .redirects(0)
+
+    assert.deepEqual(Object.keys(inertiaErrors(response)), ['type'])
+  })
+})

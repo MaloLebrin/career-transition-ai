@@ -38,11 +38,12 @@ export interface BlockedContactEmailItem {
 /** Une demande de contact vue du back-office. */
 export interface ContactRequestItem extends ContactRequestSenderState {
   id: number
-  name: string
+  /** `null` pour la liste d'attente, comme `message` : seule l'adresse est demandée. */
+  name: string | null
   email: string
   phone: string | null
   organization: string | null
-  message: string
+  message: string | null
   type: ContactRequestType
   status: ContactRequestStatus
   createdAt: string

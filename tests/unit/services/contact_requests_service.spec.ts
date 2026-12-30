@@ -16,6 +16,7 @@ import { test } from '@japa/runner'
 class FakeContactRequestMailService {
   public adminNotificationCalls: ContactRequest[] = []
   public confirmationCalls: ContactRequest[] = []
+  public waitlistCalls: string[] = []
   public failAdmin = false
 
   async sendAdminNotification(data: ContactRequest) {
@@ -25,6 +26,15 @@ class FakeContactRequestMailService {
 
   async sendConfirmationToRequester(data: ContactRequest) {
     this.confirmationCalls.push(data)
+  }
+
+  async sendWaitlistNotification(email: string) {
+    if (this.failAdmin) throw new Error('Resend indisponible')
+    this.waitlistCalls.push(`équipe : ${email}`)
+  }
+
+  async sendWaitlistConfirmation(email: string) {
+    this.waitlistCalls.push(`confirmation : ${email}`)
   }
 }
 
@@ -97,6 +107,52 @@ test.group('ContactRequestsService.create', (group) => {
   })
 })
 
+test.group('ContactRequestsService.joinWaitlist (#227)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  test('enregistre l’adresse seule et envoie les deux e-mails de la liste', async ({ assert }) => {
+    const mails = new FakeContactRequestMailService()
+    const service = new ContactRequestsService(mails as any)
+
+    const created = await service.joinWaitlist('camille@exemple.test')
+
+    const saved = await ContactRequest.findOrFail(created!.id)
+    assert.equal(saved.type, 'waitlist')
+    assert.isNull(saved.name)
+    assert.isNull(saved.message)
+    assert.deepEqual(mails.waitlistCalls, [
+      'équipe : camille@exemple.test',
+      'confirmation : camille@exemple.test',
+    ])
+    assert.lengthOf(mails.confirmationCalls, 0)
+  })
+
+  test('adresse bloquée : rien n’est enregistré ni envoyé, réponse retardée', async ({
+    assert,
+  }) => {
+    await BlockedContactEmailFactory.merge({ email: 'spam@exemple.test' }).create()
+    const mails = new FakeContactRequestMailService()
+    const service = new ContactRequestsService(mails as any)
+
+    const startedAt = Date.now()
+    const created = await service.joinWaitlist('Spam@Exemple.test')
+
+    assert.isAtLeast(Date.now() - startedAt, BLOCKED_CONTACT_RESPONSE_DELAY_MS.MIN - 20)
+    assert.isNull(created)
+    assert.lengthOf(mails.waitlistCalls, 0)
+  })
+
+  test('un échec d’envoi garde l’adresse', async ({ assert }) => {
+    const mails = new FakeContactRequestMailService()
+    mails.failAdmin = true
+    const service = new ContactRequestsService(mails as any)
+
+    const created = await service.joinWaitlist('camille@exemple.test')
+
+    assert.isNotNull(await ContactRequest.find(created!.id))
+  })
+})
+
 test.group('ContactRequestsService.list / updateStatus (#73)', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
 
@@ -114,6 +170,8 @@ test.group('ContactRequestsService.list / updateStatus (#73)', (group) => {
     const all = await service.list(params, 0)
     const treated = await service.list({ ...params, status: CONTACT_REQUEST_STATUSES.TREATED }, 0)
     const demos = await service.list({ ...params, type: 'demo' }, 0)
+    const waitlisted = await ContactRequestFactory.apply('waitlist').create()
+    const waitlist = await service.list({ ...params, type: 'waitlist' }, 0)
 
     assert.equal(all.pagination.total, before.pagination.total + 2)
     assert.isBelow(
@@ -129,6 +187,10 @@ test.group('ContactRequestsService.list / updateStatus (#73)', (group) => {
       old.id
     )
     assert.isTrue(demos.items.every((r) => r.type === 'demo'))
+    assert.isTrue(waitlist.items.every((r) => r.type === 'waitlist'))
+    const found = waitlist.items.find((r) => r.id === waitlisted.id)
+    assert.isNull(found!.name)
+    assert.isNull(found!.message)
   })
 
   test('list : recherche nom / e-mail / organisation, % littéral, pagination', async ({
