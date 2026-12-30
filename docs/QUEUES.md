@@ -155,6 +155,7 @@ Planifications en place :
 - `recover-stale-pdf-exports` : `RecoverStalePdfExportsJob` (queue `pdfs`), toutes les 10 minutes (#174, `#services/stale_pdf_exports_service`) : un export `pending` depuis plus de `PDF_EXPORT_STALE_MINUTES` (15) minutes est remis en file (dispatch perdu ; une mise en file impossible est signalée à `reportError` et l'export repris au balayage suivant) ; un export `processing` depuis plus de 15 minutes (worker arrêté pendant la génération) passe en `failed` avec le motif générique, relançable depuis la fiche. Une panne de diffusion n'interrompt pas le balayage.
 - `purge-expired-contact-blocks` : `PurgeExpiredContactBlocksJob` (queue `default`), chaque nuit à 3 h 30 (Europe/Paris), lève les blocages d'adresses du formulaire de contact posés il y a plus de `CONTACT_BLOCK_RETENTION_YEARS` (3) ans.
 - `process-pending-file-deletions` : `ProcessPendingFileDeletionsJob` (queue `default`), chaque heure à la 20e minute, retente les suppressions de fichiers Cloudinary restées dans l'outbox `pending_file_deletions` (#175, [CLOUDINARY.md](CLOUDINARY.md#suppression)).
+- `sweep-stale-payments` : `SweepStalePaymentsJob` (queue `default`), chaque heure à la 40e minute (#212, `#services/billing/stale_payments_service`) : recoupe avec Stripe les paiements restés `pending` plus d'une heure et reprend les effets de déblocage qui n'ont pas abouti ; 50 lignes au plus par passage et par balayage ([STRIPE.md](STRIPE.md#paiements-sans-issue-212)).
 
 Exemples d’API (selon la doc AdonisJS queue) :
 

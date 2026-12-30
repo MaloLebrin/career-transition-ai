@@ -70,6 +70,11 @@ export function ExpertRequestStatus({ request, expert }: ExpertRequestStatusProp
             : 'Demande refusée. Vous pouvez en déposer une nouvelle.'}
         </p>
       )}
+      {request.status === EXPERT_REQUEST_STATUSES.CLOSED && (
+        <p className="text-sm text-ink-soft">
+          Demande clôturée sans suite : elle n’était plus d’actualité.
+        </p>
+      )}
     </Card>
   )
 }

@@ -1,4 +1,4 @@
-import type { CheckoutPaymentStatus } from '#shared/constants/billing'
+import type { CheckoutPaymentStatus, CheckoutReturnState } from '#shared/constants/billing'
 
 /**
  * Passerelle de paiement (#102) : ce que le domaine demande à Stripe, sans
@@ -19,6 +19,14 @@ export interface CreateCheckoutSessionInput {
   /** Contient le gabarit `{CHECKOUT_SESSION_ID}`, remplacé par Stripe. */
   successUrl: string
   cancelUrl: string
+}
+
+/** Recherche de la session d'un paiement dont l'id Stripe n'a pas été enregistré (#212). */
+export interface FindCheckoutSessionInput {
+  /** `client_reference_id` transmis à la création. */
+  paymentId: number
+  /** Création de la ligne locale : la session l'a suivie de peu. */
+  createdAt: Date
 }
 
 export interface CheckoutSessionRef {
@@ -87,7 +95,7 @@ export interface CheckoutStartResult {
 
 export interface CheckoutReconcileResult {
   paymentId: number
-  paid: boolean
+  state: CheckoutReturnState
 }
 
 /** Page de l'offre (`GET /dashboard/candidat/offre`). */

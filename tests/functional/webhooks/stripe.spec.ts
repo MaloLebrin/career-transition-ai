@@ -2,6 +2,7 @@ import { makeEntitlements, testNotifications } from '#tests/support/entitlements
 import { test } from '@japa/runner'
 import { CandidatePaymentFactory } from '#database/factories/candidate_payment_factory'
 import { ExerciseResultFactory } from '#database/factories/exercise_result_factory'
+import { ExpertRequestFactory } from '#database/factories/expert_request_factory'
 import { PdfExportFactory } from '#database/factories/pdf_export_factory'
 import { StripeEventFactory } from '#database/factories/stripe_event_factory'
 import type CandidatePayment from '#models/candidate_payment'
@@ -16,6 +17,7 @@ import {
   STRIPE_WEBHOOK_EVENTS,
   STRIPE_WEBHOOK_PATH,
 } from '#shared/constants/billing'
+import { EXPERT_REQUEST_STATUSES } from '#shared/constants/expert_request'
 import { NOTIFICATION_TYPES } from '#shared/constants/notifications'
 import { PDF_EXPORT_STATUSES } from '#shared/constants/pdf_export'
 import { createB2cCandidate } from '#tests/support/actors'
@@ -345,6 +347,36 @@ test.group('Webhook Stripe (#104)', (group) => {
     } finally {
       restoreCloudinary()
     }
+  })
+
+  test('charge.refunded (#212) : la demande d’accompagnement en attente est clôturée', async ({
+    client,
+    assert,
+  }) => {
+    const { employee } = await createB2cCandidate({ paid: true })
+    const payment = (await spy.findActivePayment(employee.id))!
+    await payment.merge({ stripePaymentIntentId: 'pi_request' }).save()
+    const request = await ExpertRequestFactory.merge({
+      employeeId: employee.id,
+      organizationId: employee.organizationId,
+    }).create()
+
+    const response = await deliver(
+      client,
+      event(STRIPE_WEBHOOK_EVENTS.CHARGE_REFUNDED, {
+        id: 'ch_request',
+        payment_intent: 'pi_request',
+        amount: 4900,
+        amount_refunded: 4900,
+        refunded: true,
+      })
+    )
+
+    response.assertStatus(200)
+    await payment.refresh()
+    await request.refresh()
+    assert.equal(payment.status, PAYMENT_STATUSES.REFUNDED)
+    assert.equal(request.status, EXPERT_REQUEST_STATUSES.CLOSED)
   })
 
   test('charge.refunded partiel : ignoré, le droit reste ouvert, le paiement reste payé', async ({

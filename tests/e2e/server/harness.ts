@@ -108,6 +108,15 @@ function registerRoutes() {
         return { successUrl: session.input.successUrl.replace('{CHECKOUT_SESSION_ID}', params.id) }
       })
 
+      /** Simule l'expiration de la session Stripe (fake), sans prévenir l'application. */
+      router.post('/stripe/sessions/:id/expire', ({ params, response }: HttpContext) => {
+        if (!stripe.sessions.has(params.id)) {
+          return response.notFound({ message: `Session inconnue : ${params.id}` })
+        }
+        stripe.expire(params.id)
+        return { expired: params.id }
+      })
+
       router.get('/stripe/sessions/last', () => ({ id: stripe.lastSessionId() }))
     })
     .prefix(E2E_PREFIX)
@@ -118,6 +127,7 @@ function registerRoutes() {
     `${E2E_PREFIX}/scenarios/:name`,
     `${E2E_PREFIX}/password-resets/expire`,
     `${E2E_PREFIX}/stripe/sessions/:id/pay`,
+    `${E2E_PREFIX}/stripe/sessions/:id/expire`,
   ])
 }
 

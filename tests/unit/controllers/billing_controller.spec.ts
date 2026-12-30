@@ -22,7 +22,7 @@ function fakeCheckout(overrides: Partial<Record<keyof CheckoutService, unknown>>
     },
     reconcile: async (user: unknown, sessionId: string) => {
       calls.reconcile.push([user, sessionId])
-      return { paymentId: 1, paid: true }
+      return { paymentId: 1, state: 'paid' as const }
     },
     ...overrides,
   } as unknown as CheckoutService & { calls: Record<string, unknown[]> }
@@ -94,20 +94,20 @@ test.group('BillingController (#102)', () => {
     assert.deepEqual(checkout.calls.reconcile, [[user, 'cs_test_1']])
     assert.deepEqual(state.rendered, {
       page: 'dashboard/candidat/billing/Success',
-      props: { paid: true },
+      props: { state: 'paid', paymentId: 1 },
     })
     assert.deepEqual(flashes, [['success', PAYMENT_SUCCESS_MESSAGE]])
   })
 
   test('success : paiement encore en attente → page non payée', async ({ assert }) => {
     const checkout = fakeCheckout({
-      reconcile: async () => ({ paymentId: 1, paid: false }),
+      reconcile: async () => ({ paymentId: 1, state: 'processing' as const }),
     })
     const { ctx, state, flashes } = makeCtx({}, { session_id: 'cs_test_1' })
 
     await new BillingController(checkout).success(ctx)
 
-    assert.deepEqual(state.rendered?.props, { paid: false })
+    assert.deepEqual(state.rendered?.props, { state: 'processing', paymentId: 1 })
     assert.deepEqual(flashes, [])
   })
 

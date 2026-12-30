@@ -1,5 +1,6 @@
 import { makeEntitlements, testNotifications } from '#tests/support/entitlements'
 import { CandidatePaymentFactory } from '#database/factories/candidate_payment_factory'
+import { ExpertRequestFactory } from '#database/factories/expert_request_factory'
 import { ExerciseResultFactory } from '#database/factories/exercise_result_factory'
 import Notification from '#models/notification'
 import { NOTIFICATION_TYPES } from '#shared/constants/notifications'
@@ -9,10 +10,12 @@ import { EntitlementsService } from '#services/entitlements_service'
 import { ACCOUNT_TYPES, B2C_FREE_EXERCISE_TYPES } from '#shared/constants/b2c'
 import { setErrorReporter, type ErrorContext } from '#services/error_tracking_service'
 import { PAYMENT_PROVIDERS, PAYMENT_STATUSES, REVOKE_REASON_MAX } from '#shared/constants/billing'
+import { EXPERT_REQUEST_STATUSES } from '#shared/constants/expert_request'
 import {
   createAdvisor,
   createB2cCandidate,
   createCandidate,
+  createInHouseExpert,
   createSuperAdmin,
 } from '#tests/support/actors'
 import config from '@adonisjs/core/services/config'
@@ -354,3 +357,74 @@ test.group('EntitlementsService — déblocage et retrait (#104)', (group) => {
     )
   })
 })
+
+/** #212 — demande d'accompagnement en attente quand le droit disparaît. */
+test.group(
+  'EntitlementsService — demandes d’accompagnement au retrait du droit (#212)',
+  (group) => {
+    group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+    const service = makeEntitlements()
+
+    async function paidWithRequest(state: 'pending' | 'accepted') {
+      const { employee } = await createB2cCandidate({ paid: true })
+      const factory = ExpertRequestFactory.merge({
+        employeeId: employee.id,
+        organizationId: employee.organizationId,
+      })
+      const request = await (state === 'accepted' ? factory.apply(state) : factory).create()
+      const payment = (await service.findActivePayment(employee.id))!
+      return { employee, payment, request }
+    }
+
+    test('retrait manuel : la demande en attente est clôturée, sans motif de refus', async ({
+      assert,
+    }) => {
+      const { payment, request } = await paidWithRequest('pending')
+
+      await service.revoke(
+        { paymentId: payment.id, reason: 'Geste annulé' },
+        await createSuperAdmin()
+      )
+
+      await request.refresh()
+      assert.equal(request.status, EXPERT_REQUEST_STATUSES.CLOSED)
+      assert.isNotNull(request.handledAt)
+      assert.isNull(request.declineReason)
+    })
+
+    test('demande déjà acceptée : l’expert reste assigné, l’équipe décide', async ({ assert }) => {
+      const { employee, payment, request } = await paidWithRequest('accepted')
+      const expert = await createInHouseExpert()
+      employee.advisorId = expert.id
+      await employee.save()
+
+      await service.revoke(
+        { paymentId: payment.id, reason: 'Geste annulé' },
+        await createSuperAdmin()
+      )
+
+      await request.refresh()
+      await employee.refresh()
+      assert.equal(request.status, EXPERT_REQUEST_STATUSES.ACCEPTED)
+      assert.equal(employee.advisorId, expert.id)
+    })
+
+    test('effets rejoués alors qu’un droit a été rouvert : la demande reste en attente', async ({
+      assert,
+    }) => {
+      const { employee, request } = await paidWithRequest('pending')
+      const refunded = await CandidatePaymentFactory.merge({
+        employeeId: employee.id,
+        organizationId: employee.organizationId,
+      })
+        .apply('refunded')
+        .create()
+
+      await service.runRevokeEffects(employee, refunded)
+
+      await request.refresh()
+      assert.equal(request.status, EXPERT_REQUEST_STATUSES.PENDING)
+    })
+  }
+)

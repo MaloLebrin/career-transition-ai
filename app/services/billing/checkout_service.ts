@@ -11,6 +11,7 @@ import { CandidateProfileNotFoundError } from '#exceptions/candidate_data_errors
 import CandidatePayment from '#models/candidate_payment'
 import Employee from '#models/employee'
 import type User from '#models/user'
+import { reportError } from '#services/error_tracking_service'
 import { PaymentsService } from '#services/billing/payments_service'
 import { PromotionCodesService } from '#services/billing/promotion_codes_service'
 import { StripePaymentGateway } from '#services/billing/stripe_payment_gateway'
@@ -18,12 +19,16 @@ import { EntitlementsService } from '#services/entitlements_service'
 import { ACCOUNT_TYPES } from '#shared/constants/b2c'
 import {
   BILLING_PATHS,
+  CHECKOUT_RETURN_STATES,
+  type CheckoutReturnState,
   PAYMENT_PRODUCTS,
   PAYMENT_PROVIDERS,
   PAYMENT_STATUSES,
+  type PaymentStatus,
   RESULTS_PRODUCT_NAME,
 } from '#shared/constants/billing'
 import { TERMS_VERSION } from '#shared/constants/legal'
+import { returnStateOf } from '#shared/helpers/billing/checkout_return'
 import { isCheckoutSettled } from '#shared/helpers/billing/checkout_session'
 import type {
   CheckoutReconcileResult,
@@ -45,7 +50,14 @@ const STARTING_WINDOW_SECONDS = 120
 const CONCURRENT_START_POLL_MS = 100
 
 /** Issue d'une session qui n'est plus ouverte (`closeSession`). */
-type SessionState = 'settled' | 'processing' | 'abandoned'
+type SessionState = 'settled' | 'processing' | 'abandoned' | 'inconsistent'
+
+/** Lignes locales qu'un règlement confirmé par Stripe peut encore faire passer à `paid`. */
+const UNSETTLED_STATUSES: PaymentStatus[] = [
+  PAYMENT_STATUSES.PENDING,
+  PAYMENT_STATUSES.CANCELED,
+  PAYMENT_STATUSES.FAILED,
+]
 
 /** Le candidat a déjà validé un paiement : ne plus en proposer d'autre. */
 const isEngaged = (state: SessionState) => state !== 'abandoned'
@@ -58,6 +70,7 @@ const isEngaged = (state: SessionState) => state !== 'abandoned'
  * `reconcile` : au retour sur la page de succès, relit la session chez Stripe
  * et débloque si elle est payée — le candidat n'attend pas le webhook (#104),
  * qui reste la source de vérité en cas de fermeture d'onglet.
+ * `syncPending` : même recoupement pour un paiement resté `pending` (#212).
  *
  * Codes promo (#139) : saisis sur la page Stripe, jamais ici. La session relue
  * porte la remise (`amount_total` < `amount_subtotal`) et l'id du code ; un code
@@ -142,21 +155,82 @@ export class CheckoutService {
       .where('employeeId', employee.id)
       .first()
     if (!payment) throw new CheckoutSessionNotFoundError()
-    // Hors `pending`, la ligne locale fait foi : payé et non révoqué seulement.
-    if (payment.status !== PAYMENT_STATUSES.PENDING) {
-      return { paymentId: payment.id, paid: payment.grantsAccess }
+    return { paymentId: payment.id, state: await this.returnStateFor(payment, sessionId) }
+  }
+
+  /**
+   * État annoncé au retour (#212). Payé, remboursé ou retiré : la ligne locale
+   * fait foi. Sinon Stripe est relu, même sur une ligne annulée ou en échec :
+   * proposer de réessayer alors que l'argent est encaissé ferait payer deux fois.
+   */
+  private async returnStateFor(
+    payment: CandidatePayment,
+    sessionId: string
+  ): Promise<CheckoutReturnState> {
+    const local = () =>
+      returnStateOf({
+        status: payment.status,
+        isRevoked: payment.revokedAt !== null,
+        revokeReason: payment.revokeReason,
+      })
+    if (!UNSETTLED_STATUSES.includes(payment.status)) return local()
+
+    let session: RetrievedCheckoutSession | null
+    try {
+      session = await this.gateway.retrieveCheckoutSession(sessionId)
+    } catch (error) {
+      // Stripe injoignable : rien n'est conclu, la page réessaie d'elle-même.
+      reportError(error, {
+        tags: { feature: 'stripe_payment', step: 'reconcile' },
+        extra: { paymentId: payment.id },
+      })
+      return CHECKOUT_RETURN_STATES.PROCESSING
     }
 
-    const session = await this.gateway.retrieveCheckoutSession(sessionId)
-    if (!session) throw new CheckoutSessionNotFoundError()
-    if (!isCheckoutSettled(session.paymentStatus)) {
-      return { paymentId: payment.id, paid: false }
+    const isPending = payment.status === PAYMENT_STATUSES.PENDING
+    if (!session && isPending) throw new CheckoutSessionNotFoundError()
+    if (session?.status === 'open') {
+      return isPending ? CHECKOUT_RETURN_STATES.INCOMPLETE : local()
     }
-    if (!this.sessionMatches(payment, session)) return { paymentId: payment.id, paid: false }
-
-    await this.payments.markPaid(payment, await this.settlementFor(session))
+    const outcome = await this.closeSession(payment, session)
+    if (outcome === 'inconsistent') return CHECKOUT_RETURN_STATES.INCONSISTENT
     await payment.refresh()
-    return { paymentId: payment.id, paid: payment.grantsAccess }
+    // Annulée localement mais validée chez Stripe : le règlement est encore attendu.
+    if (outcome === 'processing' && payment.status === PAYMENT_STATUSES.CANCELED) {
+      return CHECKOUT_RETURN_STATES.PROCESSING
+    }
+    return local()
+  }
+
+  /**
+   * Recoupe avec Stripe un paiement resté `pending` (#212, `StalePaymentsService`).
+   * Une session encore ouverte, en attente de règlement ou incohérente ne change
+   * rien ; une panne de Stripe remonte sans aucune écriture de statut. De même
+   * pour une session enregistrée que Stripe ne connaît pas : l'absence trahit
+   * plutôt une clé d'un autre compte, elle ne prouve pas que rien n'est encaissé.
+   */
+  public async syncPending(payment: CandidatePayment): Promise<SessionState> {
+    const sessionId = payment.stripeCheckoutSessionId ?? (await this.recoverSessionId(payment))
+    const session = sessionId ? await this.gateway.retrieveCheckoutSession(sessionId) : null
+    if (sessionId && !session) throw new CheckoutSessionNotFoundError()
+    if (session?.status === 'open') return 'processing'
+    return this.closeSession(payment, session)
+  }
+
+  /** Session créée chez Stripe mais dont l'id n'a pas été enregistré (arrêt entre les deux). */
+  private async recoverSessionId(payment: CandidatePayment): Promise<string | null> {
+    const sessionId = await this.gateway.findCheckoutSessionId({
+      paymentId: payment.id,
+      createdAt: payment.createdAt.toJSDate(),
+    })
+    if (sessionId) {
+      await CandidatePayment.query()
+        .where('id', payment.id)
+        .whereNull('stripeCheckoutSessionId')
+        .update({ stripeCheckoutSessionId: sessionId })
+      await payment.refresh()
+    }
+    return sessionId
   }
 
   /**
@@ -204,14 +278,14 @@ export class CheckoutService {
 
   /**
    * Répercute l'état d'une session qui n'est plus ouverte : réglée → `paid` ;
-   * expirée ou disparue → `canceled` ; tout autre état → laissée `pending`.
+   * expirée ou disparue → `canceled` ; tout autre état → laissée telle quelle.
    */
   private async closeSession(
     payment: CandidatePayment,
     session: RetrievedCheckoutSession | null
   ): Promise<SessionState> {
     if (session && isCheckoutSettled(session.paymentStatus)) {
-      if (!this.sessionMatches(payment, session)) return 'processing'
+      if (!this.sessionMatches(payment, session)) return 'inconsistent'
       await this.payments.markPaid(payment, await this.settlementFor(session))
       return 'settled'
     }

@@ -1,7 +1,8 @@
 import { test } from '@japa/runner'
 import billingConfig from '#config/billing'
+import { CandidatePaymentFactory } from '#database/factories/candidate_payment_factory'
 import CandidatePayment from '#models/candidate_payment'
-import { BILLING_PATHS, PAYMENT_STATUSES } from '#shared/constants/billing'
+import { BILLING_PATHS, PAYMENT_STATUSES, type PaymentStatus } from '#shared/constants/billing'
 import { EXERCICE_RESULTS_TYPES } from '#shared/constants/exercises'
 import { createAdvisor, createB2cCandidate, createCandidate } from '#tests/support/actors'
 import { type FakeStripeGateway, restoreStripe, swapFakeStripe } from '#tests/support/fake_stripe'
@@ -175,8 +176,8 @@ test.group('Candidat B2C — offre et checkout (#102)', (group) => {
       .loginAs(user)
       .withInertia()
 
-    const props = assertPage(assert, response, SUCCESS_PAGE, ['paid'])
-    assert.isTrue(props.paid)
+    const props = assertPage(assert, response, SUCCESS_PAGE, ['state'])
+    assert.equal(props.state, 'paid')
     const [payment] = await CandidatePayment.query().where('employeeId', employee.id)
     assert.equal(payment.status, PAYMENT_STATUSES.PAID)
     assert.isNotNull(payment.paidAt)
@@ -209,7 +210,7 @@ test.group('Candidat B2C — offre et checkout (#102)', (group) => {
       .loginAs(user)
       .withInertia()
 
-    assert.isTrue(assertPage(assert, response, SUCCESS_PAGE, ['paid']).paid)
+    assert.equal(assertPage(assert, response, SUCCESS_PAGE, ['state']).state, 'paid')
     const [payment] = await CandidatePayment.query().where('employeeId', employee.id)
     assert.equal(payment.status, PAYMENT_STATUSES.PAID)
     assert.equal(payment.amountCents, billingConfig.resultsPriceCents - 980)
@@ -241,7 +242,7 @@ test.group('Candidat B2C — offre et checkout (#102)', (group) => {
       .loginAs(user)
       .withInertia()
 
-    assert.isTrue(assertPage(assert, response, SUCCESS_PAGE, ['paid']).paid)
+    assert.equal(assertPage(assert, response, SUCCESS_PAGE, ['state']).state, 'paid')
     const [payment] = await CandidatePayment.query().where('employeeId', employee.id)
     assert.equal(payment.status, PAYMENT_STATUSES.PAID)
     assert.equal(payment.amountCents, 0)
@@ -256,7 +257,7 @@ test.group('Candidat B2C — offre et checkout (#102)', (group) => {
     assert.isTrue(assertPage(assert, exercise, 'dashboard/employee/exercises/Home').accessGranted)
   })
 
-  test('GET success : session impayée → page « en cours », rien n’est débloqué', async ({
+  test('GET success : page de paiement jamais validée → « non terminé », rien n’est débloqué', async ({
     client,
     assert,
   }) => {
@@ -274,9 +275,55 @@ test.group('Candidat B2C — offre et checkout (#102)', (group) => {
       .withInertia()
 
     const props = assertPage(assert, response, SUCCESS_PAGE)
-    assert.isFalse(props.paid)
+    assert.equal(props.state, 'incomplete')
     const [payment] = await CandidatePayment.query().where('employeeId', employee.id)
     assert.equal(payment.status, PAYMENT_STATUSES.PENDING)
+  })
+
+  test('GET success (#212) : échoué, annulé, remboursé et incohérent ont chacun leur état, jamais « en cours »', async ({
+    client,
+    assert,
+  }) => {
+    const { user, employee } = await createB2cCandidate({ emailVerified: true })
+    const stateFor = async (status: PaymentStatus, prepare: (sessionId: string) => void) => {
+      const payment = await CandidatePaymentFactory.merge({
+        employeeId: employee.id,
+        userId: user.id,
+        organizationId: employee.organizationId,
+        status,
+      }).create()
+      const { id: sessionId } = await stripe.createCheckoutSession({
+        paymentId: payment.id,
+        employeeId: employee.id,
+        amountCents: payment.amountCents,
+        currency: payment.currency,
+        productName: 'Forfait',
+        customerEmail: user.email,
+        successUrl: '',
+        cancelUrl: '',
+      })
+      prepare(sessionId)
+      await payment.merge({ stripeCheckoutSessionId: sessionId }).save()
+      const response = await client
+        .get(`${BILLING_PATHS.success}?session_id=${sessionId}`)
+        .loginAs(user)
+        .withInertia()
+      const props = assertPage(assert, response, SUCCESS_PAGE, ['state', 'paymentId'])
+      assert.equal(props.paymentId, payment.id)
+      return props.state
+    }
+
+    assert.equal(await stateFor('failed', (id) => stripe.completeUnpaid(id)), 'failed')
+    assert.equal(await stateFor('canceled', (id) => stripe.expire(id)), 'canceled')
+    assert.equal(await stateFor('refunded', (id) => stripe.pay(id)), 'refunded')
+    assert.equal(
+      await stateFor('pending', (id) => {
+        stripe.pay(id)
+        stripe.sessions.get(id)!.amountSubtotal = 1
+      }),
+      'inconsistent'
+    )
+    assert.equal(await stateFor('pending', (id) => stripe.completeUnpaid(id)), 'processing')
   })
 
   test('GET success : session inconnue → 404 ; sans session_id → retour à l’offre', async ({

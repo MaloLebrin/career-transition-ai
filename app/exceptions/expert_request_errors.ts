@@ -66,3 +66,12 @@ export class ExpertAlreadyAssignedError extends DomainException {
     super(message, { status: 409, code: 'E_EXPERT_ALREADY_ASSIGNED' })
   }
 }
+
+/** Le droit du particulier a été retiré ou remboursé depuis sa demande → 409, demande clôturée. */
+export class ExpertRequestAccessRevokedError extends DomainException {
+  constructor(
+    message: string = 'Ce candidat n’a plus accès au forfait : sa demande d’accompagnement a été clôturée.'
+  ) {
+    super(message, { status: 409, code: 'E_EXPERT_REQUEST_ACCESS_REVOKED' })
+  }
+}
