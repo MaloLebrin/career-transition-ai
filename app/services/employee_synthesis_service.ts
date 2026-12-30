@@ -1,5 +1,9 @@
 import GenerateEmployeeSynthesisPdf from '#jobs/generate_employee_synthesis_pdf'
-import { PdfExportNotFailedError, PdfExportNotFoundError } from '#exceptions/pdf_export_errors'
+import {
+  PdfExportInProgressError,
+  PdfExportNotFailedError,
+  PdfExportNotFoundError,
+} from '#exceptions/pdf_export_errors'
 import { mapEmployee, mapEmployeeForCandidate } from '#mappers/employee_mapper'
 import Employee from '#models/employee'
 import type { CandidateEmployeeDto } from '#dtos/employee_dto'
@@ -9,14 +13,18 @@ import PdfExport from '#models/pdf_export'
 import type User from '#models/user'
 import { teamEmployeeScope } from '#services/team_employee_scope_service'
 import { ACCOUNT_TYPES } from '#shared/constants/b2c'
-import { canSeeExpertTexts, hasExpertTexts, isB2cAccount } from '#shared/helpers/b2c_access'
+import { canSeeExpertTexts } from '#shared/helpers/b2c_access'
 import { PDF_EXPORT_STATUSES } from '#shared/constants/pdf_export'
 import { QUEUE_NAMES } from '#utils/queues/queue_names'
 import type { ResultsEntitlement } from '#shared/types/billing/entitlement'
 import type { LatestPdfJob } from '#shared/types/pdf_export/latest_job'
+import type { SynthesisExpertTexts } from '#shared/types/employee_synthesis/candidate_view'
 import type { UpdateSynthesisInput } from '#shared/types/employee_synthesis/inputs'
+import { forNoKeyUpdate } from '#utils/row_lock'
+import { synthesisContentFingerprint } from '#utils/synthesis_fingerprint'
 import { onUniqueViolation } from '#utils/unique_violation'
 import db from '@adonisjs/lucid/services/db'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { DateTime } from 'luxon'
 
 export type EmployeeSynthesisPayload = {
@@ -42,6 +50,11 @@ export type CandidateSynthesisPayload = {
   }
   latestCompletedByType: EmployeeSynthesisPayload['latestCompletedByType']
 }
+
+/** Empreinte du contenu qu'un PDF généré maintenant reprendrait (#222). */
+type WithContentFingerprint = { contentFingerprint: string }
+
+type PdfExportScope = { organizationId: number } | { userId: number }
 
 type SynthesisScope = {
   organizationId: number
@@ -107,25 +120,19 @@ export class EmployeeSynthesisService {
   }
 
   /**
-   * Dernier export demandé par le candidat. Pour un particulier, un PDF terminé
-   * qui ne correspond plus au partage n'est pas proposé, la page offre d'en
-   * générer un nouveau : il contient les textes de l'expert alors que la
-   * synthèse est en brouillon, ou il ne les a pas alors qu'elle est partagée.
+   * Export proposé au candidat : ses propres demandes. Pour un particulier dont
+   * la synthèse est en brouillon, un PDF qui contient les textes de l'expert
+   * n'est pas proposé (son téléchargement répond 404).
    */
   public async findLatestPdfExportForCandidate(
     user: User,
     employee: Employee,
-    synthesis: EmployeeSynthesis | null
+    synthesis: EmployeeSynthesis | null,
+    contentFingerprint: string
   ): Promise<LatestPdfJob | null> {
-    const latest = await this.latestPdfExport({ userId: user.id }, employee.id)
-    if (!latest) return null
-    if (isB2cAccount(employee.accountType) && latest.status === PDF_EXPORT_STATUSES.COMPLETED) {
-      const upToDate = this.expertTextsVisible(employee, synthesis)
-        ? latest.containsExpertTexts || !hasExpertTexts(synthesis)
-        : !latest.containsExpertTexts
-      if (!upToDate) return null
-    }
-    return toLatestPdfJob(latest)
+    return this.latestPdfJob({ userId: user.id }, employee.id, contentFingerprint, {
+      withExpertTexts: this.expertTextsVisible(employee, synthesis),
+    })
   }
 
   /**
@@ -133,28 +140,49 @@ export class EmployeeSynthesisService {
    * organisation (conseiller) ou par demandeur (candidat).
    */
   public async findLatestPdfExport(
-    scope: { organizationId: number } | { userId: number },
-    employeeId: number
+    scope: PdfExportScope,
+    employeeId: number,
+    contentFingerprint: string
   ): Promise<LatestPdfJob | null> {
-    const latest = await this.latestPdfExport(scope, employeeId)
-    return latest ? toLatestPdfJob(latest) : null
+    return this.latestPdfJob(scope, employeeId, contentFingerprint, { withExpertTexts: true })
   }
 
-  private async latestPdfExport(
-    scope: { organizationId: number } | { userId: number },
-    employeeId: number
-  ): Promise<PdfExport | null> {
+  /**
+   * Dernière demande et dernier fichier téléchargeable, qui peut être celui
+   * d'une demande plus ancienne : il reste proposé pendant une régénération ou
+   * après un échec (#222). `null` sans demande en cours ou en échec ni fichier.
+   */
+  private async latestPdfJob(
+    scope: PdfExportScope,
+    employeeId: number,
+    contentFingerprint: string,
+    options: { withExpertTexts: boolean }
+  ): Promise<LatestPdfJob | null> {
+    const latest = await this.pdfExportsOf(scope, employeeId).first()
+    if (!latest) return null
+    const file = await this.pdfExportsOf(scope, employeeId)
+      .where('status', PDF_EXPORT_STATUSES.COMPLETED)
+      .whereNotNull('filePath')
+      .if(!options.withExpertTexts, (query) => query.where('containsExpertTexts', false))
+      .first()
+    const job = latest.status === PDF_EXPORT_STATUSES.COMPLETED ? file : latest
+    if (!job) return null
+    return {
+      id: job.id,
+      status: job.status,
+      downloadUrl: file ? `/dashboard/pdf-exports/${file.id}/download` : null,
+      outdated: file !== null && file.contentFingerprint !== contentFingerprint,
+    }
+  }
+
+  /** Exports d'un candidat dans la portée donnée, du plus récent au plus ancien. */
+  private pdfExportsOf(scope: PdfExportScope, employeeId: number) {
     // Départage par id : deux exports créés à la même milliseconde ont le même createdAt.
-    const query = PdfExport.query()
+    return PdfExport.query()
       .where('employeeId', employeeId)
+      .where(scope)
       .orderBy('createdAt', 'desc')
       .orderBy('id', 'desc')
-    if ('organizationId' in scope) {
-      query.where('organizationId', scope.organizationId)
-    } else {
-      query.where('userId', scope.userId)
-    }
-    return query.first()
   }
 
   /**
@@ -169,17 +197,43 @@ export class EmployeeSynthesisService {
     employee: Employee
     advisorUserId: number | null
   }): Promise<PdfExport> {
-    const pdfExport = await PdfExport.create({
-      userId: input.user.id,
-      organizationId: input.employee.organizationId,
-      employeeId: input.employee.id,
-      advisorUserId: input.advisorUserId,
-      status: PDF_EXPORT_STATUSES.PENDING,
-    })
+    const pdfExport = await this.withoutActiveExport(input.employee.id, (trx) =>
+      PdfExport.create(
+        {
+          userId: input.user.id,
+          organizationId: input.employee.organizationId,
+          employeeId: input.employee.id,
+          advisorUserId: input.advisorUserId,
+          status: PDF_EXPORT_STATUSES.PENDING,
+        },
+        { client: trx }
+      )
+    )
     await GenerateEmployeeSynthesisPdf.dispatch({ pdfExportId: pdfExport.id }).toQueue(
       QUEUE_NAMES.pdfs
     )
     return pdfExport
+  }
+
+  /**
+   * Un seul export en attente ou en cours par candidat (#222), quel que soit le
+   * demandeur : contrôle et écriture sous verrou de la fiche, sinon
+   * `PdfExportInProgressError` (409). Un export bloqué est libéré par le
+   * balayage `RecoverStalePdfExportsJob`.
+   */
+  private async withoutActiveExport<T>(
+    employeeId: number,
+    write: (trx: TransactionClientContract) => Promise<T>
+  ): Promise<T> {
+    return db.transaction(async (trx) => {
+      await forNoKeyUpdate(Employee.query({ client: trx }).where('id', employeeId)).firstOrFail()
+      const active = await PdfExport.query({ client: trx })
+        .where('employeeId', employeeId)
+        .whereIn('status', [PDF_EXPORT_STATUSES.PENDING, PDF_EXPORT_STATUSES.PROCESSING])
+        .first()
+      if (active) throw new PdfExportInProgressError()
+      return write(trx)
+    })
   }
 
   /** Export en échec d'un candidat de l'organisation, sinon 404 (autre statut → 409). */
@@ -210,13 +264,20 @@ export class EmployeeSynthesisService {
     exportId: number
   ): Promise<void> {
     const pdfExport = await this.findFailedExport(user, employeeId, exportId)
-    pdfExport.merge({
-      status: PDF_EXPORT_STATUSES.PENDING,
-      errorMessage: null,
-      startedAt: null,
-      finishedAt: null,
+    await this.withoutActiveExport(employeeId, async (trx) => {
+      // Conditionnel : une autre relance a pu aboutir depuis la lecture.
+      const [relaunched] = await PdfExport.query({ client: trx })
+        .where('id', pdfExport.id)
+        .where('status', PDF_EXPORT_STATUSES.FAILED)
+        .update({
+          status: PDF_EXPORT_STATUSES.PENDING,
+          error_message: null,
+          started_at: null,
+          finished_at: null,
+          updated_at: DateTime.now().toSQL(),
+        })
+      if (Number(relaunched) === 0) throw new PdfExportNotFailedError()
     })
-    await pdfExport.save()
     await GenerateEmployeeSynthesisPdf.dispatch({ pdfExportId: pdfExport.id }).toQueue(
       QUEUE_NAMES.pdfs
     )
@@ -353,7 +414,9 @@ export class EmployeeSynthesisService {
     return { employee, synthesisRow, latestCompletedByType }
   }
 
-  public async buildForAdvisor(input: SynthesisScope): Promise<EmployeeSynthesisPayload> {
+  public async buildForAdvisor(
+    input: SynthesisScope
+  ): Promise<EmployeeSynthesisPayload & WithContentFingerprint> {
     const { employee, synthesisRow, latestCompletedByType } = await this.load(input)
     return {
       employee: mapEmployee(employee),
@@ -362,36 +425,41 @@ export class EmployeeSynthesisService {
         expertNotesInternal: synthesisRow.expertNotesInternal,
       },
       latestCompletedByType,
+      contentFingerprint: synthesisContentFingerprint(
+        employee,
+        this.visibleExpertTexts(employee, synthesisRow),
+        Object.values(latestCompletedByType)
+      ),
     }
   }
 
   public async buildForCandidate(
     input: Omit<SynthesisScope, 'viewer'>
-  ): Promise<CandidateSynthesisPayload> {
+  ): Promise<CandidateSynthesisPayload & WithContentFingerprint> {
     const { employee, synthesisRow, latestCompletedByType } = await this.load(input)
+    const texts = this.visibleExpertTexts(employee, synthesisRow)
     return {
       employee: mapEmployeeForCandidate(employee),
       synthesis: {
         ...sharedContent(synthesisRow),
-        // Particulier, synthèse en brouillon : les textes ne quittent pas le serveur.
-        ...(!this.expertTextsVisible(employee, synthesisRow) && {
-          expertCommentsShared: null,
-          executiveSummaryOverride: null,
-        }),
+        ...texts,
       },
       latestCompletedByType,
+      contentFingerprint: synthesisContentFingerprint(
+        employee,
+        texts,
+        Object.values(latestCompletedByType)
+      ),
     }
   }
-}
 
-function toLatestPdfJob(pdfExport: PdfExport): LatestPdfJob {
-  return {
-    id: pdfExport.id,
-    status: pdfExport.status,
-    downloadUrl:
-      pdfExport.status === PDF_EXPORT_STATUSES.COMPLETED && pdfExport.filePath
-        ? `/dashboard/pdf-exports/${pdfExport.id}/download`
-        : null,
+  /** Textes de l'expert lisibles par le candidat ; particulier, synthèse en brouillon : `null`. */
+  private visibleExpertTexts(employee: Employee, row: EmployeeSynthesis): SynthesisExpertTexts {
+    const visible = this.expertTextsVisible(employee, row)
+    return {
+      expertCommentsShared: visible ? row.expertCommentsShared : null,
+      executiveSummaryOverride: visible ? row.executiveSummaryOverride : null,
+    }
   }
 }
 

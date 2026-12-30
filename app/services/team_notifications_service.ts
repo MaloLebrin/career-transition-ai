@@ -89,12 +89,14 @@ export class TeamNotificationsService {
 
   /**
    * Export PDF prêt : le demandeur, plus l'équipe de la fiche quand c'est le
-   * candidat qui l'a demandé. Le nom du fichier porte celui du candidat : il
-   * reste hors de la notification.
+   * candidat qui l'a demandé. Le candidat n'est prévenu que s'il peut encore
+   * voir sa synthèse (#222), sinon le lien ne mènerait à rien. Le nom du
+   * fichier porte celui du candidat : il reste hors de la notification.
    */
   async pdfExportReady(
     employee: TeamRecipientEmployee & Pick<Employee, 'userId'>,
-    pdfExport: Pick<PdfExport, 'id' | 'userId'>
+    pdfExport: Pick<PdfExport, 'id' | 'userId'>,
+    { candidateCanView }: { candidateCanView: boolean }
   ): Promise<void> {
     const requestedByCandidate = pdfExport.userId === employee.userId
     const meta = { pdfExportId: pdfExport.id, employeeId: employee.id }
@@ -110,13 +112,17 @@ export class TeamNotificationsService {
     }
 
     await settleAll([
-      this.notifications.notify({
-        userId: pdfExport.userId,
-        type: NOTIFICATION_TYPES.PDF_EXPORT_COMPLETED,
-        title: 'Votre export PDF est prêt',
-        body: 'Votre synthèse est disponible au téléchargement.',
-        meta: { ...meta, href: NOTIFICATION_LINKS.pdf_export_completed.candidate() },
-      }),
+      ...(candidateCanView
+        ? [
+            this.notifications.notify({
+              userId: pdfExport.userId,
+              type: NOTIFICATION_TYPES.PDF_EXPORT_COMPLETED,
+              title: 'Votre export PDF est prêt',
+              body: 'Votre synthèse est disponible au téléchargement.',
+              meta: { ...meta, href: NOTIFICATION_LINKS.pdf_export_completed.candidate() },
+            }),
+          ]
+        : []),
       this.notifyTeam(employee, teamInput),
     ])
   }

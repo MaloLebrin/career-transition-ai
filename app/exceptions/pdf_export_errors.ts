@@ -25,6 +25,15 @@ export class PdfExportNotReadyError extends DomainException {
   }
 }
 
+/** Un export du même candidat est déjà en attente ou en cours de génération (#222) → 409. */
+export class PdfExportInProgressError extends DomainException {
+  constructor(
+    message: string = 'Un PDF de cette synthèse est déjà en cours de génération. Réessayez dans quelques instants.'
+  ) {
+    super(message, { status: 409, code: 'E_PDF_EXPORT_IN_PROGRESS' })
+  }
+}
+
 /** Relance ou suppression demandée sur un export qui n'est pas en échec → 409. */
 export class PdfExportNotFailedError extends DomainException {
   constructor(message: string = 'Seul un export PDF en échec peut être relancé ou supprimé.') {

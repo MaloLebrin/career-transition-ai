@@ -472,7 +472,8 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
   - **Étapes**
     1. Lancer une génération en restant sur la page **Exports PDF**.
   - **Vérifications**
-    - Le statut évolue sans rechargement complet (si SSE activé).
+    - Conseiller : le statut de ses propres exports évolue sans rechargement complet.
+    - Super admin : la page indique de la recharger pour voir les derniers changements.
 
 ---
 
@@ -511,6 +512,8 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
   - **Vérifications**
     - L’export PDF apparaît et passe en `En cours`, puis `Terminé` (ou `Erreur` avec message).
     - Une fois terminé, le candidat peut télécharger le PDF depuis sa page Synthèse.
+    - Conseiller : modifier les commentaires partageables ; « Régénérer » apparaît chez le candidat et le conseiller, l'ancien PDF reste téléchargeable.
+    - Conseiller : « Désactiver le partage » ; l'ancien lien du PDF renvoie 404 au candidat et reste lisible par le conseiller et l'admin.
 
 - **Confidentialité (essentiel)**
   - **Étapes**
@@ -626,7 +629,7 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
 - **Vérifications**
   - Brouillon : synthèse ouverte, « Aucun commentaire partagé pour le moment. », ni résumé ni commentaires dans la page, les props Inertia (`null`) ou le PDF.
   - Partagée : les deux textes dans la page et dans le nouveau PDF.
-  - Partage désactivé : textes de nouveau absents, « Générer le PDF » proposé, l'ancien PDF renvoie 404 au particulier et reste accessible à l'expert.
+  - Partage désactivé : textes de nouveau absents, le premier PDF (sans les textes) est de nouveau proposé, celui qui les contient renvoie 404 au particulier et reste accessible à l'expert.
 
 ### 11.6. Droits RGPD (#106, #97)
 

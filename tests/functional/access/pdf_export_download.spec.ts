@@ -1,5 +1,7 @@
+import { EmployeeSynthesisFactory } from '#database/factories/employee_synthesis_factory'
 import { PdfExportFactory } from '#database/factories/pdf_export_factory'
 import type Employee from '#models/employee'
+import { EMPLOYEE_SYNTHESIS_SHARE_STATUSES } from '#models/employee_synthesis'
 import type User from '#models/user'
 import { pdfExportKey, storePdf } from '#services/pdf_storage_service'
 import { PDF_EXPORT_STATUSES, type PdfExportStatus } from '#shared/constants/pdf_export'
@@ -114,6 +116,13 @@ test.group('Téléchargement d’un export PDF — portée', (group) => {
     const other = await createCandidate({ organization: org })
     const mine = await exportOf(me.employee, advisor)
     const theirs = await exportOf(other.employee, advisor)
+    await EmployeeSynthesisFactory.merge(
+      [me, other].map(({ employee }) => ({
+        organizationId: org.id,
+        employeeId: employee.id,
+        shareStatus: EMPLOYEE_SYNTHESIS_SHARE_STATUSES.SHARED,
+      }))
+    ).createMany(2)
 
     const own = await client.get(url(mine.id)).loginAs(me.user)
     const foreign = await client.get(url(theirs.id)).loginAs(me.user)

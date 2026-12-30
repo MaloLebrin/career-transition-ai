@@ -118,6 +118,12 @@ test.group('GenerateEmployeeSynthesisPdf job — succes', (group) => {
     assert.isNotEmpty(updated.fileName)
     assert.isNotNull(updated.startedAt)
     assert.isNotNull(updated.finishedAt)
+    // Empreinte du contenu repris (#222) : la même que celle de la page.
+    const { contentFingerprint } = await new EmployeeSynthesisService().buildForCandidate({
+      organizationId: org.id,
+      employeeId: employee.id,
+    })
+    assert.equal(updated.contentFingerprint, contentFingerprint)
     assert.isNull(updated.errorMessage)
   })
 
