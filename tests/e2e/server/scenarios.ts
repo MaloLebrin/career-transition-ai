@@ -33,6 +33,7 @@ import {
   createOrganization,
   createPlatformOrganization,
   createSuperAdmin,
+  createUser,
 } from '#tests/support/actors'
 import app from '@adonisjs/core/services/app'
 import db from '@adonisjs/lucid/services/db'
@@ -474,6 +475,50 @@ export const SCENARIOS: Record<string, Scenario> = {
       expert: account(expert),
       candidate: account(candidate.user, candidate.employee.id),
     }
+  },
+
+  /**
+   * Particulier (`paid` en option) suivi par un expert de la plateforme (rôle
+   * `expert`, #218). `withPlan` : un RDV ouvert (un exercice offert, un du
+   * forfait) et un RDV verrouillé, tous deux datés ; sinon aucun plan.
+   */
+  async 'b2c-with-expert'(params) {
+    const expert = await createUser(USERS_ROLES.EXPERT, await createPlatformOrganization())
+    const { user, employee } = await createB2cCandidate({
+      expert,
+      paid: params.paid === true,
+      emailVerified: true,
+    })
+    if (params.withPlan === true) {
+      const followed = { employeeId: employee.id, advisorId: expert.id, title: null }
+      const [opened] = await SupportPlanStepFactory.merge([
+        {
+          ...followed,
+          isLocked: false,
+          sortOrder: 0,
+          scheduledAt: DateTime.fromISO('2030-01-15T10:00', { zone: 'Europe/Paris' }),
+          instructions: 'Faites le point sur vos motivations avant notre échange.',
+          locationOrLink: 'https://meet.example.test/rdv',
+        },
+        {
+          ...followed,
+          isLocked: true,
+          sortOrder: 1,
+          scheduledAt: DateTime.fromISO('2030-01-29T14:30', { zone: 'Europe/Paris' }),
+          instructions: 'Nous construirons votre plan d’action.',
+          locationOrLink: 'Visio',
+        },
+      ]).createMany(2)
+      const proposed = [EXERCICE_RESULTS_TYPES.MOTIVATION, EXERCICE_RESULTS_TYPES.DISC]
+      await SupportPlanStepExerciseFactory.merge(
+        proposed.map((exerciseType, sortOrder) => ({
+          supportPlanStepId: opened.id,
+          exerciseType,
+          sortOrder,
+        }))
+      ).createMany(proposed.length)
+    }
+    return { expert: account(expert), candidate: account(user, employee.id) }
   },
 
   /**

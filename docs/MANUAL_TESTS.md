@@ -633,6 +633,19 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
   - Partagée : les deux textes dans la page et dans le nouveau PDF.
   - Partage désactivé : textes de nouveau absents, le premier PDF (sans les textes) est de nouveau proposé, celui qui les contient renvoie 404 au particulier et reste accessible à l'expert.
 
+### 11.5 ter. Plan d'accompagnement d'un particulier (#218)
+
+- **Étapes**
+  1. Expert assigné : fiche du particulier → « Ajouter un RDV », avec un exercice gratuit et un exercice du forfait ; laisser verrouillé.
+  2. Particulier non payé : ouvrir l'accueil.
+  3. Expert : déverrouiller, modifier, puis supprimer l'étape.
+  4. Autre expert, non assigné : ouvrir l'URL de la fiche.
+- **Vérifications**
+  - « Votre feuille de route » affiche date, lieu et consigne ; étape verrouillée non cliquable, catalogue d'exercices complet et inchangé.
+  - Étape ouverte : page de l'étape accessible ; l'exercice du forfait reste « Inclus dans le forfait » et refusé par l'URL directe.
+  - Une notification par action, une seule si l'étape est ouverte et datée en même temps.
+  - Expert non assigné : 404. Sans étape : pas de feuille de route sur l'accueil.
+
 ### 11.6. Droits RGPD (#106, #97)
 
 - **Étapes**

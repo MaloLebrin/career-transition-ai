@@ -7,6 +7,7 @@ import User from '#models/user'
 import { NotificationService } from '#services/notification_service'
 import { teamRecipientIds } from '#services/team_notifications_service'
 import { ACCOUNT_TYPES } from '#shared/constants/b2c'
+import { isB2cAccount } from '#shared/helpers/b2c_access'
 import { NOTIFICATION_STATUSES, NOTIFICATION_TYPES } from '#shared/constants/notifications'
 import { formatDateTimeFR } from '#shared/helpers/date'
 import { getExerciseTitle } from '#shared/helpers/exercises'
@@ -30,11 +31,12 @@ export class CandidateNotificationsService {
 
   async stepUnlocked(employee: Employee, step: SupportPlanStep): Promise<void> {
     if (!employee.userId) return
+    const author = isB2cAccount(employee.accountType) ? 'expert' : 'conseiller'
     await this.notifications.notify({
       userId: employee.userId,
       type: NOTIFICATION_TYPES.STEP_UNLOCKED,
       title: step.title ? `Nouvelle étape disponible : ${step.title}` : 'Nouvelle étape disponible',
-      body: 'Votre conseiller a débloqué une étape de votre parcours.',
+      body: `Votre ${author} a débloqué une étape de votre parcours.`,
       meta: { stepId: step.id, href: NOTIFICATION_LINKS.step_unlocked.candidate(step.id) },
     })
   }
@@ -42,6 +44,7 @@ export class CandidateNotificationsService {
   async appointmentScheduled(employee: Employee, step: SupportPlanStep): Promise<void> {
     if (!employee.userId || !step.scheduledAt) return
     const when = formatDateTimeFR(step.scheduledAt.toISO() ?? undefined)
+    const opensStep = !isB2cAccount(employee.accountType) || !step.isLocked
     const body = [
       step.title ? `Rendez-vous : ${step.title}` : null,
       step.locationOrLink ? `Lieu ou lien : ${step.locationOrLink}` : null,
@@ -56,7 +59,7 @@ export class CandidateNotificationsService {
       meta: {
         stepId: step.id,
         scheduledAt: step.scheduledAt.toISO(),
-        href: NOTIFICATION_LINKS.appointment_scheduled.candidate(step.id),
+        href: NOTIFICATION_LINKS.appointment_scheduled.candidate(step.id, opensStep),
       },
     })
   }

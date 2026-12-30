@@ -1,30 +1,11 @@
 import { expect, test } from '../../fixtures.js'
 import { AdvisorRecord } from '../../pages/advisor_record.js'
+import { fillAppointment } from '../../pages/appointment_form.js'
 import { expectFlash } from '../../pages/flash.js'
-import { field } from '../../pages/forms.js'
 import { visit } from '../../pages/hydration.js'
 import { expectUsableWithoutHover, pageWidth, phone } from '../../pages/readability.js'
-import type { Page } from '@playwright/test'
 
 const CANDIDATE_EXERCISES = '/dashboard/candidat/exercises'
-
-/** Prochain jour ouvré au format jj/mm/aaaa (DateTimePicker). */
-function upcomingDate(): string {
-  const date = new Date()
-  date.setDate(date.getDate() + 7)
-  return date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
-}
-
-async function fillAppointment(page: Page) {
-  const when = page.getByRole('group', { name: /Date et heure du RDV/ })
-  await field(page, 'Date et heure du RDV').fill(upcomingDate())
-  await field(page, 'Date et heure du RDV').press('Escape')
-  await when.locator('select').selectOption('10:00')
-  await field(page, 'Lieu ou lien visio').fill('https://meet.example.test/rdv')
-  await page
-    .getByPlaceholder('Instructions à destination du candidat avant ce RDV...')
-    .fill('Faites le diagnostic DISC avant notre échange.')
-}
 
 test.describe('feuille de route : conseiller et candidat', () => {
   test('un RDV verrouillé, puis ouvert, puis refermé, pilote l’accès du candidat', async ({

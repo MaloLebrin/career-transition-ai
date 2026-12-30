@@ -1,5 +1,8 @@
 import { getExerciseTitle } from '#shared/helpers/exercises'
+import { requiresPaidPlan } from '#shared/helpers/support_plan'
+import type { ExerciseAccess } from '#shared/types/exercise/access'
 import AppLink from '~/components/ui/AppLink'
+import Badge from '~/components/ui/Badge'
 import { EXERCISE_COLORS } from '~/config/exercises'
 import type { ExerciseType, SupportPlanStep } from '~/types'
 
@@ -7,6 +10,8 @@ interface SupportPlanStepExercisesProps {
   employeeId: string
   step: SupportPlanStep
   hasResults: boolean
+  /** Accès d'un particulier aux exercices, `null` pour un candidat de cabinet (#218). */
+  exerciseAccess?: ExerciseAccess | null
 }
 
 /** Sans résultat, la vue d'étape reste accessible : on peut y noter le RDV (#219). */
@@ -23,6 +28,7 @@ export function SupportPlanStepExercises({
   employeeId,
   step,
   hasResults,
+  exerciseAccess = null,
 }: SupportPlanStepExercisesProps) {
   const exerciseCount = step.associatedExercises?.length ?? 0
 
@@ -49,6 +55,10 @@ export function SupportPlanStepExercises({
     )
   }
 
+  const needsPaidPlan = !!step.associatedExercises?.some((type) =>
+    requiresPaidPlan(exerciseAccess, type)
+  )
+
   return (
     <div className="pt-4 border-t border-brand-navy/5">
       <span className="text-[10px] font-bold text-brand-navy/60 uppercase tracking-widest mb-2 block">
@@ -68,9 +78,16 @@ export function SupportPlanStepExercises({
           )
         })}
       </div>
-      <p className="mt-3 text-[10px] text-brand-navy/50 uppercase tracking-widest">
-        Les experts consultent uniquement les résultats des exercices.
-      </p>
+      {needsPaidPlan && (
+        <Badge variant="lavender" className="mt-3">
+          Forfait requis pour certains exercices
+        </Badge>
+      )}
+      {!exerciseAccess && (
+        <p className="mt-3 text-[10px] text-brand-navy/50 uppercase tracking-widest">
+          Les experts consultent uniquement les résultats des exercices.
+        </p>
+      )}
       <StepNotesLink href={stepHref} />
     </div>
   )

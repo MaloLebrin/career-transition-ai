@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
 
 import { SupportPlanStepExercises } from '~/components/dashboard/advisor/employees/detail/SupportPlanStepExercises'
-import { planStep } from './fixtures'
+import { planStep, unpaidAccess } from './fixtures'
 
 describe('SupportPlanStepExercises', () => {
   test('avec résultats : lien vers le détail de l’étape', () => {
@@ -24,6 +24,24 @@ describe('SupportPlanStepExercises', () => {
     expect(screen.getByText('2 exercices associés')).toBeInTheDocument()
     expect(screen.getByText('La courbe de vie')).toBeInTheDocument()
     expect(screen.getByText(/consultent uniquement les résultats/)).toBeInTheDocument()
+  })
+
+  test('particulier : signale les exercices du forfait non réglé (#218)', () => {
+    const badge = 'Forfait requis pour certains exercices'
+    const view = (exerciseAccess: typeof unpaidAccess) => (
+      <SupportPlanStepExercises
+        employeeId="5"
+        step={planStep({ associatedExercises: ['MOTIVATION', 'DISC'] as never })}
+        hasResults={false}
+        exerciseAccess={exerciseAccess}
+      />
+    )
+    const { rerender } = render(view(unpaidAccess))
+    expect(screen.getByText(badge)).toBeInTheDocument()
+    expect(screen.queryByText(/consultent uniquement les résultats/)).not.toBeInTheDocument()
+
+    rerender(view({ ...unpaidAccess, hasPaidAccess: true }))
+    expect(screen.queryByText(badge)).not.toBeInTheDocument()
   })
 
   test('un seul exercice : accord au singulier', () => {

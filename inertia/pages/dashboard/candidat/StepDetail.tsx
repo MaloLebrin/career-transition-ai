@@ -1,3 +1,4 @@
+import type { ExerciseAccess } from '#shared/types/exercise/access'
 import { Head } from '@inertiajs/react'
 import DashboardLayout from '~/components/dashboard/DashboardLayout'
 import StepDetailView from '~/components/dashboard/steps/StepDetailView'
@@ -7,9 +8,11 @@ import { formatSessionDate } from '../../../../shared/helpers/date'
 interface StepDetailProps {
   step: SupportPlanStep
   results: ExerciseResult[]
+  /** Accès aux exercices (plan B2B ou forfait B2C, #218). */
+  exerciseAccess?: ExerciseAccess
 }
 
-export default function StepDetail({ step, results }: StepDetailProps) {
+export default function StepDetail({ step, results, exerciseAccess }: StepDetailProps) {
   const stepNumber = (step.sortOrder ?? 0) + 1
   const stepTitle = `RDV ${stepNumber}`
 
@@ -52,6 +55,7 @@ export default function StepDetail({ step, results }: StepDetailProps) {
           </>
         }
         exerciseLinksEnabled
+        exerciseAccess={exerciseAccess}
       />
     </DashboardLayout>
   )

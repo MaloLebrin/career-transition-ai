@@ -1,6 +1,8 @@
 import { exerciceResultStatusValues } from '#shared/constants/exercises'
 import { formatDateTimeFR, formatSessionDate } from '#shared/helpers/date'
 import { getExerciseTitle } from '#shared/helpers/exercises'
+import { requiresPaidPlan } from '#shared/helpers/support_plan'
+import type { ExerciseAccess } from '#shared/types/exercise/access'
 import React, { memo } from 'react'
 import ExerciseResultVisualization from '~/components/exercises/ExerciseResultVisualization'
 import AppLink from '~/components/ui/AppLink'
@@ -31,6 +33,8 @@ export interface StepDetailViewProps {
    * (and disable them when the step is locked).
    */
   exerciseLinksEnabled?: boolean
+  /** Accès du candidat : un exercice du forfait non réglé n'est pas un lien (#218). */
+  exerciseAccess?: ExerciseAccess
 }
 
 const StepDetailView = memo(function StepDetailView({
@@ -45,6 +49,7 @@ const StepDetailView = memo(function StepDetailView({
   afterSidebarCard,
   belowResults,
   exerciseLinksEnabled = false,
+  exerciseAccess,
 }: StepDetailViewProps) {
   const renderResults = () => {
     if (!results || results.length === 0) {
@@ -175,7 +180,11 @@ const StepDetailView = memo(function StepDetailView({
                         key={exerciseType}
                         className="text-xs font-bold bg-brand-sage/10 px-3 py-1 rounded-full"
                       >
-                        {exerciseLinksEnabled && !step.isLocked && !step.completed ? (
+                        {requiresPaidPlan(exerciseAccess, exerciseType) ? (
+                          <span className="text-muted">
+                            {getExerciseTitle(exerciseType)} (inclus dans le forfait)
+                          </span>
+                        ) : exerciseLinksEnabled && !step.isLocked && !step.completed ? (
                           <AppLink
                             href={`/dashboard/candidat/exercises/${exerciseType.toLowerCase()}`}
                             className="text-brand-sage"

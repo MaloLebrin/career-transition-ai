@@ -13,6 +13,8 @@ import { teamEmployeeScope } from '#services/team_employee_scope_service'
 import { forNoKeyUpdate } from '#utils/row_lock'
 import { APPOINTMENTS_STATUSES } from '#shared/constants/appointment'
 import type { ExerciceResultType } from '#shared/constants/exercises'
+import { isB2cAccount } from '#shared/helpers/b2c_access'
+import { canManageSupportPlan } from '#shared/helpers/support_plan'
 import type {
   CreateSupportPlanStepInput,
   UpdateSupportPlanStepInput,
@@ -38,12 +40,15 @@ function toDateTime(value: string | null | undefined): DateTime | null {
  * Rendez-vous (étapes) du plan d'accompagnement d'un candidat, gérés par son
  * équipe (#181).
  *
- * Le candidat est lu dans le périmètre de l'équipe (`teamEmployeeScope`) et le
+ * Le candidat est lu dans le périmètre de l'équipe (`teamEmployeeScope`), restreint
+ * pour un expert aux candidats assignés (`canManageSupportPlan`, #218), et le
  * rendez-vous doit lui appartenir : hors de portée → 404, jamais 403. Chaque
  * écriture (étape + exercices associés) se fait dans une seule transaction :
  * un échec au milieu du remplacement des exercices ne laisse pas un rendez-vous
- * sans exercices. Le contrôle de rôle est porté par la route
- * (`advisorOrAdmin({ allowExpert: false })`).
+ * sans exercices. Le contrôle de rôle est porté par la route.
+ *
+ * Une étape n'ouvre rien à un particulier : ses exercices et ses résultats
+ * suivent le forfait (`ExerciseAccessService`).
  *
  * La validation d'une étape (`completed`) est écrite par
  * `SupportPlanCompletionService` dans la même transaction (#219).
@@ -89,8 +94,7 @@ export class SupportPlanStepsService {
       return { employee: target, step: created }
     })
 
-    if (!step.isLocked) await this.candidateNotifications.stepUnlocked(employee, step)
-    if (step.scheduledAt) await this.candidateNotifications.appointmentScheduled(employee, step)
+    await this.announce(employee, step, { opened: !step.isLocked, scheduled: !!step.scheduledAt })
     return step
   }
 
@@ -122,12 +126,10 @@ export class SupportPlanStepsService {
       return { employee: target, step: found, ...before }
     })
 
-    if (wasLocked && !step.isLocked) {
-      await this.candidateNotifications.stepUnlocked(employee, step)
-    }
-    if (step.scheduledAt && step.scheduledAt.toMillis() !== previousScheduledAt) {
-      await this.candidateNotifications.appointmentScheduled(employee, step)
-    }
+    await this.announce(employee, step, {
+      opened: wasLocked && !step.isLocked,
+      scheduled: !!step.scheduledAt && step.scheduledAt.toMillis() !== previousScheduledAt,
+    })
     return step
   }
 
@@ -177,8 +179,23 @@ export class SupportPlanStepsService {
       return { employee: target, step: found, wasLocked: before }
     })
 
-    if (wasLocked && !locked) await this.candidateNotifications.stepUnlocked(employee, step)
+    await this.announce(employee, step, { opened: wasLocked && !locked, scheduled: false })
     return step
+  }
+
+  /**
+   * Prévient le candidat d'une écriture. Un particulier ne reçoit qu'une
+   * notification quand la même écriture ouvre et date l'étape : celle du
+   * rendez-vous, qui mène à l'étape ouverte (#218).
+   */
+  private async announce(
+    employee: Employee,
+    step: SupportPlanStep,
+    { opened, scheduled }: { opened: boolean; scheduled: boolean }
+  ): Promise<void> {
+    const merged = scheduled && isB2cAccount(employee.accountType)
+    if (opened && !merged) await this.candidateNotifications.stepUnlocked(employee, step)
+    if (scheduled) await this.candidateNotifications.appointmentScheduled(employee, step)
   }
 
   /**
@@ -193,7 +210,7 @@ export class SupportPlanStepsService {
     const employee = await forNoKeyUpdate(
       Employee.query({ client: trx }).where('id', employeeId).where(teamEmployeeScope(user))
     ).first()
-    if (!employee) throw new EmployeeNotFoundError()
+    if (!employee || !canManageSupportPlan(user, employee)) throw new EmployeeNotFoundError()
     return employee
   }
 

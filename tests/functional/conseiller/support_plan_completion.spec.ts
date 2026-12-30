@@ -166,7 +166,7 @@ test.group('Conseiller — étape validée recalculée (#219)', (group) => {
     assert.isFalse(await isCompleted(step))
   })
 
-  test('validation manuelle : 404 hors de l’organisation, 403 pour un expert', async ({
+  test('validation manuelle : 404 hors de l’organisation et pour un expert non assigné (#218)', async ({
     client,
     assert,
   }) => {
@@ -175,7 +175,7 @@ test.group('Conseiller — étape validée recalculée (#219)', (group) => {
 
     for (const [actor, status] of [
       [await createAdvisor(), 404],
-      [expert, 403],
+      [expert, 404],
     ] as const) {
       const response = await client
         .post(`${base(employee)}/steps/${step.id}/complete`)

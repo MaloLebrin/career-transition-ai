@@ -17,6 +17,7 @@ export interface ScenarioResults {
   'advisor': { advisor: E2eAccount }
   'b2b-candidate': { advisor: E2eAccount; candidate: E2eAccount }
   'b2c-candidate': { expert: E2eAccount; candidate: E2eAccount }
+  'b2c-with-expert': { expert: E2eAccount; candidate: E2eAccount }
   'b2c-synthesis': { expert: E2eAccount; candidate: E2eAccount }
   'platform-chat': {
     admin: E2eAccount

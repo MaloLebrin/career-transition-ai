@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 
 import { B2cEmployeeHome } from '~/components/dashboard/b2c/B2cEmployeeHome'
+import { EXERCISE_LIST } from '#shared/constants/exercises'
 import type { ExerciseAccess } from '#shared/types/exercise/access'
 import { makeEmployee } from '../../../support/factories'
 
@@ -74,6 +75,22 @@ describe('B2cEmployeeHome (#100)', () => {
     expect(screen.getByRole('link', { name: 'Ma synthèse' })).toHaveAttribute(
       'href',
       '/dashboard/candidat/synthesis'
+    )
+  })
+
+  test('feuille de route de l’expert en plus du catalogue, jamais à sa place (#218)', () => {
+    const step = { id: 4, sortOrder: 0, completed: false, isLocked: true, associatedExercises: [] }
+    render(
+      <B2cEmployeeHome
+        {...baseProps}
+        employee={makeEmployee({ plan: [step] as never })}
+        advisor={{ name: 'Nadia Experte' }}
+        exerciseAccess={unpaid}
+      />
+    )
+    expect(screen.getByRole('heading', { name: 'Votre feuille de route' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Vos exercices' }).children).toHaveLength(
+      EXERCISE_LIST.length
     )
   })
 
