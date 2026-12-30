@@ -13,7 +13,7 @@ describe('useRefusal', () => {
 
     act(() => result.current.whenAccepted(accepted).onSuccess(acceptedPage))
 
-    expect(accepted).toHaveBeenCalledOnce()
+    expect(accepted).toHaveBeenCalledExactlyOnceWith(acceptedPage)
     expect(result.current.refusal).toBeNull()
   })
 

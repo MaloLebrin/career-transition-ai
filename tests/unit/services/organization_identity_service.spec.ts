@@ -1,4 +1,7 @@
-import { OrganizationSlugAlreadyUsedError } from '#exceptions/organization_errors'
+import {
+  OrganizationSlugAlreadyUsedError,
+  OrganizationSlugInvalidError,
+} from '#exceptions/organization_errors'
 import OrganizationNameAlreadyUsedException from '#exceptions/organization_name_already_used_exception'
 import Organization from '#models/organization'
 import { createOrganization, updateOrganization } from '#services/organization_identity_service'
@@ -83,5 +86,45 @@ test.group('organization_identity_service — slug (#223)', (group) => {
     assert.equal(org.slug, 'cabinet-horizon')
     const updated = await update(org.id, { slug: '  ' })
     assert.equal(updated.slug, 'cabinet-horizon')
+  })
+
+  test('renommage : slug conservé, généré ou personnalisé, casse comprise (#272)', async ({
+    assert,
+  }) => {
+    const generated = await create({ name: 'Cabinet Horizon' })
+    const custom = await create({ name: 'Cabinet Élan', slug: 'mon-slug' })
+
+    const renamed = await update(generated.id, { name: 'Cabinet Atlas', slug: 'cabinet-horizon' })
+    assert.equal(renamed.slug, 'cabinet-horizon')
+    const recased = await update(custom.id, { name: 'CABINET Élan', slug: 'mon-slug' })
+    assert.equal(recased.slug, 'mon-slug')
+    const emptied = await update(custom.id, { name: 'Cabinet Boréal', slug: '' })
+    assert.equal(emptied.slug, 'mon-slug')
+  })
+
+  test('slug saisi au mauvais format : erreur sous `slug` (#272)', async ({ assert }) => {
+    const org = await create({ name: 'Cabinet Horizon' })
+    const invalid = ['Majuscule', 'avec espace', 'élan', 'a--b', '-bord', 'bord-', 'a/b']
+
+    const errors = await Promise.all(
+      invalid.flatMap((slug) => [
+        create({ name: `Cabinet ${slug}`, slug }).catch((reason) => reason),
+        update(org.id, { slug }).catch((reason) => reason),
+      ])
+    )
+
+    assert.lengthOf(errors, invalid.length * 2)
+    assert.isTrue(errors.every((error) => error instanceof OrganizationSlugInvalidError))
+    assert.equal(errors[0].field, 'slug')
+    assert.equal(errors[0].status, 422)
+  })
+
+  test('ancien slug hors format : conservé tant qu’il n’est pas modifié (#272)', async ({
+    assert,
+  }) => {
+    const org = await Organization.create({ name: 'Ancien', slug: 'Ancien Slug' })
+    const updated = await update(org.id, { name: 'Nouveau', slug: 'Ancien Slug' })
+    assert.equal(updated.name, 'Nouveau')
+    assert.equal(updated.slug, 'Ancien Slug')
   })
 })

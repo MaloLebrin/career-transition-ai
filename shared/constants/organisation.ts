@@ -27,6 +27,9 @@ export const ORGANIZATION_MEMBER_PATHS = {
   reassign: (id: number) => `/dashboard/conseiller/settings/organization/members/${id}/reassign`,
 } as const
 
+/** Slug d'organisation saisi à la main : même alphabet que `generateSlug` (#272). */
+export const ORGANIZATION_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+
 /** Logo d'organisation (issue #51) : limites partagées front / validateur. */
 export const ORGANIZATION_LOGO_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'svg'] as const
 export const ORGANIZATION_LOGO_MAX_SIZE = '2mb'

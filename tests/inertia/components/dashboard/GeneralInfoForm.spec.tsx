@@ -71,4 +71,21 @@ describe('GeneralInfoForm', () => {
     expect(screen.getByDisplayValue('Autre nom')).toBeInTheDocument()
     put.mockRestore()
   })
+
+  test('enregistré : le formulaire affiche les valeurs du serveur, slug vidé compris (#272)', async () => {
+    const put = vi.spyOn(router, 'put').mockImplementation(() => undefined)
+    render(<GeneralInfoForm organization={mockOrg} />)
+
+    fireEvent.change(screen.getByDisplayValue('Mon Cabinet'), { target: { value: ' Atlas ' } })
+    fireEvent.change(screen.getByDisplayValue('mon-cabinet'), { target: { value: '' } })
+    fireEvent.click(screen.getByText('Mettre à jour les infos'))
+    const saved = { ...mockOrg, name: 'Atlas' }
+    await act(async () => {
+      await put.mock.calls[0][2]!.onSuccess?.({ props: { organization: saved } } as never)
+    })
+
+    expect(screen.getByRole('textbox', { name: 'Nom du Cabinet' })).toHaveValue('Atlas')
+    expect(screen.getByRole('textbox', { name: 'Slug URL' })).toHaveValue('mon-cabinet')
+    put.mockRestore()
+  })
 })

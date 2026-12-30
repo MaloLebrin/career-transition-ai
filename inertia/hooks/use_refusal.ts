@@ -13,12 +13,12 @@ export function useRefusal() {
   const clearRefusal = useCallback(() => setRefusal(null), [])
 
   const whenAccepted = useCallback(
-    (accepted: () => void) => ({
+    (accepted: (page: Page) => void) => ({
       onStart: clearRefusal,
       onSuccess: (page: Page) => {
         const error = flashedError(page)
         setRefusal(error)
-        if (!error) accepted()
+        if (!error) accepted(page)
       },
     }),
     [clearRefusal]

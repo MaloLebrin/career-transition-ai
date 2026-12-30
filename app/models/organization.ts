@@ -43,8 +43,10 @@ export default class Organization extends BaseModel {
   @hasMany(() => Employee)
   declare employees: HasMany<typeof Employee>
 
+  /** Généré à la création seulement : un renommage conserve le slug (#272). */
   @beforeSave()
   static async assignSlug(organization: Organization) {
+    if (organization.$isPersisted && organization.slug) return
     await assignUniqueSlugForModel(Organization, organization, {
       sourceField: 'name',
       targetField: 'slug',

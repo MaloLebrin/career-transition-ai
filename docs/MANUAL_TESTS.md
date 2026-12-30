@@ -318,10 +318,12 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
   - **Vérifications**
     - Slug déjà pris → « Ce slug est déjà utilisé par une autre organisation. » sous le champ, saisie conservée, fenêtre toujours ouverte (#223).
     - Nom déjà pris, casse et espaces de bord ignorés (« Cabinet X » / « cabinet x ») → « Une organisation avec ce nom existe déjà. » sous le champ.
+    - Slug avec majuscule, accent, espace ou autre signe → « Le slug n’accepte que des minuscules sans accent… » sous le champ (#272).
     - Slug laissé vide → généré depuis le nom, avec un suffixe (`-2`, `-3`…) s’il est déjà pris.
     - En cas de succès → l’organisation apparaît dans la liste.
 
 - **Modification** (fiche d’une organisation, et paramètres du cabinet côté admin)
+  - Renommer sans toucher au slug, ou en le vidant → le slug est conservé et reste affiché (#272).
   - Slug ou nom d’une autre organisation → mêmes messages sous le champ, rien n’est enregistré.
   - Changer seulement la casse de son propre nom → accepté.
 
