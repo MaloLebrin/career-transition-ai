@@ -7,7 +7,7 @@ import { updateStepValidator } from '#validators/support_plan_step/update_step_v
  * Unit — `SupportPlanStepsController` (#181) : contrôleur fin. Il valide, délègue
  * à `SupportPlanStepsService` (périmètre, transactions, notifications — testés
  * dans `support_plan_steps_service.spec.ts`), puis flash + redirect back. Le
- * contrôle de rôle est porté par la route (`advisorOrAdmin({ allowExpert: false })`).
+ * contrôle de rôle est porté par la route.
  */
 
 const user = { id: 7, role: 'advisor', organizationId: 3 }

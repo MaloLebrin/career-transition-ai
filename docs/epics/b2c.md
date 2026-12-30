@@ -16,13 +16,13 @@ Ouvrir un canal B2C à côté du B2B existant (cabinets → conseillers → cand
 
 ## Décisions produit
 
-| Sujet            | Décision                                                                                                                                                                                     |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Données          | Les B2C sont rattachés à l'**organisation plateforme** (`organizations.is_platform`, slug `ai-transition-carriere`) avec `employees.account_type = 'b2c'`. Pas de `organizationId` nullable. |
-| Paiement         | Stripe Checkout hébergé, `mode: payment`, webhook signé, facture Stripe. Aucun Stripe.js dans le bundle (CSP inchangée).                                                                     |
-| Gratuit / payant | `motivation` et `values` gratuits ; tout le reste verrouillé **côté serveur** (payloads expurgés). Analyse IA lancée seulement si autorisée.                                                 |
-| Accompagnement   | Demande in-app → notification des super admins → assignation d'un expert interne (`employees.advisor_id`, rôle `advisor` de l'organisation plateforme).                                      |
-| Flags            | `B2C_REGISTRATION_ENABLED` (défaut `!inProduction`) et `STRIPE_ENABLED` (défaut `false`) : les fusions partielles n'ont aucun effet en production.                                           |
+| Sujet            | Décision                                                                                                                                                                                                                                                                   |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Données          | Les B2C sont rattachés à l'**organisation plateforme** (`organizations.is_platform`, slug `ai-transition-carriere`) avec `employees.account_type = 'b2c'`. Pas de `organizationId` nullable.                                                                               |
+| Paiement         | Stripe Checkout hébergé, `mode: payment`, webhook signé, facture Stripe. Aucun Stripe.js dans le bundle (CSP inchangée).                                                                                                                                                   |
+| Gratuit / payant | `motivation` et `values` gratuits ; tout le reste verrouillé **côté serveur** (payloads expurgés). Analyse IA lancée seulement si autorisée.                                                                                                                               |
+| Accompagnement   | Demande in-app → notification des super admins → assignation d'un expert interne (`employees.advisor_id`, rôle `advisor` ou `expert` de l'organisation plateforme). L'expert assigné gère le plan d'accompagnement ; le plan n'ouvre rien, seul le forfait le fait (#218). |
+| Flags            | `B2C_REGISTRATION_ENABLED` (défaut `!inProduction`) et `STRIPE_ENABLED` (défaut `false`) : les fusions partielles n'ont aucun effet en production.                                                                                                                         |
 
 ## Issues et phases
 
@@ -78,6 +78,10 @@ Avant de passer `epic/b2c → main` en « ready for review » :
   `STRIPE_WEBHOOK_SECRET`, `B2C_RESULTS_PRICE_CENTS` — déclarées dans `start/env_schema.ts`,
   optionnelles, requises en production si `STRIPE_ENABLED`.
 - **Chat candidat ↔ expert** (`feat/chat-candidat-expert`, hors phases) : conversation avec l'équipe d'experts de la plateforme, payé ou non — `../CHAT.md`. Tables `chat_conversations`, `chat_messages`, notification `chat_message_received`.
+- **Plan d'accompagnement** (#218) : l'expert crée, modifie, verrouille, valide et supprime les
+  étapes de ses seuls candidats (404 sinon). Il peut proposer tout exercice ; ceux du forfait
+  restent fermés sans paiement et sont signalés des deux côtés. Le particulier voit ses étapes
+  et rendez-vous sur son accueil ; sans plan, rien ne change.
 - **Tables** : `candidate_payments`, `stripe_events`, `expert_requests` ; colonnes
   `organizations.is_platform`, `employees.account_type`, `users.terms_accepted_at`,
   `users.terms_version`, `users.email_verified_at`.

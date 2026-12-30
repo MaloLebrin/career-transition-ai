@@ -1,8 +1,11 @@
+import { requiresPaidPlan } from '#shared/helpers/support_plan'
+import type { ExerciseAccess } from '#shared/types/exercise/access'
 import { useForm } from '@inertiajs/react'
 import React, { useEffect, useId, useMemo } from 'react'
 import { EXERCISE_LIST } from '~/config/exercises'
 import { useRefusal } from '~/hooks/use_refusal'
 import { ExerciseType, SupportPlanStep } from '~/types'
+import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import DateTimePicker from '../ui/DateTimePicker'
 import Input from '../ui/Input'
@@ -14,6 +17,8 @@ interface Props {
   step?: SupportPlanStep
   stepNumber?: number
   completedExercises?: ExerciseType[]
+  /** Accès d'un particulier aux exercices, `null` pour un candidat de cabinet (#218). */
+  exerciseAccess?: ExerciseAccess | null
   onClose: () => void
 }
 
@@ -22,6 +27,7 @@ export const StepEditorModal: React.FC<Props> = ({
   step,
   stepNumber,
   completedExercises = [],
+  exerciseAccess = null,
   onClose,
 }) => {
   const isEditing = !!step
@@ -164,9 +170,19 @@ export const StepEditorModal: React.FC<Props> = ({
                   className="w-4 h-4 rounded border-hairline-strong text-accent focus:ring-accent"
                 />
                 <span className="text-sm font-medium text-ink-soft">{exercise.title}</span>
+                {requiresPaidPlan(exerciseAccess, exercise.slug) && (
+                  <Badge variant="lavender" className="ml-auto">
+                    Forfait requis
+                  </Badge>
+                )}
               </label>
             ))}
           </div>
+          {exerciseAccess && (
+            <p className="mt-2 text-sm text-muted">
+              Proposer un exercice ne l’ouvre pas : l’accès dépend du forfait du candidat.
+            </p>
+          )}
           {data.associatedExercises.length > 0 && (
             <p className="text-xs text-accent mt-2">
               {data.associatedExercises.length} exercice
@@ -185,7 +201,9 @@ export const StepEditorModal: React.FC<Props> = ({
             className="w-5 h-5 rounded border-hairline-strong text-accent focus:ring-accent"
           />
           <label htmlFor="isLocked" className="text-sm font-medium text-ink-soft">
-            RDV verrouillé (l'accompagné ne peut pas accéder aux exercices)
+            {exerciseAccess
+              ? 'RDV verrouillé (le candidat voit le RDV sans pouvoir l’ouvrir)'
+              : "RDV verrouillé (l'accompagné ne peut pas accéder aux exercices)"}
           </label>
         </div>
 

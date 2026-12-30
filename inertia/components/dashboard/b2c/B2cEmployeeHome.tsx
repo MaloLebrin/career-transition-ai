@@ -4,6 +4,7 @@ import { EXPERT_REQUEST_PATHS } from '#shared/constants/expert_request'
 import { EXERCISE_LIST } from '#shared/constants/exercises'
 import type { ExerciseAccess } from '#shared/types/exercise/access'
 import { B2cExerciseGrid } from '~/components/dashboard/b2c/B2cExerciseGrid'
+import { B2cSupportPlan } from '~/components/dashboard/b2c/B2cSupportPlan'
 import { ResultsLockedCard } from '~/components/dashboard/b2c/ResultsLockedCard'
 import AppLink from '~/components/ui/AppLink'
 import { buttonClassName } from '~/components/ui/Button'
@@ -24,9 +25,9 @@ export interface B2cEmployeeHomeProps {
 }
 
 /**
- * Accueil d'un particulier (#100) : pas de feuille de route (aucun plan
- * d'accompagnement), le catalogue d'exercices avec les gratuits en tête, et
- * l'expert assigné s'il y en a un.
+ * Accueil d'un particulier (#100) : la feuille de route si son expert en a
+ * créé une (#218), le catalogue d'exercices complet avec les gratuits en tête,
+ * et l'expert assigné s'il y en a un.
  */
 export function B2cEmployeeHome({
   employee,
@@ -101,6 +102,11 @@ export function B2cEmployeeHome({
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-8">
+          <B2cSupportPlan
+            plan={employee.plan ?? []}
+            exerciseAccess={exerciseAccess}
+            progressByType={exerciseProgressByType}
+          />
           <Card className="space-y-6">
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">

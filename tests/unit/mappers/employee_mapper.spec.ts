@@ -176,4 +176,23 @@ test.group('mapEmployeeForCandidate', () => {
     assert.notProperty(dto, 'advisorNotes')
     assert.equal(dto.name, 'Jane')
   })
+
+  test('étapes : notes internes gardées pour l’équipe, retirées pour le candidat (#218)', ({
+    assert,
+  }) => {
+    const employee = inMemoryEmployee()
+    const step = new SupportPlanStep()
+    step.merge({
+      id: 9,
+      instructions: 'Venez avec vos résultats',
+      notes: 'Note interne',
+      updatedAt: DateTime.now(),
+    })
+    employee.$setRelated('supportPlanSteps', [step])
+
+    assert.equal(mapEmployee(employee).plan[0].notes, 'Note interne')
+    const { plan } = mapEmployeeForCandidate(employee)
+    assert.notProperty(plan[0], 'notes')
+    assert.equal(plan[0].instructions, 'Venez avec vos résultats')
+  })
 })

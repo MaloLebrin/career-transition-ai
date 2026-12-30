@@ -70,6 +70,30 @@ test.group('CandidateNotificationsService — parcours du candidat', (group) => 
     assert.equal(notification.body, 'Rendez-vous : Point mensuel\nLieu ou lien : Visio')
   })
 
+  test('particulier : « Votre expert », RDV verrouillé → accueil (#218)', async ({ assert }) => {
+    const { user, employee } = await createB2cCandidate()
+    const step = await SupportPlanStepFactory.merge({
+      employeeId: employee.id,
+      isLocked: true,
+      scheduledAt: DateTime.fromISO('2026-10-01T08:00:00.000Z'),
+    }).create()
+
+    await service.appointmentScheduled(employee, step)
+    await service.stepUnlocked(employee, step)
+    await service.appointmentScheduled(employee, await step.merge({ isLocked: false }).save())
+
+    const sent = await Notification.query().where('userId', user.id).orderBy('id')
+    assert.deepEqual(
+      sent.map(({ meta }) => (meta as { href: string }).href),
+      [
+        '/dashboard/candidat',
+        `/dashboard/candidat/steps/${step.id}`,
+        `/dashboard/candidat/steps/${step.id}`,
+      ]
+    )
+    assert.equal(sent[1].body, 'Votre expert a débloqué une étape de votre parcours.')
+  })
+
   test('appointmentScheduled ignore une étape sans date', async ({ assert }) => {
     const { user, employee } = await createCandidate()
     const step = await SupportPlanStepFactory.merge({

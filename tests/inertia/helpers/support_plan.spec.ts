@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'vitest'
+import type { ExerciseAccess } from '#shared/types/exercise/access'
 import {
+  canManageSupportPlan,
   latestResultPerType,
   nextStepNumber,
   normalizeExerciseType,
+  requiresPaidPlan,
   resultsForStep,
 } from '#shared/helpers/support_plan'
 
@@ -81,5 +84,44 @@ describe('latestResultPerType', () => {
 
   test('liste vide', () => {
     expect(latestResultPerType([])).toEqual([])
+  })
+})
+
+describe('canManageSupportPlan (#218)', () => {
+  test('un expert gère le plan de ses seuls candidats', () => {
+    const expert = { id: 7, role: 'expert' }
+    expect(canManageSupportPlan(expert, { advisorId: 7 })).toBe(true)
+    expect(canManageSupportPlan(expert, { advisorId: 8 })).toBe(false)
+    expect(canManageSupportPlan(expert, { advisorId: null })).toBe(false)
+  })
+
+  test.each(['advisor', 'admin'])('%s : tout candidat de son périmètre', (role) => {
+    expect(canManageSupportPlan({ id: 7, role }, { advisorId: 8 })).toBe(true)
+  })
+})
+
+describe('requiresPaidPlan (#218)', () => {
+  const unpaid: ExerciseAccess = {
+    accountType: 'b2c',
+    unlockedExerciseSlugs: ['motivation', 'values'],
+    lockedReason: 'payment',
+    hasPaidAccess: false,
+    freeExerciseTypes: ['motivation', 'values'],
+    paymentsEnabled: true,
+  }
+
+  test('particulier non payé : exercices du forfait seulement, casse ignorée', () => {
+    expect(requiresPaidPlan(unpaid, 'DISC')).toBe(true)
+    expect(requiresPaidPlan(unpaid, 'disc')).toBe(true)
+    expect(requiresPaidPlan(unpaid, 'MOTIVATION')).toBe(false)
+  })
+
+  test('jamais avec le forfait, pour un cabinet ou sans accès connu', () => {
+    expect(requiresPaidPlan({ ...unpaid, hasPaidAccess: true }, 'disc')).toBe(false)
+    expect(requiresPaidPlan({ ...unpaid, accountType: 'b2b', lockedReason: 'plan' }, 'disc')).toBe(
+      false
+    )
+    expect(requiresPaidPlan(null, 'disc')).toBe(false)
+    expect(requiresPaidPlan(undefined, 'disc')).toBe(false)
   })
 })

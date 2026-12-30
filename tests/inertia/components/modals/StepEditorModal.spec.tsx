@@ -1,6 +1,7 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { unpaidAccess } from '../dashboard/advisor/employees/detail/fixtures'
 import StepEditorModal from '../../../../inertia/components/modals/StepEditorModal'
 
 const mockPost = vi.fn()
@@ -97,6 +98,34 @@ describe('StepEditorModal', () => {
     expect(triggerLabel).toBeInTheDocument()
     // le DateTimePicker formate la valeur en interne, on vérifie juste que la donnée initiale est bien injectée
     expect(mockData.scheduledAt).toBe(step.scheduledAt)
+  })
+
+  test('particulier : exercices du forfait signalés, verrou expliqué (#218)', () => {
+    render(
+      <StepEditorModal
+        employeeId="2"
+        exerciseAccess={unpaidAccess}
+        stepNumber={1}
+        onClose={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('checkbox', { name: /DISC.*Forfait requis/ })).toBeEnabled()
+    expect(screen.getByRole('checkbox', { name: /motivation/i })).not.toHaveAccessibleName(
+      /Forfait requis/
+    )
+    expect(screen.getByText(/Proposer un exercice ne l’ouvre pas/)).toBeInTheDocument()
+    expect(
+      screen.getByRole('checkbox', { name: /le candidat voit le RDV sans pouvoir l’ouvrir/ })
+    ).toBeInTheDocument()
+  })
+
+  test('candidat de cabinet : libellés inchangés', () => {
+    render(<StepEditorModal employeeId="2" stepNumber={1} onClose={vi.fn()} />)
+    expect(screen.queryByText('Forfait requis')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Proposer un exercice/)).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('checkbox', { name: /ne peut pas accéder aux exercices/ })
+    ).toBeInTheDocument()
   })
 
   test('submits null scheduledAt when datetime is empty', () => {

@@ -121,6 +121,16 @@ describe('Fiche accompagné (conseiller)', () => {
     expect(screen.getByText('Excel')).toBeInTheDocument()
   })
 
+  test('plan non modifiable par ce membre : aucune action affichée (#218)', () => {
+    renderWithUser(
+      <DashboardEmployeeDetail employeeId="5" employee={makeEmployee()} canManagePlan={false} />
+    )
+    expect(screen.queryByRole('button', { name: /Ajouter un RDV/ })).not.toBeInTheDocument()
+    for (const title of ['Modifier', 'Supprimer', 'Verrouiller', 'Déverrouiller']) {
+      expect(screen.queryByTitle(title)).not.toBeInTheDocument()
+    }
+  })
+
   test('feuille de route : statut, verrou, résultats ou exercices associés', () => {
     renderWithUser(<DashboardEmployeeDetail employeeId="5" employee={makeEmployee()} />)
 
