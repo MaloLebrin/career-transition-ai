@@ -106,7 +106,7 @@ const NotesSection = memo(function NotesSection({
 
   return (
     <Card className="p-8 rounded-[32px]">
-      <div className="flex justify-between items-start gap-4 mb-6">
+      <div className="flex flex-wrap justify-between items-start gap-4 mb-6">
         <div className="flex items-center gap-3">
           <StickyNote className="w-5 h-5 text-brand-sage" />
           {title && (

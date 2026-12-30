@@ -1,3 +1,4 @@
+import { exerciceResultStatusValues } from '#shared/constants/exercises'
 import { resultsForStep } from '#shared/helpers/support_plan'
 import Button from '~/components/ui/Button'
 import Card from '~/components/ui/Card'
@@ -11,6 +12,7 @@ interface SupportPlanRoadmapProps {
   results: ExerciseResult[]
   onAddStep: () => void
   onToggleLock: (step: SupportPlanStep) => void
+  onToggleCompleted: (step: SupportPlanStep) => void
   onEditStep: (step: SupportPlanStep) => void
   onDeleteStep: (step: SupportPlanStep) => void
 }
@@ -22,9 +24,13 @@ export function SupportPlanRoadmap({
   results,
   onAddStep,
   onToggleLock,
+  onToggleCompleted,
   onEditStep,
   onDeleteStep,
 }: SupportPlanRoadmapProps) {
+  // Un brouillon n'est pas un résultat à consulter (#219).
+  const finished = results.filter(({ status }) => status !== exerciceResultStatusValues.DRAFT)
+
   return (
     <Card className="p-10">
       <div className="flex items-center justify-between mb-8">
@@ -55,8 +61,9 @@ export function SupportPlanRoadmap({
             key={step.id}
             employeeId={employeeId}
             step={step}
-            hasResults={resultsForStep(step, results).length > 0}
+            hasResults={resultsForStep(step, finished).length > 0}
             onToggleLock={onToggleLock}
+            onToggleCompleted={onToggleCompleted}
             onEdit={onEditStep}
             onDelete={onDeleteStep}
           />

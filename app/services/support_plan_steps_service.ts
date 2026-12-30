@@ -8,6 +8,7 @@ import SupportPlanStep from '#models/support_plan_step'
 import SupportPlanStepExercise from '#models/support_plan_step_exercise'
 import type User from '#models/user'
 import { CandidateNotificationsService } from '#services/candidate_notifications_service'
+import { SupportPlanCompletionService } from '#services/support_plan_completion_service'
 import { teamEmployeeScope } from '#services/team_employee_scope_service'
 import { forNoKeyUpdate } from '#utils/row_lock'
 import { APPOINTMENTS_STATUSES } from '#shared/constants/appointment'
@@ -44,11 +45,16 @@ function toDateTime(value: string | null | undefined): DateTime | null {
  * sans exercices. Le contrôle de rôle est porté par la route
  * (`advisorOrAdmin({ allowExpert: false })`).
  *
+ * La validation d'une étape (`completed`) est écrite par
+ * `SupportPlanCompletionService` dans la même transaction (#219).
+ *
  * Les notifications du candidat (#70) partent après la validation de la
  * transaction, jamais pour une écriture annulée.
  */
 @inject()
 export class SupportPlanStepsService {
+  private readonly completion = new SupportPlanCompletionService()
+
   constructor(private candidateNotifications: CandidateNotificationsService) {}
 
   /** Crée un rendez-vous, à la suite des existants si `sortOrder` est absent. */
@@ -76,7 +82,10 @@ export class SupportPlanStepsService {
         },
         { client: trx }
       )
-      await this.replaceExercises(created, input.associatedExercises ?? [], trx)
+      if (input.associatedExercises?.length) {
+        await this.replaceExercises(created, input.associatedExercises, trx)
+        await this.completion.recomputeAfterExercisesChange(created, false, trx)
+      }
       return { employee: target, step: created }
     })
 
@@ -107,7 +116,8 @@ export class SupportPlanStepsService {
       await found.save()
 
       if (input.associatedExercises !== undefined) {
-        await this.replaceExercises(found, input.associatedExercises, trx)
+        const hadExercises = await this.replaceExercises(found, input.associatedExercises, trx)
+        await this.completion.recomputeAfterExercisesChange(found, hadExercises, trx)
       }
       return { employee: target, step: found, ...before }
     })
@@ -121,12 +131,30 @@ export class SupportPlanStepsService {
     return step
   }
 
-  /** Supprime un rendez-vous (ses exercices partent en cascade). */
+  /**
+   * Supprime un rendez-vous (ses exercices partent en cascade) et renumérote les
+   * suivants dans la même transaction : jamais « RDV 1, RDV 3 » (#219).
+   */
   public async destroy(user: User, employeeId: number, stepId: number): Promise<void> {
     await db.transaction(async (trx) => {
       const employee = await this.findEmployee(user, employeeId, trx)
       const step = await this.findStep(employee, stepId, trx)
       await step.delete()
+      await this.renumber(employee.id, trx)
+    })
+  }
+
+  /** Valide ou rouvre à la main un rendez-vous sans exercice (#219). */
+  public async setCompleted(
+    user: User,
+    employeeId: number,
+    stepId: number,
+    completed: boolean
+  ): Promise<void> {
+    await db.transaction(async (trx) => {
+      const employee = await this.findEmployee(user, employeeId, trx)
+      const step = await this.findStep(employee, stepId, trx)
+      await this.completion.setManually(step, completed, trx)
     })
   }
 
@@ -153,15 +181,18 @@ export class SupportPlanStepsService {
     return step
   }
 
+  /**
+   * Fiche verrouillée jusqu'à la fin de la transaction, comme pour un résultat
+   * d'exercice : numérotation et validation ne se croisent pas (#219).
+   */
   private async findEmployee(
     user: User,
     employeeId: number,
     trx: TransactionClientContract
   ): Promise<Employee> {
-    const employee = await Employee.query({ client: trx })
-      .where('id', employeeId)
-      .where(teamEmployeeScope(user))
-      .first()
+    const employee = await forNoKeyUpdate(
+      Employee.query({ client: trx }).where('id', employeeId).where(teamEmployeeScope(user))
+    ).first()
     if (!employee) throw new EmployeeNotFoundError()
     return employee
   }
@@ -181,6 +212,22 @@ export class SupportPlanStepsService {
     return step
   }
 
+  /** Numéros 0..n-1 dans l'ordre du plan, sans toucher à `updated_at`. */
+  private async renumber(employeeId: number, trx: TransactionClientContract): Promise<void> {
+    const steps = await SupportPlanStep.query({ client: trx })
+      .where('employeeId', employeeId)
+      .orderBy('sortOrder')
+      .orderBy('id')
+    const moved = steps
+      .map((step, position) => ({ id: step.id, from: step.sortOrder, position }))
+      .filter(({ from, position }) => from !== position)
+
+    for (const { id, position } of moved) {
+      await trx.from('support_plan_steps').where('id', id).update({ sort_order: position })
+    }
+  }
+
+  /** Même règle que le numéro annoncé par l'interface (`nextStepNumber`, #219). */
   private async nextSortOrder(employeeId: number, trx: TransactionClientContract) {
     const row = await SupportPlanStep.query({ client: trx })
       .where('employeeId', employeeId)
@@ -203,21 +250,24 @@ export class SupportPlanStepsService {
     if (input.locationOrLink !== undefined) changes.locationOrLink = input.locationOrLink ?? null
     if (input.sortOrder !== undefined) changes.sortOrder = input.sortOrder
     if (input.isLocked !== undefined) changes.isLocked = input.isLocked
-    if (input.completed !== undefined) changes.completed = input.completed
     if (input.notes !== undefined) changes.notes = input.notes ?? null
     return changes
   }
 
-  /** Remplace les exercices associés, dans l'ordre donné, dans la transaction. */
+  /**
+   * Remplace les exercices associés, dans l'ordre donné, dans la transaction.
+   * Renvoie `true` si l'étape en avait déjà.
+   */
   private async replaceExercises(
     step: SupportPlanStep,
     exerciseTypes: ExerciceResultType[],
     trx: TransactionClientContract
-  ): Promise<void> {
-    await SupportPlanStepExercise.query({ client: trx })
+  ): Promise<boolean> {
+    const deleted = await SupportPlanStepExercise.query({ client: trx })
       .where('supportPlanStepId', step.id)
       .delete()
-    if (exerciseTypes.length === 0) return
+    const hadExercises = Number(deleted[0]) > 0
+    if (exerciseTypes.length === 0) return hadExercises
     await SupportPlanStepExercise.createMany(
       exerciseTypes.map((exerciseType, index) => ({
         supportPlanStepId: step.id,
@@ -226,5 +276,6 @@ export class SupportPlanStepsService {
       })),
       { client: trx }
     )
+    return hadExercises
   }
 }

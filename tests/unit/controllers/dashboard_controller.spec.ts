@@ -1,3 +1,5 @@
+import { SupportPlanStepExerciseFactory } from '#database/factories/support_plan_step_exercise_factory'
+import { SupportPlanStepFactory } from '#database/factories/support_plan_step_factory'
 import { makeEntitlements } from '#tests/support/entitlements'
 import DashboardController from '#controllers/dashboard_controller'
 import { AdvisorHomeService } from '#services/advisor_home_service'
@@ -308,11 +310,26 @@ test.group('DashboardController.advisorHome', (group) => {
   })
 })
 
+/** Étape ouverte portant ces exercices : la progression B2B ne compte qu'eux (#219). */
+async function openPlan(employeeId: number, types: string[]) {
+  const step = await SupportPlanStepFactory.merge({ employeeId, isLocked: false }).create()
+  await SupportPlanStepExerciseFactory.merge(
+    types.map((type, sortOrder) => ({
+      supportPlanStepId: step.id,
+      exerciseType: type as any,
+      sortOrder,
+    }))
+  ).createMany(types.length)
+}
+
+const ALL_EXERCISES = EXERCISE_LIST.map((exercise) => exercise.slug as string)
+
 test.group('DashboardController.candidatHome completion stats', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
 
   test('computes completion from latest status by exercise type', async ({ assert }) => {
     const { user, employee } = await createCandidateFixture()
+    await openPlan(employee.id, ALL_EXERCISES)
 
     await ExerciseResult.create({
       employeeId: employee.id,
@@ -378,6 +395,7 @@ test.group('DashboardController.candidatHome completion stats', (group) => {
 
   test('returns 100% when all exercises are completed', async ({ assert }) => {
     const { user, employee } = await createCandidateFixture()
+    await openPlan(employee.id, ALL_EXERCISES)
 
     for (const exercise of EXERCISE_LIST) {
       await ExerciseResult.create({

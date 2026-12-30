@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 
 import { SkillForm } from '~/components/dashboard/employee/profile/SkillForm'
 import {
@@ -74,6 +74,9 @@ describe('SkillForm', () => {
     ).not.toBeInTheDocument()
     await user.type(screen.getByRole('combobox', { name: /Compétence/ }), 'Kubernetes')
     await user.click(await screen.findByText('Créer « Kubernetes »'))
+    // Headless UI rend le focus au champ de recherche à l'image suivante : saisir la
+    // catégorie avant enverrait la frappe dans la liste.
+    await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
 
     const category = screen.getByPlaceholderText('Ex: Frontend, Backend, Soft skills...')
     await user.type(category, 'DevOps')

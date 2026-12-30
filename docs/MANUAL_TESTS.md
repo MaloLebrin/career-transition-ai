@@ -141,6 +141,23 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
   - **Vérifications**
     - L’affichage reste propre (messages d’état vide, pas d’erreur JS).
 
+### 4.4. Plan d'accompagnement (#219)
+
+- **Préconditions**
+  - Conseiller connecté, candidat avec un RDV portant un exercice terminé et un RDV sans exercice.
+- **Étapes**
+  1. Sur la fiche, valider puis rouvrir le RDV sans exercice.
+  2. Réinitialiser l'exercice terminé.
+  3. Supprimer le premier RDV, puis cliquer sur « Ajouter un RDV ».
+  4. Ouvrir « Détail et notes du RDV » et ajouter une note.
+  5. Côté candidat, ouvrir l'accueil.
+- **Vérifications**
+  - Seul le RDV sans exercice propose « Valider » / « Rouvrir ».
+  - Après la réinitialisation, le RDV de l'exercice repasse « À faire ».
+  - Les RDV restants sont numérotés à partir de 1, sans trou ; le numéro annoncé est celui créé.
+  - La progression du candidat ne compte que les exercices ouverts ; sans exercice ouvert, un
+    message remplace la barre.
+
 ---
 
 ## 5. Exercices & diagnostics (par talent)

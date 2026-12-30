@@ -111,6 +111,7 @@ test.group('employee_mapper — conversions', () => {
       date: DateTime.fromISO('2026-01-02T00:00:00.000Z', { zone: 'utc' }),
       duration: null,
       data: { a: 1 },
+      status: 'draft',
       progressPercent: null,
       quantitativeScore: null,
       qualitativeAnalysis: null,
@@ -123,6 +124,7 @@ test.group('employee_mapper — conversions', () => {
       duration: 0,
       data: { a: 1 },
       progressPercent: undefined,
+      status: 'draft',
       quantitativeScore: 0,
       qualitativeAnalysis: undefined,
     })

@@ -114,4 +114,17 @@ describe('PlanStepItem', () => {
       '/dashboard/candidat/steps/7'
     )
   })
+  test('étape validée sans exercice : aucun résultat à consulter (#219)', () => {
+    render(
+      <PlanStepItem
+        index={0}
+        stepDone
+        isLocked={false}
+        step={{ id: 7, completed: true, associatedExercises: null }}
+        exercises={[]}
+      />
+    )
+    expect(screen.getByText('✓')).toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
 })

@@ -2,7 +2,7 @@ import { test } from '@japa/runner'
 import { ExerciseResultFactory } from '#database/factories/exercise_result_factory'
 import { SupportPlanStepExerciseFactory } from '#database/factories/support_plan_step_exercise_factory'
 import { SupportPlanStepFactory } from '#database/factories/support_plan_step_factory'
-import { EXERCICE_RESULTS_TYPES } from '#shared/constants/exercises'
+import { EXERCICE_RESULTS_TYPES, exerciceResultStatusValues } from '#shared/constants/exercises'
 import { createAdvisor, createCandidate } from '#tests/support/actors'
 import { assertPage } from '#tests/support/inertia_page'
 import { truncateDb } from '#tests/utils/db'
@@ -68,6 +68,50 @@ test.group('Candidat — détail d’une étape (GET)', (group) => {
 
     const props = assertPage(assert, response, PAGE)
     assert.deepEqual(props.results, [])
+  })
+
+  test('une étape verrouillée est inaccessible (404) (#219)', async ({ client }) => {
+    const { user, employee } = await createCandidate()
+    // Même validée, une étape refermée par le conseiller ne s'ouvre pas.
+    for (const completed of [false, true]) {
+      const step = await SupportPlanStepFactory.merge({
+        employeeId: employee.id,
+        isLocked: true,
+        completed,
+      }).create()
+
+      const response = await client
+        .get(`/dashboard/candidat/steps/${step.id}`)
+        .loginAs(user)
+        .redirects(0)
+
+      response.assertStatus(404)
+    }
+  })
+
+  test("un brouillon n'est jamais présenté comme un résultat (#219)", async ({
+    client,
+    assert,
+  }) => {
+    const { user, employee } = await createCandidate()
+    const step = await SupportPlanStepFactory.merge({ employeeId: employee.id }).create()
+    await SupportPlanStepExerciseFactory.merge({
+      supportPlanStepId: step.id,
+      exerciseType: EXERCICE_RESULTS_TYPES.MOTIVATION,
+    }).create()
+    await ExerciseResultFactory.merge({
+      employeeId: employee.id,
+      type: EXERCICE_RESULTS_TYPES.MOTIVATION,
+      status: exerciceResultStatusValues.DRAFT,
+      date: null,
+    }).create()
+
+    const response = await client
+      .get(`/dashboard/candidat/steps/${step.id}`)
+      .loginAs(user)
+      .withInertia()
+
+    assert.deepEqual(assertPage(assert, response, PAGE).results, [])
   })
 
   test("l'étape d'un autre candidat répond 404", async ({ client }) => {

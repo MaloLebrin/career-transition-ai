@@ -4,12 +4,11 @@ import {
   mapExerciseResult,
   mapSupportPlanStep,
 } from '#mappers/employee_mapper'
+import { mapNoteForTeam } from '#mappers/note_mapper'
 import { redactEmployeePayload, redactExerciseResults } from '#mappers/results_access_mapper'
 import Employee from '#models/employee'
-import ExerciseResult from '#models/exercise_result'
 import Note from '#models/note'
 import Skill from '#models/skill'
-import SupportPlanStep from '#models/support_plan_step'
 import {
   CANDIDATE_DOCUMENTS_URL,
   CandidateDocumentsService,
@@ -20,6 +19,7 @@ import type { CandidateDataRights } from '#shared/types/candidate_data/requests'
 import { EmailVerificationService } from '#services/email_verification_service'
 import { EmployeesService } from '#services/employees_service'
 import { ExerciseAccessService } from '#services/exercise_access_service'
+import { SupportPlanStepDetailsService } from '#services/support_plan_step_details_service'
 import { parseEmployeeListParams } from '#shared/helpers/employee/list_params'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import { createEmployeeValidator } from '#validators/employee/employee_create_validator'
@@ -34,7 +34,8 @@ export default class EmployeesController {
     private employeesService: EmployeesService,
     private candidateDocuments: CandidateDocumentsService,
     private exerciseAccess: ExerciseAccessService,
-    private emailVerification: EmailVerificationService
+    private emailVerification: EmailVerificationService,
+    private stepDetails: SupportPlanStepDetailsService
   ) {}
 
   /**
@@ -290,18 +291,7 @@ export default class EmployeesController {
     return (ctx.inertia as any).render('dashboard/conseiller/employees/Detail', {
       employeeId: String(employee.id),
       employee: data,
-      notes: notes.map((note) => ({
-        id: note.id,
-        content: note.content,
-        visibility: note.visibility,
-        supportPlanStepId: note.supportPlanStepId,
-        exerciseResultId: note.exerciseResultId,
-        authorId: note.authorId,
-        authorName: note.author?.name ?? 'Unknown',
-        createdAt: note.createdAt.toISO(),
-        updatedAt: note.updatedAt.toISO(),
-        canEdit: note.authorId === user.id,
-      })),
+      notes: notes.map((note) => mapNoteForTeam(note, user.id)),
     })
   }
 
@@ -309,64 +299,19 @@ export default class EmployeesController {
    * Inertia page: step detail for advisor dashboard (feuille de route).
    */
   public async showStepDetail(ctx: HttpContext) {
-    const user = ctx.auth.user
-    if (!user) {
-      return ctx.response.unauthorized()
-    }
-
-    const employeeId = Number(ctx.params.id)
-    const stepId = Number(ctx.params.stepId)
-
-    const employee = await Employee.query()
-      .where('id', employeeId)
-      .where(teamEmployeeScope(user))
-      .firstOrFail()
-
-    const step = await SupportPlanStep.query()
-      .where('id', stepId)
-      .where('employeeId', employeeId)
-      .preload('exercises')
-      .firstOrFail()
-
-    const exerciseTypes = step.exercises.map((e) => e.exerciseType)
-    const results: ReturnType<typeof mapExerciseResult>[] = []
-
-    if (exerciseTypes.length > 0) {
-      const exerciseResults = await ExerciseResult.query()
-        .where('employeeId', employeeId)
-        .whereIn('type', exerciseTypes)
-        .orderBy('createdAt', 'desc')
-
-      for (const exerciseResult of exerciseResults) {
-        results.push(mapExerciseResult(exerciseResult))
-      }
-    }
-    const exerciseResultId = results[0]?.id
-    const notes = exerciseResultId
-      ? await Note.query()
-          .where('employeeId', employeeId)
-          .where('exerciseResultId', exerciseResultId)
-          .preload('author')
-          .orderBy('createdAt', 'desc')
-      : []
+    const user = ctx.auth.getUserOrFail()
+    const { employee, step, results, notes } = await this.stepDetails.forTeam(
+      user,
+      Number(ctx.params.id),
+      Number(ctx.params.stepId)
+    )
 
     return (ctx.inertia as any).render('dashboard/conseiller/employees/StepDetail', {
       employeeId: String(employee.id),
       employeeName: employee.name,
       step: mapSupportPlanStep(step),
-      results,
-      notes: notes.map((note) => ({
-        id: note.id,
-        content: note.content,
-        visibility: note.visibility,
-        supportPlanStepId: note.supportPlanStepId,
-        exerciseResultId: note.exerciseResultId,
-        authorId: note.authorId,
-        authorName: note.author?.name ?? 'Unknown',
-        createdAt: note.createdAt.toISO(),
-        updatedAt: note.updatedAt.toISO(),
-        canEdit: note.authorId === user.id,
-      })),
+      results: results.map(mapExerciseResult),
+      notes: notes.map((note) => mapNoteForTeam(note, user.id)),
     })
   }
 
@@ -374,45 +319,19 @@ export default class EmployeesController {
    * Inertia page: step detail for candidat dashboard (ma feuille de route).
    */
   public async showStepDetailCandidat(ctx: HttpContext) {
-    const user = ctx.auth.user
-    if (!user) {
-      return ctx.response.unauthorized()
-    }
-
-    const stepId = Number(ctx.params.stepId)
-
-    const employee = await Employee.query()
-      .where('userId', user.id)
-      .where(teamEmployeeScope(user))
-      .firstOrFail()
-
-    const step = await SupportPlanStep.query()
-      .where('id', stepId)
-      .where('employeeId', employee.id)
-      .preload('exercises')
-      .firstOrFail()
-
-    const exerciseTypes = step.exercises.map((e) => e.exerciseType)
-    const results: ReturnType<typeof mapExerciseResult>[] = []
-
-    if (exerciseTypes.length > 0) {
-      const exerciseResults = await ExerciseResult.query()
-        .where('employeeId', employee.id)
-        .whereIn('type', exerciseTypes)
-        .orderBy('createdAt', 'desc')
-
-      for (const exerciseResult of exerciseResults) {
-        results.push(mapExerciseResult(exerciseResult))
-      }
-    }
+    const { employee, step, results } = await this.stepDetails.forCandidate(
+      ctx.auth.getUserOrFail(),
+      Number(ctx.params.stepId)
+    )
 
     // #101 : un expert peut assigner une étape à un particulier ; ses résultats
     // restent verrouillés tant que le forfait n'est pas réglé.
     const access = await this.exerciseAccess.resolve(employee)
 
     return (ctx.inertia as any).render('dashboard/candidat/StepDetail', {
-      step: mapSupportPlanStep(step),
-      results: redactExerciseResults(results, access),
+      // `notes` : champ interne de l'équipe, jamais envoyé au candidat.
+      step: { ...mapSupportPlanStep(step), notes: undefined },
+      results: redactExerciseResults(results.map(mapExerciseResult), access),
     })
   }
 }

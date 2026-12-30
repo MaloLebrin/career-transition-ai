@@ -6,7 +6,7 @@ const stepsPath = (employeeId: string) => `/dashboard/conseiller/employees/${emp
 
 /**
  * Feuille de route d'un candidat côté conseiller : éditeur d'étape (ajout ou
- * modification), suppression confirmée et verrouillage. Les mutations passent
+ * modification), suppression confirmée, verrouillage et validation. Les mutations passent
  * par le routeur Inertia (`preserveScroll`).
  */
 export function useSupportPlanSteps(employeeId: string) {
@@ -34,6 +34,15 @@ export function useSupportPlanSteps(employeeId: string) {
     [employeeId]
   )
 
+  /** Étape sans exercice seulement : le serveur refuse les autres (#219). */
+  const toggleCompleted = useCallback(
+    (step: SupportPlanStep) => {
+      const action = step.completed ? 'reopen' : 'complete'
+      router.post(`${stepsPath(employeeId)}/${step.id}/${action}`, {}, { preserveScroll: true })
+    },
+    [employeeId]
+  )
+
   const askDelete = useCallback((step: SupportPlanStep) => setDeletingStepId(step.id), [])
 
   const cancelDelete = useCallback(() => setDeletingStepId(null), [])
@@ -54,6 +63,7 @@ export function useSupportPlanSteps(employeeId: string) {
     openEdit,
     closeEditor,
     toggleLock,
+    toggleCompleted,
     askDelete,
     cancelDelete,
     confirmDelete,

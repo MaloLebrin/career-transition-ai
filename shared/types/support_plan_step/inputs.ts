@@ -21,6 +21,7 @@ export interface CreateSupportPlanStepInput {
 /**
  * Modification partielle d'un rendez-vous (payload de `updateStepValidator`) :
  * un champ absent est conservé, `associatedExercises` remplace la liste entière.
+ * `completed` n'en fait pas partie : il est calculé, ou posé par une action dédiée (#219).
  */
 export interface UpdateSupportPlanStepInput {
   title?: string | null
@@ -34,6 +35,5 @@ export interface UpdateSupportPlanStepInput {
   associatedExercises?: ExerciceResultType[]
   sortOrder?: number
   isLocked?: boolean
-  completed?: boolean
   notes?: string | null
 }

@@ -56,6 +56,8 @@ router
             router.post('/steps', [SupportPlanStepsController, 'store'])
             router.put('/steps/:stepId', [SupportPlanStepsController, 'update'])
             router.delete('/steps/:stepId', [SupportPlanStepsController, 'destroy'])
+            router.post('/steps/:stepId/complete', [SupportPlanStepsController, 'complete'])
+            router.post('/steps/:stepId/reopen', [SupportPlanStepsController, 'reopen'])
             router.post('/steps/:stepId/unlock', [SupportPlanStepsController, 'unlock'])
             router.post('/steps/:stepId/lock', [SupportPlanStepsController, 'lock'])
           })

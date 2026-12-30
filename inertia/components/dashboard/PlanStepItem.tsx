@@ -188,7 +188,7 @@ export default function PlanStepItem({
           <p className="text-brand-navy/60 mt-2 text-sm">{step.instructions}</p>
         )}
 
-        {isLocked && (
+        {isLocked && !stepDone && (
           <div className="mt-6 flex items-center gap-2 text-sm text-amber-600 bg-amber-50 px-4 py-3 rounded-xl">
             <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
@@ -210,7 +210,8 @@ export default function PlanStepItem({
           />
         )}
 
-        {stepDone && (
+        {/* Une étape verrouillée ne s'ouvre pas ; sans exercice, il n'y a pas de résultat (#219). */}
+        {stepDone && !isLocked && !!step.associatedExercises?.length && (
           <AppLink href={`/dashboard/candidat/steps/${step.id}`}>
             <Button className="mt-6" variant="outline" size="sm">
               Voir le résultat →

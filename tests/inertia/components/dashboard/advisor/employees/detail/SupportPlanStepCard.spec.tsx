@@ -5,7 +5,12 @@ import { describe, expect, test, vi } from 'vitest'
 import { SupportPlanStepCard } from '~/components/dashboard/advisor/employees/detail/SupportPlanStepCard'
 import { planStep } from './fixtures'
 
-const handlers = { onToggleLock: vi.fn(), onEdit: vi.fn(), onDelete: vi.fn() }
+const handlers = {
+  onToggleLock: vi.fn(),
+  onToggleCompleted: vi.fn(),
+  onEdit: vi.fn(),
+  onDelete: vi.fn(),
+}
 
 describe('SupportPlanStepCard', () => {
   test('étape validée : statut, numéro, date et consignes', () => {
