@@ -6,6 +6,7 @@ import type Employee from '#models/employee'
 import { EMPLOYEE_SYNTHESIS_SHARE_STATUSES } from '#models/employee_synthesis'
 import PdfExport from '#models/pdf_export'
 import type User from '#models/user'
+import { EmployeeSynthesisService } from '#services/employee_synthesis_service'
 import { PdfExportDownloadsService } from '#services/pdf_export_downloads_service'
 import { pdfExportKey, storePdf } from '#services/pdf_storage_service'
 import { PDF_EXPORT_STATUSES, type PdfExportStatus } from '#shared/constants/pdf_export'
@@ -56,6 +57,14 @@ async function exportOf(
     await pdfExport.save()
   }
   return pdfExport
+}
+
+async function shareSynthesis(employee: Employee) {
+  await EmployeeSynthesisFactory.merge({
+    organizationId: employee.organizationId,
+    employeeId: employee.id,
+    shareStatus: EMPLOYEE_SYNTHESIS_SHARE_STATUSES.SHARED,
+  }).create()
 }
 
 test.group('PdfExportDownloadsService.findFor — portée', (group) => {
@@ -120,6 +129,8 @@ test.group('PdfExportDownloadsService.findFor — portée', (group) => {
     const advisor = await createAdvisor(org)
     const me = await createCandidate({ organization: org })
     const other = await createCandidate({ organization: org })
+    await shareSynthesis(me.employee)
+    await shareSynthesis(other.employee)
 
     const requestedByMe = await exportOf(me.employee, me.user)
     const byAdvisorForMe = await exportOf(me.employee, advisor)
@@ -242,12 +253,26 @@ test.group('PdfExportDownloadsService — forfait des particuliers (#101)', (gro
     assert.equal(found.id, created.id)
   })
 
-  test('B2B : inchangé, lisible sans paiement', async ({ assert }) => {
-    const { user, employee } = await createCandidate()
+  test('B2B : lisible sans paiement tant que la synthèse est partagée, 404 sinon (#222)', async ({
+    assert,
+  }) => {
+    const advisor = await createAdvisor()
+    const { user, employee } = await createCandidate({
+      organization: await advisor.related('organization').query().firstOrFail(),
+      advisor,
+    })
     const pdfExport = await exportOf(employee, user)
+    await assert.rejects(() => service.findFor(user, pdfExport.id), PdfExportNotFoundError)
 
+    await shareSynthesis(employee)
     const found = await service.findFor(user, pdfExport.id)
     assert.equal(found.id, pdfExport.id)
+
+    await new EmployeeSynthesisService().unshare(employee)
+    await assert.rejects(() => service.findFor(user, pdfExport.id), PdfExportNotFoundError)
+    await assert.rejects(() => service.open(user, pdfExport.id), PdfExportNotFoundError)
+    const forAdvisor = await service.findFor(advisor, pdfExport.id)
+    assert.equal(forAdvisor.id, pdfExport.id)
   })
 })
 

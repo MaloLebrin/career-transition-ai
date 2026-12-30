@@ -10,6 +10,7 @@ import type User from '#models/user'
 import { EmployeeSynthesisPdfService } from '#services/employee_synthesis_pdf_service'
 import type { CandidateSynthesisPayload } from '#services/employee_synthesis_service'
 import { PDF_EXPORT_STATUSES } from '#shared/constants/pdf_export'
+import type { LatestPdfJob } from '#shared/types/pdf_export/latest_job'
 import {
   createAdvisor,
   createB2cCandidate,
@@ -27,7 +28,7 @@ import { DateTime } from 'luxon'
  * Textes de l'expert (`expertCommentsShared`, `executiveSummaryOverride`) : un
  * particulier qui a réglé le forfait ouvre sa synthèse sans partage, mais ne
  * reçoit ces deux textes, dans la page comme dans le PDF, qu'une fois la
- * synthèse partagée. Le B2B n'est pas concerné.
+ * synthèse partagée. En B2B, la page et le PDF suivent ensemble le partage (#222).
  */
 
 const { DRAFT, SHARED } = EMPLOYEE_SYNTHESIS_SHARE_STATUSES
@@ -127,9 +128,14 @@ test.group('Synthèse candidat — textes de l’expert : PDF', (group) => {
     return client.get(`/dashboard/pdf-exports/${pdfExport.id}/download`).loginAs(user).redirects(0)
   }
 
-  async function latestPdfJobId(client: ApiClient, user: User) {
+  async function latestPdfJob(client: ApiClient, user: User) {
     const response = await client.get(URL).loginAs(user).withInertia()
-    return (response.body().props.latestPdfJob as { id: number } | null)?.id ?? null
+    return response.body().props.latestPdfJob as LatestPdfJob | null
+  }
+
+  async function latestPdfJobId(client: ApiClient, user: User) {
+    const job = await latestPdfJob(client, user)
+    return job?.id ?? null
   }
 
   test('B2C payé, brouillon : PDF généré et téléchargeable, sans les textes', async ({
@@ -154,10 +160,13 @@ test.group('Synthèse candidat — textes de l’expert : PDF', (group) => {
   }) => {
     const { user, employee } = await paidCandidate()
     const row = await synthesisFor(employee, DRAFT)
-    await requestPdf(client, user)
+    const withoutTexts = await requestPdf(client, user)
     await setShareStatus(row, SHARED)
 
-    assert.isNull(await latestPdfJobId(client, user))
+    // L'ancien PDF reste téléchargeable, signalé comme périmé (#222).
+    const job = await latestPdfJob(client, user)
+    assert.equal(job?.id, withoutTexts.id)
+    assert.isTrue(job?.outdated)
     const pdfExport = await requestPdf(client, user)
 
     assert.equal(rendered[1].expertCommentsShared, COMMENT)
@@ -196,7 +205,7 @@ test.group('Synthèse candidat — textes de l’expert : PDF', (group) => {
     assert.isNull(await latestPdfJobId(client, user))
   })
 
-  test('B2B : textes dans le PDF partagé, téléchargement inchangé après retrait du partage', async ({
+  test('B2B : textes dans le PDF partagé, 404 au candidat après retrait du partage (#222)', async ({
     client,
     assert,
   }) => {
@@ -211,6 +220,8 @@ test.group('Synthèse candidat — textes de l’expert : PDF', (group) => {
 
     await setShareStatus(row, DRAFT)
     const file = await download(client, user, pdfExport)
-    file.assertStatus(200)
+    file.assertStatus(404)
+    const teamFile = await download(client, advisor, pdfExport)
+    teamFile.assertStatus(200)
   })
 })

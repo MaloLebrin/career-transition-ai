@@ -40,7 +40,8 @@ export default class EmployeeSynthesesController {
       latestCompletedByType: payload.latestCompletedByType,
       latestPdfJob: await this.synthesisService.findLatestPdfExport(
         { organizationId: user.organizationId },
-        employeeId
+        employeeId,
+        payload.contentFingerprint
       ),
     })
   }
@@ -117,8 +118,11 @@ export default class EmployeeSynthesesController {
       })
     }
 
-    const { employee: profile, synthesis: content } =
-      await this.synthesisService.buildForCandidate(scope)
+    const {
+      employee: profile,
+      synthesis: content,
+      contentFingerprint,
+    } = await this.synthesisService.buildForCandidate(scope)
     const identity: CandidateSynthesisEmployee = {
       name: profile.name,
       currentRole: profile.currentRole,
@@ -133,7 +137,8 @@ export default class EmployeeSynthesesController {
       latestPdfJob: await this.synthesisService.findLatestPdfExportForCandidate(
         user,
         employee,
-        synthesis
+        synthesis,
+        contentFingerprint
       ),
     })
   }

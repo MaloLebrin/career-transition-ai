@@ -7,7 +7,6 @@ import { EmployeeSynthesisService } from '#services/employee_synthesis_service'
 import { EntitlementsService } from '#services/entitlements_service'
 import { PDF_MIME_TYPE, readPdfStream } from '#services/pdf_storage_service'
 import { teamEmployeeScope } from '#services/team_employee_scope_service'
-import { ACCOUNT_TYPES } from '#shared/constants/b2c'
 import { PDF_EXPORT_STATUSES } from '#shared/constants/pdf_export'
 import { isConseillerDashboardRole, isSuperAdmin } from '#shared/helpers/roles'
 import type { PdfExportDownload } from '#shared/types/pdf_export/download'
@@ -33,17 +32,20 @@ export class PdfExportDownloadsService {
    * - conseiller, expert, admin : ceux des fiches de son périmètre d'équipe
    *   (`teamEmployeeScope` : dans l'organisation plateforme, un conseiller ou
    *   un expert ne voit que les particuliers qui lui sont assignés, #167) ;
-   * - candidat : ceux qu'il a demandés, ou ceux de sa fiche candidat — sauf un
-   *   particulier B2C dont le forfait n'est pas (ou plus) réglé (#101) : 404,
-   *   comme un export qui n'existerait pas. Même réponse, forfait réglé, pour un
-   *   PDF qui contient les textes de l'expert tant que la synthèse est en brouillon.
+   * - candidat : ceux de sa fiche, tant qu'il peut voir la synthèse affichée
+   *   (`EmployeeSynthesisService.candidateCanView`, vérifié à chaque
+   *   téléchargement, #222) : partage retiré en B2B, forfait non réglé ou
+   *   remboursé en B2C (#101) → 404, comme un export qui n'existerait pas. Même
+   *   réponse, forfait réglé, pour un PDF qui contient les textes de l'expert
+   *   tant que la synthèse est en brouillon.
    */
   public async findFor(user: User, exportId: number): Promise<PdfExport> {
-    const query = PdfExport.query().where('id', exportId)
+    if (!isSuperAdmin(user.role) && !isConseillerDashboardRole(user.role)) {
+      return this.findForCandidate(user, exportId)
+    }
 
-    if (isSuperAdmin(user.role)) {
-      // Pas de restriction.
-    } else if (isConseillerDashboardRole(user.role)) {
+    const query = PdfExport.query().where('id', exportId)
+    if (!isSuperAdmin(user.role)) {
       // La fiche du périmètre d'équipe décide (#167) : un export que l'expert a
       // lui-même demandé devient introuvable si le particulier est réassigné.
       // L'`organizationId` de l'export reste vérifié en plus, par défense en
@@ -51,47 +53,42 @@ export class PdfExportDownloadsService {
       query
         .where('organizationId', user.organizationId)
         .whereIn('employeeId', Employee.query().select('id').where(teamEmployeeScope(user)))
-    } else {
-      query.where((ownership) => {
-        ownership
-          .where('userId', user.id)
-          .orWhereIn(
-            'employeeId',
-            Employee.query()
-              .select('id')
-              .where('userId', user.id)
-              .where('organizationId', user.organizationId)
-          )
-      })
     }
 
     const pdfExport = await query.first()
-    if (!pdfExport) {
-      throw new PdfExportNotFoundError()
-    }
-    if (!isSuperAdmin(user.role) && !isConseillerDashboardRole(user.role)) {
-      await this.assertCandidateEntitled(user, pdfExport)
-    }
+    if (!pdfExport) throw new PdfExportNotFoundError()
     return pdfExport
   }
 
-  private async assertCandidateEntitled(user: User, pdfExport: PdfExport): Promise<void> {
+  /** Mêmes règles que la page synthèse : droit de la voir, puis textes de l'expert. */
+  private async findForCandidate(user: User, exportId: number): Promise<PdfExport> {
     const employee = await Employee.query()
       .where('userId', user.id)
       .where('organizationId', user.organizationId)
       .first()
-    if (employee?.accountType !== ACCOUNT_TYPES.B2C) return
-    if (!(await this.entitlements.hasResultsAccess(employee.id))) {
-      throw new PdfExportNotFoundError()
-    }
-    if (pdfExport.status !== PDF_EXPORT_STATUSES.COMPLETED || !pdfExport.containsExpertTexts) return
+    if (!employee) throw new PdfExportNotFoundError()
+    const pdfExport = await PdfExport.query()
+      .where('id', exportId)
+      .where('employeeId', employee.id)
+      .first()
+    if (!pdfExport) throw new PdfExportNotFoundError()
+
     const synthesis = await this.syntheses.findRow({
       organizationId: employee.organizationId,
       employeeId: employee.id,
     })
-    if (!this.syntheses.expertTextsVisible(employee, synthesis)) {
+    const entitlement = await this.entitlements.forEmployee(employee)
+    if (!this.syntheses.candidateCanView(employee, synthesis, entitlement)) {
       throw new PdfExportNotFoundError()
     }
+    if (
+      pdfExport.status === PDF_EXPORT_STATUSES.COMPLETED &&
+      pdfExport.containsExpertTexts &&
+      !this.syntheses.expertTextsVisible(employee, synthesis)
+    ) {
+      throw new PdfExportNotFoundError()
+    }
+    return pdfExport
   }
 
   /** Fichier d'un export terminé, relayé depuis Cloudinary (URL jamais transmise au navigateur). */

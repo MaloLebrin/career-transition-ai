@@ -12,7 +12,11 @@ import {
 } from '#services/employee_synthesis_service'
 import { EntitlementsService } from '#services/entitlements_service'
 import { PDF_EXPORT_STATUSES } from '#shared/constants/pdf_export'
-import { PdfExportNotFailedError, PdfExportNotFoundError } from '#exceptions/pdf_export_errors'
+import {
+  PdfExportInProgressError,
+  PdfExportNotFailedError,
+  PdfExportNotFoundError,
+} from '#exceptions/pdf_export_errors'
 import {
   createAdvisor,
   createB2cCandidate,
@@ -147,51 +151,81 @@ test.group('EmployeeSynthesisService — visibilité candidat et exports (#101)'
     assert.equal(shared.synthesis.executiveSummaryOverride, 'Résumé')
   })
 
-  test('findLatestPdfExportForCandidate : écarte un PDF terminé qui ne suit plus le partage', async ({
+  test('findLatestPdfExportForCandidate : écarte un PDF que le candidat ne pourrait pas ouvrir', async ({
     assert,
   }) => {
     const { DRAFT, SHARED } = EMPLOYEE_SYNTHESIS_SHARE_STATUSES
     const { COMPLETED, PENDING } = PDF_EXPORT_STATUSES
-    const b2c = await createB2cCandidate({ paid: true })
-    const b2b = await createCandidate()
     const cases = [
-      { actor: b2c, shareStatus: DRAFT, contains: true, status: COMPLETED, offered: false },
-      { actor: b2c, shareStatus: DRAFT, contains: false, status: COMPLETED, offered: true },
-      { actor: b2c, shareStatus: DRAFT, contains: true, status: PENDING, offered: true },
-      { actor: b2c, shareStatus: SHARED, contains: true, status: COMPLETED, offered: true },
-      { actor: b2c, shareStatus: SHARED, contains: false, status: COMPLETED, offered: false },
-      {
-        actor: b2c,
-        shareStatus: SHARED,
-        contains: false,
-        status: COMPLETED,
-        comment: null,
-        offered: true,
-      },
-      { actor: b2b, shareStatus: SHARED, contains: false, status: COMPLETED, offered: true },
+      { b2c: true, shareStatus: DRAFT, contains: true, status: COMPLETED, offered: false },
+      { b2c: true, shareStatus: DRAFT, contains: false, status: COMPLETED, offered: true },
+      { b2c: true, shareStatus: DRAFT, contains: true, status: PENDING, offered: true },
+      { b2c: true, shareStatus: SHARED, contains: true, status: COMPLETED, offered: true },
+      { b2c: true, shareStatus: SHARED, contains: false, status: COMPLETED, offered: true },
+      { b2c: false, shareStatus: SHARED, contains: true, status: COMPLETED, offered: true },
     ]
-    for (const { actor, shareStatus, contains, status, offered, comment = 'Texte' } of cases) {
-      const scope = {
-        organizationId: actor.employee.organizationId,
-        employeeId: actor.employee.id,
-      }
+    for (const { b2c, shareStatus, contains, status, offered } of cases) {
+      const { user, employee } = b2c
+        ? await createB2cCandidate({ paid: true })
+        : await createCandidate()
+      const scope = { organizationId: employee.organizationId, employeeId: employee.id }
       const row = await service.getOrCreateRow(scope)
-      await row.merge({ shareStatus, expertCommentsShared: comment }).save()
+      await row.merge({ shareStatus, expertCommentsShared: 'Texte' }).save()
       const pdfExport = await PdfExportFactory.merge({
         ...scope,
-        userId: actor.user.id,
+        userId: user.id,
         status,
         containsExpertTexts: contains,
-        filePath: 'exports/1/2.pdf',
+        filePath: status === COMPLETED ? 'exports/1/2.pdf' : null,
       }).create()
 
-      const latest = await service.findLatestPdfExportForCandidate(actor.user, actor.employee, row)
+      const latest = await service.findLatestPdfExportForCandidate(user, employee, row, 'a')
       assert.equal(
         latest?.id ?? null,
         offered ? pdfExport.id : null,
-        JSON.stringify({ accountType: actor.employee.accountType, shareStatus, contains, status })
+        JSON.stringify({ b2c, shareStatus, contains, status })
       )
     }
+  })
+
+  test('findLatestPdfExport : périmé si l’empreinte diffère ou est inconnue, fichier précédent conservé (#222)', async ({
+    assert,
+  }) => {
+    const { user, employee } = await createCandidate()
+    const base = {
+      userId: user.id,
+      organizationId: employee.organizationId,
+      employeeId: employee.id,
+    }
+    const file = await PdfExportFactory.merge({
+      ...base,
+      status: PDF_EXPORT_STATUSES.COMPLETED,
+      filePath: 'exports/1/2.pdf',
+      contentFingerprint: 'a',
+    }).create()
+    const latest = (fingerprint: string) =>
+      service.findLatestPdfExport({ userId: user.id }, employee.id, fingerprint)
+    const upToDate = await latest('a')
+    assert.isFalse(upToDate?.outdated)
+    const changed = await latest('b')
+    assert.isTrue(changed?.outdated)
+
+    const pending = await PdfExportFactory.merge({
+      ...base,
+      status: PDF_EXPORT_STATUSES.PENDING,
+      filePath: null,
+    }).create()
+    assert.deepEqual(await latest('b'), {
+      id: pending.id,
+      status: PDF_EXPORT_STATUSES.PENDING,
+      downloadUrl: `/dashboard/pdf-exports/${file.id}/download`,
+      outdated: true,
+    })
+
+    await pending.delete()
+    await file.merge({ contentFingerprint: null }).save()
+    const unknown = await latest('a')
+    assert.isTrue(unknown?.outdated)
   })
 
   test('findTeamEmployee : fiche de l’équipe, 404 hors organisation (#174)', async ({ assert }) => {
@@ -248,18 +282,19 @@ test.group('EmployeeSynthesisService — visibilité candidat et exports (#101)'
       filePath: 'exports/9/9.pdf',
     }).create()
 
-    const byUser = await service.findLatestPdfExport({ userId: user.id }, employee.id)
+    const byUser = await service.findLatestPdfExport({ userId: user.id }, employee.id, 'a')
     assert.equal(byUser?.id, latest.id)
     assert.equal(byUser?.downloadUrl, `/dashboard/pdf-exports/${latest.id}/download`)
     const byOrg = await service.findLatestPdfExport(
       { organizationId: employee.organizationId },
-      employee.id
+      employee.id,
+      'a'
     )
     assert.equal(byOrg?.id, latest.id)
-    assert.isNull(await service.findLatestPdfExport({ userId: other.user.id }, employee.id))
+    assert.isNull(await service.findLatestPdfExport({ userId: other.user.id }, employee.id, 'a'))
     latest.status = PDF_EXPORT_STATUSES.PROCESSING
     await latest.save()
-    const pending = await service.findLatestPdfExport({ userId: user.id }, employee.id)
+    const pending = await service.findLatestPdfExport({ userId: user.id }, employee.id, 'a')
     assert.isNull(pending?.downloadUrl)
   })
 
@@ -319,6 +354,29 @@ test.group('EmployeeSynthesisService — exports en échec (#72)', (group) => {
     await pdf.refresh()
     assert.equal(pdf.status, PDF_EXPORT_STATUSES.COMPLETED)
     assert.isNull(pdf.errorMessage)
+  })
+
+  test('retryFailedPdfExport et requestPdfExport : refusés tant qu’un export est en cours (#222)', async ({
+    assert,
+  }) => {
+    const { advisor, employee, pdf } = await failedExport()
+    await PdfExportFactory.merge({
+      userId: advisor.id,
+      organizationId: advisor.organizationId,
+      employeeId: employee.id,
+      status: PDF_EXPORT_STATUSES.PENDING,
+    }).create()
+
+    await assert.rejects(
+      () => service.retryFailedPdfExport(advisor, employee.id, pdf.id),
+      PdfExportInProgressError
+    )
+    await assert.rejects(
+      () => service.requestPdfExport({ user: advisor, employee, advisorUserId: advisor.id }),
+      PdfExportInProgressError
+    )
+    await pdf.refresh()
+    assert.equal(pdf.status, PDF_EXPORT_STATUSES.FAILED)
   })
 
   test('deleteFailedPdfExport : supprime la ligne', async ({ assert }) => {

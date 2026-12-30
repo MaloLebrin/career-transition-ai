@@ -87,7 +87,7 @@ Job : `app/jobs/generate_employee_synthesis_pdf.ts`
 - **Idempotence** (#174) : le job prend l'export par un passage conditionnel `UPDATE … SET status = 'processing' WHERE id = ? AND status = 'pending'` (`claimPendingPdfExport`) et sort aussitôt si l'export n'est plus `pending` (rejoué après `completed`, doublon remis en file par le balayage). La valeur de `started_at` posée à la prise sert de jeton : succès, échec et remise en attente ne s'écrivent que si l'export est encore `processing` avec ce jeton. Un export balayé ou relancé pendant une génération lente n'est donc pas écrasé ; le fichier écrit est retiré, sauf si un autre job a terminé le même export. Un job redistribué après l'arrêt de son worker (`stalledCount > 0`) reprend l'export resté `processing` (`reclaimStalledPdfExport`). Toute erreur après la prise remet l'export en `pending` pour le nouvel essai (2 au plus). Essais épuisés : `failed()` pose `failed` sur un export resté `pending` (jamais sur un `processing`, détenu par un autre job), avec le motif générique `PDF_EXPORT_FAILED_MESSAGE` ; le détail technique part dans le logger et `reportError` (id de l'export seulement). Diffusions temps réel et notifications « PDF prêt » ne sont jamais bloquantes.
 - **Suivi temps réel** :
   - Des événements sont diffusés via Transmit (SSE) sur les channels `users/{id}/pdf-exports` et `organizations/{orgId}/pdf-exports`
-  - La page **Exports PDF** (menu conseiller « Tâches ») et le badge de menu se mettent à jour sans refresh
+  - Badge de menu et page **Exports PDF** (menu conseiller « Tâches ») : seuls les exports suivis par le connecté (canal `users/{id}/pdf-exports`) se mettent à jour sans refresh. Le super admin n'a pas de canal : sa page demande de la recharger (#222)
 
 #### Déclenchement (Inertia)
 
@@ -95,6 +95,12 @@ Job : `app/jobs/generate_employee_synthesis_pdf.ts`
 - **Candidat** : `POST /dashboard/candidat/synthesis/pdf`
 
 Ces endpoints passent par `EmployeeSynthesisService.requestPdfExport` (seul point de création, organisation de la fiche) : création de la ligne `pdf_exports` puis dispatch dans la queue `pdfs`. Les deux étapes ne sont pas atomiques : un export resté `pending` est rattrapé par le balayage `recover-stale-pdf-exports` ci-dessous.
+
+**Un export à la fois** (#222) : demande et relance prennent la fiche sous verrou et refusent (`PdfExportInProgressError`, 409) si un export du même candidat est déjà `pending` ou `processing`, quel que soit le demandeur.
+
+**Régénération** (#222) : le job enregistre dans `pdf_exports.content_fingerprint` l'empreinte du contenu repris (`#utils/synthesis_fingerprint` : profil, résultats retenus et leur analyse, commentaires et résumé visibles par le candidat). La page compare cette empreinte à celle du contenu actuel et propose « Régénérer » si elles diffèrent (`latestPdfJob.outdated`), ou si elle est inconnue (`null`, exports antérieurs). Les notes internes et le partage seul ne comptent pas en B2B. L'ancien fichier reste proposé pendant la génération et après un échec ; il n'est pas supprimé au remplacement mais par la purge nocturne `purge-expired-pdf-exports` (30 jours), via l'outbox de suppression.
+
+**Notification** : le candidat n'est prévenu que s'il peut encore voir sa synthèse à la fin du job.
 
 #### Téléchargement
 
@@ -104,7 +110,7 @@ Route :
 
 La route (`PdfExportDownloadsService`, `#services/pdf_export_downloads_service`) vérifie, dans cet ordre :
 
-1. que l’export est dans la portée de l’utilisateur, **dans la requête** : super admin → tous ; conseiller, expert, admin → son organisation ; candidat → ses demandes ou celles de sa fiche (`employeeId`). Hors portée ou inexistant → **404** (jamais 403, pour ne pas révéler l’existence d’un export d’une autre organisation) ;
+1. que l’export est dans la portée de l’utilisateur, **dans la requête** : super admin → tous ; conseiller, expert, admin → son organisation ; candidat → ceux de sa fiche (`employeeId`), tant qu'il peut voir la synthèse affichée (`EmployeeSynthesisService.candidateCanView`, vérifié à chaque téléchargement, #222) : partage retiré, forfait non réglé, ou synthèse en brouillon pour un PDF qui contient les textes de l'expert d'un particulier → 404. Hors portée ou inexistant → **404** (jamais 403, pour ne pas révéler l’existence d’un export d’une autre organisation) ;
 2. que l’export est `completed` → sinon **409** ;
 3. que le fichier existe dans le stockage → sinon **404**.
 

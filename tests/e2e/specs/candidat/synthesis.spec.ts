@@ -1,4 +1,6 @@
 import { expect, test } from '../../fixtures.js'
+import { expectFlash } from '../../pages/flash.js'
+import { visit } from '../../pages/hydration.js'
 import { readFile } from 'node:fs/promises'
 
 const SYNTHESIS = '/dashboard/candidat/synthesis'
@@ -49,6 +51,39 @@ test.describe('synthèse du candidat', () => {
     expect(bytes.subarray(0, 5).toString('latin1')).toBe('%PDF-')
     // Le PDF non plus ne contient pas les notes internes (texte non compressé ou non).
     expect(bytes.toString('latin1')).not.toContain('NOTE-INTERNE-CONFIDENTIELLE')
+  })
+
+  test('synthèse modifiée : l’ancien PDF reste disponible, « Régénérer » en produit un nouveau', async ({
+    page,
+    harness,
+    loginAs,
+    otherBrowser,
+  }) => {
+    test.setTimeout(60_000)
+    const { advisor, candidate } = await harness.scenario('b2b-synthesis')
+    await loginAs(candidate, SYNTHESIS)
+    await page.getByRole('button', { name: 'Générer le PDF' }).click()
+    const link = page.getByRole('link', { name: 'Télécharger le PDF' })
+    await expect(link).toBeVisible({ timeout: 20_000 })
+    const firstFile = (await link.getAttribute('href'))!
+    await expect(page.getByRole('button', { name: 'Régénérer le PDF' })).toBeHidden()
+
+    // Le conseiller revoit ses commentaires.
+    await otherBrowser.loginAs(
+      advisor,
+      `/dashboard/conseiller/employees/${candidate.employeeId}/synthesis`
+    )
+    await otherBrowser.page
+      .getByPlaceholder('Message au talent, recommandations, angles de lecture…')
+      .fill('Commentaire revu après l’entretien.')
+    await otherBrowser.page.getByRole('button', { name: 'Enregistrer' }).click()
+    await expectFlash(otherBrowser.page, 'Synthèse mise à jour.')
+
+    await visit(page, SYNTHESIS)
+    await expect(link).toHaveAttribute('href', firstFile)
+    await page.getByRole('button', { name: 'Régénérer le PDF' }).click()
+    await expect(link).not.toHaveAttribute('href', firstFile, { timeout: 20_000 })
+    await expect(page.getByRole('button', { name: 'Régénérer le PDF' })).toBeHidden()
   })
 
   test('particulier au forfait réglé : les textes de l’expert attendent le partage', async ({

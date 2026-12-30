@@ -148,7 +148,8 @@ export default class GenerateEmployeeSynthesisPdf extends Job<GenerateEmployeeSy
     try {
       await new TeamNotificationsService(new NotificationService()).pdfExportReady(
         employee,
-        pdfExport
+        pdfExport,
+        { candidateCanView: await this.candidateCanView(employee) }
       )
     } catch (error) {
       logger.error(
@@ -222,6 +223,7 @@ export default class GenerateEmployeeSynthesisPdf extends Job<GenerateEmployeeSy
       mime_type: PDF_MIME_TYPE,
       size,
       contains_expert_texts: hasExpertTexts(payload.synthesis),
+      content_fingerprint: payload.contentFingerprint,
       error_message: null,
       finished_at: DateTime.now().toSQL(),
     })
@@ -232,6 +234,17 @@ export default class GenerateEmployeeSynthesisPdf extends Job<GenerateEmployeeSy
 
     await pdfExport.refresh()
     return { pdfExport, recipients, employee }
+  }
+
+  /** Le partage ou le forfait a pu être retiré pendant la génération : le PDF répondrait 404 (#222). */
+  private async candidateCanView(employee: Employee): Promise<boolean> {
+    const syntheses = new EmployeeSynthesisService()
+    const entitlements = await app.container.make(EntitlementsService)
+    const synthesis = await syntheses.findRow({
+      organizationId: employee.organizationId,
+      employeeId: employee.id,
+    })
+    return syntheses.candidateCanView(employee, synthesis, await entitlements.forEmployee(employee))
   }
 
   /**

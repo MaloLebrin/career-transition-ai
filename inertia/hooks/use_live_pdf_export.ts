@@ -1,18 +1,19 @@
-import { PDF_EXPORT_STATUSES } from '#shared/constants/pdf_export'
+import { PDF_EXPORT_STATUSES, type PdfExportStatus } from '#shared/constants/pdf_export'
+import type { LatestPdfJob } from '#shared/types/pdf_export/latest_job'
+import { router } from '@inertiajs/react'
 import { Transmit } from '@adonisjs/transmit-client'
 import { useEffect, useState } from 'react'
 import { useAuth } from './use_auth'
 
-export type LivePdfExport = {
-  id: number
-  status: string
-  downloadUrl: string | null
-} | null
+export type LivePdfExport = LatestPdfJob | null
 
 /**
  * Dernier export PDF de synthèse d'un candidat, mis à jour en temps réel par
  * le canal Transmit `users/:id/pdf-exports` (job `GenerateEmployeeSynthesisPdf`).
- * Partagé par les pages synthèse conseiller et candidat (#70).
+ * Partagé par les pages synthèse conseiller et candidat (#70). Le fichier
+ * précédent reste proposé tant que le nouveau n'est pas prêt (#222) ; à la fin,
+ * `latestPdfJob` est relu au serveur, seul à savoir si la synthèse a changé
+ * pendant la génération et si le fichier est encore accessible.
  */
 export function useLivePdfExport(
   employeeId: string | number,
@@ -37,18 +38,22 @@ export function useLivePdfExport(
       .then(() => {
         unsubscribe = subscription.onMessage((data: any) => {
           const exportId = Number(data?.id)
-          const status = String(data?.status ?? '')
+          const status = data?.status as PdfExportStatus | undefined
           if (!exportId || !status) return
           if (Number(data?.employeeId) !== Number(employeeId)) return
 
-          setLive({
+          const completed = status === PDF_EXPORT_STATUSES.COMPLETED
+          setLive((previous) => ({
             id: exportId,
             status,
-            downloadUrl:
-              status === PDF_EXPORT_STATUSES.COMPLETED
-                ? `/dashboard/pdf-exports/${exportId}/download`
-                : null,
-          })
+            downloadUrl: completed
+              ? `/dashboard/pdf-exports/${exportId}/download`
+              : (previous?.downloadUrl ?? null),
+            outdated: completed ? false : (previous?.outdated ?? false),
+          }))
+          if (completed || status === PDF_EXPORT_STATUSES.FAILED) {
+            router.reload({ only: ['latestPdfJob'] })
+          }
         })
       })
       .catch(() => {})

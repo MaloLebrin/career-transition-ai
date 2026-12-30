@@ -64,6 +64,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     'E_PDF_EXPORT_NOT_FOUND',
     'E_PDF_EXPORT_NOT_READY',
     'E_PDF_EXPORT_NOT_FAILED',
+    'E_PDF_EXPORT_IN_PROGRESS',
     'E_EMPLOYEE_NOT_FOUND',
     'E_EMPLOYEE_ALREADY_ONBOARDED',
     'E_CANDIDATE_ACTIVATION_UNAVAILABLE',

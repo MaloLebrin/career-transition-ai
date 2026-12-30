@@ -299,7 +299,8 @@
     - Terminé.
     - Erreur (avec message explicatif si possible).
 - **Temps réel**
-  - Mise à jour via événements serveur (SSE / Transmit), sans rafraîchir manuellement la page.
+  - Ses propres exports se mettent à jour via événements serveur (SSE / Transmit), sans rafraîchir la page.
+  - Super admin : pas de mise à jour en direct, la page invite à la recharger.
 - **Accès**
   - Les exports sont visibles depuis l’espace conseiller via **“Tâches”** (`/dashboard/conseiller/pdf-exports`).
   - Un badge dans le menu indique le nombre d’exports PDF **en cours** (pending/processing).
@@ -324,6 +325,9 @@
     - et depuis la page **Exports PDF** (menu « Tâches » / super admin).
 - **Partage & confidentialité**
   - Le PDF “partageable” est construit à partir des données partageables (commentaires partagés, synthèse), **sans inclure les notes internes expert**.
+  - Le candidat télécharge ses PDF aux mêmes conditions que la page Synthèse, vérifiées à chaque téléchargement : partage retiré → 404. Le conseiller et l'admin gardent l'accès.
+- **Régénération**
+  - « Régénérer » est proposé dès que le contenu a changé depuis le PDF (résultat, analyse, commentaires, résumé, profil). L'ancien PDF reste téléchargeable pendant la génération ; un seul export à la fois par candidat.
 
 ### 9.2 Exports CSV
 

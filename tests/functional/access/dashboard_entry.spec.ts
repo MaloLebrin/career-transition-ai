@@ -1,3 +1,5 @@
+import { EmployeeSynthesisFactory } from '#database/factories/employee_synthesis_factory'
+import { EMPLOYEE_SYNTHESIS_SHARE_STATUSES } from '#models/employee_synthesis'
 import { PdfExportFactory } from '#database/factories/pdf_export_factory'
 import type User from '#models/user'
 import { pdfExportKey, storePdf } from '#services/pdf_storage_service'
@@ -144,6 +146,11 @@ test.group('Dashboard — GET /dashboard/pdf-exports/:id/download (functional)',
       status: PDF_EXPORT_STATUSES.COMPLETED,
       filePath,
       fileName: 'ma-synthese.pdf',
+    }).create()
+    await EmployeeSynthesisFactory.merge({
+      organizationId: organization.id,
+      employeeId: employee.id,
+      shareStatus: EMPLOYEE_SYNTHESIS_SHARE_STATUSES.SHARED,
     }).create()
 
     const response = await client

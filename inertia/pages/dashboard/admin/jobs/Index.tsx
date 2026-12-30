@@ -8,6 +8,7 @@ import { Pagination } from '~/components/ui/Pagination'
 import { useAuth } from '~/hooks/use_auth'
 import { listQuery } from '#shared/helpers/pagination'
 import type { PaginationMeta } from '#shared/types/pagination'
+import { USERS_ROLES } from '#shared/types/advisor/roles'
 
 import { PDF_EXPORT_STATUSES, type PdfExportStatus } from '#shared/constants/pdf_export'
 
@@ -113,7 +114,8 @@ export default function PdfExportsList({
     })
 
   useEffect(() => {
-    if (!user || typeof window === 'undefined') return
+    // Super admin : aucun canal ne porte les exports de tous les cabinets (#222).
+    if (!user || user.role === USERS_ROLES.SUPER_ADMIN || typeof window === 'undefined') return
 
     const transmit = new Transmit({
       baseUrl: window.location.origin,
@@ -164,8 +166,10 @@ export default function PdfExportsList({
               {title}
             </h1>
             <p className="text-brand-navy/60 text-sm font-medium max-w-2xl">
-              Visualisez l&apos;état des PDFs de synthèse lancés en arrière-plan. La liste se met à
-              jour automatiquement grâce aux événements serveur (SSE).
+              Visualisez l&apos;état des PDF de synthèse lancés en arrière-plan.{' '}
+              {user?.role === USERS_ROLES.SUPER_ADMIN
+                ? 'Rechargez la page pour voir les derniers changements.'
+                : 'Vos propres exports se mettent à jour automatiquement ; rechargez la page pour les autres.'}
             </p>
           </div>
 

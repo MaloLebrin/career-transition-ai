@@ -1,11 +1,18 @@
 import { expect, test } from '../../fixtures.js'
 import { expectFlash } from '../../pages/flash.js'
 import { visit } from '../../pages/hydration.js'
+import type { Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 
 const synthesis = (employeeId: number) => `/dashboard/conseiller/employees/${employeeId}/synthesis`
 const CANDIDATE_SYNTHESIS = '/dashboard/candidat/synthesis'
 const INTERNAL = 'INTERNE-NE-PAS-DIFFUSER : piste de reconversion à valider.'
+
+/** Statut du lien de téléchargement avec la session de cette page. */
+async function downloadStatus(page: Page, url: string) {
+  const response = await page.request.get(url)
+  return response.status()
+}
 
 test.describe('synthèse rédigée par le conseiller', () => {
   test('rédiger, partager, générer le PDF puis retirer le partage', async ({
@@ -60,6 +67,8 @@ test.describe('synthèse rédigée par le conseiller', () => {
     const bytes = await readFile(await download.path())
     expect(bytes.subarray(0, 5).toString('latin1')).toBe('%PDF-')
     expect(bytes.toString('latin1')).not.toContain('INTERNE-NE-PAS-DIFFUSER')
+    const pdfUrl = (await link.getAttribute('href'))!
+    expect(await downloadStatus(otherBrowser.page, pdfUrl)).toBe(200)
 
     await visit(page, '/dashboard/conseiller/pdf-exports')
     await expect(page.getByRole('heading', { name: 'Exports PDF' })).toBeVisible()
@@ -73,6 +82,9 @@ test.describe('synthèse rédigée par le conseiller', () => {
     await expect(page.getByRole('button', { name: 'Partager au talent' })).toBeVisible()
     await visit(otherBrowser.page, CANDIDATE_SYNTHESIS)
     await expect(otherBrowser.page.getByText(/n’est pas encore partagée/)).toBeVisible()
+    // Le lien déjà connu du candidat ne répond plus ; le conseiller garde le fichier (#222).
+    expect(await downloadStatus(otherBrowser.page, pdfUrl)).toBe(404)
+    expect(await downloadStatus(page, pdfUrl)).toBe(200)
   })
 
   test('un export PDF en échec se relance ou se supprime', async ({ page, harness, loginAs }) => {
