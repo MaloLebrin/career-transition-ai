@@ -6,6 +6,7 @@ import {
 } from '#services/mail/contact_request_mail_service'
 import { MailService } from '#services/mail/mail_service'
 import type { MailMessage, MailProvider } from '#services/mail/types'
+import { PRIVACY_CONTACT_EMAIL } from '#shared/constants/legal'
 import env from '#start/env'
 import { withEnv } from '#tests/utils/env'
 
@@ -129,6 +130,44 @@ test.group('ContactRequestMailService.sendConfirmationToRequester', () => {
     assert.include(mail.html!, 'a &lt; b')
     // Le texte brut n'est pas échappé.
     assert.include(mail.text!, 'Bonjour <i>Paul</i>,')
+  })
+})
+
+test.group('ContactRequestMailService — liste d’attente (#227)', () => {
+  test('l’équipe reçoit l’adresse, rien d’autre', async ({ assert }) => {
+    const { service, sent } = makeService()
+
+    await service.sendWaitlistNotification('camille@example.com')
+
+    const [mail] = sent
+    assert.deepInclude(mail.to, { email: ADMIN_EMAIL })
+    assert.equal(mail.subject, '[Liste d’attente] camille@example.com')
+    assert.deepEqual(mail.tags, ['contact-request', 'waitlist'])
+    assert.include(mail.text!, 'camille@example.com')
+    assert.notMatch(`${mail.html}${mail.text}`, /null|undefined|Nom|Message/)
+  })
+
+  test('l’inscrit sait à quoi sert son adresse et comment la retirer', async ({ assert }) => {
+    const { service, sent } = makeService()
+
+    await service.sendWaitlistConfirmation('camille@example.com')
+
+    const [mail] = sent
+    assert.deepEqual(mail.to, { email: 'camille@example.com' })
+    assert.deepEqual(mail.tags, ['contact-confirmation', 'waitlist'])
+    for (const body of [mail.html!, mail.text!]) {
+      assert.include(body, PRIVACY_CONTACT_EMAIL)
+      assert.notInclude(body, '48h')
+      assert.notMatch(body, /null|undefined/)
+    }
+  })
+
+  test('échappe l’adresse dans le HTML', async ({ assert }) => {
+    const { service, sent } = makeService()
+
+    await service.sendWaitlistNotification('"<b>"@example.com')
+
+    assert.notInclude(sent[0].html!, '<b>')
   })
 })
 

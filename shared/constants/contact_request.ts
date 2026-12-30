@@ -1,8 +1,13 @@
 export const CONTACT_REQUEST_TYPES = {
   CONTACT: 'contact',
   DEMO: 'demo',
+  /** Adresse seule, laissée pour être prévenu de l'ouverture aux particuliers (#227). */
+  WAITLIST: 'waitlist',
 } as const
 export type ContactRequestType = (typeof CONTACT_REQUEST_TYPES)[keyof typeof CONTACT_REQUEST_TYPES]
+
+/** Types envoyés par le formulaire complet (nom et message obligatoires). */
+export type ContactFormType = Exclude<ContactRequestType, typeof CONTACT_REQUEST_TYPES.WAITLIST>
 
 export const CONTACT_REQUEST_STATUSES = {
   PENDING: 'pending',
@@ -21,6 +26,7 @@ export const CONTACT_REQUEST_STATUS_LABELS: Record<ContactRequestStatus, string>
 export const CONTACT_REQUEST_TYPE_LABELS: Record<ContactRequestType, string> = {
   [CONTACT_REQUEST_TYPES.CONTACT]: 'Contact',
   [CONTACT_REQUEST_TYPES.DEMO]: 'Démo',
+  [CONTACT_REQUEST_TYPES.WAITLIST]: 'Liste d’attente',
 }
 
 /**

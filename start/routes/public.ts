@@ -43,6 +43,10 @@ router
   .use([middleware.silentAuth()])
 
 router.post('/contact-requests', [ContactRequestsController, 'store']).use(throttleContactRequests)
+// Même compteur que le formulaire de contact : 3 envois par heure et par IP, tous formulaires confondus.
+router
+  .post('/contact-requests/waitlist', [ContactRequestsController, 'joinWaitlist'])
+  .use(throttleContactRequests)
 
 // Hors du groupe `guest` : l'offre particuliers est l'accueil `/` (le groupe `guest`
 // y renvoie ensuite un utilisateur connecté vers `/dashboard`). L'ancienne URL,

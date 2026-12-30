@@ -9,7 +9,8 @@ test.group('registerValidator', () => {
       name: 'Test User',
       organizationName: 'Test Org',
       role: 'advisor',
-    }
+      acceptTerms: 'on',
+    } as const
 
     const result = await registerValidator.validate(payload)
     assert.equal(result.email, payload.email)
@@ -48,8 +49,9 @@ test.group('registerValidator', () => {
 
     assert.deepInclude(messages, {
       email: 'Cette adresse e-mail n’est pas valide.',
-      password: 'Le mot de passe doit contenir au moins 6 caractères.',
+      password: 'Le mot de passe doit contenir au moins 8 caractères.',
       organizationName: 'Indiquez le nom de votre organisation.',
+      acceptTerms: 'Acceptez les conditions d’utilisation pour créer votre compte.',
     })
   })
 })

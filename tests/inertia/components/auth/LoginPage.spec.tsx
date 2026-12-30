@@ -83,20 +83,22 @@ describe('LoginPage', () => {
     expect(form).toHaveAttribute('action', '/auth/login')
   })
 
-  test('shows validation error when password is too short', async () => {
+  test('accepts an older password shorter than the current rule (#227)', () => {
     render(<LoginPage {...defaultProps} />)
 
     fireEvent.change(screen.getByPlaceholderText(/votre@email/), {
       target: { value: 'user@example.com' },
     })
-    fireEvent.change(screen.getByPlaceholderText(/••••••••/), {
-      target: { value: '12345' },
-    })
+    fireEvent.change(screen.getByPlaceholderText(/••••••••/), { target: { value: 'abcdef' } })
+    // jsdom n'envoie pas de formulaire natif : seul le passage de la validation est vérifié.
+    const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {})
+    const form = screen.getByRole('button', { name: /Se connecter/ }).closest('form')!
+    form.addEventListener('submit', (event) => event.preventDefault())
     fireEvent.click(screen.getByRole('button', { name: /Se connecter/ }))
 
-    await waitFor(() => {
-      expect(screen.getByText(/Le mot de passe doit contenir au moins 6/)).toBeInTheDocument()
-    })
+    expect(screen.queryByText(/caractères/)).not.toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/••••••••/)).not.toHaveAttribute('aria-invalid', 'true')
+    submit.mockRestore()
   })
 
   test('form has action and method for backend redirect when valid', () => {

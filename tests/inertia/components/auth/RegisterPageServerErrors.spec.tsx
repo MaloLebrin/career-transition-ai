@@ -17,6 +17,7 @@ function submitValidForm(flashError: string | null = null) {
   fill(/Jean Dupont/, 'Camille Martin')
   fill(/votre@email/, 'camille@example.com')
   fill(/••••/, 'secret-123')
+  fireEvent.click(screen.getByRole('checkbox'))
   fireEvent.click(screen.getByRole('button', { name: /Créer mon compte/ }))
 }
 

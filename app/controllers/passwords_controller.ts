@@ -1,6 +1,6 @@
 import { CandidateArchiveService } from '#services/candidate_archive_service'
 import { PasswordsService } from '#services/passwords_service'
-import { CandidateArchivedError } from '#exceptions/auth_errors'
+import { AccountDisabledError, CandidateArchivedError } from '#exceptions/auth_errors'
 import { changePasswordValidator } from '#validators/auth/change_password_validator'
 import { forgotPasswordValidator } from '#validators/auth/forgot_password_validator'
 import { resetPasswordValidator } from '#validators/auth/reset_password_validator'
@@ -53,12 +53,22 @@ export default class PasswordsController {
     return inertia.render('auth/ResetPassword', { token: String(params.token), expired: false })
   }
 
-  /** POST /auth/password-reset/:token */
+  /**
+   * POST /auth/password-reset/:token. Un compte désactivé le reste (#227) : seule la personne qui
+   * détient un lien valide l'apprend ici, « mot de passe oublié » ne le révèle jamais.
+   */
   public async reset({ params, request, response, session }: HttpContext) {
     const { password } = await request.validateUsing(resetPasswordValidator)
-    await this.passwords.resetWithToken(String(params.token), password)
+    const user = await this.passwords.resetWithToken(String(params.token), password)
 
-    session.flash('success', 'Mot de passe modifié. Vous pouvez vous connecter.')
+    if (user.disabledAt) {
+      session.flash(
+        'error',
+        `Mot de passe modifié, mais vous ne pouvez pas vous connecter. ${new AccountDisabledError().message}`
+      )
+    } else {
+      session.flash('success', 'Mot de passe modifié. Vous pouvez vous connecter.')
+    }
     return response.redirect('/auth/login')
   }
 

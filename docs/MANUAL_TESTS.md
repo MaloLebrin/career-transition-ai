@@ -33,7 +33,7 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
 
 - **Étapes**
   1. Depuis la page d’auth, cliquer “Créer un compte” / “S’inscrire”.
-  2. Remplir nom, email valide, mot de passe ≥ 6 caractères.
+  2. Remplir nom, email valide, mot de passe ≥ 8 caractères.
   3. Soumettre le formulaire.
 - **Vérifications**
   - En cas de champ manquant, message d’erreur approprié.
@@ -45,8 +45,10 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
 - **Étapes**
   1. Reprendre le flux d’inscription.
   2. Choisir “Conseiller”.
-  3. Remplir les champs et soumettre.
+  3. Remplir les champs, cocher la case des CGU et soumettre.
 - **Vérifications**
+  - Case non cochée, ou mot de passe de moins de 8 caractères : erreur sous le champ, aucun compte créé (#227).
+  - `users.terms_accepted_at` et `terms_version` sont renseignés ; rien ne change pour les comptes existants.
   - L’utilisateur est défini comme conseiller (possède accès au Bureau, voir §3).
 
 ### 2.3. Connexion
@@ -62,6 +64,14 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
     1. Saisir un mauvais mot de passe.
   - **Vérifications**
     - Affichage d’un message de type “Identifiants invalides”.
+- **Ancien mot de passe de 6 ou 7 caractères (#227)**
+  - La connexion fonctionne, et il est accepté comme « mot de passe actuel » pour en choisir un nouveau (8 caractères au moins).
+- **Réinitialisation d’un compte désactivé (#227)**
+  - « Mot de passe oublié » affiche la même réponse que pour toute adresse, sans envoyer d’e-mail.
+  - Compte désactivé après l’envoi du lien : le nouveau mot de passe est enregistré, le message dit que le compte est désactivé et à qui s’adresser, la connexion reste refusée.
+- **Lien d’activation qui ne sert plus (#227)**
+  - Expiré ou déjà utilisé : « contactez votre conseiller » pour un candidat, « l’administrateur de votre organisation » pour un membre d’équipe. Lien inconnu : « la personne qui vous a invité ».
+  - Le bouton « Mot de passe oublié » envoie un lien qui fonctionne, même pour un compte jamais activé.
 
 ### 2.4. Déconnexion
 
@@ -472,6 +482,16 @@ Objectif : couvrir, par des scénarios concrets, l’ensemble des fonctionnalit�
     - La demande porte le badge « Expéditeur bloqué » et passe en « Archivée ».
     - Le second envoi affiche « Votre message a bien été envoyé. », sans nouvelle demande ni e-mail.
     - Limite connue : un alias (`nom+autre@…`) n'est pas bloqué.
+
+- **Liste d’attente des particuliers (#227)**
+  - **Étapes**
+    1. `B2C_REGISTRATION_ENABLED=false` : sur `/particuliers` ou `/tarifs`, « Être prévenu de l’ouverture », saisir une adresse.
+    2. `/dashboard/super-admin/contact-requests`, filtrer sur le type « Liste d’attente ».
+  - **Vérifications**
+    - Seule l’adresse est demandée ; l’inscrit reçoit une confirmation, l’équipe un e-mail « [Liste d’attente] ».
+    - La demande apparaît avec le badge « Liste d’attente », sans nom ni message ; les anciennes demandes gardent leur type.
+    - Adresse bloquée : même confirmation à l’écran, rien d’enregistré ni envoyé.
+    - Quatrième envoi dans l’heure, formulaire de contact compris : refus de la limitation de débit.
 
 - **Lever un blocage**
   - **Étapes**
