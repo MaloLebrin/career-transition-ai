@@ -20,10 +20,12 @@ import { USERS_ROLES } from '#shared/types/advisor/roles'
 import {
   createAdvisor,
   createB2cCandidate,
+  createCandidate,
   createInHouseExpert,
   createOrganization,
   createPlatformOrganization,
   createSuperAdmin,
+  createUser,
 } from '#tests/support/actors'
 
 test.group('SuperAdminUsersService.createUserWithInvite', (group) => {
@@ -295,6 +297,52 @@ test.group('SuperAdminUsersService.updateRole', (group) => {
     )
     await other.refresh()
     assert.equal(other.role, USERS_ROLES.SUPER_ADMIN)
+  })
+
+  /** Régression #215 : un candidat devenait conseiller et perdait son espace. */
+  test('compte candidat, avec ou sans fiche : 422, rôle inchangé', async ({ assert }) => {
+    const actor = await createSuperAdmin()
+    const { user: withRecord } = await createCandidate()
+    const withoutRecord = await createUser(USERS_ROLES.EMPLOYEE)
+
+    for (const candidate of [withRecord, withoutRecord]) {
+      const error = await service.updateRole(actor, candidate.id, USERS_ROLES.ADVISOR).then(
+        () => null,
+        (refusal: unknown) => refusal
+      )
+      assert.instanceOf(error, SuperAdminRoleLockedError)
+      assert.equal((error as SuperAdminRoleLockedError).status, 422)
+      await candidate.refresh()
+      assert.equal(candidate.role, USERS_ROLES.EMPLOYEE)
+    }
+  })
+
+  test('compte relié à une fiche candidat, quel que soit son rôle : rôle verrouillé (#215)', async ({
+    assert,
+  }) => {
+    const actor = await createSuperAdmin()
+    const { user } = await createCandidate()
+    await user.merge({ role: USERS_ROLES.ADVISOR }).save()
+
+    await assert.rejects(
+      () => service.updateRole(actor, user.id, USERS_ROLES.ADMIN),
+      SuperAdminRoleLockedError as any
+    )
+    await user.refresh()
+    assert.equal(user.role, USERS_ROLES.ADVISOR)
+  })
+
+  test('un conseiller qui suit des candidats change toujours de rôle (#215)', async ({
+    assert,
+  }) => {
+    const actor = await createSuperAdmin()
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
+    await createCandidate({ organization, advisor })
+
+    await service.updateRole(actor, advisor.id, USERS_ROLES.ADMIN)
+    await advisor.refresh()
+    assert.equal(advisor.role, USERS_ROLES.ADMIN)
   })
 })
 
