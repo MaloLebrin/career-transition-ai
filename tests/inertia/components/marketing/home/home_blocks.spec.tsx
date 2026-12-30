@@ -48,6 +48,19 @@ describe('blocs de l’accueil jumpUjob', () => {
     )
   })
 
+  test.each([true, false])(
+    'StartAction connecté : « Mon espace », inscription ouverte ou non (%s)',
+    (registrationOpen) => {
+      setPageProps({
+        user: { id: 1, name: 'Camille Martin', email: 'camille@example.com', role: 'employee' },
+      })
+      render(<StartAction registrationOpen={registrationOpen} onHome />)
+
+      expect(screen.getAllByRole('link')).toHaveLength(1)
+      expect(screen.getByRole('link', { name: 'Mon espace' })).toHaveAttribute('href', '/dashboard')
+    }
+  )
+
   test('HomeSteps : trois cartes numérotées dans les pastels 1, 2 et 3', () => {
     render(<HomeSteps />)
 

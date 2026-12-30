@@ -7,9 +7,25 @@ const HealthChecksController = () => import('#controllers/health_checks_controll
 const RobotsController = () => import('#controllers/robots_controller')
 const SitemapController = () => import('#controllers/sitemap_controller')
 
+// Invités seulement : un utilisateur connecté est renvoyé vers `/dashboard`. L'accueil
+// `/` en fait partie à dessein : l'adresse du site mène un connecté à son espace.
 router
   .group(() => {
     router.on('/').renderInertia('home', {})
+    router.on('/auth/login').renderInertia('Login', {})
+    router.on('/auth/register').renderInertia('Register', {}).use(middleware.registrationOpen())
+    router
+      .on('/inscription')
+      .renderInertia('RegisterCandidate', {})
+      .use(middleware.registrationOpen({ kind: 'candidate' }))
+  })
+  .use([middleware.guest()])
+
+// Hors du groupe `guest` (#224) : pages légales, contact et présentation se lisent
+// aussi connecté (consentements du paiement, pied de page, menus). `silentAuth` expose
+// l'utilisateur connecté aux props partagées (« Mon espace ») sans jamais refuser l'accès.
+router
+  .group(() => {
     router.on('/parcours').renderInertia('Journey', {})
     router.on('/methodologie').renderInertia('Methodology', {})
     router.on('/offre').renderInertia('Offer', {})
@@ -21,14 +37,10 @@ router
     router.on('/mentions-legales').renderInertia('LegalNotice', {})
     router.on('/confidentialite').renderInertia('PrivacyPolicy', {})
     router.on('/securite').renderInertia('Security', {})
-    router.on('/auth/login').renderInertia('Login', {})
-    router.on('/auth/register').renderInertia('Register', {}).use(middleware.registrationOpen())
-    router
-      .on('/inscription')
-      .renderInertia('RegisterCandidate', {})
-      .use(middleware.registrationOpen({ kind: 'candidate' }))
+    router.on('/cgu').renderInertia('TermsOfService', {})
+    router.on('/cgv').renderInertia('TermsOfSale', {})
   })
-  .use([middleware.guest()])
+  .use([middleware.silentAuth()])
 
 router.post('/contact-requests', [ContactRequestsController, 'store']).use(throttleContactRequests)
 
@@ -36,16 +48,6 @@ router.post('/contact-requests', [ContactRequestsController, 'store']).use(throt
 // y renvoie ensuite un utilisateur connecté vers `/dashboard`). L'ancienne URL,
 // déjà partagée, reste valable.
 router.get('/particuliers', ({ response }) => response.redirect().status(301).toPath('/'))
-
-// Hors du groupe `guest` : les conditions se relisent connecté (case CGU de
-// l'inscription, consentements du paiement, lien du pied de page). `silentAuth`
-// expose l'utilisateur connecté aux props partagées sans jamais refuser l'accès.
-router
-  .group(() => {
-    router.on('/cgu').renderInertia('TermsOfService', {})
-    router.on('/cgv').renderInertia('TermsOfSale', {})
-  })
-  .use([middleware.silentAuth()])
 
 // Hors du groupe `guest` : sondé sans session par Docker, Render, UptimeRobot…
 router.get('/health', [HealthChecksController])
