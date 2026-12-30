@@ -1,6 +1,7 @@
 import { formatDateTimeFR } from '#shared/helpers/date'
 import type { SupportPlanStep } from '~/types'
 import { SupportPlanStepActions } from './SupportPlanStepActions'
+import { SupportPlanStepCompletion } from './SupportPlanStepCompletion'
 import { SupportPlanStepExercises } from './SupportPlanStepExercises'
 
 interface SupportPlanStepCardProps {
@@ -8,6 +9,7 @@ interface SupportPlanStepCardProps {
   step: SupportPlanStep
   hasResults: boolean
   onToggleLock: (step: SupportPlanStep) => void
+  onToggleCompleted: (step: SupportPlanStep) => void
   onEdit: (step: SupportPlanStep) => void
   onDelete: (step: SupportPlanStep) => void
 }
@@ -18,6 +20,7 @@ export function SupportPlanStepCard({
   step,
   hasResults,
   onToggleLock,
+  onToggleCompleted,
   onEdit,
   onDelete,
 }: SupportPlanStepCardProps) {
@@ -65,6 +68,9 @@ export function SupportPlanStepCard({
         {step.instructions && (
           <p className="text-sm text-brand-navy/60 mt-1 line-clamp-2">{step.instructions}</p>
         )}
+        <div className="mt-3 empty:hidden">
+          <SupportPlanStepCompletion step={step} onToggleCompleted={onToggleCompleted} />
+        </div>
       </div>
       <SupportPlanStepExercises employeeId={employeeId} step={step} hasResults={hasResults} />
     </div>

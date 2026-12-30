@@ -11,9 +11,9 @@ import {
 import { mapEmployee } from '#mappers/employee_mapper'
 import Employee from '#models/employee'
 import ExerciseResult from '#models/exercise_result'
-import SupportPlanStep from '#models/support_plan_step'
 import type User from '#models/user'
 import { ExerciseAccessService } from '#services/exercise_access_service'
+import { SupportPlanCompletionService } from '#services/support_plan_completion_service'
 import { teamEmployeeScope } from '#services/team_employee_scope_service'
 import { NotificationService } from '#services/notification_service'
 import {
@@ -66,6 +66,8 @@ type SaveDraftInput = {
 
 @inject()
 export class ExerciseResultsService {
+  private readonly planCompletion = new SupportPlanCompletionService()
+
   /**
    * L'accès aux exercices (plan B2B / forfait B2C) vit dans
    * `ExerciseAccessService` (#100) ; ce service ne décide que de l'analyse IA.
@@ -75,20 +77,24 @@ export class ExerciseResultsService {
   /**
    * Réinitialise un exercice : supprime les résultats et brouillons du type
    * donné pour ce candidat (les notes liées partent en cascade), qui peut alors
-   * le refaire. Les étapes du plan ne sont pas modifiées.
+   * le refaire. Les étapes du plan qui portent cet exercice sont recalculées dans
+   * la même transaction (#219).
    */
   public async resetForEmployee(user: User, employeeId: number, type: string): Promise<void> {
     const employee = await this.findTeamEmployee(user, employeeId)
     if (!employee) throw new EmployeeNotFoundError()
-    const normalized = type.toLowerCase()
-    if (!(exerciceResultTypesValues as readonly string[]).includes(normalized)) {
-      throw new ExerciseResultNotFoundError()
-    }
-    const deleted = await ExerciseResult.query()
-      .where('employeeId', employee.id)
-      .where('type', normalized)
-      .delete()
-    if (!deleted[0]) throw new ExerciseResultNotFoundError()
+    const normalized = exerciceResultTypesValues.find((value) => value === type.toLowerCase())
+    if (!normalized) throw new ExerciseResultNotFoundError()
+
+    await db.transaction(async (trx) => {
+      await this.lockEmployee(employee.id, trx)
+      const deleted = await ExerciseResult.query({ client: trx })
+        .where('employeeId', employee.id)
+        .where('type', normalized)
+        .delete()
+      if (!deleted[0]) throw new ExerciseResultNotFoundError()
+      await this.planCompletion.recomputeForExercise(employee.id, normalized, trx)
+    })
   }
 
   /** Candidat du périmètre de l'utilisateur (`teamEmployeeScope`), ou `null`. */
@@ -281,7 +287,8 @@ export class ExerciseResultsService {
         )
       }
 
-      await this.recomputePlanSteps(input.employeeId, input.type, trx)
+      // Jamais depuis `input.plan` : ce drapeau vient du client.
+      await this.planCompletion.recomputeForExercise(locked.id, input.type, trx)
       return { employee: locked, resultRow: row, hadAnalysis: analyzed }
     })
 
@@ -312,48 +319,6 @@ export class ExerciseResultsService {
       .firstOrFail()
 
     return mapEmployee(loaded)
-  }
-
-  /**
-   * Secure completion flags: never trust `input.plan` coming from the client (it
-   * can be forged); recompute completion for unlocked support plan steps that are
-   * associated with the exercise type just saved. A step is completed iff all its
-   * associated exercises have a latest result with status `completed`. Steps
-   * without exercises are auto-completed.
-   */
-  private async recomputePlanSteps(
-    employeeId: number,
-    type: ExerciseResult['type'],
-    trx: TransactionClientContract
-  ): Promise<void> {
-    const steps = await SupportPlanStep.query({ client: trx })
-      .where('employeeId', employeeId)
-      .where('isLocked', false)
-      .whereHas('exercises', (q) => q.where('exerciseType', type))
-      .preload('exercises')
-    if (steps.length === 0) return
-
-    const exerciseTypes = [
-      ...new Set(steps.flatMap((step) => (step.exercises ?? []).map((ex) => ex.exerciseType))),
-    ]
-    const results =
-      exerciseTypes.length > 0
-        ? await ExerciseResult.query({ client: trx })
-            .where('employeeId', employeeId)
-            .whereIn('type', exerciseTypes)
-        : []
-    const latestResultByType = new Map(results.map((r) => [r.type, r]))
-
-    for (const step of steps) {
-      const completed = (step.exercises ?? []).every(
-        (ex) =>
-          latestResultByType.get(ex.exerciseType)?.status === exerciceResultStatusValues.COMPLETED
-      )
-      if (step.completed !== completed) {
-        step.completed = completed
-        await step.useTransaction(trx).save()
-      }
-    }
   }
 
   /**

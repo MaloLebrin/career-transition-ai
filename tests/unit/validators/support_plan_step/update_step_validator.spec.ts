@@ -11,14 +11,12 @@ test.group('updateStepValidator', () => {
   test('accepte les champs propres à la mise à jour', async ({ assert }) => {
     const result = await updateStepValidator.validate({
       endedAt: '2026-10-01T11:00:00.000Z',
-      completed: true,
       notes: 'RAS',
       status: APPOINTMENTS_STATUSES.COMPLETED,
       associatedExercises: [EXERCICE_RESULTS_TYPES.VALUES],
     })
 
     assert.equal(result.endedAt, '2026-10-01T11:00:00.000Z')
-    assert.isTrue(result.completed)
     assert.equal(result.notes, 'RAS')
     assert.equal(result.status, 'completed')
   })
@@ -29,8 +27,8 @@ test.group('updateStepValidator', () => {
     assert.isNull(result.notes)
   })
 
-  test('rejette un completed non booléen', async ({ assert }) => {
-    await assert.rejects(() => updateStepValidator.validate({ completed: 'oui' }))
+  test('ignore `completed` : calculé, ou posé par une action dédiée (#219)', async ({ assert }) => {
+    assert.deepEqual(await updateStepValidator.validate({ completed: true }), {})
   })
 
   test('rejette un statut inconnu', async ({ assert }) => {

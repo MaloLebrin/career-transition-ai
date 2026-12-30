@@ -114,6 +114,7 @@ export const mapExerciseResult = (result: ExerciseResult): ExerciseResultDto => 
     duration: result.duration ?? 0,
     data: result.data,
     progressPercent: result.progressPercent ?? undefined,
+    status: result.status,
     quantitativeScore: result.quantitativeScore ?? 0,
     qualitativeAnalysis: result.qualitativeAnalysis ?? undefined,
   }

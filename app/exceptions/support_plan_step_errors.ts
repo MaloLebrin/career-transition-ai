@@ -19,3 +19,12 @@ export class SupportPlanStepInvalidDateError extends DomainException {
     super(message, { status: 422, code: 'E_SUPPORT_PLAN_STEP_INVALID_DATE' })
   }
 }
+
+/** Étape avec exercices : sa validation est calculée, jamais posée à la main (#219) → 409. */
+export class SupportPlanStepCompletionComputedError extends DomainException {
+  constructor(
+    message: string = 'La validation de ce RDV dépend de ses exercices, elle ne se modifie pas à la main.'
+  ) {
+    super(message, { status: 409, code: 'E_SUPPORT_PLAN_STEP_COMPLETION_COMPUTED' })
+  }
+}

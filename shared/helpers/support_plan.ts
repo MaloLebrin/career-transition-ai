@@ -14,6 +14,14 @@ interface TypedResult {
   date?: string | null
 }
 
+/**
+ * Numéro du prochain RDV : le serveur le crée à la suite du plus grand
+ * `sortOrder` (`SupportPlanStepsService`), pas selon le nombre d'étapes (#219).
+ */
+export function nextStepNumber(plan: ReadonlyArray<{ sortOrder?: number | null }>): number {
+  return Math.max(-1, ...plan.map((step) => step.sortOrder ?? 0)) + 2
+}
+
 /** `life-curve` → `LIFE_CURVE` ; type absent → chaîne vide. */
 export function normalizeExerciseType(type: string | null | undefined): string {
   return (type ?? '').toUpperCase().replace(/-/g, '_')

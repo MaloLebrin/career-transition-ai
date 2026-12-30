@@ -24,7 +24,7 @@ describe('PlanStepsTimeline', () => {
               sortOrder: 1,
               scheduledAt: null,
               instructions: null,
-              associatedExercises: [],
+              associatedExercises: ['VALUES'],
             },
           ] as any
         }
@@ -51,5 +51,22 @@ describe('PlanStepsTimeline', () => {
 
     // Completed step shows the CTA
     expect(screen.getByText('Voir le résultat →')).toBeInTheDocument()
+  })
+
+  test('brouillon à 100 % ou étape validée puis verrouillée : aucun lien vers un résultat (#219)', () => {
+    render(
+      <PlanStepsTimeline
+        plan={
+          [
+            { id: 1, completed: false, isLocked: false, associatedExercises: ['DISC'] },
+            { id: 2, completed: true, isLocked: true, associatedExercises: ['VALUES'] },
+          ] as any
+        }
+        exercises={[{ id: 10, type: 'disc', status: 'draft', progressPercent: 100 }] as any}
+      />
+    )
+
+    expect(screen.queryByText('Voir le résultat →')).not.toBeInTheDocument()
+    expect(screen.getByText('Verrouillée')).toBeInTheDocument()
   })
 })

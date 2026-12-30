@@ -3,7 +3,8 @@ import Employee from '#models/employee'
 import { AdvisorHomeService } from '#services/advisor_home_service'
 import { EmployeesService } from '#services/employees_service'
 import { ExerciseAccessService } from '#services/exercise_access_service'
-import { EXERCISE_LIST } from '#shared/constants/exercises'
+import { exerciceResultStatusValues } from '#shared/constants/exercises'
+import { exerciseCompletion } from '#shared/helpers/exercise_access'
 import { getExerciseProgressByType } from '#shared/helpers/exercise_progress'
 import { employeeToObject } from '#transformers/employee_transformer'
 import { dashboardHomeFor } from '#shared/helpers/roles'
@@ -69,16 +70,11 @@ export default class DashboardController {
       }
     }
 
-    let completedExercises = 0
-    for (const latest of latestStatusByType.values()) {
-      if (latest.status === 'completed') {
-        completedExercises += 1
-      }
-    }
-
-    const totalExercises = EXERCISE_LIST.length
-    const exerciseCompletionPercent =
-      totalExercises > 0 ? Math.round((completedExercises / totalExercises) * 100) : 0
+    const completedTypes = new Set(
+      [...latestStatusByType]
+        .filter(([, { status }]) => status === exerciceResultStatusValues.COMPLETED)
+        .map(([type]) => type)
+    )
     const exerciseProgressByType = getExerciseProgressByType(employee.exerciseResults as any)
 
     // #100 : accès aux exercices (plan ou forfait) ; #101 : les résultats réservés
@@ -87,9 +83,7 @@ export default class DashboardController {
 
     return (inertia as any).render('dashboard/employee/home/Home', {
       employee: redactEmployeePayload(employeeToObject(employee), exerciseAccess),
-      completedExercises,
-      totalExercises,
-      exerciseCompletionPercent,
+      ...exerciseCompletion(exerciseAccess, completedTypes),
       exerciseProgressByType,
       advisor: employee.advisor ? { name: employee.advisor.name } : null,
       exerciseAccess,

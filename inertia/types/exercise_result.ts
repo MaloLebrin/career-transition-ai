@@ -1,4 +1,8 @@
-import { ExerciceResultType, QualitativeAnalysisStatus } from '../../shared/constants/exercises'
+import type {
+  ExerciceResultStatus,
+  ExerciceResultType,
+  QualitativeAnalysisStatus,
+} from '../../shared/constants/exercises'
 
 export interface ExerciseResult {
   id: number
@@ -7,6 +11,8 @@ export interface ExerciseResult {
   duration: number
   data: any
   progressPercent?: number
+  /** #219 : `draft` = exercice en cours, à ne pas présenter comme un résultat. */
+  status?: ExerciceResultStatus
   quantitativeScore: number
   qualitativeAnalysis?: string
   /** #171 : statut de l'analyse IA (`pending`, `done`, `failed`), `null` si non demandée. */

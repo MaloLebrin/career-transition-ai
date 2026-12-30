@@ -48,6 +48,32 @@ export default class SupportPlanStepsController {
     return response.redirect().back()
   }
 
+  /** POST /dashboard/conseiller/employees/:id/steps/:stepId/complete */
+  public async complete({ auth, params, response, session }: HttpContext) {
+    await this.supportPlanSteps.setCompleted(
+      auth.getUserOrFail(),
+      Number(params.id),
+      Number(params.stepId),
+      true
+    )
+
+    session.flash('success', 'RDV validé')
+    return response.redirect().back()
+  }
+
+  /** POST /dashboard/conseiller/employees/:id/steps/:stepId/reopen */
+  public async reopen({ auth, params, response, session }: HttpContext) {
+    await this.supportPlanSteps.setCompleted(
+      auth.getUserOrFail(),
+      Number(params.id),
+      Number(params.stepId),
+      false
+    )
+
+    session.flash('success', 'RDV rouvert')
+    return response.redirect().back()
+  }
+
   /** POST /dashboard/conseiller/employees/:id/steps/:stepId/unlock */
   public async unlock({ auth, params, response, session }: HttpContext) {
     await this.supportPlanSteps.setLocked(

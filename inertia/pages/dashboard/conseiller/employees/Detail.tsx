@@ -1,3 +1,4 @@
+import { nextStepNumber } from '#shared/helpers/support_plan'
 import { Head } from '@inertiajs/react'
 import { useMemo } from 'react'
 import { AdvisorNotesField } from '~/components/dashboard/advisor/employees/detail/AdvisorNotesField'
@@ -61,6 +62,7 @@ export default function DashboardEmployeeDetail({
                 results={selectedEmployee.exercises}
                 onAddStep={steps.openCreate}
                 onToggleLock={steps.toggleLock}
+                onToggleCompleted={steps.toggleCompleted}
                 onEditStep={steps.openEdit}
                 onDeleteStep={steps.askDelete}
               />
@@ -83,7 +85,7 @@ export default function DashboardEmployeeDetail({
           <StepEditorModal
             employeeId={selectedEmployee.id}
             step={steps.editingStep}
-            stepNumber={steps.editingStep ? undefined : selectedEmployee.plan.length + 1}
+            stepNumber={steps.editingStep ? undefined : nextStepNumber(selectedEmployee.plan)}
             onClose={steps.closeEditor}
             completedExercises={completedExercises}
           />

@@ -17,6 +17,8 @@ import {
 } from '#shared/constants/exercises'
 import { NullAiTextProvider } from '#services/ai/null_ai_text_provider'
 import { ExerciseResultFactory } from '#database/factories/exercise_result_factory'
+import { SupportPlanStepExerciseFactory } from '#database/factories/support_plan_step_exercise_factory'
+import { SupportPlanStepFactory } from '#database/factories/support_plan_step_factory'
 import { EmployeeNotFoundError } from '#exceptions/employee_errors'
 import {
   ExerciseResultNotFoundError,
@@ -26,6 +28,7 @@ import {
   createAdvisor,
   createB2cCandidate,
   createCandidate,
+  createEmployeeFor,
   createInHouseExpert,
   createOrganization,
 } from '#tests/support/actors'
@@ -862,6 +865,28 @@ test.group('ExerciseResultsService.resetForEmployee (#72)', (group) => {
       left.map((r) => r.id),
       [disc.id]
     )
+  })
+
+  test('rouvre l’étape du plan que l’exercice validait (#219)', async ({ assert }) => {
+    const advisor = await createAdvisor()
+    const employee = await createEmployeeFor(advisor)
+    const step = await SupportPlanStepFactory.merge({
+      employeeId: employee.id,
+      completed: true,
+    }).create()
+    await SupportPlanStepExerciseFactory.merge({
+      supportPlanStepId: step.id,
+      exerciseType: EXERCICE_RESULTS_TYPES.VALUES,
+    }).create()
+    await ExerciseResultFactory.merge({
+      employeeId: employee.id,
+      type: EXERCICE_RESULTS_TYPES.VALUES,
+    }).create()
+
+    await service.resetForEmployee(advisor, employee.id, EXERCICE_RESULTS_TYPES.VALUES)
+
+    await step.refresh()
+    assert.isFalse(step.completed)
   })
 
   test('rien à réinitialiser ou type inconnu → ExerciseResultNotFoundError', async ({ assert }) => {

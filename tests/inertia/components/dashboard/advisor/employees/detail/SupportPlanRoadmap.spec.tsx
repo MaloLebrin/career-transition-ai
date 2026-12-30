@@ -10,6 +10,7 @@ describe('SupportPlanRoadmap', () => {
     const handlers = {
       onAddStep: vi.fn(),
       onToggleLock: vi.fn(),
+      onToggleCompleted: vi.fn(),
       onEditStep: vi.fn(),
       onDeleteStep: vi.fn(),
     }
@@ -19,7 +20,11 @@ describe('SupportPlanRoadmap', () => {
       <SupportPlanRoadmap
         employeeId="5"
         plan={[withResults, pending]}
-        results={[exerciseResult({ type: 'VALUES' as never })]}
+        results={[
+          exerciseResult({ type: 'VALUES' as never }),
+          // #219 : un brouillon ne donne pas de résultat à voir.
+          exerciseResult({ id: 2, type: 'DISC' as never, status: 'draft' }),
+        ]}
         {...handlers}
       />
     )

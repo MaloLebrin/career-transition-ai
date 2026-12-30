@@ -40,5 +40,10 @@ describe('SupportPlanStepExercises', () => {
   test('aucun exercice associé', () => {
     render(<SupportPlanStepExercises employeeId="5" step={planStep()} hasResults={false} />)
     expect(screen.getByText("Pas d'exercice associé")).toBeInTheDocument()
+    // #219 : la vue d'étape, donc ses notes, reste accessible sans résultat.
+    expect(screen.getByRole('link', { name: /Détail et notes du RDV/ })).toHaveAttribute(
+      'href',
+      '/dashboard/conseiller/employees/5/steps/10'
+    )
   })
 })

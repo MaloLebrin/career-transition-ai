@@ -8,6 +8,15 @@ interface SupportPlanStepExercisesProps {
   hasResults: boolean
 }
 
+/** Sans résultat, la vue d'étape reste accessible : on peut y noter le RDV (#219). */
+function StepNotesLink({ href }: { href: string }) {
+  return (
+    <AppLink href={href} className="mt-3 block text-sm font-bold text-accent hover:underline">
+      Détail et notes du RDV →
+    </AppLink>
+  )
+}
+
 /** Pied de carte d'une étape : lien vers les résultats, exercices associés ou aucun exercice. */
 export function SupportPlanStepExercises({
   employeeId,
@@ -16,12 +25,11 @@ export function SupportPlanStepExercises({
 }: SupportPlanStepExercisesProps) {
   const exerciseCount = step.associatedExercises?.length ?? 0
 
+  const stepHref = `/dashboard/conseiller/employees/${employeeId}/steps/${step.id}`
+
   if (hasResults) {
     return (
-      <AppLink
-        href={`/dashboard/conseiller/employees/${employeeId}/steps/${step.id}`}
-        className="pt-4 border-t border-brand-navy/5 block"
-      >
+      <AppLink href={stepHref} className="pt-4 border-t border-brand-navy/5 block">
         <span className="text-[9px] font-bold text-brand-sage uppercase tracking-widest hover:underline">
           Voir les résultats →
         </span>
@@ -35,6 +43,7 @@ export function SupportPlanStepExercises({
         <span className="text-[10px] font-medium text-brand-navy/40 uppercase tracking-widest">
           Pas d'exercice associé
         </span>
+        <StepNotesLink href={stepHref} />
       </div>
     )
   }
@@ -61,6 +70,7 @@ export function SupportPlanStepExercises({
       <p className="mt-3 text-[10px] text-brand-navy/50 uppercase tracking-widest">
         Les experts consultent uniquement les résultats des exercices.
       </p>
+      <StepNotesLink href={stepHref} />
     </div>
   )
 }
