@@ -49,7 +49,7 @@ export function ProfileIssuesSummary({
                   <button
                     type="button"
                     onClick={() => onSelect(issue)}
-                    className="cursor-pointer text-left underline underline-offset-2"
+                    className="cursor-pointer text-left align-top underline underline-offset-2"
                   >
                     {issueText(issue)}
                   </button>
