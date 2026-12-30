@@ -1,3 +1,4 @@
+import { ExerciseAlreadyCompletedError } from '#exceptions/exercise_result_errors'
 import ExerciseResult from '#models/exercise_result'
 import { ExerciseResultsService } from '#services/exercise_results_service'
 import { EXERCICE_RESULTS_TYPES, exerciceResultStatusValues } from '#shared/constants/exercises'
@@ -86,13 +87,16 @@ test.group('Concurrence — résultats d’exercice (#173)', (group) => {
       })
 
     const autosave = service.saveDraft({ employeeId: employee.id, type, data: { step: 1, x: 1 } })
+    // Refus explicite (#217) : aucune tentative fantôme n'est ouverte.
+    const refused = assert.rejects(() => autosave, ExerciseAlreadyCompletedError)
     await wait(150)
     await trx.commit()
-    await autosave
+    await refused
 
     await draft.refresh()
     assert.equal(draft.status, exerciceResultStatusValues.COMPLETED)
     // Les réponses finales ne sont pas écrasées par celles du brouillon tardif.
     assert.deepEqual(draft.data, { step: 2, final: true })
+    assert.isNull(draft.attemptData)
   })
 })

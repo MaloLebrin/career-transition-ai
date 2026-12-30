@@ -123,6 +123,18 @@ test.group('getExerciseProgress — règles par exercice', () => {
   test('le type est insensible à la casse', ({ assert }) => {
     assert.equal(getExerciseProgress('PERSONALITY', { openness: 1 }), 20)
   })
+
+  test('un brouillon n’atteint jamais 100 %, réservé à un exercice validé (#217)', ({ assert }) => {
+    const scores = {
+      openness: 5,
+      conscientiousness: 5,
+      extraversion: 5,
+      agreeableness: 5,
+      neuroticism: 5,
+    }
+    assert.equal(getExerciseProgress(T.PERSONALITY, scores, 'draft'), 99)
+    assert.equal(getExerciseProgress(T.PERSONALITY, scores, 'completed'), 100)
+  })
 })
 
 test.group('getExerciseProgressByType', () => {

@@ -4,7 +4,7 @@ import { describe, expect, test, vi } from 'vitest'
 import DISCTool from '../../../../inertia/components/exercises/DISCTool'
 
 describe('DISCTool prefill', () => {
-  test('prefills selections from completed result data when available', async () => {
+  test('reprend les réponses du brouillon au bloc enregistré', async () => {
     const onSave = vi.fn()
     const onSaveDraft = vi.fn()
 
@@ -12,13 +12,14 @@ describe('DISCTool prefill', () => {
       <DISCTool
         onSave={onSave}
         onSaveDraft={onSaveDraft}
-        initialDraftPromise={Promise.resolve(null)}
-        initialResultData={{
-          selections: {
-            0: { most: 'D', least: 'S' },
+        initialDraftPromise={Promise.resolve({
+          data: {
+            selections: {
+              0: { most: 'D', least: 'S' },
+            },
+            currentIdx: 0,
           },
-          currentIdx: 0,
-        }}
+        })}
       />
     )
 
@@ -27,26 +28,27 @@ describe('DISCTool prefill', () => {
     })
   })
 
-  test('legacy completed result without selections starts blank but remains editable', async () => {
+  test('« Recommencer » de la synthèse passe par l’écran, seulement s’il le propose', async () => {
     const user = userEvent.setup()
-    const onSave = vi.fn()
-    const onSaveDraft = vi.fn()
-
-    render(
+    const onRestart = vi.fn()
+    const selections = Object.fromEntries(
+      Array.from({ length: 24 }, (_, i) => [i, { most: 'D' as const, least: 'S' as const }])
+    )
+    const build = (restart?: () => void) => (
       <DISCTool
-        onSave={onSave}
-        onSaveDraft={onSaveDraft}
-        initialDraftPromise={Promise.resolve(null)}
-        initialResultData={{ D: 80, I: 40, S: 20, C: 60 }}
+        onSave={vi.fn()}
+        onSaveDraft={vi.fn()}
+        onRestart={restart}
+        initialDraftPromise={Promise.resolve({ data: { selections } })}
       />
     )
+    const { rerender } = render(build(onRestart))
+    await user.click(await screen.findByRole('button', { name: 'Recommencer' }))
+    expect(onRestart).toHaveBeenCalledOnce()
+    // Rien n'est effacé avant la confirmation.
+    expect(screen.getByText('Dominante')).toBeInTheDocument()
 
-    expect(screen.getByRole('button', { name: 'Suivant' })).toBeDisabled()
-
-    // Step 1 options: pick one "most" and one "least" to unlock the Next button.
-    await user.click(screen.getAllByRole('button', { name: "C'est moi" })[0])
-    await user.click(screen.getAllByRole('button', { name: 'Pas du tout' })[1])
-
-    expect(screen.getByRole('button', { name: 'Suivant' })).toBeEnabled()
+    rerender(build())
+    expect(screen.queryByRole('button', { name: 'Recommencer' })).not.toBeInTheDocument()
   })
 })

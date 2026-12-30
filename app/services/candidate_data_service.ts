@@ -122,6 +122,9 @@ export function candidateDataSnapshot(
       type: result.type,
       status: result.status,
       data: result.data,
+      // Nouvelle tentative non validée d'un exercice terminé (#217).
+      attemptData: result.attemptData,
+      attemptUpdatedAt: result.attemptUpdatedAt?.toISO() ?? null,
       qualitativeAnalysis: result.qualitativeAnalysis,
       createdAt: result.createdAt?.toISO() ?? null,
     })),

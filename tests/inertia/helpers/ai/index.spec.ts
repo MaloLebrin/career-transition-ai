@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { AI_ASSIST_ROUTES } from '../../../../shared/constants/ai_assist'
 import {
+  AiAssistUnavailableError,
   extractCVData,
   extractSkillMappingFromText,
   suggestTargets,
@@ -67,15 +68,19 @@ describe('helpers IA front (endpoints serveur)', () => {
     expect(init.headers).not.toHaveProperty('Content-Type')
   })
 
-  test('résultats vides si le serveur refuse (429, 422…) ou si le réseau échoue', async () => {
+  test('refus du serveur (429, 422…) ou réseau coupé : rejet, jamais un résultat vide ; CV à null', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'Trop de requêtes' }, 429))
-    expect(await suggestTargets({ skills: [], targetRole: 'x' })).toEqual({
-      companies: [],
-      sectors: [],
-    })
+    await expect(suggestTargets({ skills: [], targetRole: 'x' })).rejects.toBeInstanceOf(
+      AiAssistUnavailableError
+    )
 
     fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
-    expect(await extractSkillMappingFromText('récit')).toEqual({ mapping: [] })
+    await expect(extractSkillMappingFromText('récit')).rejects.toBeInstanceOf(
+      AiAssistUnavailableError
+    )
+
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    expect(await extractCVData(new File(['x'], 'cv.png', { type: 'image/png' }))).toBeNull()
 
     fetchMock.mockResolvedValueOnce(jsonResponse({ data: null }))
     expect(await extractCVData(new File(['x'], 'cv.png', { type: 'image/png' }))).toBeNull()

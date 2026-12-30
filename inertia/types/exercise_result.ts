@@ -1,6 +1,7 @@
 import type {
   ExerciceResultStatus,
   ExerciceResultType,
+  ExerciseDraftOrigin,
   QualitativeAnalysisStatus,
 } from '../../shared/constants/exercises'
 
@@ -28,5 +29,7 @@ export interface ExerciseDraft {
   employeeId: string | number
   type: ExerciceResultType
   lastUpdated: string
+  /** Posé par le serveur (#217) : brouillon, nouvelle tentative ou résultat terminé. */
+  origin?: ExerciseDraftOrigin
   data: any
 }

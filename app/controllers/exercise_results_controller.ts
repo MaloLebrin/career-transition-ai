@@ -100,6 +100,7 @@ export default class ExerciseResultsController {
       employeeId,
       type: payload.type,
       data: payload.data,
+      newAttempt: payload.newAttempt,
     })
 
     return response.redirect().back()
@@ -354,10 +355,8 @@ export default class ExerciseResultsController {
 
     const initialDraftsByType: Record<string, any> = {}
     if (isDraftableType(typeParam)) {
-      initialDraftsByType[typeParam] = await this.service.findLatestDraft(
-        employeeRecord.id,
-        typeParam
-      )
+      const state = await this.service.findSavedState(employeeRecord.id, typeParam)
+      initialDraftsByType[typeParam] = state.initialDraft
     }
 
     const pageName = EXERCISE_TYPE_TO_PAGE[typeParam] ?? 'dashboard/conseiller/exercises/Home'
@@ -401,7 +400,8 @@ export default class ExerciseResultsController {
     }
     const initialDraftsByType: Record<string, any> = {}
     if (isDraftableType(typeParam)) {
-      initialDraftsByType[typeParam] = await this.service.findLatestDraft(employee.id, typeParam)
+      const state = await this.service.findSavedState(employee.id, typeParam)
+      initialDraftsByType[typeParam] = state.initialDraft
     }
     const pageName = EXERCISE_TYPE_TO_PAGE[typeParam] ?? 'dashboard/employee/exercises/Home'
     const employeePayload = employeeToObject(employee)
@@ -441,7 +441,7 @@ export default class ExerciseResultsController {
     const initialDraftsByType: Record<string, any> = {}
     let exerciseProgressPercent = 0
     if (isDraftableType(typeParam)) {
-      const state = await this.service.findDraftOrCompletedForCandidate(employee.id, typeParam)
+      const state = await this.service.findSavedState(employee.id, typeParam)
       initialDraftsByType[typeParam] = state.initialDraft
       exerciseProgressPercent = state.exerciseProgressPercent
     }
@@ -478,6 +478,7 @@ export default class ExerciseResultsController {
       employeeId: employee.id,
       type: payload.type,
       data: payload.data,
+      newAttempt: payload.newAttempt,
     })
 
     return response.redirect().back()

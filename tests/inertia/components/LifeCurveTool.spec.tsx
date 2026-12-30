@@ -168,7 +168,7 @@ describe('LifeCurveTool — parcours complet', () => {
 
     expect(await screen.findByText('Exploitons vos réponses')).toBeInTheDocument()
     expect(screen.getAllByRole('textbox')[0]).toHaveValue('Montante')
-    // Pas d'autosave en étape 2
+    // Rouvrir ne renvoie rien au serveur ; répondre, si (cf. ExerciseToolsResume).
     expect(onSaveDraft).not.toHaveBeenCalled()
   })
 

@@ -10,6 +10,7 @@ import { useExerciseDraft } from '../../hooks/use_exercise_draft'
 import { useExerciseTimer } from '../../hooks/use_exercise_timer'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
+import { SortedItems } from './circle_of_control/SortedItems'
 
 type Props = ExerciseToolProps<CircleOfControlResult, CircleOfControlDraft>
 
@@ -36,6 +37,19 @@ const CONTROL_ITEMS = [
   { id: '20', label: 'Ce que pensent les gens de moi' },
 ]
 
+/** Résultat terminé : le tri y est enregistré par libellé, pas par identifiant (#217). */
+function decisionsFromResult({
+  inControl = [],
+  outControl = [],
+}: Partial<CircleOfControlResult>): CircleOfControlDraft['decisions'] {
+  const sorted = CONTROL_ITEMS.flatMap((item): [string, CircleOfControlDecision][] => {
+    if (inControl.includes(item.label)) return [[item.id, 'inside']]
+    if (outControl.includes(item.label)) return [[item.id, 'outside']]
+    return []
+  })
+  return Object.fromEntries(sorted)
+}
+
 const CircleOfControlTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraftPromise }) => {
   const [gameState, setGameState] = useState<CircleOfControlGameState>('intro')
   const [currentIndex, setCurrentIndex] = useState(0)
@@ -47,11 +61,21 @@ const CircleOfControlTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraf
     onSaveDraft,
     {
       initialDraftPromise,
+      navigationKeys: ['currentIndex', 'gameState'],
       onHydrate: (data) => {
         if (!data) return
-        setDecisions(data.decisions || {})
-        setCurrentIndex(data.currentIndex || 0)
-        setGameState(data.gameState || 'intro')
+        if (data.decisions) {
+          setDecisions(data.decisions)
+          setCurrentIndex(data.currentIndex || 0)
+          setGameState(data.gameState || 'intro')
+          return
+        }
+        const sorted = decisionsFromResult(data as Partial<CircleOfControlResult>)
+        if (Object.keys(sorted).length === 0) return
+        const firstOpen = CONTROL_ITEMS.findIndex((item) => !sorted[item.id])
+        setDecisions(sorted)
+        setCurrentIndex(firstOpen === -1 ? CONTROL_ITEMS.length - 1 : firstOpen)
+        setGameState(firstOpen === -1 ? 'summary' : 'playing')
       },
     }
   )
@@ -97,12 +121,16 @@ const CircleOfControlTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraf
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [gameState, animationDir, currentIndex])
 
+  const labelsSorted = (decision: CircleOfControlDecision) =>
+    CONTROL_ITEMS.filter((item) => decisions[item.id] === decision).map((item) => item.label)
+
   const handleSave = () => {
-    const inControl = CONTROL_ITEMS.filter((i) => decisions[i.id] === 'inside').map((i) => i.label)
-    const outControl = CONTROL_ITEMS.filter((i) => decisions[i.id] === 'outside').map(
-      (i) => i.label
+    void draft.submit(() =>
+      onSave(
+        { inControl: labelsSorted('inside'), outControl: labelsSorted('outside') },
+        timer.elapsedSeconds()
+      )
     )
-    void draft.submit(() => onSave({ inControl, outControl }, timer.elapsedSeconds()))
   }
 
   if (gameState === 'intro') {
@@ -276,7 +304,12 @@ const CircleOfControlTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraf
               </div>
             </div>
 
-            <Button size="lg" className="px-24" onClick={handleSave}>
+            <div className="grid grid-cols-1 gap-8 text-left md:grid-cols-2">
+              <SortedItems title="Dans mon contrôle" items={labelsSorted('inside')} />
+              <SortedItems title="Hors de mon contrôle" items={labelsSorted('outside')} />
+            </div>
+
+            <Button size="lg" className="sm:px-24" onClick={handleSave}>
               Transmettre le diagnostic
             </Button>
           </Card>

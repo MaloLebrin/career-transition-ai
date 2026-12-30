@@ -249,10 +249,14 @@ export class EmployeeSchema extends BaseModel {
 }
 
 export class ExerciseResultSchema extends BaseModel {
-  static $columns = ['analyzedAt', 'createdAt', 'data', 'date', 'duration', 'employeeId', 'id', 'progressPercent', 'qualitativeAnalysis', 'qualitativeAnalysisRequestId', 'qualitativeAnalysisStatus', 'quantitativeScore', 'status', 'type', 'updatedAt'] as const
+  static $columns = ['analyzedAt', 'attemptData', 'attemptUpdatedAt', 'createdAt', 'data', 'date', 'duration', 'employeeId', 'id', 'progressPercent', 'qualitativeAnalysis', 'qualitativeAnalysisRequestId', 'qualitativeAnalysisStatus', 'quantitativeScore', 'status', 'type', 'updatedAt'] as const
   $columns = ExerciseResultSchema.$columns
   @column.dateTime()
   declare analyzedAt: DateTime | null
+  @column()
+  declare attemptData: any | null
+  @column.dateTime()
+  declare attemptUpdatedAt: DateTime | null
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
   @column()

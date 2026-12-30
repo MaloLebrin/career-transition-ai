@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import 'react-datepicker/dist/react-datepicker.css'
 import DashboardLayout from '~/components/dashboard/DashboardLayout'
 import { ExerciseSaveOverlay } from '~/components/exercises/ExerciseSaveOverlay'
+import { ExerciseSession } from '~/components/exercises/ExerciseSession'
 import LifeCurveTool from '~/components/exercises/LifeCurveTool'
 import AppLink from '~/components/ui/AppLink'
 import Button from '~/components/ui/Button'
@@ -76,8 +77,8 @@ export default function LifeCurveExercise({
               </Button>
             </AppLink>
             {isSavingDraft && (
-              <div className="flex items-center space-x-2 text-slate-400">
-                <div className="w-3 h-3 border-2 border-slate-300 border-t-transparent rounded-full animate-spin" />
+              <div className="flex items-center space-x-2 text-muted">
+                <div className="w-3 h-3 border-2 border-hairline-strong border-t-transparent rounded-full animate-spin" />
                 <span className="text-[10px] font-black uppercase tracking-widest italic">
                   Sauvegarde auto...
                 </span>
@@ -86,11 +87,13 @@ export default function LifeCurveExercise({
           </div>
           <ExerciseSaveOverlay open={isAnalyzing} />
           <div className="w-full">
-            <LifeCurveTool
-              onSave={(data, duration) => saveResult(ExerciseType.LIFE_CURVE, data, duration)}
-              onSaveDraft={(data) => saveDraft(ExerciseType.LIFE_CURVE, data)}
-              initialDraftPromise={Promise.resolve(getInitialDraft())}
-            />
+            <ExerciseSession
+              initialDraft={getInitialDraft()}
+              saveDraft={(data, options) => saveDraft(ExerciseType.LIFE_CURVE, data, options)}
+              saveResult={(data, duration) => saveResult(ExerciseType.LIFE_CURVE, data, duration)}
+            >
+              {(tool) => <LifeCurveTool {...tool} />}
+            </ExerciseSession>
           </div>
         </div>
       </DashboardLayout>

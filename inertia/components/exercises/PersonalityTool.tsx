@@ -1,24 +1,44 @@
+import type { ExerciseToolProps, PersonalityScores } from '#shared/types/exercise/tool'
 import React, { useState } from 'react'
+import { useExerciseDraft } from '../../hooks/use_exercise_draft'
 import { useExerciseTimer } from '../../hooks/use_exercise_timer'
-import { PersonalityData } from '../../types'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
 
-interface Props {
-  onSave: (data: PersonalityData, duration: number) => void
+type Props = ExerciseToolProps<PersonalityScores>
+
+const DEFAULT_SCORES: PersonalityScores = {
+  openness: 5,
+  conscientiousness: 5,
+  extraversion: 5,
+  agreeableness: 5,
+  neuroticism: 5,
 }
 
-const PersonalityTool: React.FC<Props> = ({ onSave }) => {
-  const [scores, setScores] = useState<PersonalityData>({
-    openness: 5,
-    conscientiousness: 5,
-    extraversion: 5,
-    agreeableness: 5,
-    neuroticism: 5,
-  })
-  const timer = useExerciseTimer()
+const MIN_SCORE = 1
+const MAX_SCORE = 10
 
-  const fields: { key: keyof PersonalityData; label: string; desc: string }[] = [
+/** Scores enregistrés ; une valeur absente ou hors échelle garde sa position par défaut. */
+function savedScores(data: Partial<PersonalityScores>): PersonalityScores {
+  const entries = (Object.keys(DEFAULT_SCORES) as (keyof PersonalityScores)[]).map((key) => {
+    const value = data[key]
+    const valid = typeof value === 'number' && value >= MIN_SCORE && value <= MAX_SCORE
+    return [key, valid ? value : DEFAULT_SCORES[key]]
+  })
+  return Object.fromEntries(entries)
+}
+
+const PersonalityTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraftPromise }) => {
+  const [scores, setScores] = useState<PersonalityScores>(DEFAULT_SCORES)
+  const timer = useExerciseTimer()
+  const draft = useExerciseDraft<PersonalityScores>(scores, onSaveDraft, {
+    initialDraftPromise,
+    onHydrate: (data) => {
+      if (data) setScores(savedScores(data))
+    },
+  })
+
+  const fields: { key: keyof PersonalityScores; label: string; desc: string }[] = [
     {
       key: 'openness',
       label: "Ouverture d'esprit",
@@ -47,8 +67,7 @@ const PersonalityTool: React.FC<Props> = ({ onSave }) => {
   ]
 
   const handleSave = () => {
-    const duration = timer.elapsedSeconds()
-    onSave(scores, duration)
+    void draft.submit(() => onSave(scores, timer.elapsedSeconds()))
   }
 
   return (
@@ -78,8 +97,8 @@ const PersonalityTool: React.FC<Props> = ({ onSave }) => {
             <p className="text-xs text-slate-400 italic">{field.desc}</p>
             <input
               type="range"
-              min="1"
-              max="10"
+              min={MIN_SCORE}
+              max={MAX_SCORE}
               value={scores[field.key]}
               onChange={(e) =>
                 setScores((prev) => ({ ...prev, [field.key]: parseInt(e.target.value) }))
