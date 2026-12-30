@@ -186,6 +186,9 @@ export class ExpertRequestsService {
    */
   public async assign(actor: User, input: AssignExpertInput): Promise<ExpertRequest> {
     const outcome = await db.transaction(async (trx) => {
+      // Verrou de l'équipe d'abord (#216) : l'expert ne peut pas être désactivé
+      // (`TeamMembersService`, même verrou) entre le contrôle et l'assignation.
+      await this.team.lockEligibleExpertIds(trx)
       const request = await this.lockPendingRequest(input.requestId, trx)
       const employee = await Employee.query({ client: trx })
         .where('id', request.employeeId)
@@ -206,7 +209,7 @@ export class ExpertRequestsService {
       }
 
       // Éligibilité revérifiée dans la transaction (rôle ou compte changé entre-temps).
-      const expert = await this.team.findEligibleExpert(input.expertUserId)
+      const expert = await this.team.findEligibleExpert(input.expertUserId, trx)
       if (!expert) throw new ExpertNotEligibleError()
 
       employee.advisorId = expert.id

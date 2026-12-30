@@ -2,10 +2,12 @@ import { ChatConversationFactory } from '#database/factories/chat_conversation_f
 import { ChatMessageFactory } from '#database/factories/chat_message_factory'
 import { CandidateProfileNotFoundError } from '#exceptions/candidate_data_errors'
 import {
+  ChatConversationFollowsRecordError,
   ChatConversationNotFoundError,
   ChatForbiddenError,
   ChatMessageEmptyError,
 } from '#exceptions/chat_errors'
+import { ExpertNotEligibleError } from '#exceptions/expert_request_errors'
 import ChatConversation from '#models/chat_conversation'
 import ChatMessage from '#models/chat_message'
 import Notification from '#models/notification'
@@ -402,5 +404,295 @@ test.group('ChatService — équipe d’experts', (group) => {
 
     assert.isNull(await ChatConversation.find(conversation.id))
     assert.lengthOf(await ChatMessage.query().where('conversationId', conversation.id), 0)
+  })
+})
+
+/** Expert inactif (#216) : désactivé, supprimé ou sorti des rôles de l'équipe. */
+test.group('ChatService — expert désactivé ou supprimé (#216)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  async function conversationOf(
+    candidate: Awaited<ReturnType<typeof createB2cCandidate>>,
+    assignedExpertUserId: number | null = null
+  ) {
+    const conversation = await ChatConversationFactory.apply('active')
+      .merge({ employeeId: candidate.employee.id, assignedExpertUserId })
+      .create()
+    await ChatMessageFactory.merge({
+      conversationId: conversation.id,
+      authorUserId: candidate.user.id,
+      body: 'Bonjour',
+    }).create()
+    return conversation
+  }
+
+  const INACTIVE = {
+    'désactivé': { disabledAt: DateTime.now() },
+    'supprimé': { deletedAt: DateTime.now() },
+    'rôle hors équipe': { role: USERS_ROLES.EMPLOYEE },
+  }
+
+  for (const [label, change] of Object.entries(INACTIVE)) {
+    test(`expert ${label} : ses conversations (fiche ou prise) sont dans la file et se reprennent`, async ({
+      assert,
+    }) => {
+      const service = makeService()
+      const gone = await createInHouseExpert()
+      const me = await createInHouseExpert()
+      const byRecord = await conversationOf(await createB2cCandidate({ expert: gone }))
+      const byClaim = await conversationOf(await createB2cCandidate(), gone.id)
+      await gone.merge(change).save()
+
+      const list = await service.listForExpert(me)
+      assert.sameMembers(
+        list.map((c) => c.id),
+        [byRecord.id, byClaim.id]
+      )
+      assert.isTrue(list.every((c) => c.assignment === CHAT_ASSIGNMENTS.QUEUE))
+
+      // Attribution restée en base d'avant #216 : elle ne bloque plus la prise.
+      await service.claim(me, byClaim.id)
+      await service.sendAsExpert(me, byRecord.id, { body: 'Je reprends votre dossier' })
+      await byClaim.refresh()
+      await byRecord.refresh()
+      assert.equal(byClaim.assignedExpertUserId, me.id)
+      assert.equal(byRecord.assignedExpertUserId, me.id)
+    })
+  }
+
+  test('expert désactivé : ni notifié ni affiché, l’équipe active est prévenue', async ({
+    assert,
+  }) => {
+    const service = makeService()
+    const gone = await createInHouseExpert()
+    const me = await createInHouseExpert()
+    const candidate = await createB2cCandidate({ expert: gone })
+    await gone.merge({ disabledAt: DateTime.now() }).save()
+
+    await service.sendAsCandidate(candidate.user, { body: 'Quelqu’un ?' })
+
+    const rows = await Notification.query().select('userId')
+    assert.deepEqual(
+      rows.map((n) => n.userId),
+      [me.id]
+    )
+    const page = await service.candidatePage(candidate.user)
+    assert.isNull(page.conversation.expert)
+  })
+
+  test('expert désactivé : plus d’accès au service ni au canal ; la file s’ouvre à l’équipe', async ({
+    assert,
+  }) => {
+    const service = makeService()
+    const gone = await createInHouseExpert()
+    const me = await createInHouseExpert()
+    const admin = await createAdmin(await createPlatformOrganization())
+    const conversation = await conversationOf(await createB2cCandidate({ expert: gone }))
+    assert.isTrue(await service.canSubscribe(gone, conversation.id))
+    assert.isFalse(await service.canSubscribe(me, conversation.id))
+
+    await gone.merge({ disabledAt: DateTime.now() }).save()
+    assert.isFalse(await service.canSubscribe(gone, conversation.id))
+    assert.isTrue(await service.canSubscribe(me, conversation.id))
+    await assert.rejects(() => service.listForExpert(gone), ChatForbiddenError)
+
+    await admin.merge({ disabledAt: DateTime.now() }).save()
+    assert.isFalse(await service.canSubscribe(admin, conversation.id))
+  })
+
+  test('compte supprimé en base : la conversation prise revient dans la file', async ({
+    assert,
+  }) => {
+    const service = makeService()
+    const gone = await createInHouseExpert()
+    const me = await createInHouseExpert()
+    const byClaim = await conversationOf(await createB2cCandidate(), gone.id)
+    const byRecord = await conversationOf(await createB2cCandidate({ expert: gone }))
+    await gone.delete()
+
+    const list = await service.listForExpert(me)
+    assert.sameMembers(
+      list.map((c) => c.id),
+      [byClaim.id, byRecord.id]
+    )
+    assert.isTrue(list.every((c) => c.assignment === CHAT_ASSIGNMENTS.QUEUE))
+  })
+
+  test('expert réactivé : la fiche prime de nouveau, l’information n’a pas été perdue', async ({
+    assert,
+  }) => {
+    const service = makeService()
+    const back = await createInHouseExpert()
+    const cover = await createInHouseExpert()
+    const conversation = await conversationOf(await createB2cCandidate({ expert: back }))
+    await back.merge({ disabledAt: DateTime.now() }).save()
+    await service.claim(cover, conversation.id)
+    assert.lengthOf(await service.listForExpert(cover), 1)
+
+    await back.merge({ disabledAt: null }).save()
+
+    assert.lengthOf(await service.listForExpert(back), 1)
+    assert.lengthOf(await service.listForExpert(cover), 0)
+  })
+})
+
+test.group('ChatService — libérer et transférer (#216)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  async function setup(options: { followedBy?: 'holder' } = {}) {
+    const service = makeService()
+    const admin = await createAdmin(await createPlatformOrganization())
+    const holder = await createInHouseExpert()
+    const target = await createInHouseExpert()
+    const candidate = await createB2cCandidate(options.followedBy ? { expert: holder } : {})
+    const conversation = await ChatConversationFactory.apply('active')
+      .merge({
+        employeeId: candidate.employee.id,
+        assignedExpertUserId: options.followedBy ? null : holder.id,
+      })
+      .create()
+    await ChatMessageFactory.merge({
+      conversationId: conversation.id,
+      authorUserId: candidate.user.id,
+      body: 'Bonjour',
+    }).create()
+    return { service, admin, holder, target, candidate, conversation }
+  }
+
+  test('actions proposées à l’admin seulement, vers les experts éligibles', async ({ assert }) => {
+    const { service, admin, holder, target, conversation } = await setup()
+    const disabled = await createInHouseExpert()
+    await disabled.merge({ disabledAt: DateTime.now() }).save()
+
+    const { management } = await service.expertPage(admin, conversation.id)
+    assert.equal(management?.expertName, holder.name)
+    assert.isTrue(management?.canRelease)
+    assert.isFalse(management?.movesRecord)
+    assert.sameMembers(
+      management!.targets.map((t) => t.id),
+      [admin.id, target.id]
+    )
+    const asHolder = await service.expertPage(holder, conversation.id)
+    assert.isNull(asHolder.management)
+  })
+
+  test('libérer : la conversation prise revient dans la file, sans effet si elle y est', async ({
+    assert,
+  }) => {
+    const { service, admin, holder, target, conversation } = await setup()
+
+    await service.release(admin, conversation.id)
+    await service.release(admin, conversation.id)
+
+    await conversation.refresh()
+    assert.isNull(conversation.assignedExpertUserId)
+    const asTarget = await service.expertPage(target, conversation.id)
+    assert.equal(asTarget.conversation.assignment, CHAT_ASSIGNMENTS.QUEUE)
+    const asAdmin = await service.expertPage(admin, conversation.id)
+    assert.isFalse(asAdmin.management?.canRelease)
+    assert.lengthOf(await service.listForExpert(holder), 1)
+  })
+
+  test('libérer est refusé quand l’expert de la fiche est actif', async ({ assert }) => {
+    const { service, admin, holder, conversation } = await setup({ followedBy: 'holder' })
+
+    const { management } = await service.expertPage(admin, conversation.id)
+    assert.isFalse(management?.canRelease)
+    await assert.rejects(
+      () => service.release(admin, conversation.id),
+      ChatConversationFollowsRecordError
+    )
+    assert.lengthOf(await service.listForExpert(holder), 1)
+  })
+
+  test('transférer une conversation prise : la fiche sans expert n’est pas touchée', async ({
+    assert,
+  }) => {
+    const { service, admin, holder, target, candidate, conversation } = await setup()
+
+    await service.transfer(admin, conversation.id, target.id)
+
+    await candidate.employee.refresh()
+    assert.isNull(candidate.employee.advisorId)
+    assert.lengthOf(await service.listForExpert(target), 1)
+    assert.lengthOf(await service.listForExpert(holder), 0)
+    const [notification] = await Notification.query().where('userId', target.id)
+    assert.equal(notification.type, NOTIFICATION_TYPES.CHAT_MESSAGE_RECEIVED)
+  })
+
+  test('transférer un candidat suivi : la fiche suit, même si son expert est désactivé puis réactivé', async ({
+    assert,
+  }) => {
+    const { service, admin, holder, target, candidate, conversation } = await setup({
+      followedBy: 'holder',
+    })
+    await holder.merge({ disabledAt: DateTime.now() }).save()
+    const { management } = await service.expertPage(admin, conversation.id)
+    assert.isTrue(management?.movesRecord)
+
+    await service.transfer(admin, conversation.id, target.id)
+    await holder.merge({ disabledAt: null }).save()
+
+    await candidate.employee.refresh()
+    assert.equal(candidate.employee.advisorId, target.id)
+    assert.lengthOf(await service.listForExpert(holder), 0)
+    assert.lengthOf(await service.listForExpert(target), 1)
+    const notifications = await Notification.query().where('userId', target.id)
+    assert.sameMembers(
+      notifications.map((n) => n.type),
+      [NOTIFICATION_TYPES.CANDIDATE_ASSIGNED, NOTIFICATION_TYPES.CHAT_MESSAGE_RECEIVED]
+    )
+  })
+
+  test('candidat d’un cabinet : le transfert ne change pas son conseiller', async ({ assert }) => {
+    const { service, admin, target } = await setup()
+    const cabinetAdvisor = await createAdvisor()
+    const { employee } = await createCandidate({ advisor: cabinetAdvisor })
+    const conversation = await ChatConversationFactory.apply('active')
+      .merge({ employeeId: employee.id })
+      .create()
+
+    await service.transfer(admin, conversation.id, target.id)
+
+    await employee.refresh()
+    assert.equal(employee.advisorId, cabinetAdvisor.id)
+    assert.lengthOf(await service.listForExpert(target), 1)
+  })
+
+  test('transfert refusé vers un expert désactivé, supprimé ou d’un cabinet client', async ({
+    assert,
+  }) => {
+    const { service, admin, holder, target, conversation } = await setup()
+    const cabinetAdvisor = await createAdvisor()
+    const deleted = await createInHouseExpert()
+    await deleted.merge({ deletedAt: DateTime.now() }).save()
+    await target.merge({ disabledAt: DateTime.now() }).save()
+
+    for (const id of [target.id, deleted.id, cabinetAdvisor.id, 999_999]) {
+      await assert.rejects(
+        () => service.transfer(admin, conversation.id, id),
+        ExpertNotEligibleError
+      )
+    }
+    await conversation.refresh()
+    assert.equal(conversation.assignedExpertUserId, holder.id)
+  })
+
+  test('403 pour l’admin d’un cabinet client, 404 sur une conversation inconnue', async ({
+    assert,
+  }) => {
+    const { service, admin, target, conversation } = await setup()
+    const cabinetAdmin = await createAdmin()
+
+    await assert.rejects(() => service.release(cabinetAdmin, conversation.id), ChatForbiddenError)
+    await assert.rejects(
+      () => service.transfer(cabinetAdmin, conversation.id, target.id),
+      ChatForbiddenError
+    )
+    await assert.rejects(() => service.release(admin, 999_999), ChatConversationNotFoundError)
+    await assert.rejects(
+      () => service.transfer(admin, 999_999, target.id),
+      ChatConversationNotFoundError
+    )
   })
 })

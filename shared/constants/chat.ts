@@ -47,4 +47,7 @@ export const CHAT_PATHS = {
   expertMessages: (id: number) => `/dashboard/conseiller/chat/${id}/messages`,
   expertClaim: (id: number) => `/dashboard/conseiller/chat/${id}/claim`,
   expertRead: (id: number) => `/dashboard/conseiller/chat/${id}/read`,
+  /** Admin de la plateforme seulement (#216). */
+  expertRelease: (id: number) => `/dashboard/conseiller/chat/${id}/release`,
+  expertTransfer: (id: number) => `/dashboard/conseiller/chat/${id}/transfer`,
 } as const

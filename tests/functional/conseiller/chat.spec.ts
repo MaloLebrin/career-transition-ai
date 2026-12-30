@@ -3,16 +3,20 @@ import { ChatMessageFactory } from '#database/factories/chat_message_factory'
 import ChatConversation from '#models/chat_conversation'
 import ChatMessage from '#models/chat_message'
 import { CHAT_ASSIGNMENTS, CHAT_AUTHOR_ROLES, CHAT_PATHS } from '#shared/constants/chat'
+import { ORGANIZATION_MEMBER_PATHS } from '#shared/constants/organisation'
 import {
+  createAdmin,
   createAdvisor,
   createB2cCandidate,
   createCandidate,
   createInHouseExpert,
+  createPlatformOrganization,
 } from '#tests/support/actors'
 import { assertPage } from '#tests/support/inertia_page'
 import { assertFieldErrors } from '#tests/support/validation'
 import { truncateDb } from '#tests/utils/db'
 import { test } from '@japa/runner'
+import { DateTime } from 'luxon'
 
 /**
  * Chat candidat ↔ expert, côté équipe d'experts de la plateforme :
@@ -67,7 +71,13 @@ test.group('Conseiller — chat : file et conversation (GET)', (group) => {
       .loginAs(me)
       .withInertia()
 
-    const props = assertPage(assert, response, SHOW, ['conversation', 'messages', 'hasMore'])
+    const props = assertPage(assert, response, SHOW, [
+      'conversation',
+      'management',
+      'messages',
+      'hasMore',
+    ])
+    assert.isNull(props.management)
     assert.equal((props.conversation as any).assignment, CHAT_ASSIGNMENTS.ME)
     assert.lengthOf(props.messages as unknown[], 1)
   })
@@ -207,5 +217,106 @@ test.group('Conseiller — chat : actions (POST)', (group) => {
         .redirects(0)
       response.assertStatus(403)
     }
+  })
+})
+
+test.group('Conseiller — chat : libérer et transférer (#216)', (group) => {
+  group.each.setup(() => truncateDb())
+
+  test('l’admin libère puis transfère ; un expert désactivé est refusé (422)', async ({
+    client,
+    assert,
+  }) => {
+    const admin = await createAdmin(await createPlatformOrganization())
+    const holder = await createInHouseExpert()
+    const target = await createInHouseExpert()
+    const conversation = await openConversation(await createB2cCandidate(), holder.id)
+
+    const page = await client
+      .get(CHAT_PATHS.expertShow(conversation.id))
+      .loginAs(admin)
+      .withInertia()
+    const management = assertPage(assert, page, SHOW).management as any
+    assert.equal(management.expertName, holder.name)
+
+    const released = await client
+      .post(CHAT_PATHS.expertRelease(conversation.id))
+      .loginAs(admin)
+      .redirects(0)
+    released.assertStatus(302)
+    released.assertFlashMessage('success', 'Conversation remise dans la file.')
+    await conversation.refresh()
+    assert.isNull(conversation.assignedExpertUserId)
+
+    const transferred = await client
+      .post(CHAT_PATHS.expertTransfer(conversation.id))
+      .loginAs(admin)
+      .form({ expertUserId: target.id })
+      .redirects(0)
+    transferred.assertStatus(302)
+    transferred.assertFlashMessage('success', 'Conversation transférée.')
+
+    await holder.merge({ disabledAt: DateTime.now() }).save()
+    const refused = await client
+      .post(CHAT_PATHS.expertTransfer(conversation.id))
+      .loginAs(admin)
+      .header('Accept', 'application/json')
+      .json({ expertUserId: holder.id })
+      .redirects(0)
+    refused.assertStatus(422)
+    await conversation.refresh()
+    assert.equal(conversation.assignedExpertUserId, target.id)
+  })
+
+  test('403 pour un expert, un conseiller ou l’admin d’un cabinet, un candidat ; invité : connexion', async ({
+    client,
+    assert,
+  }) => {
+    const holder = await createInHouseExpert()
+    const candidate = await createB2cCandidate()
+    const conversation = await openConversation(candidate, holder.id)
+    const actors = [holder, await createAdvisor(), await createAdmin(), candidate.user]
+
+    for (const path of [
+      CHAT_PATHS.expertRelease(conversation.id),
+      CHAT_PATHS.expertTransfer(conversation.id),
+    ]) {
+      for (const actor of actors) {
+        const response = await client
+          .post(path)
+          .loginAs(actor)
+          .form({ expertUserId: holder.id })
+          .redirects(0)
+        response.assertStatus(403)
+      }
+      const guest = await client.post(path).form({ expertUserId: holder.id }).redirects(0)
+      guest.assertHeader('location', '/auth/login')
+    }
+    await conversation.refresh()
+    assert.equal(conversation.assignedExpertUserId, holder.id)
+  })
+
+  test('désactiver un expert depuis les réglages rend ses conversations à la file', async ({
+    client,
+    assert,
+  }) => {
+    const admin = await createAdmin(await createPlatformOrganization())
+    const holder = await createInHouseExpert()
+    const colleague = await createInHouseExpert()
+    const taken = await openConversation(await createB2cCandidate(), holder.id)
+    const followed = await openConversation(await createB2cCandidate({ expert: holder }))
+
+    const disabled = await client
+      .post(ORGANIZATION_MEMBER_PATHS.disable(holder.id))
+      .loginAs(admin)
+      .redirects(0)
+    disabled.assertStatus(302)
+
+    const response = await client.get(CHAT_PATHS.expert).loginAs(colleague).withInertia()
+    const conversations = assertPage(assert, response, INDEX).conversations as any[]
+    assert.sameMembers(
+      conversations.map((c) => c.id),
+      [taken.id, followed.id]
+    )
   })
 })

@@ -69,6 +69,28 @@ test.group('PlatformTeamService (#105)', (group) => {
     assert.isNull(await service.findEligibleExpert(999_999))
   })
 
+  test('expert désactivé (#216) : ni éligible ni assignable, listé avec ses candidats à réassigner', async ({
+    assert,
+  }) => {
+    const { service } = makeService()
+    const active = await createInHouseExpert()
+    const disabled = await createInHouseExpert()
+    await createB2cCandidate({ expert: disabled })
+    await disabled.merge({ disabledAt: DateTime.now() }).save()
+
+    assert.isNull(await service.findEligibleExpert(disabled.id))
+    assert.deepEqual(await service.eligibleExpertIds(), [active.id])
+    const assignable = await service.listAssignable()
+    assert.deepEqual(
+      assignable.map((m) => m.id),
+      [active.id]
+    )
+    const members = await service.listMembers()
+    const listed = members.find((m) => m.id === disabled.id)
+    assert.isTrue(listed?.disabled)
+    assert.equal(listed?.assignedCandidatesCount, 1)
+  })
+
   test('invite : crée le compte dans l’organisation plateforme et envoie le lien', async ({
     assert,
   }) => {

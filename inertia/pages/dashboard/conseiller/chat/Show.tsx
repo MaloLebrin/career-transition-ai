@@ -2,16 +2,17 @@ import { Head, router } from '@inertiajs/react'
 import { CHAT_ASSIGNMENTS, CHAT_AUTHOR_ROLES, CHAT_PATHS } from '#shared/constants/chat'
 import type { ExpertChatShowPageProps } from '#shared/types/chat/views'
 import { ChatComposer } from '~/components/chat/ChatComposer'
+import { ChatManagement } from '~/components/chat/ChatManagement'
 import { ChatThread } from '~/components/chat/ChatThread'
 import DashboardLayout from '~/components/dashboard/DashboardLayout'
 import AppLink from '~/components/ui/AppLink'
 import Button from '~/components/ui/Button'
-import Card from '~/components/ui/Card'
 import { useChatConversation } from '~/hooks/use_chat_conversation'
 
 /** Conversation d'un candidat côté expert ; « Prendre » la sort de la file d'attente. */
 export default function ExpertChatShowPage({
   conversation,
+  management,
   messages: initialMessages,
   hasMore: initialHasMore,
 }: ExpertChatShowPageProps) {
@@ -43,12 +44,12 @@ export default function ExpertChatShowPage({
           {inQueue && <Button onClick={claim}>Prendre</Button>}
         </div>
 
-        {conversation.assignment === CHAT_ASSIGNMENTS.OTHER && (
-          <Card variant="flat" padding="md" role="status">
-            <p className="text-sm text-ink-soft">
-              Cette conversation est prise par un autre expert.
-            </p>
-          </Card>
+        {management && (
+          <ChatManagement
+            conversationId={conversation.id}
+            candidateLabel={conversation.candidateLabel}
+            management={management}
+          />
         )}
 
         <ChatThread

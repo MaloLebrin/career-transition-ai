@@ -24,7 +24,7 @@ export default class SuperAdminExpertRequestsController {
   public async index({ inertia }: HttpContext) {
     const [requests, experts] = await Promise.all([
       this.expertRequests.listForAdmin(),
-      this.platformTeam.listMembers(),
+      this.platformTeam.listAssignable(),
     ])
     return inertia.render('dashboard/admin/expert_requests/Index', { requests, experts })
   }

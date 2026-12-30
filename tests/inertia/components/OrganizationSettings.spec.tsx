@@ -87,6 +87,25 @@ describe('OrganizationSettings', () => {
     expect(screen.getByRole('button', { name: 'Changer mon mot de passe' })).toBeInTheDocument()
   })
 
+  /** #216 : l'équipe renvoyée par Inertia après « Retirer l'accès » s'affiche sans recharger. */
+  test('suit l’équipe reçue en props après une désactivation', () => {
+    currentRole = 'admin'
+    const colleague = { ...mockMembers[0], id: 2, name: 'Garance Relais' }
+    const page = (disabledAt: string | null) => (
+      <OrganizationSettings
+        organization={mockOrganization}
+        members={[...mockMembers, { ...colleague, disabledAt, candidatesCount: 1 }]}
+        onBack={mockOnBack}
+      />
+    )
+    const { rerender } = render(page(null))
+    expect(screen.queryByText('Accès retiré')).not.toBeInTheDocument()
+
+    rerender(page('2026-12-29T10:00:00.000Z'))
+    expect(screen.getByText('Accès retiré')).toBeInTheDocument()
+    expect(screen.getByText('1 candidat à réassigner')).toBeInTheDocument()
+  })
+
   test('renders with empty members list and shows no collaborator message', () => {
     render(
       <OrganizationSettings organization={mockOrganization} members={[]} onBack={mockOnBack} />
