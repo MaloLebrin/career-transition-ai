@@ -1,8 +1,9 @@
 import DomainException from '#exceptions/domain_exception'
 
 /**
- * Erreurs métier de la gestion des organisations par le super admin
- * (`#services/super_admin_organizations_service`).
+ * Erreurs métier des organisations (`#services/super_admin_organizations_service`,
+ * `#services/organization_identity_service`).
+ * Nom déjà pris : `organization_name_already_used_exception.ts`.
  */
 
 /** Organisation absente, ou organisation plateforme (hors périmètre) → 404. */
@@ -25,5 +26,12 @@ export class OrganizationNotEmptyError extends DomainException {
     message: string = 'Impossible de supprimer une organisation qui compte encore des utilisateurs ou des talents.'
   ) {
     super(message, { status: 409, code: 'E_ORGANIZATION_NOT_EMPTY' })
+  }
+}
+
+/** Slug choisi à la main et déjà porté par une autre organisation → 409, sous le champ `slug`. */
+export class OrganizationSlugAlreadyUsedError extends DomainException {
+  constructor(message: string = 'Ce slug est déjà utilisé par une autre organisation.') {
+    super(message, { status: 409, code: 'E_ORGANIZATION_SLUG_ALREADY_USED', field: 'slug' })
   }
 }

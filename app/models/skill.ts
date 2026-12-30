@@ -47,7 +47,7 @@ export default class Skill extends BaseModel {
     await assignUniqueSlugForModel(Skill, skill, {
       sourceField: 'name',
       targetField: 'slug',
-      allowNull: true,
+      fallback: null,
     })
   }
 }
