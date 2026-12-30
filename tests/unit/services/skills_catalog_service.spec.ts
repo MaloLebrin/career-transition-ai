@@ -47,7 +47,8 @@ test.group('findOrCreateSkills (#226)', (group) => {
     const first = await Skill.create({ organizationId: org.id, name: 'Excel', category: null })
     await Skill.create({ organizationId: org.id, name: 'excel', category: null })
 
-    assert.equal((await find(org.id, 'EXCEL')).get('excel')?.id, first.id)
+    const skills = await find(org.id, 'EXCEL')
+    assert.equal(skills.get('excel')?.id, first.id)
     assert.lengthOf(await Skill.query().where('organizationId', org.id), 2)
   })
 

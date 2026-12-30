@@ -9,8 +9,8 @@ vi.mock('@inertiajs/react', async () => {
   return inertiaMock()
 })
 
-function submitValidForm() {
-  render(<RegisterPage onGoToLogin={vi.fn()} error={null} />)
+function submitValidForm(flashError: string | null = null) {
+  render(<RegisterPage onGoToLogin={vi.fn()} error={flashError} />)
   const fill = (placeholder: RegExp, value: string) =>
     fireEvent.change(screen.getByPlaceholderText(placeholder), { target: { value } })
   fill(/Cabinet Horizon/, 'Cabinet Essai')
@@ -47,5 +47,14 @@ describe('RegisterPage — erreurs du serveur', () => {
     submitValidForm()
 
     expect(screen.getByRole('alert')).toHaveTextContent(message)
+  })
+
+  test('adresse déjà prise : une seule fois, sous le champ, même si elle arrive aussi en flash', () => {
+    const message = 'Cet email est déjà utilisé.'
+    setInertiaOutcome({ errors: { email: message } })
+    submitValidForm(message)
+
+    expect(screen.getAllByText(message)).toHaveLength(1)
+    expect(screen.getByPlaceholderText(/votre@email/)).toHaveAccessibleDescription(message)
   })
 })

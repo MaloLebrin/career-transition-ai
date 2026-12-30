@@ -38,7 +38,9 @@ export default function RegisterPage({
   const otherError =
     rateLimitError(errors) ??
     Object.entries(errors).find(([key]) => !(FIELDS as readonly string[]).includes(key))?.[1]
-  const alert = error ?? otherError
+  // Une erreur métier rattachée à un champ arrive aussi en flash : affichée une seule fois.
+  const isShownUnderField = FIELDS.some((field) => errors[field] === error)
+  const alert = (isShownUnderField ? null : error) ?? otherError
 
   /** Affiche les erreurs sous leur champ, du navigateur ou du serveur (#226). */
   const showErrors = (found: RegisterErrors) => {

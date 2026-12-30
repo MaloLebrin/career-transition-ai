@@ -60,7 +60,7 @@ describe('ExperienceCard', () => {
 
   test('affiche l’erreur sous son champ (#226)', () => {
     const errorFor = (key: string) =>
-      key === 'experiences.11.startDate' ? 'Indiquez la date de début.' : undefined
+      key === 'startDate' ? 'Indiquez la date de début.' : undefined
     renderWithUser(
       <ExperienceCard
         experience={{ ...EXPERIENCE, startDate: '' }}
