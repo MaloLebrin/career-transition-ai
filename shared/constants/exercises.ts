@@ -14,9 +14,7 @@ export const EXERCICE_RESULTS_TYPES = {
   MOTIVATION: 'motivation',
   VALUES: 'values',
   PERSONALITY: 'personality',
-  COMPETENCIES: 'competencies',
   LIFE_CURVE: 'life_curve',
-  CV_ANALYSIS: 'cv_analysis',
   TARGETING: 'targeting',
   DISC: 'disc',
   CIRCLE_OF_CONTROL: 'circle_of_control',
@@ -34,6 +32,18 @@ export const DISC_BLOCK_COUNT = 24
 
 export type ExerciceResultType =
   (typeof EXERCICE_RESULTS_TYPES)[keyof typeof EXERCICE_RESULTS_TYPES]
+
+/**
+ * La base peut encore contenir des types retirés (`competencies`, `cv_analysis`,
+ * #228 : jamais proposés à l'écran, lignes conservées). Tout ce qui liste des
+ * exercices lus en base passe par ce filtre ; seuls l'export RGPD et le dossier
+ * ZIP gardent ces lignes, sous `RETIRED_EXERCISE_LABEL`.
+ */
+export function isExerciceResultType(type: unknown): type is ExerciceResultType {
+  return (exerciceResultTypesValues as unknown[]).includes(type)
+}
+
+export const RETIRED_EXERCISE_LABEL = 'Ancien exercice'
 
 export const exerciceResultStatusValues = {
   DRAFT: 'draft',

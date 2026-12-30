@@ -4,6 +4,7 @@ import {
   DISC_BLOCK_COUNT,
   EXERCICE_RESULTS_TYPES,
   EXERCISE_LIST,
+  isExerciceResultType,
   exerciceResultStatusValues,
   exerciceResultStatusValuesValues,
   exerciceResultTypesValues,
@@ -18,14 +19,19 @@ describe('shared/constants/exercises', () => {
       'motivation',
       'values',
       'personality',
-      'competencies',
       'life_curve',
-      'cv_analysis',
       'targeting',
       'disc',
       'circle_of_control',
       'skill_mapping',
     ])
+  })
+
+  test('isExerciceResultType : types actuels seulement, ni retirés ni en majuscules (#228)', () => {
+    expect(exerciceResultTypesValues.every(isExerciceResultType)).toBe(true)
+    expect(
+      ['competencies', 'cv_analysis', 'DISC', '', null, undefined].some(isExerciceResultType)
+    ).toBe(false)
   })
 
   test('statuts de résultat : enum cohérent et figé (CHECK exercise_results.status)', () => {
@@ -69,13 +75,10 @@ describe('shared/constants/exercises', () => {
       ])
     })
 
-    test('compétences et analyse CV ne sont pas (encore) proposés dans la liste', () => {
-      // Types stockés (analyses qualitatives) sans écran dédié dans la liste :
-      // les ajouter ici est un choix produit, ce test le rend explicite.
-      const slugs = EXERCISE_LIST.map((entry) => entry.slug)
-      expect(slugs).not.toContain(EXERCICE_RESULTS_TYPES.COMPETENCIES)
-      expect(slugs).not.toContain(EXERCICE_RESULTS_TYPES.CV_ANALYSIS)
-      expect(slugs).toHaveLength(exerciceResultTypesValues.length - 2)
+    test('chaque type a son entrée : aucun type sans écran (#228)', () => {
+      expect(EXERCISE_LIST.map((entry) => entry.slug).toSorted()).toEqual(
+        exerciceResultTypesValues.toSorted()
+      )
     })
   })
 })

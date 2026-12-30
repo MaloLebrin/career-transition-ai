@@ -28,6 +28,7 @@ import { parseEmployeeListParams } from '#shared/helpers/employee/list_params'
 import { canManageSupportPlan } from '#shared/helpers/support_plan'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import { createEmployeeValidator } from '#validators/employee/employee_create_validator'
+import { updateEmployeeStatusValidator } from '#validators/employee/employee_status_validator'
 import { updateEmployeeValidator } from '#validators/employee/employee_update_validator'
 import { teamEmployeeScope } from '#services/team_employee_scope_service'
 import { inject } from '@adonisjs/core'
@@ -57,6 +58,22 @@ export default class EmployeesController {
     await this.employeesService.resendOnboardingLink(employee)
 
     session.flash('success', 'Lien d’onboarding renvoyé.')
+    return response.redirect().back()
+  }
+
+  /**
+   * Inertia form: change the tracking status (active, on hold, completed).
+   * PUT /dashboard/conseiller/employees/:id/status
+   */
+  public async updateStatus({ params, auth, request, response, session }: HttpContext) {
+    const user = auth.user
+    if (!user) return response.unauthorized()
+
+    const employee = await this.employeesService.findForTeam(user, Number(params.id))
+    const { status } = await request.validateUsing(updateEmployeeStatusValidator)
+    await this.employeesService.changeTrackingStatus(employee, status)
+
+    session.flash('success', 'Statut mis à jour.')
     return response.redirect().back()
   }
 

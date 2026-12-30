@@ -7,6 +7,7 @@ import { AdvisorAssignmentCard } from '~/components/dashboard/advisor/employees/
 import { AdvisorNotesField } from '~/components/dashboard/advisor/employees/detail/AdvisorNotesField'
 import { EmployeeDetailHeader } from '~/components/dashboard/advisor/employees/detail/EmployeeDetailHeader'
 import { EmployeeSkillsCard } from '~/components/dashboard/advisor/employees/detail/EmployeeSkillsCard'
+import { EmployeeStatusCard } from '~/components/dashboard/advisor/employees/detail/EmployeeStatusCard'
 import { SupportPlanRoadmap } from '~/components/dashboard/advisor/employees/detail/SupportPlanRoadmap'
 import DashboardLayout from '~/components/dashboard/DashboardLayout'
 import NotesSection from '~/components/dashboard/NotesSection'
@@ -82,6 +83,11 @@ export default function DashboardEmployeeDetail({
               />
             </div>
             <div className="lg:col-span-4 space-y-8">
+              <EmployeeStatusCard
+                employeeId={employeeId}
+                status={selectedEmployee.status}
+                onboarded={selectedEmployee.onboarded}
+              />
               {advisorAssignment && (
                 <AdvisorAssignmentCard employeeId={employeeId} assignment={advisorAssignment} />
               )}

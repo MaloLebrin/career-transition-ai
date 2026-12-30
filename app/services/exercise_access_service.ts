@@ -2,7 +2,11 @@ import type Employee from '#models/employee'
 import SupportPlanStepExercise from '#models/support_plan_step_exercise'
 import { EntitlementsService } from '#services/entitlements_service'
 import { ACCOUNT_TYPES, EXERCISE_LOCK_REASONS } from '#shared/constants/b2c'
-import { EXERCISE_LIST, type ExerciceResultType } from '#shared/constants/exercises'
+import {
+  EXERCISE_LIST,
+  isExerciceResultType,
+  type ExerciceResultType,
+} from '#shared/constants/exercises'
 import { canAccessExerciseB2c, shouldRunAiAnalysisB2c } from '#shared/helpers/b2c_access'
 import { canAccessExercise, canSeeExerciseAiAnalysis } from '#shared/helpers/exercise_access'
 import type { ExerciseAccess } from '#shared/types/exercise/access'
@@ -82,6 +86,6 @@ export class ExerciseAccessService {
       })
       .select('exerciseType')
 
-    return Array.from(new Set(rows.map((row) => row.exerciseType)))
+    return Array.from(new Set(rows.map((row) => row.exerciseType))).filter(isExerciceResultType)
   }
 }

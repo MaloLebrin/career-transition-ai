@@ -50,16 +50,6 @@ const CASES: Array<{ type: ExerciceResultType; heading: string; sections: string
     heading: '## Exercice: personnalité (données)',
     sections: ['Synthèse', 'Ce qui te réussit', 'Ce qui te coûte', 'Ajustement concret'],
   },
-  {
-    type: EXERCICE_RESULTS_TYPES.COMPETENCIES,
-    heading: '## Exercice: compétences (données)',
-    sections: ['Compétences fortes', 'Compétences à développer', 'Transfert vers la cible'],
-  },
-  {
-    type: EXERCICE_RESULTS_TYPES.CV_ANALYSIS,
-    heading: '## Exercice: analyse CV (données)',
-    sections: ['Points forts', 'Manques / flous', 'Top 3 améliorations'],
-  },
 ]
 
 test.group('buildQualitativePromptForExerciseType — prompts par exercice', () => {

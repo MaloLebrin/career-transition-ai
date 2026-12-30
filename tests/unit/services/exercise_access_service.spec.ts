@@ -12,6 +12,7 @@ import {
 } from '#shared/constants/exercises'
 import { createB2cCandidate, createCandidate } from '#tests/support/actors'
 import testUtils from '@adonisjs/core/services/test_utils'
+import { allowRetiredExercises, attachRetiredExercise } from '#tests/support/retired_exercises'
 import { test } from '@japa/runner'
 
 const service = new ExerciseAccessService(makeEntitlements())
@@ -31,6 +32,7 @@ async function planStep(employee: Employee, types: ExerciceResultType[], isLocke
       sortOrder: index,
     }).create()
   }
+  return step
 }
 
 test.group('ExerciseAccessService.resolve — B2B (plan d’accompagnement)', (group) => {
@@ -144,6 +146,18 @@ test.group('ExerciseAccessService.canReadAnalysis (#221)', (group) => {
 
     assert.isTrue(await service.canReadAnalysis(employee, EXERCICE_RESULTS_TYPES.VALUES))
     assert.isFalse(await service.canReadAnalysis(employee, EXERCICE_RESULTS_TYPES.DISC))
+  })
+
+  test('un type retiré associé à une étape n’est pas un exercice ouvert (#228)', async ({
+    assert,
+  }) => {
+    await allowRetiredExercises()
+    const { employee } = await createCandidate()
+    const step = await planStep(employee, [EXERCICE_RESULTS_TYPES.VALUES])
+    await attachRetiredExercise(step.id, 'competencies')
+
+    const access = await service.resolve(employee)
+    assert.deepEqual(access.unlockedExerciseSlugs, [EXERCICE_RESULTS_TYPES.VALUES])
   })
 
   test('B2C : exercice gratuit, puis tout le catalogue avec le forfait', async ({ assert }) => {

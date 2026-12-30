@@ -210,7 +210,7 @@ export class EmployeeSynthesisSchema extends BaseModel {
 }
 
 export class EmployeeSchema extends BaseModel {
-  static $columns = ['accountType', 'advisorId', 'advisorNotes', 'createdAt', 'currentRole', 'deletedAt', 'email', 'erasureRequestedAt', 'id', 'name', 'onboarded', 'organizationId', 'status', 'summary', 'targetRole', 'updatedAt', 'userId'] as const
+  static $columns = ['accountType', 'advisorId', 'advisorNotes', 'createdAt', 'currentRole', 'deletedAt', 'email', 'erasureRequestedAt', 'id', 'name', 'onboarded', 'organizationId', 'status', 'statusBeforeArchive', 'summary', 'targetRole', 'updatedAt', 'userId'] as const
   $columns = EmployeeSchema.$columns
   @column()
   declare accountType: string
@@ -238,6 +238,8 @@ export class EmployeeSchema extends BaseModel {
   declare organizationId: number
   @column()
   declare status: string
+  @column()
+  declare statusBeforeArchive: string | null
   @column()
   declare summary: string | null
   @column()

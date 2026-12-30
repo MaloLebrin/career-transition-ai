@@ -24,7 +24,7 @@ import {
 import { EXPERT_REQUEST_STATUSES } from '#shared/constants/expert_request'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import type { ResultsEntitlement } from '#shared/types/billing/entitlement'
-import { exerciceResultStatusValues } from '#shared/constants/exercises'
+import { exerciceResultStatusValues, exerciceResultTypesValues } from '#shared/constants/exercises'
 import type { RevokeEntitlementInput } from '#shared/types/billing/inputs'
 import { QUEUE_NAMES } from '#utils/queues/queue_names'
 import { forNoKeyUpdate } from '#utils/row_lock'
@@ -256,6 +256,7 @@ export class EntitlementsService {
       .where('employeeId', employee.id)
       .where('status', exerciceResultStatusValues.COMPLETED)
       .whereNull('qualitativeAnalysis')
+      .whereIn('type', exerciceResultTypesValues)
       .orderBy('id', 'asc')
       .select('id')
     for (const result of pending) {

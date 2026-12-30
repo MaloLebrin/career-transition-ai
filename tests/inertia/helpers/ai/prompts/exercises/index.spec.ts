@@ -23,8 +23,6 @@ const expectedSection: Record<string, string> = {
   [EXERCICE_RESULTS_TYPES.CIRCLE_OF_CONTROL]: '## Exercice: cercle de contrôle (données)',
   [EXERCICE_RESULTS_TYPES.LIFE_CURVE]: '## Exercice: courbe de vie (données)',
   [EXERCICE_RESULTS_TYPES.PERSONALITY]: '## Exercice: personnalité (données)',
-  [EXERCICE_RESULTS_TYPES.COMPETENCIES]: '## Exercice: compétences (données)',
-  [EXERCICE_RESULTS_TYPES.CV_ANALYSIS]: '## Exercice: analyse CV (données)',
 }
 
 describe('buildQualitativePromptForExerciseType', () => {
