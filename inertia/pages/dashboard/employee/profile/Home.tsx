@@ -88,7 +88,7 @@ export default function EmployeeProfile({
         <div className="bg-brand-navy p-6 sm:p-10 md:p-14 rounded-[48px] text-white shadow-2xl relative overflow-hidden">
           <div className="absolute top-0 right-0 w-80 h-80 bg-brand-sage/10 rounded-full -mr-20 -mt-20 blur-3xl" />
           <div className="relative z-10 flex flex-col sm:flex-row sm:items-center gap-8">
-            <div className="w-24 h-24 rounded-3xl bg-white/10 flex items-center justify-center text-4xl font-bold text-brand-sage shrink-0">
+            <div className="w-24 h-24 rounded-3xl bg-white/10 flex items-center justify-center text-4xl font-bold text-accent-on-ink shrink-0">
               {employee.name[0]}
             </div>
             <div className="min-w-0">
@@ -100,7 +100,7 @@ export default function EmployeeProfile({
                 {employee.targetRole && (
                   <>
                     <span className="text-white/50 mx-2">·</span>
-                    <span className="text-brand-sage font-semibold">
+                    <span className="text-accent-on-ink font-semibold">
                       Objectif {employee.targetRole}
                     </span>
                   </>

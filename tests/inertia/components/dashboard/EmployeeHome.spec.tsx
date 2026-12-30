@@ -141,6 +141,11 @@ describe('EmployeeHome — contenu', () => {
     )
 
     expect(screen.getByRole('heading', { name: /Hello, Camille/ })).toBeInTheDocument()
+    // Sa propre couleur claire, sinon la règle globale des titres le noircit sur le bandeau.
+    expect(screen.getByRole('heading', { name: /Hello, Camille/ })).toHaveClass('text-on-ink')
+    // Libellé encre sur fond blanc : il était blanc sur blanc.
+    expect(screen.getByRole('button', { name: 'Ma synthèse' })).toHaveClass('text-ink')
+    expect(screen.getByRole('button', { name: 'Ma synthèse' })).not.toHaveClass('text-white')
     expect(screen.getByText('UX designer')).toBeInTheDocument()
     const companions = document.querySelectorAll('svg[data-pose]')
     expect(companions).toHaveLength(1)

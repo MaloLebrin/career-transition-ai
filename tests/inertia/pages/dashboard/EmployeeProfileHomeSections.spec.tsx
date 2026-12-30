@@ -86,6 +86,13 @@ describe('EmployeeProfile page', () => {
     )
   })
 
+  test('l’initiale et l’objectif utilisent le corail lisible sur fond sombre', () => {
+    render(<EmployeeProfile employeeId="1" employee={mockEmployee} />)
+
+    expect(screen.getByText('M')).toHaveClass('text-accent-on-ink')
+    expect(screen.getByText('Objectif Lead Tech')).toHaveClass('text-accent-on-ink')
+  })
+
   test('renders Profil section with email and current role', () => {
     render(<EmployeeProfile employeeId="1" employee={mockEmployee} />)
 

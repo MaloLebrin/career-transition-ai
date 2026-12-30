@@ -40,10 +40,10 @@ describe('ProfileSkillsTab', () => {
     ).toHaveAttribute('aria-pressed', 'false')
     await user.click(screen.getByRole('button', { name: 'Excel : niveau 2 — Intermédiaire' }))
     expect(onLevelChange).toHaveBeenCalledWith('Excel', 2)
-    // Masqué au repos mais révélé au focus clavier.
-    expect(screen.getByRole('button', { name: 'Retirer Excel' })).toHaveClass(
-      'focus-visible:opacity-100'
-    )
+    // Toujours visible : un écran tactile n'a pas de survol.
+    const remove = screen.getByRole('button', { name: 'Retirer Excel' })
+    expect(remove).toHaveClass('h-10')
+    expect(remove.closest('[class*="opacity-0"]')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Retirer Excel' }))
     expect(onRemove).toHaveBeenCalledWith('Excel')
   })

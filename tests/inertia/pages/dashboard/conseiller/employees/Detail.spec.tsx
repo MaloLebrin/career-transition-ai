@@ -156,7 +156,8 @@ describe('Fiche accompagné (conseiller)', () => {
     const row = actions.parentElement as HTMLElement
     expect(within(row).getByText('Verrouillée')).toBeInTheDocument()
     expect(within(row).getByText('À faire')).toBeInTheDocument()
-    expect(actions.className).toContain('focus-within:opacity-100')
+    // Visibles sans survol ni focus : un écran tactile n'a ni l'un ni l'autre
+    expect(actions.className).not.toContain('opacity-0')
   })
 
   test('verrouiller / déverrouiller une étape envoie la bonne action', async () => {

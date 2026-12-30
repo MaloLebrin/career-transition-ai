@@ -2,6 +2,7 @@ import { expect, test } from '../../fixtures.js'
 import { field } from '../../pages/forms.js'
 import { visit } from '../../pages/hydration.js'
 import { LoginPage } from '../../pages/login_page.js'
+import { expectUsableWithoutHover, phone } from '../../pages/readability.js'
 
 test.describe('onboarding d’un candidat invité', () => {
   test('du lien reçu par e-mail jusqu’à l’espace candidat', async ({ page, harness }) => {
@@ -69,5 +70,30 @@ test.describe('onboarding d’un candidat invité', () => {
 
     await expect(field(page, 'Confirmer le mot de passe')).toHaveAttribute('aria-invalid', 'true')
     await expect(page).toHaveURL(/\/onboarding\//)
+  })
+
+  // Non-régression : le retrait d'une compétence n'apparaissait qu'au survol.
+  test.describe('au doigt', () => {
+    test.use(phone(390))
+
+    test('retirer une compétence se voit et se touche sans survol', async ({
+      page,
+      harness,
+      loginAs,
+    }) => {
+      const { candidate } = await harness.scenario('b2b-candidate', { onboarded: false })
+      await loginAs(candidate, '/dashboard/candidat/onboarding')
+      await page.getByRole('button', { name: 'Compléter mon Profil' }).tap()
+      await page.getByRole('button', { name: 'Saisir manuellement (Plus long)' }).tap()
+      await page.getByRole('button', { name: 'Compétences', exact: true }).tap()
+      await page.getByRole('button', { name: '+ Ajouter une compétence' }).tap()
+      await field(page, 'Nom de la compétence').fill('Analyse budgétaire')
+      await page.getByRole('button', { name: 'Ajouter au profil' }).tap()
+
+      const remove = page.getByRole('button', { name: 'Retirer Analyse budgétaire' })
+      await expectUsableWithoutHover(remove)
+      await remove.tap()
+      await expect(page.getByText('Identifiez vos forces professionnelles')).toBeVisible()
+    })
   })
 })

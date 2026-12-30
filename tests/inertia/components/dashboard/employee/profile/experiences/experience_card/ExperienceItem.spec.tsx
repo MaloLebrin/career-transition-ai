@@ -46,6 +46,16 @@ describe('ExperienceItem', () => {
     expect(screen.getByText(/aujourd'hui/)).toBeInTheDocument()
   })
 
+  test('modifier et supprimer nomment l’expérience', () => {
+    renderWithUser(<Harness experience={makeExperience()} />)
+    expect(
+      screen.getByRole('button', { name: 'Modifier l’expérience Chef de projet' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Supprimer l’expérience Chef de projet' })
+    ).toBeInTheDocument()
+  })
+
   test('le crayon bascule en mode édition via setIsEditing', async () => {
     const setIsEditing = vi.fn()
     const { user } = renderWithUser(
