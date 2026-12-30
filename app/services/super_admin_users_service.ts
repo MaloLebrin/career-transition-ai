@@ -9,6 +9,7 @@ import Employee from '#models/employee'
 import type Organization from '#models/organization'
 import OnboardingToken, { ONBOARDING_TOKEN_PURPOSES } from '#models/onboarding_token'
 import User from '#models/user'
+import { clientAccountsScope } from '#services/client_scope_service'
 import { OnboardingMailService } from '#services/onboarding_mail_service'
 import { PlatformOrganizationService } from '#services/platform_organization_service'
 import { TeamMembersService } from '#services/team_members_service'
@@ -68,7 +69,7 @@ export class SuperAdminUsersService {
     params: UserListParams
   ): Promise<Paginated<UserListItem>> {
     const query = User.query()
-      .where('organizationId', '!=', platformOrganizationId)
+      .where(clientAccountsScope(platformOrganizationId))
       .preload('organization', (q) => q.select('id', 'name'))
       .if(params.role !== null, (q) => q.where('role', params.role!))
       .orderBy([

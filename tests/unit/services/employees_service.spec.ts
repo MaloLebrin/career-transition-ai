@@ -50,10 +50,7 @@ test.group('EmployeesService', (group) => {
     assert.equal(dto.organizationId, String(org.id))
     assert.equal(dto.currentRole, 'Développeur')
     assert.equal(dto.targetRole, 'Lead Dev')
-    // status may rely on DB default; just ensure it's one of expected values when set
-    if (dto.status) {
-      assert.include(['active', 'completed', 'on-hold'], dto.status)
-    }
+    assert.equal(dto.status, EMPLOYEES_STATUS.ONBOARDING)
     assert.isFalse(dto.onboarded)
   })
 
@@ -355,6 +352,36 @@ test.group('EmployeesService.listForTeam (#75)', (group) => {
       ['Émilie', 'Zoé']
     )
     assert.equal(pagination.total, 2)
+  })
+
+  test('statut initial `onboarding` et filtre « hors archivés » (#220)', async ({ assert }) => {
+    const advisor = await createAdvisor()
+    const { organizationId } = advisor
+    const invited = await service.create({
+      organizationId,
+      advisorId: advisor.id,
+      name: 'Invitée',
+      email: 'invitee@example.test',
+    })
+    await EmployeeFactory.merge([
+      { organizationId, advisorId: advisor.id, name: 'Active', status: EMPLOYEES_STATUS.ACTIVE },
+      {
+        organizationId,
+        advisorId: advisor.id,
+        name: 'Archivée',
+        status: EMPLOYEES_STATUS.ARCHIVED,
+      },
+    ]).createMany(2)
+
+    const { items } = await service.listForTeam(advisor, { ...params, status: 'unarchived' })
+
+    const sheet = await Employee.findOrFail(invited.id)
+    assert.equal(sheet.status, EMPLOYEES_STATUS.ONBOARDING)
+    assert.isFalse(sheet.onboarded)
+    assert.deepEqual(
+      items.map((e) => e.name),
+      ['Active', 'Invitée']
+    )
   })
 
   test('pagine : la deuxième page contient le reste', async ({ assert }) => {

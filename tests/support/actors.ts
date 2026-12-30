@@ -91,7 +91,7 @@ export async function createCandidate(
     userId: user.id,
     email: user.email,
     name: user.name ?? 'Candidat',
-    status: 'active',
+    status: options.onboarded === false ? EMPLOYEES_STATUS.ONBOARDING : EMPLOYEES_STATUS.ACTIVE,
     onboarded: options.onboarded ?? true,
   }).create()
   return { user, employee }
@@ -119,7 +119,7 @@ export async function createB2cCandidate(
     userId: user.id,
     email: user.email,
     name: user.name ?? 'Particulier',
-    status: EMPLOYEES_STATUS.ACTIVE,
+    status: options.onboarded === false ? EMPLOYEES_STATUS.ONBOARDING : EMPLOYEES_STATUS.ACTIVE,
     onboarded: options.onboarded ?? true,
     accountType: ACCOUNT_TYPES.B2C,
   }).create()

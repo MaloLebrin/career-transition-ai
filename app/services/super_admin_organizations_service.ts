@@ -8,6 +8,7 @@ import Employee from '#models/employee'
 import OnboardingToken, { ONBOARDING_TOKEN_PURPOSES } from '#models/onboarding_token'
 import Organization from '#models/organization'
 import User from '#models/user'
+import { clientOrganizationsScope } from '#services/client_scope_service'
 import { OnboardingMailService } from '#services/onboarding_mail_service'
 import { UserEmailService } from '#services/user_email_service'
 import { LIST_PAGE_SIZE } from '#shared/constants/pagination'
@@ -54,7 +55,7 @@ export class SuperAdminOrganizationsService {
     params: OrganizationListParams
   ): Promise<Paginated<OrganizationListItem>> {
     const query = Organization.query()
-      .where('id', '!=', platformOrganizationId)
+      .where(clientOrganizationsScope(platformOrganizationId))
       .withCount('users', (q) => q.as('usersCount'))
       .withCount('employees', (q) => q.as('employeesCount'))
       .orderBy([

@@ -45,6 +45,10 @@ export default class SupportPlanStep extends BaseModel {
   })
   declare completed: boolean
 
+  /** Date de validation (#220), écrite avec `completed` par `SupportPlanCompletionService`. */
+  @column.dateTime()
+  declare completedAt: DateTime | null
+
   @column()
   declare notes: string | null
 

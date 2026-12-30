@@ -3,10 +3,11 @@ import ExerciseResult from '#models/exercise_result'
 import SupportPlanStep from '#models/support_plan_step'
 import { type ExerciceResultType, exerciceResultStatusValues } from '#shared/constants/exercises'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
+import { DateTime } from 'luxon'
 
 /**
  * Validation des étapes du plan d'accompagnement (#219). Seul endroit qui écrit
- * `support_plan_steps.completed` après la création de l'étape.
+ * `support_plan_steps.completed` et sa date `completed_at` (#220).
  *
  * - Étape avec exercices : validée si et seulement si chaque exercice associé a
  *   un résultat terminé. Calculé, jamais forcé, verrouillée ou non.
@@ -77,10 +78,14 @@ export class SupportPlanCompletionService {
     }
   }
 
-  /** N'écrit que si la valeur change : `updated_at` date la validation (accueil conseiller). */
+  /**
+   * N'écrit que si la valeur change : `completedAt` garde la date de la première
+   * validation, effacée quand l'étape redevient à faire (#220).
+   */
   private async write(step: SupportPlanStep, completed: boolean, trx: TransactionClientContract) {
     if (step.completed === completed) return
     step.completed = completed
+    step.completedAt = completed ? DateTime.now() : null
     await step.useTransaction(trx).save()
   }
 }

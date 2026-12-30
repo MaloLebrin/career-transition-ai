@@ -381,6 +381,7 @@ export default class MaloExercisesSeeder extends BaseSeeder {
           status: stepData.status,
           locationOrLink: stepData.locationOrLink,
           completed: stepData.completed,
+          completedAt: stepData.completed ? stepData.endedAt : null,
           sortOrder: stepData.sortOrder,
           isLocked: stepData.isLocked,
         }

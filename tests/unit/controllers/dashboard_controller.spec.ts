@@ -280,6 +280,7 @@ test.group('DashboardController.advisorHome', (group) => {
       title: 'This month',
       status: APPOINTMENTS_STATUSES.COMPLETED,
       completed: true,
+      completedAt: now,
       scheduledAt: now.minus({ days: 5 }),
       sortOrder: 0,
       isLocked: false,
@@ -289,7 +290,7 @@ test.group('DashboardController.advisorHome', (group) => {
     const ctx = makeCtx(advisorUser)
     await controller.advisorHome(ctx)
 
-    assert.isAtLeast(ctx._renderedProps().stats.completedStepsThisMonth, 1)
+    assert.equal(ctx._renderedProps().stats.completedStepsThisMonth, 1)
   })
 
   test('active employees sorted first in accompaniments', async ({ assert }) => {

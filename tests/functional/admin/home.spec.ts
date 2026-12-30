@@ -15,7 +15,7 @@ import { test } from '@japa/runner'
 test.group('Super admin — accueil', (group) => {
   group.each.setup(() => truncateDb())
 
-  test('affiche les compteurs globaux de la plateforme', async ({ client, assert }) => {
+  test('affiche les compteurs des organisations clientes', async ({ client, assert }) => {
     const superAdmin = await createSuperAdmin()
     await createAdvisor()
     await createAdmin()
@@ -23,10 +23,10 @@ test.group('Super admin — accueil', (group) => {
     const response = await client.get('/dashboard/super-admin').loginAs(superAdmin).withInertia()
 
     const props = assertPage(assert, response, 'dashboard/admin/home/Home', ['stats'])
-    // 3 organisations (une par acteur), 3 utilisateurs ; aucun particulier (#107)
+    // Un cabinet et un compte par acteur client ; la plateforme et le super admin exclus (#220)
     assert.deepEqual(props.stats, {
-      organizations: 3,
-      users: 3,
+      organizations: 2,
+      users: 2,
       pendingContactRequests: 0,
       b2c: {
         candidates: 0,
