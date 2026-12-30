@@ -1,6 +1,7 @@
 import OnboardingToken, { ONBOARDING_TOKEN_PURPOSES } from '#models/onboarding_token'
 import Organization from '#models/organization'
 import User from '#models/user'
+import { MAX_LICENSES_ADVISORS } from '#shared/constants/organisation'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import {
   fakeMail,
@@ -26,6 +27,8 @@ import { test } from '@japa/runner'
  * GET/POST /dashboard/super-admin/users, POST /users/:id/role, POST /users/:id/resend-onboarding
  */
 const USERS = '/dashboard/super-admin/users'
+const LAST_ADMIN_MESSAGE =
+  'Ce compte est le dernier administrateur actif du cabinet : nommez d’abord un autre administrateur.'
 
 test.group('Super admin — utilisateurs : liste', (group) => {
   group.each.setup(() => truncateDb())
@@ -471,5 +474,101 @@ test.group('Super admin — utilisateurs : changement de rôle', (group) => {
     response.assertStatus(403)
     await target.refresh()
     assert.equal(target.role, USERS_ROLES.ADVISOR)
+  })
+})
+
+test.group('Super admin — utilisateurs : licences et dernier admin (#214)', (group) => {
+  let mails: RecordingMailProvider
+  group.each.setup(() => truncateDb())
+  group.each.setup(() => {
+    mails = fakeMail()
+    return () => restoreMail()
+  })
+
+  test('création au plafond de licences : flash d’erreur, ni compte ni e-mail', async ({
+    client,
+    assert,
+  }) => {
+    const superAdmin = await createSuperAdmin()
+    const org = await createOrganization()
+    for (let i = 0; i < MAX_LICENSES_ADVISORS; i++) await createAdvisor(org)
+
+    const response = await client
+      .post(USERS)
+      .json({
+        organizationId: org.id,
+        name: 'En trop',
+        email: 'en-trop@example.com',
+        role: USERS_ROLES.ADVISOR,
+      })
+      .header('referer', USERS)
+      .loginAs(superAdmin)
+      .withInertia()
+      .redirects(0)
+
+    response.assertStatus(302)
+    response.assertHeader('location', USERS)
+    assert.equal(
+      response.flashMessage('error'),
+      `Limite de ${MAX_LICENSES_ADVISORS} licences conseiller atteinte pour ce cabinet.`
+    )
+    assert.isUndefined(response.flashMessage('success'))
+    assert.isNull(await User.findBy('email', 'en-trop@example.com'))
+    assert.deepEqual(mails.sent, [])
+  })
+
+  test('expert promu conseiller au plafond : 409, rôle inchangé', async ({ client, assert }) => {
+    const superAdmin = await createSuperAdmin()
+    const org = await createOrganization()
+    for (let i = 0; i < MAX_LICENSES_ADVISORS; i++) await createAdvisor(org)
+    const expert = await createUser(USERS_ROLES.EXPERT, org)
+
+    const response = await client
+      .post(`${USERS}/${expert.id}/role`)
+      .json({ role: USERS_ROLES.ADVISOR })
+      .header('accept', 'application/json')
+      .loginAs(superAdmin)
+      .redirects(0)
+
+    response.assertStatus(409)
+    await expert.refresh()
+    assert.equal(expert.role, USERS_ROLES.EXPERT)
+  })
+
+  test('dernier admin : rétrogradation, désactivation et suppression refusées (422)', async ({
+    client,
+    assert,
+  }) => {
+    const superAdmin = await createSuperAdmin()
+    const org = await createOrganization()
+    const admin = await createAdmin(org)
+    await createAdvisor(org)
+
+    const responses = [
+      await client
+        .post(`${USERS}/${admin.id}/role`)
+        .json({ role: USERS_ROLES.ADVISOR })
+        .header('accept', 'application/json')
+        .loginAs(superAdmin)
+        .redirects(0),
+      await client
+        .post(`${USERS}/${admin.id}/disable`)
+        .header('accept', 'application/json')
+        .loginAs(superAdmin)
+        .redirects(0),
+      await client
+        .delete(`${USERS}/${admin.id}`)
+        .header('accept', 'application/json')
+        .loginAs(superAdmin)
+        .redirects(0),
+    ]
+
+    for (const response of responses) {
+      response.assertStatus(422)
+      response.assertBodyContains({ message: LAST_ADMIN_MESSAGE })
+    }
+    await admin.refresh()
+    assert.equal(admin.role, USERS_ROLES.ADMIN)
+    assert.isNull(admin.disabledAt)
   })
 })

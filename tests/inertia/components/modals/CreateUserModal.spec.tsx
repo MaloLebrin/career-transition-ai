@@ -1,24 +1,26 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, test, vi } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { ROLE_LABELS } from '#shared/helpers/roles'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import { CreateUserModal } from '../../../../inertia/components/modals/CreateUserModal'
+import {
+  formSubmissions,
+  resetInertiaMock,
+  setInertiaOutcome,
+  setPageProps,
+} from '../../support/inertia_mock'
 
-vi.mock('@inertiajs/react', () => ({
-  useForm: () => ({
-    data: { organizationId: '', name: '', email: '', role: 'advisor' },
-    setData: vi.fn(),
-    post: vi.fn(),
-    processing: false,
-    errors: {},
-    reset: vi.fn(),
-    transform: vi.fn(),
-  }),
-}))
+vi.mock('@inertiajs/react', async () => {
+  const { inertiaMock } = await import('../../support/inertia_mock')
+  return inertiaMock()
+})
 
 const organizations = [{ id: 1, name: 'Cabinet A', slug: 'cabinet-a' }]
 
 describe('CreateUserModal', () => {
+  beforeEach(() => resetInertiaMock())
+
   test('returns null when closed', () => {
     const { container } = render(
       <CreateUserModal isOpen={false} onClose={vi.fn()} organizations={organizations} />
@@ -46,5 +48,38 @@ describe('CreateUserModal', () => {
   test('sans organisation cliente : invite à en créer une', () => {
     render(<CreateUserModal isOpen onClose={vi.fn()} organizations={[]} />)
     expect(screen.getByText(/Aucune organisation cliente disponible/)).toBeInTheDocument()
+  })
+
+  async function createUser(onClose: () => void) {
+    const user = userEvent.setup()
+    render(<CreateUserModal isOpen onClose={onClose} organizations={organizations} />)
+    await user.selectOptions(screen.getAllByRole('combobox')[0], 'Cabinet A')
+    await user.type(screen.getByRole('textbox', { name: /Nom complet/ }), 'Sophie Martin')
+    await user.type(screen.getByRole('textbox', { name: /Email/ }), 'sophie@example.test')
+    await user.click(screen.getByRole('button', { name: 'Créer et inviter' }))
+  }
+
+  test('compte créé : la fenêtre se ferme', async () => {
+    setInertiaOutcome('success')
+    const onClose = vi.fn()
+    await createUser(onClose)
+
+    expect(formSubmissions[0]).toMatchObject({
+      method: 'post',
+      url: '/dashboard/super-admin/users',
+    })
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  /** Régression #214 : le refus fermait la fenêtre et vidait la saisie. */
+  test('plus de licence : la fenêtre reste ouverte avec la saisie et le motif', async () => {
+    setInertiaOutcome('success')
+    setPageProps({ flash: { error: 'Limite de 2 licences conseiller atteinte.' } })
+    const onClose = vi.fn()
+    await createUser(onClose)
+
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent('Limite de 2 licences conseiller atteinte.')
+    expect(screen.getByRole('textbox', { name: /Nom complet/ })).toHaveValue('Sophie Martin')
   })
 })

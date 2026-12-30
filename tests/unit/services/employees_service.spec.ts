@@ -84,14 +84,15 @@ test.group('EmployeesService', (group) => {
       targetRole: 'Manager',
       summary: 'New summary',
       currentRole: 'Senior Dev',
-      onboarded: true,
     })
 
     assert.equal(employee.advisorNotes, 'New notes')
     assert.equal(employee.targetRole, 'Manager')
     assert.equal(employee.summary, 'New summary')
     assert.equal(employee.currentRole, 'Senior Dev')
-    assert.isTrue(employee.onboarded)
+    // Statut et onboarding ne passent pas par ici (#214).
+    assert.equal(employee.status, 'active')
+    assert.isFalse(employee.onboarded)
   })
 })
 

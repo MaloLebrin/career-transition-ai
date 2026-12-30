@@ -301,10 +301,8 @@ test.group('Conseiller — candidats : fiche et mise à jour', (group) => {
       .put(`${BASE}/${employee.id}`)
       .json({
         name: 'Nouveau nom',
-        status: 'on-hold',
         targetRole: 'Product manager',
         advisorNotes: 'À relancer',
-        onboarded: true,
       })
       .loginAs(advisor)
       .withInertia()
@@ -316,32 +314,36 @@ test.group('Conseiller — candidats : fiche et mise à jour', (group) => {
 
     await employee.refresh()
     assert.equal(employee.name, 'Nouveau nom')
-    assert.equal(employee.status, 'on-hold')
     assert.equal(employee.targetRole, 'Product manager')
     assert.equal(employee.advisorNotes, 'À relancer')
-    assert.isTrue(employee.onboarded)
     assert.equal(employee.summary, 'Résumé conservé')
   })
 
-  test('rejette un statut inconnu à la mise à jour', async ({ client, assert }) => {
+  /** Régression #214 : ce chemin sortait une fiche des archives sans contrôle de licence. */
+  test('ne change ni le statut ni l’onboarding : une fiche archivée le reste', async ({
+    client,
+    assert,
+  }) => {
     const advisor = await createAdvisor()
     const employee = await EmployeeFactory.merge({
       organizationId: advisor.organizationId,
       advisorId: advisor.id,
-      status: 'active',
+      status: 'archived',
+      onboarded: false,
     }).create()
 
     const response = await client
       .put(`${BASE}/${employee.id}`)
-      .json({ status: 'archived' })
+      .json({ targetRole: 'Acheteuse', status: 'active', onboarded: true })
       .loginAs(advisor)
       .withInertia()
       .redirects(0)
 
     response.assertStatus(303)
-    assert.deepEqual(Object.keys(inertiaErrors(response)), ['status'])
     await employee.refresh()
-    assert.equal(employee.status, 'active')
+    assert.equal(employee.targetRole, 'Acheteuse')
+    assert.equal(employee.status, 'archived')
+    assert.isFalse(employee.onboarded)
   })
 
   test("la mise à jour d'un candidat d'une autre organisation renvoie 404", async ({

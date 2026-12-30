@@ -13,12 +13,6 @@ test.group('updateEmployeeValidator', () => {
     assert.equal(result.advisorNotes, payload.advisorNotes)
   })
 
-  test('accepts valid status enum', async ({ assert }) => {
-    const payload = { status: 'active' as const }
-    const result = await updateEmployeeValidator.validate(payload)
-    assert.equal(result.status, 'active')
-  })
-
   test('accepts multiple optional fields', async ({ assert }) => {
     const payload = {
       advisorNotes: 'Notes',
@@ -26,7 +20,6 @@ test.group('updateEmployeeValidator', () => {
       currentRole: 'Lead',
       targetRole: 'Manager',
       summary: 'Résumé',
-      onboarded: true,
     }
     const result = await updateEmployeeValidator.validate(payload)
     assert.equal(result.advisorNotes, payload.advisorNotes)
@@ -34,16 +27,15 @@ test.group('updateEmployeeValidator', () => {
     assert.equal(result.currentRole, payload.currentRole)
     assert.equal(result.targetRole, payload.targetRole)
     assert.equal(result.summary, payload.summary)
-    assert.isTrue(result.onboarded)
   })
 
-  test('rejects invalid status', async ({ assert }) => {
-    const payload = { status: 'invalid-status' }
-    await assert.rejects(() => updateEmployeeValidator.validate(payload as any))
-  })
-
-  test('rejects non-boolean onboarded', async ({ assert }) => {
-    const payload = { onboarded: 'yes' }
-    await assert.rejects(() => updateEmployeeValidator.validate(payload as any))
+  test('écarte le statut, l’onboarding et le rendez-vous (#214)', async ({ assert }) => {
+    const result = await updateEmployeeValidator.validate({
+      name: 'Nouveau Nom',
+      status: 'active',
+      onboarded: true,
+      nextAppointment: '2027-01-15',
+    } as any)
+    assert.deepEqual(result, { name: 'Nouveau Nom' })
   })
 })

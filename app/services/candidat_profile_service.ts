@@ -1,4 +1,6 @@
 import { CandidateProfileNotFoundError } from '#exceptions/candidate_data_errors'
+import { CandidateActivationUnavailableError } from '#exceptions/employee_errors'
+import { CandidateLicenseLimitReachedError } from '#exceptions/team_errors'
 import Education from '#models/education'
 import Employee from '#models/employee'
 import EmployeeSkill from '#models/employee_skill'
@@ -6,7 +8,6 @@ import Experience from '#models/experience'
 import Skill from '#models/skill'
 import User from '#models/user'
 import { EmployeesService } from '#services/employees_service'
-import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 import { EXPERIENCES_TYPES } from '#shared/constants/experience'
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
@@ -17,7 +18,6 @@ type Payload = {
   currentRole?: string
   targetRole?: string
   summary?: string
-  onboarded?: boolean
   experiences?: Array<{
     title?: string
     company?: string
@@ -43,7 +43,8 @@ type Payload = {
 
 type UpdateOptions = {
   /**
-   * When true, forces onboarded=true and status=active (used by onboarding completion).
+   * Fin de l'onboarding : active la fiche (`EmployeesService.completeOnboarding`). Sans
+   * licence libre, la saisie est enregistrée quand même, puis `CandidateActivationUnavailableError`.
    */
   forceOnboarded?: boolean
 }
@@ -103,24 +104,28 @@ export class CandidatProfileService {
    * Arrays are synced "exactly" only when provided (delete + recreate).
    * L'adresse e-mail n'en fait pas partie : `EmailVerificationService.requestEmailChange`.
    */
-  public async updateForUser(user: User, payload: Payload, options?: UpdateOptions) {
+  public async updateForUser(user: User, effectivePayload: Payload, options?: UpdateOptions) {
     const forceOnboarded = options?.forceOnboarded === true
-
-    const effectivePayload: Payload = forceOnboarded
-      ? {
-          ...payload,
-          onboarded: true,
-        }
-      : payload
+    let activated = true
 
     // Compte, fiche et listes en une transaction, que des listes soient envoyées
     // ou non (#173) : jamais un nom enregistré sur le compte et pas sur la fiche.
     const saved = await db.transaction(async (trx) => {
-      const employee = await Employee.query({ client: trx })
+      let employee = await Employee.query({ client: trx })
         .where('userId', user.id)
         .where('organizationId', user.organizationId)
         .first()
       if (!employee) throw new CandidateProfileNotFoundError()
+
+      if (forceOnboarded) {
+        // En premier : le verrou du cabinet se prend avant toute écriture.
+        try {
+          employee = await this.employeesService.completeOnboarding(employee, trx)
+        } catch (error) {
+          if (!(error instanceof CandidateLicenseLimitReachedError)) throw error
+          activated = false
+        }
+      }
 
       // Update user
       if (effectivePayload.name !== undefined) {
@@ -133,11 +138,6 @@ export class CandidatProfileService {
         currentRole: effectivePayload.currentRole ?? employee.currentRole,
         targetRole: effectivePayload.targetRole ?? employee.targetRole ?? undefined,
         summary: effectivePayload.summary ?? employee.summary ?? undefined,
-        onboarded: effectivePayload.onboarded ?? employee.onboarded,
-        status:
-          effectivePayload.onboarded === true || forceOnboarded
-            ? EMPLOYEES_STATUS.ACTIVE
-            : undefined,
       })
 
       await employee.useTransaction(trx).save()
@@ -228,6 +228,9 @@ export class CandidatProfileService {
 
       return employee
     })
+
+    // Après la validation : la saisie est conservée (#214).
+    if (!activated) throw new CandidateActivationUnavailableError()
 
     return { user, employee: saved }
   }

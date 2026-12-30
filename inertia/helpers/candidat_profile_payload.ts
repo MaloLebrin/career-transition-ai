@@ -45,7 +45,8 @@ function toSkillPayload(skill: Partial<Skill>): SkillPayload {
 /**
  * Payload for PUT /dashboard/candidat/onboarding (CandidatOnboardingController.complete).
  * Includes onboarding-related data (experiences, educations, skills) and omits IDs
- * and the e-mail address (changed only through its own confirmed request).
+ * and the e-mail address (changed only through its own confirmed request). Ni statut ni
+ * `onboarded` : le serveur active la fiche lui-même (#214).
  */
 export function candidatProfileUpdatePayload(employee: Partial<Employee>): Record<string, unknown> {
   const payload: Record<string, unknown> = {}
@@ -54,7 +55,6 @@ export function candidatProfileUpdatePayload(employee: Partial<Employee>): Recor
   if (employee.currentRole !== undefined) payload.currentRole = employee.currentRole
   if (employee.targetRole !== undefined) payload.targetRole = employee.targetRole
   if (employee.summary !== undefined) payload.summary = employee.summary
-  if (employee.onboarded !== undefined) payload.onboarded = employee.onboarded
 
   if (employee.experiences !== undefined) {
     payload.experiences = (employee.experiences ?? []).map((e) => toExperiencePayload(e as any))
