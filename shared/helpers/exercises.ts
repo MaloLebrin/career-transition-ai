@@ -10,6 +10,11 @@ export function getExerciseTitle(type: string): string {
   return exercise?.title ?? type
 }
 
+/** Page de résultat d'un exercice terminé, côté candidat (#236). */
+export function candidateExerciseResultPath(type: string): string {
+  return `/dashboard/candidat/exercises/${type.toLowerCase()}/result`
+}
+
 /** Analyse IA du dernier résultat analysé d'un exercice, ou `null` (#221). */
 export function latestExerciseAnalysis(
   results: Array<{ type: string; date?: string | null; qualitativeAnalysis?: string | null }>,

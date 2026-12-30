@@ -4,6 +4,7 @@ import { formatDateTimeFR } from '#shared/helpers/date'
 import { getExerciseTitle } from '#shared/helpers/exercises'
 import { requiresPaidPlan } from '#shared/helpers/support_plan'
 import type { ExerciseAccess } from '#shared/types/exercise/access'
+import { ExerciseResultLink } from '~/components/dashboard/exercises/ExerciseResultLink'
 import AppLink from '~/components/ui/AppLink'
 import Badge from '~/components/ui/Badge'
 import { buttonClassName } from '~/components/ui/Button'
@@ -16,8 +17,8 @@ type PlanStep = EmployeeData['plan'][number]
 interface B2cSupportPlanProps {
   plan: PlanStep[]
   exerciseAccess: ExerciseAccess
-  /** Progression par slug (0–100). */
-  progressByType: Record<string, number>
+  /** Slugs des exercices terminés. */
+  completedSlugs: string[]
 }
 
 function stepStatus(step: PlanStep) {
@@ -30,7 +31,7 @@ function stepStatus(step: PlanStep) {
 function ProposedExercises({
   step,
   exerciseAccess,
-  progressByType,
+  completedSlugs,
 }: Omit<B2cSupportPlanProps, 'plan'> & { step: PlanStep }) {
   const proposed = step.associatedExercises ?? []
   if (proposed.length === 0) return null
@@ -60,7 +61,12 @@ function ProposedExercises({
                   >
                     {title}
                   </AppLink>
-                  {(progressByType[slug] ?? 0) >= 100 && <Badge variant="success">Terminé</Badge>}
+                  {completedSlugs.includes(slug) && (
+                    <>
+                      <Badge variant="success">Terminé</Badge>
+                      <ExerciseResultLink type={slug} title={title} />
+                    </>
+                  )}
                 </>
               )}
             </li>
@@ -84,7 +90,7 @@ function ProposedExercises({
  * étape. Elle propose sans rien ouvrir ni fermer : les exercices suivent le
  * forfait, que l'étape soit ouverte ou non, et le catalogue reste complet.
  */
-export function B2cSupportPlan({ plan, exerciseAccess, progressByType }: B2cSupportPlanProps) {
+export function B2cSupportPlan({ plan, exerciseAccess, completedSlugs }: B2cSupportPlanProps) {
   if (plan.length === 0) return null
 
   return (
@@ -126,7 +132,7 @@ export function B2cSupportPlan({ plan, exerciseAccess, progressByType }: B2cSupp
                 <ProposedExercises
                   step={step}
                   exerciseAccess={exerciseAccess}
-                  progressByType={progressByType}
+                  completedSlugs={completedSlugs}
                 />
                 {step.isLocked ? (
                   <p className="text-sm text-muted">

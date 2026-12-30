@@ -112,4 +112,22 @@ test.group('synthesisContentFingerprint (#222)', (group) => {
 
     assert.equal(synthesisContentFingerprint(employee, texts, ids.toReversed()), before)
   })
+
+  test('change quand une action du ciblage est cochée (#236)', async ({ assert }) => {
+    const { employee } = await createCandidate()
+    await synthesisFor(employee)
+    const target = (done: boolean) => ({
+      targets: [{ id: 't1', name: 'AFPA', actions: [{ id: 'a1', label: 'Appeler', done }] }],
+    })
+    const result = await ExerciseResultFactory.merge({
+      employeeId: employee.id,
+      type: EXERCICE_RESULTS_TYPES.TARGETING,
+      data: target(false) as any,
+    }).create()
+    const before = await fingerprint(assert, employee)
+
+    await result.merge({ data: target(true) as any }).save()
+
+    assert.notEqual(await fingerprint(assert, employee), before)
+  })
 })

@@ -133,7 +133,7 @@ donc le libre-service.
    compte (sans mot de passe ni jeton : e-mail, rôle, version des CGU acceptée,
    date de vérification de l'e-mail), type de compte (`accountType` : cabinet ou
    particulier) et date de demande d'effacement, compétences, expériences, formations,
-   résultats d'exercices bruts (tentative en cours comprise) et analyses IA, plan d'accompagnement, notes,
+   résultats d'exercices bruts (tentative en cours et plan d'action du ciblage compris) et analyses IA, plan d'accompagnement, notes,
    paiements du forfait (#94 : date, montant, statut, identifiants Stripe ;
    #139 : remise, libellé et id du code promo — jamais de numéro de carte,
    Stripe seul les détient), demandes

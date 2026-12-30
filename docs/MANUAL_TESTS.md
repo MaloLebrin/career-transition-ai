@@ -327,6 +327,28 @@ Voir § 11.1 (`/inscription`, mot de passe d’au moins 8 caractères, case CGU)
 - **Vérifications**
   - Les éléments sont affichés dans les bons cercles à la réouverture.
 
+### 5.7 bis. Page de résultat et plan d'action du candidat (#236)
+
+- **Étapes**
+  1. Candidat : terminer un exercice, puis revenir sur sa page de résultat depuis l'accueil, la liste des exercices et la notification d'analyse.
+  2. Ciblage : ajouter un secteur suggéré comme cible, valider, puis ajouter, cocher et supprimer une action (échéance facultative) sur la page de résultat.
+  3. Ouvrir à la main `/dashboard/candidat/exercises/<exercice>/result` pour un exercice non terminé, puis pour un exercice d'une étape verrouillée.
+- **Vérifications**
+  - Graphiques, analyse IA ou son état (en cours, échouée avec relance, indisponible), « Refaire l'exercice ».
+  - Une action cochée le reste après rechargement ; l'analyse et la date du résultat ne changent pas ; refaire le ciblage garde les actions des cibles conservées.
+  - Étape 3 : page introuvable (404) dans les deux cas.
+  - Particulier sans forfait, exercice du forfait déjà terminé : carte du forfait, aucune réponse dans la page ni dans les données reçues.
+  - Une ancienne notification, qui mène à l'exercice, s'ouvre toujours.
+
+### 5.7 ter. Synthèse à l'écran du candidat (#236)
+
+- **Étapes** : partager la synthèse côté conseiller, l'ouvrir côté candidat, puis télécharger le PDF.
+- **Vérifications**
+  - Mêmes rubriques que le PDF : profil, parcours, compétences, résultats et analyses, plan d'action du ciblage, textes partagés.
+  - Synthèse non partagée ou forfait non réglé : rien de tout cela, ni à l'écran ni dans les données reçues.
+  - Une action cochée après la génération propose « Régénérer le PDF ».
+  - À 320 px de large, aucun défilement horizontal.
+
 ### 5.8. Sauvegarde de brouillons
 
 - **Étapes générales**

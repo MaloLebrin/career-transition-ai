@@ -42,7 +42,7 @@ describe('PlanStepItem', () => {
           exercise({ id: 1, type: 'life_curve', date: '2024-01-01', progressPercent: 100 }),
           exercise({ id: 2, type: 'LIFE_CURVE', date: '2024-03-01', progressPercent: 40 }),
           exercise({ id: 3, type: 'life_curve', date: '2024-02-01', progressPercent: 90 }),
-          exercise({ id: 4, type: 'values', date: null, progressPercent: null }),
+          exercise({ id: 4, type: 'values', status: 'draft', date: null, progressPercent: null }),
         ]}
       />
     )
@@ -55,6 +55,7 @@ describe('PlanStepItem', () => {
     const links = screen.getAllByRole('link')
     expect(links.map((l) => l.getAttribute('href'))).toEqual([
       '/dashboard/candidat/exercises/life_curve',
+      '/dashboard/candidat/exercises/life_curve/result',
       '/dashboard/candidat/exercises/values',
     ])
     // La progression retenue est celle du résultat le plus récent

@@ -61,6 +61,25 @@ describe('TargetingTool — parcours complet', () => {
     expect(screen.getByText(/Utilisez le bouton IA ou ajoutez manuellement/)).toBeInTheDocument()
   })
 
+  test('un secteur suggéré s’ajoute comme cible, une seule fois (#236)', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    render(<TargetingTool onSave={onSave} onSaveDraft={vi.fn()} employeeProfile={profile} />)
+
+    await user.click(screen.getByRole('button', { name: /Faire brainstormer l'IA/ }))
+    const sector = await screen.findByRole('button', {
+      name: '+ Secteur : Formation professionnelle',
+    })
+    await user.click(sector)
+    await user.click(sector)
+    expect(screen.getByText('Ma liste de cibles (1)')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Valider mon ciblage expert/ }))
+    expect(onSave.mock.calls[0][0].targets).toEqual([
+      expect.objectContaining({ name: 'Formation professionnelle', type: 'Secteur' }),
+    ])
+  })
+
   test('les suggestions IA s’affichent et un clic ajoute l’entreprise en cible', async () => {
     const user = userEvent.setup()
     const onSave = vi.fn()
@@ -69,7 +88,6 @@ describe('TargetingTool — parcours complet', () => {
     await user.click(screen.getByRole('button', { name: /Faire brainstormer l'IA/ }))
     expect(suggestTargets).toHaveBeenCalledWith(profile)
     expect(await screen.findByText("Suggestions de l'IA")).toBeInTheDocument()
-    expect(screen.getByText('Secteur: Formation professionnelle')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: '+ AFPA' }))
     expect(screen.getByText('Ma liste de cibles (1)')).toBeInTheDocument()

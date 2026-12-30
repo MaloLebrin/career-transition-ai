@@ -1,6 +1,15 @@
 import { Text, View } from '@react-pdf/renderer'
+import { targetActions } from '#shared/helpers/exercise/target_actions'
+import type { TargetAction } from '#shared/types/exercise/tool'
+import { formatDate } from '../components.js'
 import { C } from '../styles.js'
 import { safeArr, safeObj } from './chart_helpers.js'
+
+/** Ligne du plan d'action (#236) : sans pictogramme, Helvetica n'a pas de case à cocher. */
+export function targetActionText(action: TargetAction): string {
+  const due = action.dueDate ? ` (pour le ${formatDate(action.dueDate)})` : ''
+  return `${action.done ? 'Fait' : 'À faire'} : ${action.label}${due}`
+}
 
 // ─── TARGETING ────────────────────────────────────────────────────────────────
 
@@ -11,6 +20,7 @@ export function TargetingChart({ data }: { data: unknown }) {
     type?: string
     comment?: string
     advisorComment?: string
+    actions?: unknown
   }>
 
   if (targets.length === 0) return null
@@ -58,6 +68,14 @@ export function TargetingChart({ data }: { data: unknown }) {
           {t.advisorComment && (
             <Text style={{ fontSize: 8, color: C.gray, lineHeight: 1.4 }}>{t.advisorComment}</Text>
           )}
+          {targetActions(t).map((action) => (
+            <Text
+              key={action.id}
+              style={{ fontSize: 8, color: C.medium, lineHeight: 1.4, marginTop: 2 }}
+            >
+              {targetActionText(action)}
+            </Text>
+          ))}
         </View>
       ))}
     </View>

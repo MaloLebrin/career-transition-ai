@@ -7,6 +7,7 @@ import {
   type NotificationType,
 } from '#shared/constants/notifications'
 import { SUPER_ADMIN_PATHS } from '#shared/constants/super_admin'
+import { candidateExerciseResultPath } from '#shared/helpers/exercises'
 
 const candidateStep = (stepId: number) => `/dashboard/candidat/steps/${stepId}`
 const candidateSynthesis = () => '/dashboard/candidat/synthesis'
@@ -41,7 +42,7 @@ export const NOTIFICATION_LINKS = {
       isB2c ? BILLING_ADMIN_PATHS.b2c : SUPER_ADMIN_PATHS.organization(organizationId),
   },
   [NOTIFICATION_TYPES.AI_ANALYSIS_READY_CANDIDATE]: {
-    candidate: (exerciseType: string) => `/dashboard/candidat/exercises/${exerciseType}`,
+    candidate: candidateExerciseResultPath,
   },
   [NOTIFICATION_TYPES.RESULTS_UNLOCKED]: { candidate: () => '/dashboard/candidat' },
   [NOTIFICATION_TYPES.RESULTS_ACCESS_REVOKED]: { candidate: () => BILLING_PATHS.offer },

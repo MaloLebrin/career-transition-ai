@@ -845,6 +845,83 @@ test.group('ExerciseResultsService — contournement de l’analyse gratuite (M5
   })
 })
 
+test.group('ExerciseResultsService — plan d’action du ciblage (#236)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+  const type = EXERCICE_RESULTS_TYPES.TARGETING
+  const action = { id: 'a1', label: 'Appeler', dueDate: null, done: true }
+  const target = { id: 't1', name: 'AFPA', type: 'Entreprise', comment: 'Proche' }
+
+  async function targetingWithActions() {
+    const service = await app.container.make(ExerciseResultsService)
+    const { employee } = await createCandidate()
+    const result = await ExerciseResultFactory.merge({
+      employeeId: employee.id,
+      type,
+      data: { targets: [target] } as any,
+    })
+      .apply('analyzed')
+      .create()
+    await service.updateTargetActions({
+      employeeId: employee.id,
+      target: 'id:t1',
+      actions: [action],
+    })
+    await result.refresh()
+    return { service, employee, result }
+  }
+
+  const save = (service: ExerciseResultsService, employeeId: number, targets: unknown[]) =>
+    service.saveResult({
+      employeeId,
+      type,
+      status: exerciceResultStatusValues.COMPLETED,
+      data: { targets } as any,
+      plan: [],
+    })
+
+  test('mêmes cibles revalidées : actions conservées, celles du client ignorées', async ({
+    assert,
+  }) => {
+    const { service, employee, result } = await targetingWithActions()
+    await save(service, employee.id, [{ ...target, actions: [{ ...action, label: 'Forgée' }] }])
+
+    await result.refresh()
+    assert.deepEqual(result.data.targets, [{ ...target, actions: [action] }])
+  })
+
+  test('les actions ne périment pas l’analyse : elle reste la même', async ({ assert }) => {
+    // Particulier sur exercice hors forfait : aucune analyse n'est relancée par le job.
+    const service = await app.container.make(ExerciseResultsService)
+    const { employee } = await createB2cCandidate()
+    const result = await ExerciseResultFactory.merge({
+      employeeId: employee.id,
+      type,
+      data: { targets: [{ ...target, actions: [action] }] } as any,
+      qualitativeAnalysis: 'Analyse d’origine',
+    }).create()
+    await save(service, employee.id, [target])
+
+    await result.refresh()
+    assert.equal(result.qualitativeAnalysis, 'Analyse d’origine')
+  })
+
+  test('reprise et tentative : le plan d’action ne passe pas par l’outil', async ({ assert }) => {
+    const { service, employee, result } = await targetingWithActions()
+    const { initialDraft } = await service.findSavedState(employee.id, type)
+    assert.notInclude(JSON.stringify(initialDraft), action.label)
+
+    await service.saveDraft({
+      employeeId: employee.id,
+      type,
+      data: { targets: [{ ...target, actions: [action] }] } as any,
+      newAttempt: true,
+    })
+    await result.refresh()
+    assert.deepEqual(result.attemptData, { targets: [target] } as any)
+    assert.deepEqual(result.data.targets, [{ ...target, actions: [action] }])
+  })
+})
+
 test.group('ExerciseResultsService — nouvelle tentative (#217)', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
   const type = EXERCICE_RESULTS_TYPES.PERSONALITY

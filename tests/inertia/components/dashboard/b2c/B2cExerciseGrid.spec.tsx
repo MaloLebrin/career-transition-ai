@@ -31,7 +31,14 @@ const unpaid: ExerciseAccess = {
 
 describe('B2cExerciseGrid (#100)', () => {
   test('gratuits d’abord avec badge « Gratuit », exercice du forfait verrouillé derrière', () => {
-    render(<B2cExerciseGrid exercises={exercises} exerciseAccess={unpaid} progressByType={{}} />)
+    render(
+      <B2cExerciseGrid
+        exercises={exercises}
+        exerciseAccess={unpaid}
+        progressByType={{}}
+        completedSlugs={[]}
+      />
+    )
 
     const items = within(screen.getByRole('list', { name: 'Vos exercices' })).getAllByRole(
       'listitem'
@@ -60,6 +67,7 @@ describe('B2cExerciseGrid (#100)', () => {
           unlockedExerciseSlugs: ['motivation', 'values', 'disc'],
         }}
         progressByType={{ motivation: 100, disc: 40 }}
+        completedSlugs={['motivation']}
       />
     )
 
@@ -71,6 +79,24 @@ describe('B2cExerciseGrid (#100)', () => {
     expect(screen.queryByText('Débloquer')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Terminé')).toBeInTheDocument()
     expect(screen.getByText('En cours · 40 %')).toBeInTheDocument()
+    // Exercice terminé : son résultat, en plus de l'outil (#236).
+    expect(
+      screen.getByRole('link', { name: 'Voir le résultat : Analyse Motivations' })
+    ).toHaveAttribute('href', '/dashboard/candidat/exercises/motivation/result')
+    expect(screen.getAllByRole('link', { name: /Voir le résultat/ })).toHaveLength(1)
     expect(screen.getByText('À commencer')).toBeInTheDocument()
+  })
+
+  test('brouillon rempli à 100 % : ni « Terminé » ni lien vers un résultat (#236)', () => {
+    render(
+      <B2cExerciseGrid
+        exercises={exercises}
+        exerciseAccess={unpaid}
+        progressByType={{ motivation: 100 }}
+        completedSlugs={[]}
+      />
+    )
+    expect(screen.queryByLabelText('Terminé')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Voir le résultat/ })).not.toBeInTheDocument()
   })
 })

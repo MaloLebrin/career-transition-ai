@@ -76,7 +76,7 @@ export class CandidateNotificationsService {
   }
 
   /**
-   * Analyse IA d'un exercice prête, à lire sur la page de l'exercice.
+   * Analyse IA d'un exercice prête, à lire sur la page de son résultat (#236).
    * L'appelant vérifie que le candidat y a accès
    * (`ExerciseAccessService.canReadAnalysis`, #221).
    */

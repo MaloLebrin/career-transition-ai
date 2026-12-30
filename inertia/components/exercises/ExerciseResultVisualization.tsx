@@ -7,14 +7,17 @@ import DiscResultView from './disc/DiscResultView'
 import LifeCurveResultView from './life_curve/LifeCurveResultView'
 import SkillMappingResultView from './skill_mapping/SkillMappingResultView'
 import TargetingResultView from './targeting/TargetingResultView'
+import type { RenderTargetActions } from './results/TargetingResultView'
 import PersonalityResultView from './personality/PersonalityResultView'
 import ValuesResultView from './values/ValuesResultView'
 
 interface Props {
   result: ExerciseResult
+  /** Ciblage (#236) : plan d'action modifiable, à la place de la liste en lecture seule. */
+  renderTargetActions?: RenderTargetActions
 }
 
-export default function ExerciseResultVisualization({ result }: Props) {
+export default function ExerciseResultVisualization({ result, renderTargetActions }: Props) {
   const data = result.data ?? {}
   const resultType = (result.type ?? '').toLowerCase().replace(/-/g, '_')
 
@@ -63,7 +66,7 @@ export default function ExerciseResultVisualization({ result }: Props) {
 
     case EXERCICE_RESULTS_TYPES.TARGETING: {
       const targets = Array.isArray(data.targets) ? data.targets : []
-      return <TargetingResultView targets={targets} />
+      return <TargetingResultView targets={targets} renderActions={renderTargetActions} />
     }
 
     case EXERCICE_RESULTS_TYPES.PERSONALITY: {

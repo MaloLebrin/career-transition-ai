@@ -531,7 +531,7 @@ test.group('Candidat — exercices : résultat (POST)', (group) => {
       .redirects(0)
 
     response.assertStatus(302)
-    response.assertHeader('location', '/dashboard/candidat')
+    response.assertHeader('location', `${BASE}/${EXERCICE_RESULTS_TYPES.MOTIVATION}/result`)
     response.assertFlashMessage(
       'success',
       "Exercice « Analyse Motivations » enregistré. L'analyse IA se prépare en arrière-plan."
@@ -817,7 +817,7 @@ test.group('Candidat B2C — exercices (#100)', (group) => {
       .json(resultPayload())
       .redirects(0)
     first.assertStatus(302)
-    first.assertHeader('location', '/dashboard/candidat')
+    first.assertHeader('location', `${BASE}/${EXERCICE_RESULTS_TYPES.MOTIVATION}/result`)
 
     const stored = await ExerciseResult.query()
       .where('employeeId', employee.id)
@@ -868,7 +868,7 @@ test.group('Candidat B2C — exercices (#100)', (group) => {
       .json(resultPayload(forged))
       .redirects(0)
     response.assertStatus(302)
-    response.assertHeader('location', '/dashboard/candidat')
+    response.assertHeader('location', `${BASE}/${EXERCICE_RESULTS_TYPES.MOTIVATION}/result`)
 
     const stored = await ExerciseResult.query()
       .where('employeeId', employee.id)

@@ -13,6 +13,7 @@ import {
   type QualitativeAnalysisStatus,
 } from '#shared/constants/exercises'
 import { buildEmployeeAiProfile, pseudonymizeForAi } from '#shared/helpers/ai/exercise_profile'
+import { withoutTargetActions } from '#shared/helpers/exercise/target_actions'
 import { buildQualitativePromptForExerciseType } from '#shared/helpers/ai/prompts/exercises/index'
 import { QUEUE_NAMES } from '#utils/queues/queue_names'
 import { randomUUID } from 'node:crypto'
@@ -191,7 +192,8 @@ export default class AnalyzeExerciseQualitativeJob extends Job<AnalyzeExerciseQu
     const identity = { name: employee.name, email: employee.email }
     const prompt = buildQualitativePromptForExerciseType(result.type, {
       profile: pseudonymizeForAi(buildEmployeeAiProfile(employee as any), identity),
-      exerciseData: pseudonymizeForAi(result.data, identity),
+      // Le plan d'action du ciblage n'est jamais envoyé à l'IA (#236).
+      exerciseData: pseudonymizeForAi(withoutTargetActions(result.data), identity),
     })
 
     if (result.qualitativeAnalysisStatus !== QUALITATIVE_ANALYSIS_STATUSES.PENDING) {
