@@ -71,6 +71,15 @@ test.describe('accessibilité (axe, WCAG 2.2 A et AA) et largeur à 320 px', () 
       'candidat-profil': '/dashboard/candidat/profile',
     })
     await signOutBrowser()
+    const followed = await harness.scenario('b2b-with-plan', {
+      unlocked: ['values'],
+      completed: { values: { selectedValues: ['Autonomie'] } },
+    })
+    await loginAs(followed.candidate)
+    await expectAccessible(page, {
+      'candidat-resultat': '/dashboard/candidat/exercises/values/result',
+    })
+    await signOutBrowser()
     const b2c = await harness.scenario('b2c-candidate')
     await loginAs(b2c.candidate)
     await expectAccessible(page, {

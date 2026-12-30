@@ -140,7 +140,7 @@ Règles :
 ## Accessibilité et mobile
 
 `acces/accessibilite.spec.ts` ouvre une trentaine de pages (publiques, candidat, conseiller, super
-admin) : axe (`@axe-core/playwright`, règles WCAG 2.1 A et AA) à la taille d'un ordinateur, puis
+admin) : axe (`@axe-core/playwright`, règles WCAG 2.2 A et AA) à la taille d'un ordinateur, puis
 largeur à 320 px, où rien ne doit faire défiler la page de côté.
 
 Une violation qui ne peut pas être corrigée tout de suite s'ajoute à `KNOWN_VIOLATIONS`
