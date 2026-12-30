@@ -129,6 +129,23 @@ test.group('TeamNotificationsService (#221)', (group) => {
     )
   })
 
+  test('PDF demandé par un conseiller qui n’a plus la fiche : l’équipe actuelle (#230)', async ({
+    assert,
+  }) => {
+    const organization = await createOrganization()
+    const former = await createAdvisor(organization)
+    const advisor = await createAdvisor(organization)
+    const { employee } = await createCandidate({ organization, advisor })
+
+    await service.pdfExportReady(employee, { id: 3, userId: former.id }, { candidateCanView: true })
+
+    const rows = await Notification.query().where('type', NOTIFICATION_TYPES.PDF_EXPORT_COMPLETED)
+    assert.deepEqual(
+      rows.map(({ userId }) => userId),
+      [advisor.id]
+    )
+  })
+
   test('PDF demandé par le candidat : sa page pour lui, la fiche pour son conseiller', async ({
     assert,
   }) => {

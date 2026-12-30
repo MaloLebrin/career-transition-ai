@@ -13,8 +13,8 @@ import { inject } from '@adonisjs/core'
 /**
  * Liste de suivi des exports PDF. Le super admin voit tout ; les autres
  * membres d'équipe, les exports des candidats de leur périmètre
- * (`teamEmployeeScope` : organisation, et candidats assignés dans
- * l'organisation plateforme). Paginée (`LIST_PAGE_SIZE`), les plus récents d'abord.
+ * (`teamEmployeeScope` : organisation entière pour l'admin, candidats assignés
+ * pour un conseiller ou un expert). Paginée (`LIST_PAGE_SIZE`), les plus récents d'abord.
  */
 @inject()
 export class PdfExportsService {

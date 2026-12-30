@@ -1,7 +1,9 @@
 import { nextStepNumber } from '#shared/helpers/support_plan'
+import type { AdvisorAssignment } from '#shared/types/employee/advisor'
 import type { ExerciseAccess } from '#shared/types/exercise/access'
 import { Head } from '@inertiajs/react'
 import { useMemo } from 'react'
+import { AdvisorAssignmentCard } from '~/components/dashboard/advisor/employees/detail/AdvisorAssignmentCard'
 import { AdvisorNotesField } from '~/components/dashboard/advisor/employees/detail/AdvisorNotesField'
 import { EmployeeDetailHeader } from '~/components/dashboard/advisor/employees/detail/EmployeeDetailHeader'
 import { EmployeeSkillsCard } from '~/components/dashboard/advisor/employees/detail/EmployeeSkillsCard'
@@ -19,6 +21,8 @@ interface EmployeeDetailProps {
   employeeId: string
   employee: Employee
   notes?: Note[]
+  /** `null` : l'utilisateur ne décide pas du conseiller (#230). */
+  advisorAssignment?: AdvisorAssignment | null
   /** Actions du plan acceptées par le serveur pour ce membre d'équipe (#218). */
   canManagePlan?: boolean
   /** Accès d'un particulier aux exercices, `null` pour un candidat de cabinet (#218). */
@@ -29,6 +33,7 @@ export default function DashboardEmployeeDetail({
   employeeId,
   employee: selectedEmployee,
   notes = [],
+  advisorAssignment = null,
   canManagePlan = true,
   exerciseAccess = null,
 }: EmployeeDetailProps) {
@@ -77,6 +82,9 @@ export default function DashboardEmployeeDetail({
               />
             </div>
             <div className="lg:col-span-4 space-y-8">
+              {advisorAssignment && (
+                <AdvisorAssignmentCard employeeId={employeeId} assignment={advisorAssignment} />
+              )}
               <EmployeeSkillsCard skills={selectedEmployee.skills} />
 
               <NotesSection

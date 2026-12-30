@@ -9,6 +9,7 @@ import {
   createAdmin,
   createAdvisor,
   createB2cCandidate,
+  createEmployeeFor,
   createInHouseExpert,
   createSuperAdmin,
 } from '#tests/support/actors'
@@ -39,11 +40,10 @@ async function ids(user: User, status?: string) {
 test.group('PdfExportsService.listForUser', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
 
-  test('un conseiller ne voit que les exports de son organisation', async ({ assert }) => {
+  test('un conseiller ne voit que les exports de ses candidats (#230)', async ({ assert }) => {
     const advisor = await createAdvisor()
-    const mine = await exportOf(
-      await EmployeeFactory.merge({ organizationId: advisor.organizationId }).create()
-    )
+    const mine = await exportOf(await createEmployeeFor(advisor))
+    await exportOf(await EmployeeFactory.merge({ organizationId: advisor.organizationId }).create())
     const other = await createAdvisor()
     await exportOf(await EmployeeFactory.merge({ organizationId: other.organizationId }).create())
 

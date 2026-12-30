@@ -22,6 +22,8 @@ import {
   createSuperAdmin,
 } from '#tests/support/actors'
 import { countQueries } from '#tests/utils/query_counter'
+import type { NoteLinks } from '#shared/types/note/inputs'
+import db from '@adonisjs/lucid/services/db'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { test } from '@japa/runner'
 
@@ -256,5 +258,83 @@ test.group('NotesService — note sur un particulier réassigné (#167)', (group
 
     const error = await service.getEditableNote(expertA, note.id).catch((e) => e)
     assert.instanceOf(error, NoteNotFoundError)
+  })
+})
+
+test.group('NotesService — notes privées (#230)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  async function setup() {
+    const advisor = await createAdvisor()
+    const admin = await createAdmin(await Organization.findOrFail(advisor.organizationId))
+    const employee = await createEmployeeFor(advisor)
+    const note = (authorId: number, visibility: 'private' | 'shared', links: object = {}) =>
+      NoteFactory.merge({
+        organizationId: employee.organizationId,
+        employeeId: employee.id,
+        authorId,
+        visibility,
+        ...links,
+      }).create()
+    return { advisor, admin, employee, note }
+  }
+
+  test('listForTeam : partagées et siennes, sans requête par note', async ({ assert }) => {
+    const { advisor, admin, employee, note } = await setup()
+    const own = await note(advisor.id, NOTE_VISIBILITY.PRIVATE)
+    const shared = await note(admin.id, NOTE_VISIBILITY.SHARED)
+    const adminOnly = await note(admin.id, NOTE_VISIBILITY.PRIVATE)
+    const service = new NotesService()
+    const idsFor = async (user: { id: number }) => {
+      const notes = await service.listForTeam(user, employee.id)
+      return notes.map(({ id }) => id)
+    }
+
+    assert.sameMembers(await idsFor(advisor), [own.id, shared.id])
+    assert.sameMembers(await idsFor(admin), [shared.id, adminOnly.id])
+    const count = await countQueries(() => service.listForTeam(advisor, employee.id))
+    assert.equal(count, 2, 'notes, puis auteurs')
+  })
+
+  test('listForTeam : `links` restreint au rendez-vous ou aux résultats donnés', async ({
+    assert,
+  }) => {
+    const { advisor, employee, note } = await setup()
+    const step = await SupportPlanStepFactory.merge({ employeeId: employee.id }).create()
+    const result = await ExerciseResultFactory.merge({ employeeId: employee.id }).create()
+    await note(advisor.id, NOTE_VISIBILITY.PRIVATE)
+    const onStep = await note(advisor.id, NOTE_VISIBILITY.PRIVATE, { supportPlanStepId: step.id })
+    const onResult = await note(advisor.id, NOTE_VISIBILITY.PRIVATE, {
+      exerciseResultId: result.id,
+    })
+    const idsFor = async (links: NoteLinks) => {
+      const notes = await new NotesService().listForTeam(advisor, employee.id, links)
+      return notes.map(({ id }) => id)
+    }
+
+    assert.deepEqual(await idsFor({ exerciseResultIds: [result.id] }), [onResult.id])
+    assert.sameMembers(
+      await idsFor({ supportPlanStepId: step.id, exerciseResultIds: [result.id] }),
+      [onStep.id, onResult.id]
+    )
+    assert.deepEqual(await idsFor({ exerciseResultIds: [] }), [], 'aucun résultat, aucune note')
+  })
+
+  test('detachPrivateNotesOfOthers : ni les siennes ni les partagées', async ({ assert }) => {
+    const { advisor, admin, employee, note } = await setup()
+    const result = await ExerciseResultFactory.merge({ employeeId: employee.id }).create()
+    const links = { exerciseResultId: result.id }
+    const others = await note(advisor.id, NOTE_VISIBILITY.PRIVATE, links)
+    const own = await note(admin.id, NOTE_VISIBILITY.PRIVATE, links)
+    const shared = await note(advisor.id, NOTE_VISIBILITY.SHARED, links)
+
+    await db.transaction((trx) =>
+      new NotesService().detachPrivateNotesOfOthers(admin, [result.id], trx)
+    )
+
+    await Promise.all([others.refresh(), own.refresh(), shared.refresh()])
+    assert.isNull(others.exerciseResultId)
+    assert.equal(own.exerciseResultId, result.id)
+    assert.equal(shared.exerciseResultId, result.id)
   })
 })

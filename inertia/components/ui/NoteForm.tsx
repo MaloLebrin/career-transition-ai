@@ -1,3 +1,4 @@
+import { NOTE_READERS_NOTICES } from '#shared/constants/note'
 import { AlertTriangle, Lock, Users } from 'lucide-react'
 import { memo, useCallback, useState } from 'react'
 import type { NoteVisibility } from '~/types/note'
@@ -108,13 +109,12 @@ const NoteForm = memo(function NoteForm({
           </button>
         </div>
 
-        {/* Avertissement si partagée */}
+        {/* Qui lira la note */}
+        {!isShared && <p className="text-xs text-muted px-1">{NOTE_READERS_NOTICES.private}</p>}
         {isShared && (
           <div className="flex items-start gap-3 p-3 bg-warning-soft border border-warning/30 rounded-xl animate-fadeIn">
             <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" />
-            <p className="text-xs text-warning font-medium">
-              Cette note sera visible par l'accompagné dans son espace personnel.
-            </p>
+            <p className="text-xs text-warning font-medium">{NOTE_READERS_NOTICES.shared}</p>
           </div>
         )}
       </div>

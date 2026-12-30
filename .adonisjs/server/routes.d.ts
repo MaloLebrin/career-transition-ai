@@ -128,6 +128,7 @@ export type ScannedRoutes = {
     'employees.resend_onboarding_link': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'employees.archive': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'employees.restore': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'organization_team.assign_candidate': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'employee_syntheses.show_advisor': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'employee_syntheses.update_advisor': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'employee_syntheses.share': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -402,6 +403,7 @@ export type ScannedRoutes = {
     'auth.update_from_dashboard': { paramsTuple?: []; params?: {} }
     'notes.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'employees.update_from_dashboard': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'organization_team.assign_candidate': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'employee_syntheses.update_advisor': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'support_plan_steps.update': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'stepId': ParamValue} }
   }

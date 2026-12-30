@@ -6,32 +6,23 @@ import { USERS_ROLES } from '#shared/types/advisor/roles'
  * Périmètre des fiches candidat visibles par un membre d'équipe, à passer à
  * `Employee.query().where(teamEmployeeScope(user))`.
  *
- * Toujours borné à `user.organizationId` (autre organisation → 404). Dans
- * l'organisation plateforme, qui porte aussi les particuliers B2C, un
- * conseiller ou un expert ne voit que les candidats qui lui sont assignés
- * (`employees.advisor_id`) ; l'admin garde la vue d'ensemble. Hors plateforme,
- * le comportement reste celui du cabinet (toute l'organisation).
+ * Toujours borné à `user.organizationId` (autre organisation → 404). Un
+ * conseiller ou un expert n'atteint que les candidats qui lui sont assignés
+ * (`employees.advisor_id`), dans un cabinet comme sur la plateforme (#230) : le
+ * candidat d'un collègue ou une fiche sans conseiller répond 404. L'admin garde
+ * toute l'organisation.
  */
 export function teamEmployeeScope(user: Pick<User, 'id' | 'role' | 'organizationId'>) {
   const restricted = user.role === USERS_ROLES.ADVISOR || user.role === USERS_ROLES.EXPERT
   return (query: any) => {
     query.where('organizationId', user.organizationId)
-    if (restricted) {
-      query.where((scope: any) =>
-        scope
-          .where('advisorId', user.id)
-          .orWhereRaw(
-            'NOT EXISTS (SELECT 1 FROM organizations WHERE organizations.id = employees.organization_id AND organizations.is_platform = true)'
-          )
-      )
-    }
+    if (restricted) query.where('advisorId', user.id)
   }
 }
 
 /**
- * Fiches suivies par un membre d'équipe (#176) : `teamEmployeeScope`, restreint
- * à ses propres candidats pour un conseiller, fiches supprimées exclues. Un seul
- * périmètre pour l'accueil, la barre latérale et la liste paginée : le total
+ * Fiches suivies par un membre d'équipe (#176) : `teamEmployeeScope`, fiches
+ * supprimées exclues. Un seul périmètre pour l'accueil, la barre latérale et la liste paginée : le total
  * « Voir les N candidats » est celui de la liste vers laquelle le lien mène.
  */
 export function followedEmployeesScope(user: Pick<User, 'id' | 'role' | 'organizationId'>) {
@@ -39,8 +30,24 @@ export function followedEmployeesScope(user: Pick<User, 'id' | 'role' | 'organiz
   return (query: any) => {
     team(query)
     query.whereNull('deletedAt')
-    if (user.role === USERS_ROLES.ADVISOR) query.where('advisorId', user.id)
   }
+}
+
+/**
+ * Fiches sans conseiller actif (#230) : aucun conseiller, ou un compte
+ * désactivé, supprimé, sans rôle d'équipe ou d'une autre organisation. Seul
+ * l'admin y accède ; même définition que `teamRecipientIds`, qui le prévient.
+ */
+export function withoutActiveAdvisorScope(query: any) {
+  query.whereNotExists((advisor: any) =>
+    advisor
+      .from('users')
+      .whereColumn('users.id', 'employees.advisor_id')
+      .whereColumn('users.organization_id', 'employees.organization_id')
+      .whereIn('users.role', [USERS_ROLES.ADMIN, USERS_ROLES.ADVISOR, USERS_ROLES.EXPERT])
+      .whereNull('users.disabled_at')
+      .whereNull('users.deleted_at')
+  )
 }
 
 /** Fiches non archivées : accueil conseiller et filtre `unarchived` de la liste (#220). */

@@ -13,20 +13,25 @@ import { CandidateLicenseLimitReachedError } from '#exceptions/team_errors'
 import Employee from '#models/employee'
 import OnboardingToken, { ONBOARDING_TOKEN_PURPOSES } from '#models/onboarding_token'
 import User from '#models/user'
+import { AdvisorAssignmentService, employeeAdvisor } from '#services/advisor_assignment_service'
 import { OnboardingMailService } from '#services/onboarding_mail_service'
 import {
   FRENCH_NAME_ORDER,
   followedEmployeesScope,
   teamEmployeeScope,
   unarchivedEmployeesScope,
+  withoutActiveAdvisorScope,
 } from '#services/team_employee_scope_service'
 import { UserEmailService } from '#services/user_email_service'
+import {
+  EMPLOYEE_ADVISOR_FILTERS,
+  EMPLOYEE_STATUS_FILTERS,
+  EMPLOYEES_STATUS,
+} from '#shared/constants/employee'
 import { isAccessClosedByArchive } from '#shared/helpers/employee/archive'
-import { EMPLOYEE_STATUS_FILTERS, EMPLOYEES_STATUS } from '#shared/constants/employee'
 import { MAX_LICENSES_CANDIDATES } from '#shared/constants/organisation'
 import { LIST_PAGE_SIZE } from '#shared/constants/pagination'
-import type { EmployeeListParams } from '#shared/types/employee/list'
-import type { Paginated } from '#shared/types/pagination'
+import type { EmployeeListParams, EmployeeListPage } from '#shared/types/employee/list'
 import Organization from '#models/organization'
 import { lockOrganization } from '#utils/organization_lock'
 import { forNoKeyUpdate } from '#utils/row_lock'
@@ -48,6 +53,8 @@ function randomPassword(): string {
 
 @inject()
 export class EmployeesService {
+  private readonly assignments = new AdvisorAssignmentService()
+
   constructor(
     private onboardingMailService: OnboardingMailService,
     private userEmails: UserEmailService = new UserEmailService()
@@ -136,11 +143,15 @@ export class EmployeesService {
    * Une page des candidats suivis (`followedEmployeesScope` : périmètre d'équipe, un
    * conseiller ne voit que les siens, fiches supprimées exclues — #176). Recherche (nom, e-mail) et statut côté base ; seul le
    * plan d'accompagnement est préchargé : la liste n'affiche que la progression.
+   * L'admin du cabinet voit aussi le conseiller de chaque fiche et peut filtrer
+   * dessus (#230) ; pour tout autre rôle, le filtre est ignoré.
    */
   public async listForTeam(
     user: User,
     params: EmployeeListParams
-  ): Promise<Paginated<EmployeeDto>> {
+  ): Promise<EmployeeListPage<EmployeeDto>> {
+    const showsAdvisor = await this.assignments.isCabinetAdmin(user)
+    const advisorFilter = showsAdvisor ? params.advisor : null
     const query = Employee.query()
       .where(followedEmployeesScope(user))
       .if(params.status !== null, (q) =>
@@ -148,6 +159,11 @@ export class EmployeesService {
           ? q.where(unarchivedEmployeesScope)
           : q.where('status', params.status!)
       )
+      .if(advisorFilter === EMPLOYEE_ADVISOR_FILTERS.MINE, (q) => q.where('advisorId', user.id))
+      .if(advisorFilter === EMPLOYEE_ADVISOR_FILTERS.UNASSIGNED, (q) =>
+        q.where(withoutActiveAdvisorScope)
+      )
+      .if(showsAdvisor, (q) => q.preload('advisor'))
       .preload('supportPlanSteps')
       .orderByRaw(FRENCH_NAME_ORDER)
       .orderBy('id', 'asc')
@@ -155,8 +171,15 @@ export class EmployeesService {
 
     const paginator = await query.paginate(params.page, LIST_PAGE_SIZE)
     return {
-      items: paginator.all().map(mapEmployee),
+      items: paginator
+        .all()
+        .map((employee) =>
+          showsAdvisor
+            ? { ...mapEmployee(employee), advisor: employeeAdvisor(employee) }
+            : mapEmployee(employee)
+        ),
       pagination: paginationMeta(paginator, LIST_PAGE_SIZE),
+      showsAdvisor,
     }
   }
 

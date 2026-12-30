@@ -19,13 +19,13 @@ import { readdir, readFile } from 'node:fs/promises'
  *   de relations (`load*`, `preload`, `related`).
  */
 const QUERY_BASELINE: Record<string, number> = {
-  'employees_controller.ts': 7,
-  'exercise_results_controller.ts': 4,
+  'employees_controller.ts': 6,
+  'exercise_results_controller.ts': 3,
 }
 
 const LUCID_BASELINE: Record<string, number> = {
-  'employees_controller.ts': 25,
-  'exercise_results_controller.ts': 8,
+  'employees_controller.ts': 24,
+  'exercise_results_controller.ts': 7,
 }
 
 const QUERY_PATTERN = /\.query\(/g

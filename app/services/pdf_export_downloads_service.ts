@@ -30,8 +30,8 @@ export class PdfExportDownloadsService {
    * Export lisible par `user` :
    * - super admin : tous ;
    * - conseiller, expert, admin : ceux des fiches de son périmètre d'équipe
-   *   (`teamEmployeeScope` : dans l'organisation plateforme, un conseiller ou
-   *   un expert ne voit que les particuliers qui lui sont assignés, #167) ;
+   *   (`teamEmployeeScope` : un conseiller ou un expert ne voit que les
+   *   candidats qui lui sont assignés, #167, #230) ;
    * - candidat : ceux de sa fiche, tant qu'il peut voir la synthèse affichée
    *   (`EmployeeSynthesisService.candidateCanView`, vérifié à chaque
    *   téléchargement, #222) : partage retiré en B2B, forfait non réglé ou
@@ -47,7 +47,7 @@ export class PdfExportDownloadsService {
     const query = PdfExport.query().where('id', exportId)
     if (!isSuperAdmin(user.role)) {
       // La fiche du périmètre d'équipe décide (#167) : un export que l'expert a
-      // lui-même demandé devient introuvable si le particulier est réassigné.
+      // lui-même demandé devient introuvable si le candidat est réassigné.
       // L'`organizationId` de l'export reste vérifié en plus, par défense en
       // profondeur (une ligne incohérente avec sa fiche ne sort pas).
       query

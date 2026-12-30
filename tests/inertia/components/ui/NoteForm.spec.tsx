@@ -71,4 +71,13 @@ describe('NoteForm', () => {
     await user.click(screen.getByRole('button', { name: 'Annuler' }))
     expect(onCancel).toHaveBeenCalledTimes(1)
   })
+
+  test('dit qui lira la note, privée puis partagée (#230)', async () => {
+    const { user } = renderWithUser(<NoteForm onSubmit={vi.fn()} onCancel={vi.fn()} />)
+    expect(screen.getByText(/ni vos collègues, ni l'administrateur/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Partagée/ }))
+    expect(screen.getByText(/membres de l'équipe qui ont accès à sa fiche/)).toBeInTheDocument()
+    expect(screen.queryByText(/ni vos collègues/)).not.toBeInTheDocument()
+  })
 })

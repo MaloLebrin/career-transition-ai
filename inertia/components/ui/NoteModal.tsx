@@ -1,5 +1,6 @@
 import { AlertTriangle, Lock, Users } from 'lucide-react'
 import { memo, useCallback, useId, useState } from 'react'
+import { NOTE_READERS_NOTICES } from '#shared/constants/note'
 import type { Note, NoteVisibility } from '~/types/note'
 import Button from './Button'
 import { Modal } from './Modal'
@@ -127,15 +128,14 @@ export const NoteModal = memo(function NoteModal({
             </button>
           </div>
 
-          {/* Avertissement si partagée */}
+          {/* Qui lira la note */}
+          {!isShared && <p className="text-sm text-muted">{NOTE_READERS_NOTICES.private}</p>}
           {isShared && (
             <div className="flex items-start gap-3 p-4 bg-warning-soft border-2 border-warning/30 rounded-2xl animate-fadeIn">
               <AlertTriangle className="w-5 h-5 text-warning shrink-0 mt-0.5" />
               <div>
                 <p className="text-sm text-warning font-semibold">Attention : note partagée</p>
-                <p className="text-xs text-warning mt-0.5">
-                  L'accompagné pourra lire cette note dans son espace personnel.
-                </p>
+                <p className="text-xs text-warning mt-0.5">{NOTE_READERS_NOTICES.shared}</p>
               </div>
             </div>
           )}

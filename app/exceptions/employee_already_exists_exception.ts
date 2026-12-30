@@ -4,9 +4,9 @@ import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 export const EMPLOYEE_ALREADY_EXISTS_MESSAGES = {
   ACTIVE: 'Un utilisateur avec cet email possède déjà un compte actif dans cette organisation.',
   PENDING:
-    "Un candidat avec cet email existe déjà dans cette organisation. Renvoyez-lui le lien d'activation depuis sa fiche.",
+    "Un candidat avec cet email existe déjà dans cette organisation. Renvoyez-lui le lien d'activation depuis sa fiche. Fiche absente de votre liste : elle est suivie par un collègue ou sans conseiller, voyez avec l’administrateur du cabinet.",
   ARCHIVED:
-    'Un candidat avec cet email est archivé dans cette organisation. Restaurez sa fiche depuis la liste des candidats archivés.',
+    'Un candidat avec cet email est archivé dans cette organisation. Restaurez sa fiche depuis la liste des candidats archivés. Fiche absente de votre liste : elle est suivie par un collègue ou sans conseiller, voyez avec l’administrateur du cabinet.',
 } as const
 
 /**

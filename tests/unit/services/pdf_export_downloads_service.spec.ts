@@ -74,21 +74,30 @@ test.group('PdfExportDownloadsService.findFor — portée', (group) => {
     return () => restoreCloudinary()
   })
 
-  test('conseiller, expert et admin lisent les exports de leur organisation', async ({
+  test('conseiller et expert lisent les exports de leurs candidats, l’admin tous (#230)', async ({
     assert,
   }) => {
     const org = await createOrganization()
+    const admin = await createAdmin(org)
     const advisor = await createAdvisor(org)
-    const { employee } = await createCandidate({ organization: org })
-    const pdfExport = await exportOf(employee, advisor)
+    const expert = await createUser(USERS_ROLES.EXPERT, org)
 
-    for (const user of [
-      advisor,
-      await createAdmin(org),
-      await createUser(USERS_ROLES.EXPERT, org),
+    for (const [owner, colleague] of [
+      [advisor, expert],
+      [expert, advisor],
     ]) {
-      const found = await service.findFor(user, pdfExport.id)
-      assert.equal(found.id, pdfExport.id, user.role)
+      const { employee } = await createCandidate({ organization: org, advisor: owner })
+      // Demandé par le collègue : seule l'assignation de la fiche compte.
+      const pdfExport = await exportOf(employee, colleague)
+
+      for (const user of [owner, admin]) {
+        const found = await service.findFor(user, pdfExport.id)
+        assert.equal(found.id, pdfExport.id, user.role)
+      }
+      await assert.rejects(
+        () => service.findFor(colleague, pdfExport.id),
+        PdfExportNotFoundError as any
+      )
     }
   })
 
@@ -162,7 +171,7 @@ test.group('PdfExportDownloadsService.open — fichier', (group) => {
   test('relaie le PDF avec son nom et son type', async ({ assert }) => {
     const org = await createOrganization()
     const advisor = await createAdvisor(org)
-    const { employee } = await createCandidate({ organization: org })
+    const { employee } = await createCandidate({ organization: org, advisor })
     const pdfExport = await exportOf(employee, advisor)
 
     const file = await service.open(advisor, pdfExport.id)
@@ -175,7 +184,7 @@ test.group('PdfExportDownloadsService.open — fichier', (group) => {
   test('export pas encore terminé : 409, après le contrôle d’accès', async ({ assert }) => {
     const org = await createOrganization()
     const advisor = await createAdvisor(org)
-    const { employee } = await createCandidate({ organization: org })
+    const { employee } = await createCandidate({ organization: org, advisor })
 
     for (const status of [PDF_EXPORT_STATUSES.PENDING, PDF_EXPORT_STATUSES.FAILED]) {
       const pdfExport = await exportOf(employee, advisor, status)
@@ -191,7 +200,7 @@ test.group('PdfExportDownloadsService.open — fichier', (group) => {
   test('fichier absent du stockage ou chemin hors préfixe : 404', async ({ assert }) => {
     const org = await createOrganization()
     const advisor = await createAdvisor(org)
-    const { employee } = await createCandidate({ organization: org })
+    const { employee } = await createCandidate({ organization: org, advisor })
 
     for (const filePath of [null, 'exports/inconnu.pdf', '/tmp/ancien_chemin.pdf']) {
       const pdfExport = await exportOf(employee, advisor, PDF_EXPORT_STATUSES.PENDING)

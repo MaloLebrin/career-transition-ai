@@ -7,11 +7,19 @@ describe('parseEmployeeListParams', () => {
       page: 2,
       search: 'ma',
       status: 'completed',
+      advisor: null,
     })
   })
 
   test('« hors archivés » est un filtre valide (#220)', () => {
     expect(parseEmployeeListParams({ status: 'unarchived' }).status).toBe('unarchived')
+  })
+
+  test('lit le filtre par conseiller, valeur inconnue ignorée (#230)', () => {
+    expect(parseEmployeeListParams({ advisor: 'mine' }).advisor).toBe('mine')
+    expect(parseEmployeeListParams({ advisor: 'unassigned' }).advisor).toBe('unassigned')
+    expect(parseEmployeeListParams({ advisor: 'all' }).advisor).toBeNull()
+    expect(parseEmployeeListParams({ advisor: '12' }).advisor).toBeNull()
   })
 
   test('un statut inconnu ou absent donne null', () => {

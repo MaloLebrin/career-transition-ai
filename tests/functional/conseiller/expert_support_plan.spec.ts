@@ -165,17 +165,22 @@ test.group('Plan d’un particulier — routes par rôle (#218)', (group) => {
   })
 })
 
-test.group('Plan d’un candidat de cabinet — inchangé (#218)', (group) => {
+test.group('Plan d’un candidat de cabinet (#218, #230)', (group) => {
   group.each.setup(() => truncateDb())
 
-  test('conseiller et admin gèrent le plan de tout candidat du cabinet', async ({
+  test('le conseiller assigné et l’admin gèrent le plan, un collègue reçoit 404', async ({
     client,
     assert,
   }) => {
     const organization = await createOrganization()
-    const employee = await createEmployeeFor(await createAdvisor(organization))
+    const advisor = await createAdvisor(organization)
+    const employee = await createEmployeeFor(advisor)
 
-    for (const member of [await createAdvisor(organization), await createAdmin(organization)]) {
+    const colleague = await createAdvisor(organization)
+    const intact = await createStep(employee)
+    assert.deepEqual(await planStatuses(client, colleague, employee, intact.id), everywhere(404))
+
+    for (const member of [advisor, await createAdmin(organization)]) {
       const step = await createStep(employee)
       const page = await client.get(recordUrl(employee.id)).loginAs(member).withInertia()
       const props = assertPage(assert, page, 'dashboard/conseiller/employees/Detail')
@@ -202,19 +207,22 @@ test.group('Plan d’un candidat de cabinet — inchangé (#218)', (group) => {
       )
     )
 
-    for (const [employee, allowed] of [
-      [mine, true],
-      [other, false],
+    const page = await client.get(recordUrl(mine.id)).loginAs(expert).withInertia()
+    const props = assertPage(assert, page, 'dashboard/conseiller/employees/Detail')
+    assert.isTrue(props.canManagePlan)
+    const refused = await client.get(recordUrl(other.id)).loginAs(expert).withInertia()
+    refused.assertStatus(404)
+
+    for (const [employee, status] of [
+      [mine, 302],
+      [other, 404],
     ] as const) {
-      const page = await client.get(recordUrl(employee.id)).loginAs(expert).withInertia()
-      const props = assertPage(assert, page, 'dashboard/conseiller/employees/Detail')
-      assert.equal(props.canManagePlan, allowed)
       const response = await client
         .post(stepsUrl(employee.id))
         .json({ title: 'Nouvelle' })
         .loginAs(expert)
         .redirects(0)
-      response.assertStatus(allowed ? 302 : 404)
+      response.assertStatus(status)
     }
   })
 })

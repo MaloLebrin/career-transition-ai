@@ -1,8 +1,9 @@
-import type Employee from '#models/employee'
+import Employee from '#models/employee'
 import type ExerciseResult from '#models/exercise_result'
 import type PdfExport from '#models/pdf_export'
 import User from '#models/user'
 import { NotificationService } from '#services/notification_service'
+import { teamEmployeeScope } from '#services/team_employee_scope_service'
 import { ACCOUNT_TYPES } from '#shared/constants/b2c'
 import { NOTIFICATION_TYPES } from '#shared/constants/notifications'
 import { getExerciseTitle } from '#shared/helpers/exercises'
@@ -89,8 +90,9 @@ export class TeamNotificationsService {
 
   /**
    * Export PDF prêt : le demandeur, plus l'équipe de la fiche quand c'est le
-   * candidat qui l'a demandé. Le candidat n'est prévenu que s'il peut encore
-   * voir sa synthèse (#222), sinon le lien ne mènerait à rien. Le nom du
+   * candidat qui l'a demandé. Fiche réassignée entre-temps : le demandeur n'y a
+   * plus accès (#230), c'est l'équipe actuelle qui est prévenue. Le candidat
+   * n'est prévenu que s'il peut encore voir sa synthèse (#222), sinon le lien ne mènerait à rien. Le nom du
    * fichier porte celui du candidat : il reste hors de la notification.
    */
   async pdfExportReady(
@@ -105,6 +107,10 @@ export class TeamNotificationsService {
       title: `Export PDF prêt — candidat #${employee.id}`,
       body: 'L’export PDF de la synthèse est disponible au téléchargement.',
       meta: { ...meta, href: NOTIFICATION_LINKS.pdf_export_completed.team(employee.id) },
+    }
+    if (!requestedByCandidate && !(await canReach(pdfExport.userId, employee.id))) {
+      await this.notifyTeam(employee, teamInput)
+      return
     }
     if (!requestedByCandidate) {
       await this.notifications.notify({ userId: pdfExport.userId, ...teamInput })
@@ -134,6 +140,18 @@ export class TeamNotificationsService {
     const recipients = await teamRecipientIds(employee)
     await settleAll(recipients.map((userId) => this.notifications.notify({ userId, ...input })))
   }
+}
+
+/** La fiche est-elle dans le périmètre actuel de ce membre ? Sinon le lien donnerait une 404. */
+async function canReach(memberId: number, employeeId: number): Promise<boolean> {
+  const member = await User.find(memberId)
+  if (!member) return false
+  const employee = await Employee.query()
+    .select('id')
+    .where('id', employeeId)
+    .where(teamEmployeeScope(member))
+    .first()
+  return employee !== null
 }
 
 /** Un destinataire en échec n'empêche pas de notifier les autres ; la première erreur remonte ensuite. */

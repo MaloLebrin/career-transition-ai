@@ -1,23 +1,33 @@
 import { getProgress } from '#shared/helpers/employee/progress'
 import { router } from '@inertiajs/react'
 import { AccompanimentStatusBadge } from '~/components/dashboard/advisor/home/accompaniment/AccompanimentStatusBadge'
+import Badge from '~/components/ui/Badge'
 import type { Employee } from '~/types/employee'
 
 interface EmployeesTableProps {
   employees: Employee[]
   /** Une recherche ou un filtre est actif : l'absence de résultat vient de lui, pas d'une liste vide. */
   hasFilters?: boolean
+  /** Colonne « Conseiller », pour l'admin du cabinet qui voit toutes les fiches (#230). */
+  showsAdvisor?: boolean
 }
 
-export function EmployeesTable({ employees, hasFilters = false }: EmployeesTableProps) {
+export function EmployeesTable({
+  employees,
+  hasFilters = false,
+  showsAdvisor = false,
+}: EmployeesTableProps) {
   return (
-    <div className="bg-white rounded-3xl border border-brand-navy/5 overflow-hidden shadow-sm">
+    <div className="bg-white rounded-3xl border border-brand-navy/5 overflow-x-auto shadow-sm">
       <table className="min-w-full divide-y divide-brand-navy/5 text-sm">
         <thead className="bg-brand-sage/5 border-b border-brand-sage/10">
           <tr>
             <th className="px-6 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
               Candidat
             </th>
+            {showsAdvisor && (
+              <th className="px-6 py-3 text-left text-xs font-semibold text-muted">Conseiller</th>
+            )}
             <th className="px-6 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
               Rôle actuel
             </th>
@@ -55,6 +65,19 @@ export function EmployeesTable({ employees, hasFilters = false }: EmployeesTable
                     </div>
                   </div>
                 </td>
+                {showsAdvisor && (
+                  <td className="px-6 py-4 text-xs text-ink">
+                    {employee.advisor?.active ? (
+                      employee.advisor.name
+                    ) : (
+                      <Badge variant="warning">
+                        {employee.advisor
+                          ? `${employee.advisor.name} (inactif)`
+                          : 'Sans conseiller'}
+                      </Badge>
+                    )}
+                  </td>
+                )}
                 <td className="px-6 py-4 text-xs text-brand-navy/70">{employee.currentRole}</td>
                 <td className="px-6 py-4 text-xs text-brand-navy/70">
                   {employee.targetRole ?? <span className="text-brand-navy/30">—</span>}
@@ -93,7 +116,7 @@ export function EmployeesTable({ employees, hasFilters = false }: EmployeesTable
             <tr>
               <td
                 className="px-6 py-10 text-center text-xs font-medium text-brand-navy/40"
-                colSpan={6}
+                colSpan={showsAdvisor ? 7 : 6}
               >
                 {hasFilters
                   ? 'Aucun candidat ne correspond à vos critères de recherche.'

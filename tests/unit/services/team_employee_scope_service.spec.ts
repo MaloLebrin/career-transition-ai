@@ -1,8 +1,10 @@
 import Employee from '#models/employee'
+import type User from '#models/user'
 import {
   FRENCH_NAME_ORDER,
   followedEmployeesScope,
   teamEmployeeScope,
+  withoutActiveAdvisorScope,
 } from '#services/team_employee_scope_service'
 import { EmployeeFactory } from '#database/factories/employee_factory'
 import { DateTime } from 'luxon'
@@ -12,6 +14,7 @@ import {
   createB2cCandidate,
   createEmployeeFor,
   createInHouseExpert,
+  createOrganization,
   createPlatformOrganization,
   createUser,
 } from '#tests/support/actors'
@@ -55,13 +58,63 @@ test.group('teamEmployeeScope (M4)', (group) => {
     assert.deepEqual(await idsFor(admin), [a.employee.id, b.employee.id])
   })
 
-  test('conseiller d’un cabinet : toute son organisation, rien d’une autre', async ({ assert }) => {
-    const advisor = await createAdvisor()
+  test('conseiller d’un cabinet : ses seuls candidats, l’admin tout le cabinet (#230)', async ({
+    assert,
+  }) => {
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
     const own = await createEmployeeFor(advisor)
+    const colleagues = await createEmployeeFor(await createAdvisor(organization))
+    const orphan = await EmployeeFactory.merge({
+      organizationId: organization.id,
+      advisorId: null,
+    }).create()
     await createEmployeeFor(await createAdvisor())
     await createB2cCandidate()
 
     assert.deepEqual(await idsFor(advisor), [own.id])
+    assert.deepEqual(await idsFor(await createAdmin(organization)), [
+      own.id,
+      colleagues.id,
+      orphan.id,
+    ])
+  })
+})
+
+test.group('withoutActiveAdvisorScope (#230)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  test('sans conseiller, ou conseiller désactivé, supprimé ou d’un autre cabinet', async ({
+    assert,
+  }) => {
+    const organization = await createOrganization()
+    const followedBy = async (changes: Partial<User>) => {
+      const advisor = await createAdvisor(organization)
+      const employee = await createEmployeeFor(advisor)
+      await advisor.merge(changes).save()
+      return employee.id
+    }
+    const elsewhere = await createOrganization()
+    await followedBy({})
+    const orphan = await EmployeeFactory.merge({
+      organizationId: organization.id,
+      advisorId: null,
+    }).create()
+    const expected = [
+      orphan.id,
+      await followedBy({ disabledAt: DateTime.now() }),
+      await followedBy({ deletedAt: DateTime.now() }),
+      await followedBy({ organizationId: elsewhere.id }),
+    ]
+
+    const rows = await Employee.query()
+      .where('organizationId', organization.id)
+      .where(withoutActiveAdvisorScope)
+      .orderBy('id')
+    assert.deepEqual(
+      rows.map(({ id }) => id),
+      expected
+    )
   })
 })
 

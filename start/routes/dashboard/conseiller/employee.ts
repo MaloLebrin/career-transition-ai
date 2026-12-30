@@ -6,6 +6,7 @@ const SupportPlanStepsController = () => import('#controllers/support_plan_steps
 const NotesController = () => import('#controllers/notes_controller')
 const ExerciseResultsController = () => import('#controllers/exercise_results_controller')
 const EmployeeSynthesesController = () => import('#controllers/employee_syntheses_controller')
+const OrganizationTeamController = () => import('#controllers/organization_team_controller')
 const CandidateDocumentsController = () => import('#controllers/candidate_documents_controller')
 
 /**
@@ -27,6 +28,10 @@ router
         router.post('/onboarding/resend', [EmployeesController, 'resendOnboardingLink'])
         router.post('/archive', [EmployeesController, 'archive'])
         router.post('/restore', [EmployeesController, 'restore'])
+        // Confier la fiche à un membre du cabinet : administrateur seulement (#230).
+        router
+          .put('/advisor', [OrganizationTeamController, 'assignCandidate'])
+          .use(middleware.admin())
         router.get('/synthesis', [EmployeeSynthesesController, 'showAdvisor'])
         router.put('/synthesis', [EmployeeSynthesesController, 'updateAdvisor'])
         router.post('/synthesis/share', [EmployeeSynthesesController, 'share'])

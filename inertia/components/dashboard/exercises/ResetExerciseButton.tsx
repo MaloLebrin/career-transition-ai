@@ -22,7 +22,7 @@ export function ResetExerciseButton({ employeeId, type, exerciseTitle }: Props) 
       <ConfirmModal
         isOpen={open}
         title="Réinitialiser l’exercice"
-        description={`Les résultats de « ${exerciseTitle} » et les notes qui y sont liées seront supprimés. Le candidat pourra refaire l’exercice. Cette action est irréversible.`}
+        description={`Les résultats de « ${exerciseTitle} » et les notes qui y sont liées seront supprimés, sauf les notes privées de vos collègues. Le candidat pourra refaire l’exercice. Cette action est irréversible.`}
         confirmLabel="Réinitialiser"
         onCancel={() => setOpen(false)}
         onConfirm={() => {
