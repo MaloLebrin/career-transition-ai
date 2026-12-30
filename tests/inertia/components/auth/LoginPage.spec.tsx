@@ -1,5 +1,6 @@
 import { describe, test, expect, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { router } from '@inertiajs/react'
 import LoginPage from '../../../../inertia/components/auth/LoginPage'
 
 const defaultProps = {
@@ -90,15 +91,16 @@ describe('LoginPage', () => {
       target: { value: 'user@example.com' },
     })
     fireEvent.change(screen.getByPlaceholderText(/••••••••/), { target: { value: 'abcdef' } })
-    // jsdom n'envoie pas de formulaire natif : seul le passage de la validation est vérifié.
-    const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {})
-    const form = screen.getByRole('button', { name: /Se connecter/ }).closest('form')!
-    form.addEventListener('submit', (event) => event.preventDefault())
+    const post = vi.spyOn(router, 'post').mockImplementation(() => {})
     fireEvent.click(screen.getByRole('button', { name: /Se connecter/ }))
 
+    expect(post).toHaveBeenCalledWith(
+      '/auth/login',
+      expect.objectContaining({ email: 'user@example.com', password: 'abcdef' }),
+      expect.anything()
+    )
     expect(screen.queryByText(/caractères/)).not.toBeInTheDocument()
-    expect(screen.getByPlaceholderText(/••••••••/)).not.toHaveAttribute('aria-invalid', 'true')
-    submit.mockRestore()
+    post.mockRestore()
   })
 
   test('form has action and method for backend redirect when valid', () => {
