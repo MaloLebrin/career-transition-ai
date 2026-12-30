@@ -29,7 +29,8 @@ const BASELINE: Record<string, number> = {
   'inertia/components/dashboard': 259,
   'inertia/components/design-system': 0,
   'inertia/components/errors': 0,
-  'inertia/components/exercises': 225,
+  // 225 → 219 (#217) : étapes de la cartographie et textes repris avec les outils.
+  'inertia/components/exercises': 219,
   'inertia/components/landing': 0,
   'inertia/components/layout': 0,
   'inertia/components/marketing': 0,
@@ -43,7 +44,8 @@ const BASELINE: Record<string, number> = {
   'inertia/components/settings': 11,
   'inertia/components/ui': 0,
   // 209 → 207 : initiale et objectif du profil lisibles sur le bandeau sombre.
-  'inertia/pages': 207,
+  // 207 → 195 (#217) : indicateur « Sauvegarde auto... » des pages d'exercice.
+  'inertia/pages': 195,
 }
 
 const REMOVED_TOKENS = [

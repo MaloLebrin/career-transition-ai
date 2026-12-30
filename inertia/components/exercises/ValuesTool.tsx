@@ -11,6 +11,7 @@ import { SCHWARTZ_VALUES } from '../../constants/values'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
 import Input from '../ui/Input'
+import { restoreEmptyTexts } from '#shared/helpers/exercise/saved_texts'
 
 type Props = ExerciseToolProps<ValuesResult, ValuesDraft>
 
@@ -35,11 +36,16 @@ const ValuesTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraftPromise 
     onSaveDraft,
     {
       initialDraftPromise,
+      navigationKeys: ['step'],
       onHydrate: (data) => {
         if (!data) return
-        setRankedValues(data.selectedValues || [])
-        setPeople(data.peopleExercise || EMPTY_PEOPLE)
-        setStep(data.step || 1)
+        const ranking = Array.isArray(data.selectedValues) ? data.selectedValues : []
+        setRankedValues(ranking)
+        setPeople(
+          data.peopleExercise?.length ? data.peopleExercise.map(restoreEmptyTexts) : EMPTY_PEOPLE
+        )
+        // Sans classement, l'étape 2 validerait un résultat vide.
+        setStep(data.step === 2 && ranking.length > 0 ? 2 : 1)
       },
     }
   )

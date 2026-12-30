@@ -12,13 +12,16 @@ import { APPOINTMENTS_STATUSES } from '#shared/constants/appointment'
 import { B2C_FREE_EXERCISE_TYPES } from '#shared/constants/b2c'
 import {
   EXERCICE_RESULTS_TYPES,
+  EXERCISE_DRAFT_ORIGINS,
   exerciceResultStatusValues,
   QUALITATIVE_ANALYSIS_STATUSES,
 } from '#shared/constants/exercises'
+import { getExerciseProgressByType } from '#shared/helpers/exercise_progress'
 import { NullAiTextProvider } from '#services/ai/null_ai_text_provider'
 import { ExerciseResultFactory } from '#database/factories/exercise_result_factory'
 import { EmployeeNotFoundError } from '#exceptions/employee_errors'
 import {
+  ExerciseAlreadyCompletedError,
   ExerciseResultNotFoundError,
   QualitativeAnalysisNotRetryableError,
 } from '#exceptions/exercise_result_errors'
@@ -345,11 +348,16 @@ test.group('ExerciseResultsService', (group) => {
       qualitativeAnalysis: 'Analyse',
     })
 
-    await service.saveDraft({
-      employeeId: employee.id,
-      type: EXERCICE_RESULTS_TYPES.LIFE_CURVE,
-      data: { points: [] },
-    })
+    // Refus explicite (#217) : l'appelant sait que rien n'a été enregistré.
+    await assert.rejects(
+      () =>
+        service.saveDraft({
+          employeeId: employee.id,
+          type: EXERCICE_RESULTS_TYPES.LIFE_CURVE,
+          data: { points: [] },
+        }),
+      ExerciseAlreadyCompletedError
+    )
 
     const stored = await ExerciseResult.query()
       .where('employeeId', employee.id)
@@ -362,7 +370,7 @@ test.group('ExerciseResultsService', (group) => {
     assert.equal(stored!.qualitativeAnalysis, 'Analyse')
   })
 
-  test('fetchDraft returns null when no draft and dto when exists', async ({ assert }) => {
+  test('findSavedState returns null when no draft and dto when exists', async ({ assert }) => {
     const service = await app.container.make(ExerciseResultsService)
     const org = await Organization.create({
       name: 'FetchDraft Org',
@@ -384,13 +392,11 @@ test.group('ExerciseResultsService', (group) => {
       onboarded: false,
     })
 
-    let draft = await service.fetchDraft({
-      employeeId: employee.id,
-      type: EXERCICE_RESULTS_TYPES.MOTIVATION,
-      data: {},
-    })
-
-    assert.isNull(draft)
+    const read = async () => {
+      const state = await service.findSavedState(employee.id, EXERCICE_RESULTS_TYPES.MOTIVATION)
+      return state.initialDraft
+    }
+    assert.isNull(await read())
 
     await service.saveDraft({
       employeeId: employee.id,
@@ -398,11 +404,7 @@ test.group('ExerciseResultsService', (group) => {
       data: { foo: 'bar' },
     })
 
-    draft = await service.fetchDraft({
-      employeeId: employee.id,
-      type: EXERCICE_RESULTS_TYPES.MOTIVATION,
-      data: {},
-    })
+    const draft = await read()
 
     assert.isNotNull(draft)
     assert.equal(draft!.employeeId, employee.id)
@@ -724,17 +726,14 @@ test.group('ExerciseResultsService.saveResult — champs réservés au serveur (
   })
 })
 
-test.group('ExerciseResultsService.findDraftOrCompletedForCandidate (#100)', (group) => {
+test.group('ExerciseResultsService.findSavedState (#100)', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
 
   test('sans historique : rien, progression 0', async ({ assert }) => {
     const service = await app.container.make(ExerciseResultsService)
     const { employee } = await createCandidate()
 
-    const state = await service.findDraftOrCompletedForCandidate(
-      employee.id,
-      EXERCICE_RESULTS_TYPES.VALUES
-    )
+    const state = await service.findSavedState(employee.id, EXERCICE_RESULTS_TYPES.VALUES)
 
     assert.deepEqual(state, { initialDraft: null, exerciseProgressPercent: 0 })
   })
@@ -756,10 +755,7 @@ test.group('ExerciseResultsService.findDraftOrCompletedForCandidate (#100)', (gr
       data: { step: 1, answers: [1] },
     }).create()
 
-    const state = await service.findDraftOrCompletedForCandidate(
-      employee.id,
-      EXERCICE_RESULTS_TYPES.DISC
-    )
+    const state = await service.findSavedState(employee.id, EXERCICE_RESULTS_TYPES.DISC)
 
     assert.deepEqual(state.initialDraft?.data, { step: 1, answers: [1] })
     assert.equal(state.initialDraft?.employeeId, employee.id)
@@ -778,10 +774,7 @@ test.group('ExerciseResultsService.findDraftOrCompletedForCandidate (#100)', (gr
       data: { step: 1, profile: 'D' },
     }).create()
 
-    const state = await service.findDraftOrCompletedForCandidate(
-      employee.id,
-      EXERCICE_RESULTS_TYPES.DISC
-    )
+    const state = await service.findSavedState(employee.id, EXERCICE_RESULTS_TYPES.DISC)
 
     assert.deepEqual(state.initialDraft?.data, { step: 2, profile: 'D' })
     assert.equal(state.exerciseProgressPercent, 100)
@@ -833,6 +826,112 @@ test.group('ExerciseResultsService — contournement de l’analyse gratuite (M5
   })
 })
 
+test.group('ExerciseResultsService — nouvelle tentative (#217)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+  const type = EXERCICE_RESULTS_TYPES.PERSONALITY
+  const answers = {
+    openness: 8,
+    conscientiousness: 5,
+    extraversion: 5,
+    agreeableness: 5,
+    neuroticism: 5,
+  }
+
+  async function completedExercise() {
+    const service = await app.container.make(ExerciseResultsService)
+    const { employee } = await createCandidate()
+    const result = await ExerciseResultFactory.merge({
+      employeeId: employee.id,
+      type,
+      data: answers,
+    })
+      .apply('analyzed')
+      .create()
+    await result.refresh()
+    return { service, employee, result }
+  }
+
+  test('la tentative s’écrit à part : résultat, analyse, dates et progression intacts', async ({
+    assert,
+  }) => {
+    const { service, employee, result } = await completedExercise()
+    const before = result.serialize()
+
+    await service.saveDraft({ employeeId: employee.id, type, data: {}, newAttempt: true })
+    // Une fois la tentative ouverte, les enregistrements suivants la mettent à jour.
+    await service.saveDraft({ employeeId: employee.id, type, data: { openness: 1 } })
+
+    await result.refresh()
+    assert.deepEqual(result.serialize(), before)
+    assert.deepEqual(result.attemptData, { openness: 1 })
+    assert.isNotNull(result.attemptUpdatedAt)
+    const rows = await ExerciseResult.query().where('employeeId', employee.id)
+    assert.lengthOf(rows, 1)
+    assert.equal(getExerciseProgressByType(rows)[type], 100)
+  })
+
+  test('reprise : résultat terminé, puis tentative, jamais annoncée à 100 %', async ({
+    assert,
+  }) => {
+    const { service, employee } = await completedExercise()
+    const opened = await service.findSavedState(employee.id, type)
+    assert.equal(opened.initialDraft?.origin, EXERCISE_DRAFT_ORIGINS.COMPLETED)
+    assert.equal(opened.exerciseProgressPercent, 100)
+
+    await service.saveDraft({ employeeId: employee.id, type, data: answers, newAttempt: true })
+    const resumed = await service.findSavedState(employee.id, type)
+    assert.equal(resumed.initialDraft?.origin, EXERCISE_DRAFT_ORIGINS.ATTEMPT)
+    assert.deepEqual(resumed.initialDraft?.data, answers)
+    assert.equal(resumed.exerciseProgressPercent, 99)
+  })
+
+  test('« Recommencer » enregistre une tentative vide, retrouvée comme telle', async ({
+    assert,
+  }) => {
+    const { service, employee } = await completedExercise()
+    await service.saveDraft({ employeeId: employee.id, type, data: {}, newAttempt: true })
+
+    const { initialDraft, exerciseProgressPercent } = await service.findSavedState(
+      employee.id,
+      type
+    )
+    assert.equal(initialDraft?.origin, EXERCISE_DRAFT_ORIGINS.ATTEMPT)
+    assert.deepEqual(initialDraft?.data, {})
+    assert.equal(exerciseProgressPercent, 0)
+  })
+
+  test('valider remplace le résultat et ferme la tentative ; un brouillon tardif est refusé', async ({
+    assert,
+  }) => {
+    const { service, employee, result } = await completedExercise()
+    await service.saveDraft({ employeeId: employee.id, type, data: {}, newAttempt: true })
+    await service.saveResult({
+      employeeId: employee.id,
+      type,
+      status: exerciceResultStatusValues.COMPLETED,
+      data: { ...answers, openness: 2 },
+      plan: [],
+    })
+
+    await result.refresh()
+    assert.equal(result.data.openness, 2)
+    assert.isNull(result.attemptData)
+    assert.isNull(result.attemptUpdatedAt)
+    await assert.rejects(
+      () => service.saveDraft({ employeeId: employee.id, type, data: {} }),
+      ExerciseAlreadyCompletedError
+    )
+  })
+
+  test('ouvrir une tentative ne lance aucune analyse IA', async ({ assert }) => {
+    const { service, employee, result } = await completedExercise()
+    await service.saveDraft({ employeeId: employee.id, type, data: answers, newAttempt: true })
+    await result.refresh()
+    assert.equal(result.qualitativeAnalysisStatus, QUALITATIVE_ANALYSIS_STATUSES.DONE)
+    assert.isNull(result.qualitativeAnalysisRequestId)
+  })
+})
+
 test.group('ExerciseResultsService.resetForEmployee (#72)', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
 
@@ -849,7 +948,9 @@ test.group('ExerciseResultsService.resetForEmployee (#72)', (group) => {
     await ExerciseResultFactory.merge({
       employeeId: employee.id,
       type: EXERCICE_RESULTS_TYPES.VALUES,
-    }).createMany(2)
+    })
+      .apply('attempted')
+      .createMany(2)
     const disc = await ExerciseResultFactory.merge({
       employeeId: employee.id,
       type: EXERCICE_RESULTS_TYPES.DISC,

@@ -58,29 +58,26 @@ describe('MotivationTool', () => {
     expect(onSaveDraft).toHaveBeenCalledWith(expect.objectContaining({ currentI: 0, currentJ: 2 }))
   })
 
-  // Non-régression : un exercice terminé était repris comme un brouillon, d'où
-  // « NaN% », « Duel NaN / 231 » et des options vides (puis un plantage).
-  test('exercice terminé : écran d’accueil, puis un nouveau passage depuis le premier duel', async () => {
+  // Le classement est relu (cf. ExerciseToolsResume) ; tous les duels joués sans résultat
+  // validé (envoi final en échec) : rien à rejouer, il reste à valider.
+  test('brouillon complet : classement affiché, validable sans rejouer', async () => {
     const matrix = emptyMotivationMatrix().map((row, i) => row.map((_, j) => (j > i ? i : null)))
-    const completed = Promise.resolve({
-      data: { ranked: MOTIVATIONS.map((m) => m.label), scores: {}, matrix, step: 2 },
-    } as any)
+    const draft = Promise.resolve({ data: { matrix, currentI: 20, currentJ: 21 } } as any)
+    const onSave = vi.fn()
 
-    render(
-      <MotivationTool onSave={vi.fn()} onSaveDraft={vi.fn()} initialDraftPromise={completed} />
-    )
+    render(<MotivationTool onSave={onSave} onSaveDraft={vi.fn()} initialDraftPromise={draft} />)
     await act(async () => {
-      await completed
+      await draft
     })
 
     expect(screen.queryByText(/NaN/)).not.toBeInTheDocument()
-    const start = screen.getByRole('button', { name: /Commencer l'analyse/i })
     await act(async () => {
-      start.click()
+      screen.getByRole('button', { name: 'Valider mon classement' }).click()
     })
-    expect(screen.getByText('0%')).toBeInTheDocument()
-    expect(screen.getByText(MOTIVATIONS[0].label)).toBeInTheDocument()
-    expect(screen.getByText(MOTIVATIONS[1].label)).toBeInTheDocument()
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ matrix, ranked: MOTIVATIONS.map((m) => m.label) }),
+      expect.any(Number)
+    )
   })
 
   test('brouillon sans position enregistrée : reprise au premier duel non joué', async () => {

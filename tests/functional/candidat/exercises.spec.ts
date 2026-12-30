@@ -8,6 +8,7 @@ import Notification from '#models/notification'
 import SupportPlanStep from '#models/support_plan_step'
 import {
   EXERCICE_RESULTS_TYPES,
+  EXERCISE_DRAFT_ORIGINS,
   EXERCISE_LIST,
   exerciceResultStatusValues,
   type ExerciceResultType,
@@ -349,6 +350,91 @@ test.group('Candidat — exercices : brouillon (POST)', (group) => {
     assert.deepEqual(rows[0].data, { step: 2 })
   })
 
+  test('après un résultat terminé : refusé sans nouvelle tentative, écrit à part sinon (#217)', async ({
+    client,
+    assert,
+  }) => {
+    const { user, employee } = await createCandidate()
+    await planStep(employee, [EXERCICE_RESULTS_TYPES.VALUES])
+    const page = `${BASE}/${EXERCICE_RESULTS_TYPES.VALUES}`
+    const result = await ExerciseResultFactory.merge({
+      employeeId: employee.id,
+      type: EXERCICE_RESULTS_TYPES.VALUES,
+      data: { selectedValues: ['Autonomie'] },
+    })
+      .apply('analyzed')
+      .create()
+    const analysis = result.qualitativeAnalysis
+    const post = (extra: Record<string, unknown>) =>
+      client
+        .post(`${page}/draft`)
+        .loginAs(user)
+        .header('referer', page)
+        .json({
+          employeeId: String(employee.id),
+          type: EXERCICE_RESULTS_TYPES.VALUES,
+          data: { step: 1 },
+          ...extra,
+        })
+        .redirects(0)
+
+    // Refus explicite : l'interface ne doit pas annoncer une sauvegarde qui n'a pas eu lieu.
+    const refused = await post({})
+    refused.assertStatus(409)
+    await result.refresh()
+    assert.isNull(result.attemptData)
+
+    const accepted = await post({ newAttempt: true })
+    accepted.assertStatus(302)
+    await post({ data: { step: 2 } })
+    await result.refresh()
+    assert.deepEqual(result.attemptData, { step: 2 })
+    assert.equal(result.status, exerciceResultStatusValues.COMPLETED)
+    assert.deepEqual(result.data, { selectedValues: ['Autonomie'] })
+    assert.equal(result.qualitativeAnalysis, analysis)
+    assert.lengthOf(await ExerciseResult.query().where('employeeId', employee.id), 1)
+
+    const reopened = await client.get(page).loginAs(user).withInertia()
+    const props = assertPage(assert, reopened, EXERCISE_PAGE) as any
+    const draft = props.initialDraftsByType[EXERCICE_RESULTS_TYPES.VALUES]
+    assert.equal(draft.origin, EXERCISE_DRAFT_ORIGINS.ATTEMPT)
+    assert.deepEqual(draft.data, { step: 2 })
+    // La tentative vit à part : jamais dans la fiche sérialisée.
+    assert.notInclude(JSON.stringify(props.employee), 'attempt')
+
+    // La liste compte toujours l'exercice comme terminé.
+    const list = await client.get(BASE).loginAs(user).withInertia()
+    const listProps = assertPage(assert, list, LIST_PAGE) as any
+    assert.include(JSON.stringify(listProps), exerciceResultStatusValues.COMPLETED)
+  })
+
+  test('valider la nouvelle tentative remplace le résultat et efface la tentative (#217)', async ({
+    client,
+    assert,
+  }) => {
+    const { user, employee } = await createCandidate()
+    await planStep(employee, [EXERCICE_RESULTS_TYPES.MOTIVATION])
+    const result = await ExerciseResultFactory.merge({
+      employeeId: employee.id,
+      type: EXERCICE_RESULTS_TYPES.MOTIVATION,
+      data: { step: 2, answers: { autonomie: 1 } },
+    })
+      .apply('analyzed')
+      .apply('attempted')
+      .create()
+
+    await client
+      .post(`${BASE}/${EXERCICE_RESULTS_TYPES.MOTIVATION}/result`)
+      .loginAs(user)
+      .json(resultPayload())
+      .redirects(0)
+
+    await result.refresh()
+    assert.deepEqual(result.data, { step: 2, answers: { autonomie: 5 } })
+    assert.isNull(result.attemptData)
+    assert.isNull(result.attemptUpdatedAt)
+  })
+
   test('écrit sur la fiche du candidat connecté, quel que soit employeeId', async ({
     client,
     assert,
@@ -634,6 +720,27 @@ test.group('Candidat B2C — exercices (#100)', (group) => {
     assert.equal(props.lockedReason, EXERCISE_LOCK_REASONS.PAYMENT)
     assert.equal(props.blockedMessage, PAYMENT_LOCKED_MESSAGE)
     assert.deepEqual(props.initialDraftsByType, {})
+  })
+
+  test('exercice reverrouillé : ni le résultat ni la tentative en cours ne sont transmis (#217)', async ({
+    client,
+    assert,
+  }) => {
+    const { user, employee } = await createB2cCandidate()
+    await ExerciseResultFactory.merge({
+      employeeId: employee.id,
+      type: EXERCICE_RESULTS_TYPES.DISC,
+      data: { marqueur: 'resultat-payant' },
+      attemptData: { marqueur: 'tentative-payante' },
+    })
+      .apply('attempted')
+      .create()
+
+    const pages = [`${BASE}/${EXERCICE_RESULTS_TYPES.DISC}`, BASE, '/dashboard/candidat']
+    for (const page of pages) {
+      const response = await client.get(page).loginAs(user).withInertia()
+      assert.notMatch(response.text(), /resultat-payant|tentative-payante/)
+    }
   })
 
   test('exercice du forfait payé : accessible', async ({ client, assert }) => {

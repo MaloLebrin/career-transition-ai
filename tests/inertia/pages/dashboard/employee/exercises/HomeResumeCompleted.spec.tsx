@@ -1,15 +1,16 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 
 import ExerciseHome from '../../../../../../inertia/pages/dashboard/employee/exercises/Home'
 import type { Employee } from '../../../../../../inertia/types'
 import { MOTIVATIONS } from '../../../../../../inertia/constants/motivations'
+import { EXERCISE_DRAFT_ORIGINS } from '../../../../../../shared/constants/exercises'
 import { SCHWARTZ_VALUES } from '../../../../../../inertia/constants/values'
 import { emptyMotivationMatrix } from '../../../../../../shared/helpers/exercise/motivation_resume'
 
 /**
  * Non-régression : un candidat qui rouvre un exercice terminé reçoit le résultat
- * terminé comme point de départ (`ExerciseResultsService.findDraftOrCompletedForCandidate` :
+ * terminé comme point de départ (`ExerciseResultsService.findSavedState` :
  * données du résultat + `step: 2`). La page Motivations affichait « NaN% »,
  * « Duel NaN / 231 » et deux options vides. Ici, les vrais outils sont rendus (pas de
  * mock) avec exactement cette charge utile.
@@ -70,6 +71,7 @@ function completedDraft(type: string, data: Record<string, unknown>) {
     employeeId: 99,
     type,
     lastUpdated: '2026-11-28T10:00:00.000Z',
+    origin: EXERCISE_DRAFT_ORIGINS.COMPLETED,
     data: { ...data, step: 2 },
   }
 }
@@ -94,7 +96,7 @@ describe('Candidat : rouvrir un exercice terminé', () => {
   let consoleError: ReturnType<typeof vi.spyOn>
 
   beforeEach(() => {
-    saveDraft.mockClear()
+    saveDraft.mockReset().mockResolvedValue(true)
     consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
@@ -104,7 +106,7 @@ describe('Candidat : rouvrir un exercice terminé', () => {
     consoleError.mockRestore()
   })
 
-  test('Motivations : écran d’accueil, aucun « NaN », puis nouveau passage au premier duel', async () => {
+  test('Motivations : classement relu, aucun « NaN », puis « Recommencer » jusqu’au premier duel', async () => {
     const matrix = emptyMotivationMatrix().map((row, i) => row.map((_, j) => (j > i ? i : null)))
     await renderPage(
       'motivation',
@@ -116,6 +118,15 @@ describe('Candidat : rouvrir un exercice terminé', () => {
     )
 
     expect(document.body.textContent).not.toMatch(/NaN/)
+    expect(screen.getByRole('heading', { name: 'Votre classement' })).toBeInTheDocument()
+    expect(saveDraft).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Recommencer' }))
+    const dialog = within(screen.getByRole('dialog'))
+    await act(async () => {
+      fireEvent.click(dialog.getByRole('button', { name: 'Recommencer' }))
+    })
+    expect(saveDraft).toHaveBeenCalledExactlyOnceWith('motivation', {}, { newAttempt: true })
     fireEvent.click(screen.getByRole('button', { name: /Commencer l'analyse/i }))
 
     expect(document.body.textContent).not.toMatch(/NaN/)
@@ -130,6 +141,7 @@ describe('Candidat : rouvrir un exercice terminé', () => {
     matrix[0][1] = 0
     await renderPage('motivation', {
       ...completedDraft('motivation', { matrix }),
+      origin: EXERCISE_DRAFT_ORIGINS.DRAFT,
       data: { matrix },
     })
 

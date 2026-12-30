@@ -8,16 +8,23 @@ import React, { useState } from 'react'
 import { useExerciseDraft } from '../../hooks/use_exercise_draft'
 import { useExerciseTimer } from '../../hooks/use_exercise_timer'
 import { extractSkillMappingFromText } from '../../helpers/ai'
-import { Experience } from '../../types'
+import type { Experience } from '../../types'
 import Badge from '../ui/Badge'
 import Button from '../ui/Button'
-import Card from '../ui/Card'
+import { SkillMappingNarrativeStep } from './skill_mapping/SkillMappingNarrativeStep'
+import { SkillMappingTable } from './skill_mapping/SkillMappingTable'
+import { restoreEmptyTexts } from '#shared/helpers/exercise/saved_texts'
 
 type SkillRow = SkillMappingRow
 
 type Props = ExerciseToolProps<SkillMappingResult, SkillMappingDraft> & {
   experiences: Experience[]
 }
+
+const newRowId = () => Math.random().toString(36).slice(2, 11)
+
+const isFilled = (row: SkillRow) =>
+  [row.mission, row.activity, row.proof].some((text) => Boolean(text?.trim()))
 
 const SkillMappingTool: React.FC<Props> = ({
   onSave,
@@ -30,16 +37,26 @@ const SkillMappingTool: React.FC<Props> = ({
   const [rows, setRows] = useState<SkillRow[]>([])
   const [narrative, setNarrative] = useState('')
   const [isProcessing, setIsProcessing] = useState(false)
+  const [aiNotice, setAiNotice] = useState<string | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const timer = useExerciseTimer()
   const draft = useExerciseDraft<SkillMappingDraft>(
     { rows, selectedExpId, step, narrative },
     onSaveDraft,
     {
       initialDraftPromise,
+      navigationKeys: ['step'],
+      // Brouillon (`rows`) ou résultat terminé (`mapping`, #217).
       onHydrate: (data) => {
         if (!data) return
-        setRows(data.rows || [])
-        setSelectedExpId(data.selectedExpId || '')
+        const saved = data as Partial<SkillMappingDraft & SkillMappingResult>
+        const savedRows = saved.rows?.length ? saved.rows : saved.mapping
+        setRows(
+          Array.isArray(savedRows)
+            ? savedRows.map((row) => ({ ...restoreEmptyTexts(row), id: row.id || newRowId() }))
+            : []
+        )
+        setSelectedExpId(saved.selectedExpId || saved.experienceId || '')
         setStep(data.step || 1)
         setNarrative(data.narrative || '')
       },
@@ -51,27 +68,34 @@ const SkillMappingTool: React.FC<Props> = ({
   const handleProcessNarrative = async () => {
     if (!narrative.trim()) return
     setIsProcessing(true)
+    setAiNotice(null)
     try {
       const result = await extractSkillMappingFromText(narrative)
-      setRows(
-        result.mapping.map((m: any) => ({
-          ...m,
-          id: Math.random().toString(36).substr(2, 9),
-        }))
-      )
+      // Rien d'extrait : les lignes déjà saisies restent.
+      if (result.mapping.length > 0) {
+        setRows(result.mapping.map((row) => ({ ...row, id: newRowId() })))
+      } else {
+        setAiNotice(
+          'L’IA n’a rien pu extraire de ce récit. Précisez-le, ou remplissez le tableau vous-même.'
+        )
+      }
       setStep(2)
-    } catch (err) {
-      console.error(err)
+    } catch {
+      setAiNotice(
+        'L’assistance IA ne répond pas pour le moment. Votre récit est conservé : réessayez plus tard, ou remplissez le tableau vous-même.'
+      )
     } finally {
       setIsProcessing(false)
     }
   }
 
+  const openTable = () => {
+    setAiNotice(null)
+    setStep(2)
+  }
+
   const addRow = () => {
-    setRows([
-      ...rows,
-      { id: Math.random().toString(36).substr(2, 9), mission: '', activity: '', proof: '' },
-    ])
+    setRows([...rows, { id: newRowId(), mission: '', activity: '', proof: '' }])
   }
 
   const removeRow = (id: string) => {
@@ -79,14 +103,21 @@ const SkillMappingTool: React.FC<Props> = ({
   }
 
   const updateRow = (id: string, field: keyof SkillRow, value: string) => {
+    setSaveError(null)
     setRows(rows.map((r) => (r.id === id ? { ...r, [field]: value } : r)))
   }
 
   const handleSave = () => {
+    const filledRows = rows.filter(isFilled)
+    if (filledRows.length === 0) {
+      setSaveError('Ajoutez au moins une ligne (mission, activité ou preuve) avant de valider.')
+      return
+    }
+    setSaveError(null)
     void draft.submit(() =>
       onSave(
         {
-          mapping: rows,
+          mapping: filledRows,
           experienceId: selectedExpId,
           jobTitle: selectedExp?.title || 'Analyse de récit',
         },
@@ -97,78 +128,18 @@ const SkillMappingTool: React.FC<Props> = ({
 
   if (step === 1) {
     return (
-      <div className="max-w-4xl mx-auto space-y-12 animate-fadeIn py-10">
-        <div className="text-center space-y-4">
-          <Badge variant="violet">Analyse d'Expérience</Badge>
-          <h2 className="text-5xl font-black text-slate-900 tracking-tight italic">
-            Racontez votre parcours
-          </h2>
-          <p className="text-slate-500 text-lg font-medium max-w-2xl mx-auto">
-            Décrivez vos missions de manière libre. L'IA va simplement structurer vos propos pour en
-            extraire une cartographie professionnelle.
-          </p>
-        </div>
-
-        <div className="space-y-8">
-          <Card className="p-8">
-            <h3 className="text-sm font-black text-slate-400 uppercase tracking-widest mb-6 px-2">
-              1. Sélectionnez l'expérience concernée (Optionnel)
-            </h3>
-            <div className="flex flex-wrap gap-3">
-              {experiences.map((exp) => (
-                <button
-                  key={exp.id}
-                  onClick={() => setSelectedExpId(exp.id === selectedExpId ? '' : exp.id)}
-                  className={`px-6 py-3 rounded-2xl border-2 transition-all text-xs font-bold cursor-pointer disabled:cursor-not-allowed ${selectedExpId === exp.id ? 'border-violet-600 bg-violet-50 text-violet-700' : 'border-slate-50 bg-slate-50 text-slate-500 hover:border-slate-200'}`}
-                >
-                  {exp.title} @ {exp.company}
-                </button>
-              ))}
-            </div>
-          </Card>
-
-          <Card variant="dark" className="p-10 space-y-6">
-            <div className="flex justify-between items-center">
-              <h3 className="text-xl font-black flex items-center">
-                <span className="w-8 h-8 bg-white/10 text-white rounded-lg flex items-center justify-center mr-3 text-sm italic">
-                  ✍️
-                </span>
-                Votre récit
-              </h3>
-              <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
-                L'IA va structurer ce texte
-              </span>
-            </div>
-            <textarea
-              className="w-full bg-white/5 border border-white/10 rounded-3xl p-8 text-lg grow min-h-[300px] outline-none focus:ring-2 focus:ring-violet-500 transition-all resize-none font-medium placeholder:text-slate-600"
-              placeholder="Ex: Dans mon dernier poste, j'étais responsable de... J'ai notamment géré le projet X avec l'outil Y, ce qui a permis de réduire les coûts de 15%..."
-              value={narrative}
-              onChange={(e) => setNarrative(e.target.value)}
-            />
-            <div className="flex justify-end">
-              <Button
-                size="lg"
-                className="bg-violet-600 border-none px-12"
-                disabled={!narrative.trim() || narrative.length < 20}
-                isLoading={isProcessing}
-                onClick={handleProcessNarrative}
-                icon={
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M13 10V3L4 14h7v7l9-11h-7z"
-                    />
-                  </svg>
-                }
-              >
-                Restructurer mon récit
-              </Button>
-            </div>
-          </Card>
-        </div>
-      </div>
+      <SkillMappingNarrativeStep
+        experiences={experiences}
+        selectedExpId={selectedExpId}
+        onSelectExperience={setSelectedExpId}
+        narrative={narrative}
+        onNarrativeChange={setNarrative}
+        isProcessing={isProcessing}
+        onProcess={() => void handleProcessNarrative()}
+        error={aiNotice}
+        onOpenTable={rows.length > 0 || aiNotice ? openTable : undefined}
+        tableLabel={rows.length > 0 ? 'Revenir au tableau' : 'Remplir le tableau moi-même'}
+      />
     )
   }
 
@@ -205,80 +176,26 @@ const SkillMappingTool: React.FC<Props> = ({
         </div>
       </div>
 
-      <Card className="overflow-hidden p-0">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-100">
-                <th className="p-8 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest w-[20%]">
-                  Mission
-                </th>
-                <th className="p-8 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest w-[25%]">
-                  Activité associée
-                </th>
-                <th className="p-8 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest w-[45%]">
-                  Réalisations / Preuves identifiées
-                </th>
-                <th className="p-8 w-[10%]"></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {rows.map((row) => (
-                <tr key={row.id} className="group hover:bg-slate-50/50 transition-colors">
-                  <td className="p-6 align-top">
-                    <textarea
-                      className="w-full bg-transparent border-none outline-none text-sm font-black text-slate-900 resize-none h-20"
-                      value={row.mission}
-                      onChange={(e) => updateRow(row.id, 'mission', e.target.value)}
-                      placeholder="Mission..."
-                    />
-                  </td>
-                  <td className="p-6 align-top border-l border-slate-50">
-                    <textarea
-                      className="w-full bg-transparent border-none outline-none text-sm font-bold text-slate-500 resize-none h-20"
-                      value={row.activity}
-                      onChange={(e) => updateRow(row.id, 'activity', e.target.value)}
-                      placeholder="Activité..."
-                    />
-                  </td>
-                  <td className="p-6 align-top border-l border-slate-50">
-                    <textarea
-                      placeholder="Preuve ou résultat..."
-                      className="w-full bg-white border-2 border-slate-100 rounded-3xl p-5 text-xs font-medium text-slate-700 outline-none focus:ring-2 focus:ring-violet-500 min-h-[100px] resize-none transition-all shadow-inner"
-                      value={row.proof}
-                      onChange={(e) => updateRow(row.id, 'proof', e.target.value)}
-                    />
-                  </td>
-                  <td className="p-6 align-middle text-right">
-                    <button
-                      onClick={() => removeRow(row.id)}
-                      className="p-3 text-slate-200 hover:text-rose-500 opacity-0 group-hover:opacity-100 transition-all cursor-pointer disabled:cursor-not-allowed"
-                    >
-                      <svg
-                        className="w-5 h-5"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2"
-                          d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-4v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                        />
-                      </svg>
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+      {aiNotice && (
+        <p role="alert" className="rounded-xl bg-danger-soft p-4 text-sm font-bold text-danger">
+          {aiNotice}
+        </p>
+      )}
+
+      <SkillMappingTable rows={rows} onUpdate={updateRow} onRemove={removeRow} />
+
+      {saveError && (
+        <p role="alert" className="rounded-xl bg-danger-soft p-4 text-sm font-bold text-danger">
+          {saveError}
+        </p>
+      )}
 
       <div className="mt-12 flex flex-col md:flex-row justify-between items-center gap-6 border-t border-slate-100 pt-10">
         <Button
-          onClick={() => setStep(1)}
+          onClick={() => {
+            setAiNotice(null)
+            setStep(1)
+          }}
           variant="ghost"
           size="sm"
           icon={
