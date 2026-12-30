@@ -1,3 +1,4 @@
+import { PlatformTeamService } from '#services/platform_team_service'
 import { SuperAdminB2cService } from '#services/super_admin_b2c_service'
 import { SuperAdminPaymentsService } from '#services/super_admin_payments_service'
 import { BILLING_ADMIN_PATHS } from '#shared/constants/billing'
@@ -14,16 +15,18 @@ export const ACCESS_REVOKED_MESSAGE = 'Accès au forfait retiré : le particulie
 export default class SuperAdminBillingController {
   constructor(
     private b2c: SuperAdminB2cService,
-    private payments: SuperAdminPaymentsService
+    private payments: SuperAdminPaymentsService,
+    private team: PlatformTeamService
   ) {}
 
   /** GET /dashboard/super-admin/b2c?page= */
   public async candidates({ inertia, request }: HttpContext) {
-    const [candidates, stats] = await Promise.all([
+    const [candidates, stats, experts] = await Promise.all([
       this.b2c.listCandidates(this.b2c.parsePage(request.qs())),
       this.b2c.stats(),
+      this.team.listAssignable(),
     ])
-    return inertia.render('dashboard/admin/b2c/Index', { candidates, stats })
+    return inertia.render('dashboard/admin/b2c/Index', { candidates, stats, experts })
   }
 
   /** GET /dashboard/super-admin/payments?status=&page= */

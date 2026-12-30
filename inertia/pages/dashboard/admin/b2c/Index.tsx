@@ -2,6 +2,7 @@ import { Head, router } from '@inertiajs/react'
 import { BILLING_ADMIN_PATHS } from '#shared/constants/billing'
 import { formatPrice } from '#shared/helpers/billing/format_price'
 import type { B2cCandidatesListResult, B2cStats } from '#shared/types/billing/admin'
+import type { PlatformTeamMember } from '#shared/types/expert_request/admin'
 import DashboardLayout from '~/components/dashboard/DashboardLayout'
 import { B2cCandidatesTable } from '~/components/dashboard/admin/B2cCandidatesTable'
 import { Pagination } from '~/components/ui/Pagination'
@@ -10,6 +11,8 @@ import StatCard from '~/components/ui/StatCard'
 interface B2cAdminProps {
   candidates: B2cCandidatesListResult
   stats: B2cStats
+  /** Membres actifs de l'équipe interne, proposés pour remplacer un expert (#236). */
+  experts: PlatformTeamMember[]
 }
 
 function visit(page: number) {
@@ -22,7 +25,7 @@ function visit(page: number) {
 }
 
 /** Back-office super admin : particuliers inscrits et indicateurs du forfait (#107). */
-export default function B2cAdmin({ candidates, stats }: B2cAdminProps) {
+export default function B2cAdmin({ candidates, stats, experts }: B2cAdminProps) {
   return (
     <>
       <Head title="Particuliers" />
@@ -51,7 +54,7 @@ export default function B2cAdmin({ candidates, stats }: B2cAdminProps) {
             />
           </div>
 
-          <B2cCandidatesTable candidates={candidates.items} />
+          <B2cCandidatesTable candidates={candidates.items} experts={experts} />
 
           <Pagination page={candidates.page} lastPage={candidates.lastPage} onPageChange={visit} />
         </div>

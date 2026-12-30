@@ -64,6 +64,11 @@ describe('CheckoutConsentForm (#102)', () => {
 
     expect(screen.getByRole('button', { name: /Payer 49 €/ })).toBeDisabled()
     expect(screen.getByRole('status')).toHaveTextContent(/Confirmez d’abord votre adresse e-mail/)
+    // Adresse mal saisie : accès direct à la correction (#236).
+    expect(screen.getByRole('link', { name: 'La corriger' })).toHaveAttribute(
+      'href',
+      '/dashboard/candidat/profile#adresse-e-mail'
+    )
   })
 
   test('bfcache : pageshow persisté réinitialise l’état de soumission', async () => {

@@ -3,6 +3,7 @@ import { SupportPlanStepFactory } from '#database/factories/support_plan_step_fa
 import { makeEntitlements } from '#tests/support/entitlements'
 import DashboardController from '#controllers/dashboard_controller'
 import { AdvisorHomeService } from '#services/advisor_home_service'
+import { EmailVerificationService } from '#services/email_verification_service'
 import { EmployeesService } from '#services/employees_service'
 import { EntitlementsService } from '#services/entitlements_service'
 import { ExerciseAccessService } from '#services/exercise_access_service'
@@ -25,7 +26,8 @@ function makeController() {
   return new DashboardController(
     new EmployeesService({ sendSetPasswordLink: async () => {} } as any),
     new ExerciseAccessService(makeEntitlements()),
-    new AdvisorHomeService()
+    new AdvisorHomeService(),
+    new EmailVerificationService({} as any, {} as any, {} as any)
   )
 }
 

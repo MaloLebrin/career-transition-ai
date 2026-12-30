@@ -52,6 +52,11 @@ const ALLOWED: Record<string, { count: number; reason: string }> = {
     count: 2,
     reason: 'back-office super admin : fiche tirée de la demande d’accompagnement',
   },
+  'app/services/expert_assignment_service.ts': {
+    count: 1,
+    reason:
+      'back-office super admin, borné aux particuliers de l’organisation plateforme et relu sous verrou (#236)',
+  },
   'app/services/entitlements_service.ts': {
     count: 2,
     reason: 'fiche déjà résolue (verrou de grantManual) ou tirée du paiement',

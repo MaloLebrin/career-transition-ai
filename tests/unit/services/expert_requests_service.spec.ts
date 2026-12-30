@@ -244,6 +244,31 @@ test.group('ExpertRequestsService.supportViewFor (#103)', (group) => {
   })
 })
 
+test.group('ExpertRequestsService — après le retrait de l’expert (#236)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  test('la demande acceptée est close : formulaire vide et nouvelle demande possible', async ({
+    assert,
+  }) => {
+    const { service } = makeService()
+    const { user, employee } = await createB2cCandidate({ paid: true })
+    const accepted = await ExpertRequestFactory.merge({
+      employeeId: employee.id,
+      organizationId: employee.organizationId,
+    })
+      .apply('accepted')
+      .create()
+
+    const view = await service.supportViewFor(user)
+    assert.deepEqual(view, { eligible: true, lockedReason: null, request: null, expert: null })
+
+    const renewed = await service.createForUser(user, { message: 'Un nouvel expert, merci.' })
+    assert.equal(renewed.status, EXPERT_REQUEST_STATUSES.PENDING)
+    await accepted.refresh()
+    assert.equal(accepted.status, EXPERT_REQUEST_STATUSES.ACCEPTED)
+  })
+})
+
 test.group('ExpertRequestsService — back-office (#105)', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
 

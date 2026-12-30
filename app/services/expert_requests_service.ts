@@ -71,10 +71,13 @@ export class ExpertRequestsService {
       ])
       .first()
 
+    // Expert retiré depuis (#236) : la demande acceptée est close, une nouvelle est possible.
+    const isOver = employee.advisor === null && latest?.status === EXPERT_REQUEST_STATUSES.ACCEPTED
+
     return {
       eligible: lockedReason === null,
       lockedReason,
-      request: latest ? toView(latest) : null,
+      request: latest && !isOver ? toView(latest) : null,
       expert: employee.advisor ? { name: employee.advisor.name } : null,
     }
   }

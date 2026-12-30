@@ -2,6 +2,7 @@ import SuperAdminBillingController, {
   ACCESS_GRANTED_MESSAGE,
   ACCESS_REVOKED_MESSAGE,
 } from '#controllers/super_admin_billing_controller'
+import type { PlatformTeamService } from '#services/platform_team_service'
 import type { SuperAdminB2cService } from '#services/super_admin_b2c_service'
 import type { SuperAdminPaymentsService } from '#services/super_admin_payments_service'
 import { BILLING_ADMIN_PATHS } from '#shared/constants/billing'
@@ -30,7 +31,10 @@ function fakes() {
       return { id: 9 }
     },
   } as unknown as SuperAdminPaymentsService
-  return { calls, b2c, payments }
+  const team = {
+    listAssignable: async () => [{ id: 7 }],
+  } as unknown as PlatformTeamService
+  return { calls, b2c, payments, team }
 }
 
 function makeCtx(
@@ -74,8 +78,8 @@ test.group('SuperAdminBillingController (#107)', () => {
   test('candidates et index rendent les pages avec les données des services', async ({
     assert,
   }) => {
-    const { b2c, payments, calls } = fakes()
-    const controller = new SuperAdminBillingController(b2c, payments)
+    const { b2c, payments, team, calls } = fakes()
+    const controller = new SuperAdminBillingController(b2c, payments, team)
 
     const candidates = makeCtx()
     await controller.candidates(candidates.ctx)
@@ -83,6 +87,7 @@ test.group('SuperAdminBillingController (#107)', () => {
     assert.deepEqual(candidates.state.rendered?.props, {
       candidates: { items: [{ id: 1 }], page: 1, total: 1, lastPage: 1 },
       stats: { candidates: 1 },
+      experts: [{ id: 7 }],
     })
 
     const index = makeCtx({}, {}, { status: 'paid' })
@@ -92,8 +97,8 @@ test.group('SuperAdminBillingController (#107)', () => {
   })
 
   test('grant et revoke : service avec l’acteur, flash, redirection', async ({ assert }) => {
-    const { b2c, payments, calls } = fakes()
-    const controller = new SuperAdminBillingController(b2c, payments)
+    const { b2c, payments, team, calls } = fakes()
+    const controller = new SuperAdminBillingController(b2c, payments, team)
 
     const grant = makeCtx({}, { employeeId: '7' })
     await controller.grant(grant.ctx)

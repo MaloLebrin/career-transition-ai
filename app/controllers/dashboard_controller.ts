@@ -1,6 +1,7 @@
 import { CandidateProfileNotFoundError } from '#exceptions/candidate_data_errors'
 import { redactEmployeePayload } from '#mappers/results_access_mapper'
 import { AdvisorHomeService } from '#services/advisor_home_service'
+import { EmailVerificationService } from '#services/email_verification_service'
 import { EmployeesService } from '#services/employees_service'
 import { ExerciseAccessService } from '#services/exercise_access_service'
 import { exerciceResultStatusValues } from '#shared/constants/exercises'
@@ -19,7 +20,8 @@ export default class DashboardController {
   constructor(
     private employeesService: EmployeesService,
     private exerciseAccess: ExerciseAccessService,
-    private advisorHomeService: AdvisorHomeService
+    private advisorHomeService: AdvisorHomeService,
+    private emailVerification: EmailVerificationService
   ) {}
 
   public async index({ auth, response }: HttpContext) {
@@ -106,6 +108,7 @@ export default class DashboardController {
 
     return (inertia as any).render('dashboard/employee/onboarding/Onboarding', {
       employee: employeeToObject(employee),
+      pendingEmail: await this.emailVerification.pendingEmailFor(user),
     })
   }
 }

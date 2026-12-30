@@ -3,6 +3,9 @@ import { useState } from 'react'
 import { BILLING_ADMIN_PATHS } from '#shared/constants/billing'
 import { formatDateTimeFR } from '#shared/helpers/date'
 import type { B2cCandidateRow } from '#shared/types/billing/admin'
+import type { PlatformTeamMember } from '#shared/types/expert_request/admin'
+import { ChangeExpertModal } from '~/components/dashboard/admin/ChangeExpertModal'
+import { RemoveExpertModal } from '~/components/dashboard/admin/RemoveExpertModal'
 import Badge from '~/components/ui/Badge'
 import Button from '~/components/ui/Button'
 import Card from '~/components/ui/Card'
@@ -10,10 +13,23 @@ import ConfirmModal from '~/components/ui/ConfirmModal'
 
 interface B2cCandidatesTableProps {
   candidates: B2cCandidateRow[]
+  /** Membres proposés pour remplacer l'expert d'un particulier (#236). */
+  experts: PlatformTeamMember[]
 }
 
-/** Particuliers inscrits (#107) : droit, expert, demande en attente, octroi manuel d'un accès. */
-export function B2cCandidatesTable({ candidates }: B2cCandidatesTableProps) {
+/**
+ * Particuliers inscrits : droit, demande en attente, octroi manuel d'un accès (#107) ;
+ * expert, à remplacer ou à retirer (#236).
+ */
+export function B2cCandidatesTable({ candidates, experts }: B2cCandidatesTableProps) {
+  const [expertAction, setExpertAction] = useState<{
+    kind: 'change' | 'remove'
+    candidateId: number
+  } | null>(null)
+  // Relu dans les props : après un refus, la modale repart de l'expert à jour.
+  const target = candidates.find(({ id }) => id === expertAction?.candidateId) ?? null
+  const closeExpertAction = () => setExpertAction(null)
+
   const [pending, setPending] = useState<B2cCandidateRow | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
@@ -43,7 +59,7 @@ export function B2cCandidatesTable({ candidates }: B2cCandidatesTableProps) {
 
   return (
     <>
-      <Card padding="none">
+      <Card padding="none" className="overflow-x-auto">
         <table className="w-full text-sm" aria-label="Particuliers inscrits">
           <thead>
             <tr className="border-b border-hairline text-left text-muted">
@@ -86,7 +102,33 @@ export function B2cCandidatesTable({ candidates }: B2cCandidatesTableProps) {
                   {candidate.expert?.name ??
                     (candidate.pendingExpertRequest ? 'Demande en attente' : '—')}
                 </td>
-                <td className="px-5 py-3 text-right">
+                <td className="space-y-2 px-5 py-3 text-right">
+                  {candidate.expert && (
+                    <div className="flex flex-col items-end gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        aria-label={`Changer l’expert de ${candidate.name}`}
+                        onClick={() =>
+                          setExpertAction({ kind: 'change', candidateId: candidate.id })
+                        }
+                      >
+                        Changer d’expert
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Retirer l’expert de ${candidate.name}`}
+                        onClick={() =>
+                          setExpertAction({ kind: 'remove', candidateId: candidate.id })
+                        }
+                      >
+                        Retirer l’expert
+                      </Button>
+                    </div>
+                  )}
                   {!candidate.hasPaidAccess && (
                     <Button
                       type="button"
@@ -103,6 +145,16 @@ export function B2cCandidatesTable({ candidates }: B2cCandidatesTableProps) {
           </tbody>
         </table>
       </Card>
+
+      <ChangeExpertModal
+        candidate={expertAction?.kind === 'change' ? target : null}
+        experts={experts}
+        onClose={closeExpertAction}
+      />
+      <RemoveExpertModal
+        candidate={expertAction?.kind === 'remove' ? target : null}
+        onClose={closeExpertAction}
+      />
 
       <ConfirmModal
         isOpen={pending !== null}

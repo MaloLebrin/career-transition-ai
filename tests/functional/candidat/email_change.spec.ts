@@ -352,3 +352,54 @@ test.group('Candidat — changement d’adresse e-mail', (group) => {
     guest.assertHeader('location', '/auth/login')
   })
 })
+
+/** Particulier qui s'est trompé d'adresse à l'inscription (#236), onboarding non terminé. */
+test.group('Particulier — adresse mal saisie à l’inscription', (group) => {
+  let mails: RecordingMailProvider
+
+  group.each.setup(async () => {
+    const truncate = await truncateDb()
+    mails = fakeMail()
+    return async () => {
+      restoreMail()
+      await truncate()
+    }
+  })
+
+  test('correction depuis l’onboarding : adresse vérifiée, ancien lien mort, message affiché', async ({
+    client,
+    assert,
+  }) => {
+    const actor = await createB2cCandidate({ onboarded: false })
+    await client.post(RESEND).loginAs(actor.user).redirects(0)
+    const oldSecret = mails.emailVerificationSecret(0)
+
+    const request = await client
+      .post(CHANGE)
+      .loginAs(actor.user)
+      .withInertia()
+      .header('referer', ONBOARDING)
+      .json({ email: NEW_EMAIL, current_password: PASSWORD })
+      .redirects(0)
+    request.assertHeader('location', ONBOARDING)
+
+    const page = await client.get(ONBOARDING).loginAs(actor.user).withInertia()
+    assert.equal(page.inertiaProps.pendingEmail, NEW_EMAIL)
+
+    const change = mails.recipients().indexOf(NEW_EMAIL)
+    // Redirections suivies : le message survit au renvoi vers l'onboarding.
+    const confirmed = await client
+      .get(VERIFY(mails.emailVerificationSecret(change)))
+      .loginAs(actor.user)
+    assert.include(confirmed.text(), EMAIL_CHANGED_MESSAGE)
+
+    const after = await emailsOf(actor)
+    assert.equal(after.account, NEW_EMAIL)
+    assert.equal(after.record, NEW_EMAIL)
+    assert.isNotNull(after.verifiedAt)
+
+    const stale = await client.get(VERIFY(oldSecret)).redirects(0)
+    stale.assertFlashMessage('error', EMAIL_VERIFICATION_INVALID_MESSAGE)
+    assert.equal((await emailsOf(actor)).account, NEW_EMAIL)
+  })
+})

@@ -181,6 +181,35 @@ export class CandidateNotificationsService {
     })
   }
 
+  /** Expert retiré (#236) : le particulier peut en redemander un, ses contenus sont conservés. */
+  async expertUnassigned(employee: Employee): Promise<void> {
+    if (!employee.userId) return
+    await this.notifications.notify({
+      userId: employee.userId,
+      type: NOTIFICATION_TYPES.EXPERT_UNASSIGNED,
+      title: 'Votre expert ne suit plus votre parcours',
+      body: 'Vos résultats et vos échanges sont conservés. Vous pouvez demander un nouvel expert.',
+      meta: {
+        employeeId: employee.id,
+        href: NOTIFICATION_LINKS.expert_unassigned.candidate(),
+      },
+    })
+  }
+
+  /** Ancien expert dessaisi (#236) : id du candidat seulement, jamais son nom. */
+  async candidateUnassigned(formerExpertId: number, employee: Employee): Promise<void> {
+    await this.notifications.notify({
+      userId: formerExpertId,
+      type: NOTIFICATION_TYPES.CANDIDATE_UNASSIGNED,
+      title: 'Un candidat ne vous est plus confié',
+      body: `Le candidat #${employee.id} a été retiré de votre suivi : sa fiche et ses messages ne vous sont plus accessibles.`,
+      meta: {
+        employeeId: employee.id,
+        href: NOTIFICATION_LINKS.candidate_unassigned.team(),
+      },
+    })
+  }
+
   /** Demande refusée (#105) : motif transmis, nouvelle demande possible. */
   async expertRequestDeclined(employee: Employee, reason: string): Promise<void> {
     if (!employee.userId) return

@@ -19,6 +19,9 @@ export const NOTIFICATION_TYPES = {
   EXPERT_ASSIGNED: 'expert_assigned',
   CANDIDATE_ASSIGNED: 'candidate_assigned',
   EXPERT_REQUEST_DECLINED: 'expert_request_declined',
+  // Expert retiré ou remplacé par le super admin (#236) : particulier sans expert, ancien expert dessaisi
+  EXPERT_UNASSIGNED: 'expert_unassigned',
+  CANDIDATE_UNASSIGNED: 'candidate_unassigned',
   // Chat candidat ↔ expert : nouveau message (une seule notification non lue par conversation)
   CHAT_MESSAGE_RECEIVED: 'chat_message_received',
 } as const

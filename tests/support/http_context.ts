@@ -60,6 +60,8 @@ export interface FakeCtx {
   flashed: Array<{ key: string; value: unknown }>
   /** Clés passées à `session.forget(key)`, dans l'ordre. */
   forgotten: string[]
+  /** Nombre d'appels à `session.reflash()`. */
+  reflashes: { count: number }
   /** Statuts posés par `response.status()`. */
   statuses: number[]
   /** Corps passés à `response.status(...).send()`. */
@@ -79,6 +81,7 @@ export function makeCtx(options: FakeCtxOptions = {}): FakeCtx {
   const logouts = { count: 0 }
   const flashed: Array<{ key: string; value: unknown }> = []
   const forgotten: string[] = []
+  const reflashes = { count: 0 }
   const statuses: number[] = []
   const sent: unknown[] = []
   const rendered: Array<{ component: string; props: unknown }> = []
@@ -97,6 +100,9 @@ export function makeCtx(options: FakeCtxOptions = {}): FakeCtx {
     session: {
       flash: (key: string, value: unknown) => {
         flashed.push({ key, value })
+      },
+      reflash: () => {
+        reflashes.count += 1
       },
       forget: (key: string) => {
         forgotten.push(key)
@@ -158,6 +164,7 @@ export function makeCtx(options: FakeCtxOptions = {}): FakeCtx {
     logouts,
     flashed,
     forgotten,
+    reflashes,
     statuses,
     sent,
     rendered,

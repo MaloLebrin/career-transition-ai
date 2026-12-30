@@ -71,11 +71,27 @@ describe('EmailVerificationBanner (#98)', () => {
 
     render(<EmailVerificationBanner />)
 
+    expect(screen.getByText(/Adresse incorrecte/)).toBeInTheDocument()
     expect(EDIT_EMAIL_URL).toBe('/dashboard/candidat/profile#adresse-e-mail')
-    expect(screen.getByRole('link', { name: 'Modifier mon adresse' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'La corriger' })).toHaveAttribute(
       'href',
       EDIT_EMAIL_URL
     )
+  })
+
+  test('correction sur place et adresse en attente, quand le profil est fermé (#236)', async () => {
+    setPageProps({ user: candidate() })
+    const onEditEmail = vi.fn()
+    const { user } = renderWithUser(
+      <EmailVerificationBanner pendingEmail="bonne@example.com" onEditEmail={onEditEmail} />
+    )
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Correction en attente pour bonne@example.com'
+    )
+    expect(screen.queryByRole('link', { name: 'La corriger' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'La corriger' }))
+    expect(onEditEmail).toHaveBeenCalledTimes(1)
   })
 
   test('ne rend rien pour un particulier vérifié, un candidat B2B ou sans session', () => {

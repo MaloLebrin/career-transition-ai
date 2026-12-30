@@ -49,6 +49,9 @@ export const NOTIFICATION_LINKS = {
   [NOTIFICATION_TYPES.EXPERT_ASSIGNED]: { candidate: () => '/dashboard/candidat' },
   [NOTIFICATION_TYPES.CANDIDATE_ASSIGNED]: { team: teamEmployee },
   [NOTIFICATION_TYPES.EXPERT_REQUEST_DECLINED]: { candidate: () => EXPERT_REQUEST_PATHS.page },
+  [NOTIFICATION_TYPES.EXPERT_UNASSIGNED]: { candidate: () => EXPERT_REQUEST_PATHS.page },
+  // L'ancien expert n'a plus accès à la fiche : le lien mène à la liste de ses candidats.
+  [NOTIFICATION_TYPES.CANDIDATE_UNASSIGNED]: { team: () => '/dashboard/conseiller/employees' },
   [NOTIFICATION_TYPES.CHAT_MESSAGE_RECEIVED]: {
     candidate: () => CHAT_PATHS.candidate,
     team: (conversationId: number) => CHAT_PATHS.expertShow(conversationId),
