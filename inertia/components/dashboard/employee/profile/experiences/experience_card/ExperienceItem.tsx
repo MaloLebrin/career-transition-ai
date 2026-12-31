@@ -37,13 +37,13 @@ export const ExperienceItem = ({ experience, isEditing, setIsEditing }: Experien
             <div className="flex flex-wrap items-baseline gap-2">
               <h3 className="text-xl font-bold text-brand-navy">{experience.title}</h3>
               {experience.type && (
-                <span className="text-xs font-bold text-brand-navy/40 uppercase px-2 py-0.5 rounded-full bg-brand-navy/5">
+                <span className="text-xs font-bold text-muted uppercase px-2 py-0.5 rounded-full bg-brand-navy/5">
                   {experience.type}
                 </span>
               )}
             </div>
             <p className="text-brand-sage font-semibold mt-1">{experience.company}</p>
-            <p className="text-brand-navy/50 text-sm mt-1">
+            <p className="text-muted text-sm mt-1">
               {formatDate(experience.startDate)}
               {experience.endDate &&
                 ` – ${experience.isCurrent ? "aujourd'hui" : formatDate(experience.endDate)}`}

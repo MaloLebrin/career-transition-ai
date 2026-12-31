@@ -65,7 +65,7 @@ export default function OrganizationsAdmin({
           <DeleteOrganizationModal organization={toDelete} onClose={() => setToDelete(null)} />
           <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
             <div className="space-y-2">
-              <p className="text-[10px] font-bold text-brand-navy/40 uppercase tracking-[0.25em]">
+              <p className="text-[10px] font-bold text-muted uppercase tracking-[0.25em]">
                 Vue Super Admin
               </p>
               <h1 className="text-3xl font-bold text-brand-navy tracking-tight">
@@ -103,22 +103,22 @@ export default function OrganizationsAdmin({
             <table className="min-w-full divide-y divide-brand-navy/5 text-sm">
               <thead className="bg-brand-sage/5 border-b border-brand-sage/10">
                 <tr>
-                  <th className="px-6 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+                  <th className="px-6 py-3 text-left text-[10px] font-bold text-muted uppercase tracking-widest">
                     ID
                   </th>
-                  <th className="px-6 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+                  <th className="px-6 py-3 text-left text-[10px] font-bold text-muted uppercase tracking-widest">
                     Cabinet
                   </th>
-                  <th className="px-6 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+                  <th className="px-6 py-3 text-left text-[10px] font-bold text-muted uppercase tracking-widest">
                     Utilisateurs
                   </th>
-                  <th className="px-6 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+                  <th className="px-6 py-3 text-left text-[10px] font-bold text-muted uppercase tracking-widest">
                     Talents
                   </th>
-                  <th className="px-6 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+                  <th className="px-6 py-3 text-left text-[10px] font-bold text-muted uppercase tracking-widest">
                     Créée le
                   </th>
-                  <th className="px-6 py-3 text-right text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+                  <th className="px-6 py-3 text-right text-[10px] font-bold text-muted uppercase tracking-widest">
                     Actions
                   </th>
                 </tr>
@@ -135,7 +135,7 @@ export default function OrganizationsAdmin({
                         >
                           {org.name}
                         </AppLink>
-                        <span className="text-[10px] font-bold text-brand-navy/30 uppercase tracking-widest">
+                        <span className="text-[10px] font-bold text-muted uppercase tracking-widest">
                           {org.slug}
                         </span>
                       </div>
@@ -146,7 +146,7 @@ export default function OrganizationsAdmin({
                     <td className="px-6 py-4 text-xs font-bold text-brand-terracotta">
                       {org.employeesCount}
                     </td>
-                    <td className="px-6 py-4 text-xs text-brand-navy/40">
+                    <td className="px-6 py-4 text-xs text-muted">
                       {formatInAppTimeZone(org.createdAt)}
                     </td>
                     <td className="px-6 py-4">
@@ -160,7 +160,7 @@ export default function OrganizationsAdmin({
                 {organizations.length === 0 && (
                   <tr>
                     <td
-                      className="px-6 py-10 text-center text-xs font-medium text-brand-navy/40"
+                      className="px-6 py-10 text-center text-xs font-medium text-muted"
                       colSpan={6}
                     >
                       Aucune organisation ne correspond à vos critères pour le moment.

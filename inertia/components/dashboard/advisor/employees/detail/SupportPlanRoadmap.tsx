@@ -41,9 +41,7 @@ export function SupportPlanRoadmap({
   return (
     <Card className="p-10">
       <div className="flex items-center justify-between mb-8">
-        <h3 className="text-sm font-bold text-brand-navy/40 uppercase tracking-widest">
-          Feuille de Route
-        </h3>
+        <h3 className="text-sm font-bold text-muted uppercase tracking-widest">Feuille de Route</h3>
         {canManage && (
           <Button
             variant="outline"

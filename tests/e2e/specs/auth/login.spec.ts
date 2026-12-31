@@ -39,10 +39,10 @@ test.describe('connexion par le formulaire', () => {
 
     await page.getByRole('button', { name: /Quitter|Déconnexion/ }).click()
     const dialog = page.getByRole('dialog', { name: 'Déconnexion' })
-    await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('heading', { name: 'Déconnexion' })).toBeVisible()
 
     await dialog.getByRole('button', { name: 'Annuler' }).click()
-    await expect(dialog).toBeHidden()
+    await expect(dialog).toHaveCount(0)
 
     await page.getByRole('button', { name: /Quitter|Déconnexion/ }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Se déconnecter' }).click()

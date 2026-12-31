@@ -32,7 +32,7 @@ export const EducationItem = ({ education }: EducationItemProps) => {
           <div key={education.id} className="min-w-0 flex-1 pb-8 last:pb-0">
             <h3 className="text-lg font-bold text-brand-navy">{education.degree}</h3>
             <p className="text-brand-navy/70 mt-1">{education.school}</p>
-            <p className="text-brand-navy/50 text-sm mt-1 space-x-0.5">
+            <p className="text-muted text-sm mt-1 space-x-0.5">
               <span>{formatDate(education.startDate)}</span>
               <span>-</span>
               <span>{education.endDate ? formatDate(education.endDate) : "Aujourd'hui"}</span>

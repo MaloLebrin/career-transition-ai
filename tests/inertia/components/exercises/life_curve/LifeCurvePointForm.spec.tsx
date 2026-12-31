@@ -36,6 +36,19 @@ describe('LifeCurvePointForm', () => {
     expect(onChange).toHaveBeenLastCalledWith({ ...NEW_POINT, satisfaction: 8 })
   })
 
+  test('champs et suppression ont un nom accessible (#243)', async () => {
+    const { user, onRemove } = renderForm([
+      { year: 2010, satisfaction: 4, label: 'Stage' },
+      { year: 2014, satisfaction: 8, label: 'Premier poste' },
+    ])
+    expect(screen.getByRole('spinbutton', { name: 'Année' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Événement / Période' })).toBeInTheDocument()
+    expect(screen.getByRole('slider', { name: 'Satisfaction' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Supprimer le point 2010 : Stage' }))
+    expect(onRemove).toHaveBeenCalledWith(0)
+  })
+
   test('ajoute le point au clic', async () => {
     const { user, onAdd } = renderForm()
     await user.click(screen.getByRole('button', { name: 'Ajouter au graphique' }))

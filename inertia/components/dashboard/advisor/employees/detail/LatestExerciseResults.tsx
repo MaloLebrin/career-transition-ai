@@ -13,7 +13,7 @@ interface LatestExerciseResultsProps {
 export function LatestExerciseResults({ employeeId, results }: LatestExerciseResultsProps) {
   return (
     <div className="mt-8 pt-8 border-t border-brand-navy/5">
-      <h3 className="text-sm font-bold text-brand-navy/40 uppercase tracking-widest mb-4">
+      <h3 className="text-sm font-bold text-muted uppercase tracking-widest mb-4">
         Résultats des exercices
       </h3>
       {results.length === 0 ? (
@@ -36,7 +36,7 @@ export function LatestExerciseResults({ employeeId, results }: LatestExerciseRes
                 className={`block p-4 rounded-2xl border hover:shadow-md transition-all ${colors ? `${colors.bg} ${colors.border}` : 'bg-brand-ivory/30 border-brand-navy/5 hover:bg-white hover:border-brand-sage/30'}`}
               >
                 <h4 className={`font-bold ${colors ? colors.text : 'text-brand-navy'}`}>{title}</h4>
-                <p className="text-brand-navy/50 text-xs mt-1">Complété le {dateStr}</p>
+                <p className="text-muted text-xs mt-1">Complété le {dateStr}</p>
               </AppLink>
             )
           })}

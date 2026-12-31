@@ -14,11 +14,11 @@ export function AccompanimentsSection({
 }) {
   return (
     <Card className="p-8">
-      <h3 className="text-sm font-bold text-brand-navy/40 uppercase tracking-widest mb-6 pb-3 border-b border-brand-sage/20">
+      <h3 className="text-sm font-bold text-muted uppercase tracking-widest mb-6 pb-3 border-b border-brand-sage/20">
         Vue des accompagnements
       </h3>
       {accompaniments.length === 0 ? (
-        <p className="text-center py-8 text-brand-navy/40 text-xs font-medium italic">
+        <p className="text-center py-8 text-muted text-xs font-medium italic">
           Aucun candidat suivi
         </p>
       ) : (

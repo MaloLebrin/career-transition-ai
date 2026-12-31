@@ -121,7 +121,7 @@ test.describe('exercices du candidat', () => {
     for (const event of ['Premier poste chez Durand', 'Création de mon entreprise']) {
       await label.fill(event)
       await page.getByRole('button', { name: 'Ajouter au graphique' }).click()
-      await expect(page.getByText(event)).toBeVisible()
+      await expect(page.getByText(event, { exact: true })).toBeVisible()
     }
     await page.getByRole('button', { name: 'Suivant : Analyse de votre courbe' }).click()
     await page.getByRole('button', { name: /^Finaliser l.analyse$/ }).click()

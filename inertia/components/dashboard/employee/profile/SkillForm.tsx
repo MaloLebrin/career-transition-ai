@@ -108,7 +108,7 @@ export function SkillForm({ onCancel, availableSkills = [], onProcessingChange }
         typeof selectedSkill.id === 'string' &&
         selectedSkill.id.startsWith('new-') && (
           <div className="space-y-1.5 w-full">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 block">
+            <label className="text-[10px] font-black text-muted uppercase tracking-widest px-2 block">
               Catégorie (optionnel)
             </label>
             <input
@@ -125,7 +125,7 @@ export function SkillForm({ onCancel, availableSkills = [], onProcessingChange }
         )}
 
       <div className="space-y-1.5 w-full">
-        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 block">
+        <label className="text-[10px] font-black text-muted uppercase tracking-widest px-2 block">
           Niveau
         </label>
         <div className="flex gap-2">
@@ -145,7 +145,7 @@ export function SkillForm({ onCancel, availableSkills = [], onProcessingChange }
             </button>
           ))}
         </div>
-        <p className="text-[9px] font-medium text-slate-400 px-2 mt-1">1 = Débutant · 5 = Expert</p>
+        <p className="text-[9px] font-medium text-muted px-2 mt-1">1 = Débutant · 5 = Expert</p>
         {errors.level && <p className="text-[9px] font-bold text-rose-500 px-2">{errors.level}</p>}
       </div>
 

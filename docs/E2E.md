@@ -145,9 +145,16 @@ largeur à 320 px, où rien ne doit faire défiler la page de côté.
 
 Une violation qui ne peut pas être corrigée tout de suite s'ajoute à `KNOWN_VIOLATIONS`
 (`acces/accessibilite_exceptions.ts`) : une règle, **une page**, un motif ; jamais de règle
-désactivée pour toute la suite. Une exception devenue inutile fait échouer le spec. Les exceptions
-actuelles (textes trop pâles sur douze pages, lignes de la liste des candidats inaccessibles au
-clavier) sont à résorber dans #243.
+désactivée pour toute la suite. Une exception devenue inutile fait échouer le spec. La liste est vide
+depuis #243.
+
+`acces/clavier.spec.ts` parcourt au clavier la liste des candidats et les fenêtres (focus initial,
+focus piégé, Échap, retour du focus), et mesure à 320 px les boutons des fenêtres et des formulaires
+du super admin.
+
+L'élément `role="dialog"` de `ui/Modal` a une taille nulle : Playwright le juge toujours masqué. Pour
+attendre une fenêtre, viser son titre ou un bouton ; pour attendre sa fermeture,
+`expect(dialog).toHaveCount(0)`, jamais `toBeHidden()`.
 
 axe ne voit qu'une partie des défauts : ni l'ordre de lecture, ni la pertinence d'un libellé.
 

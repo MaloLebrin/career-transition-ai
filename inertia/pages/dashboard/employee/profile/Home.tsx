@@ -112,12 +112,10 @@ export default function EmployeeProfile({
 
         {/* Profil (coordonnées) */}
         <Card className="sm:p-10 rounded-[40px]">
-          <h2 className="text-sm font-bold text-brand-navy/40 uppercase tracking-[0.2em] mb-8">
-            Profil
-          </h2>
+          <h2 className="text-sm font-bold text-muted uppercase tracking-[0.2em] mb-8">Profil</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
             <div className="flex flex-col gap-1">
-              <span className="text-[10px] font-bold text-brand-navy/50 uppercase tracking-widest">
+              <span className="text-[10px] font-bold text-muted uppercase tracking-widest">
                 Email
               </span>
               <a
@@ -128,21 +126,21 @@ export default function EmployeeProfile({
               </a>
             </div>
             <div className="flex flex-col gap-1">
-              <span className="text-[10px] font-bold text-brand-navy/50 uppercase tracking-widest">
+              <span className="text-[10px] font-bold text-muted uppercase tracking-widest">
                 Poste actuel
               </span>
               <span className="text-brand-navy font-medium">{employee.currentRole}</span>
             </div>
             {employee.targetRole && (
               <div className="flex flex-col gap-1">
-                <span className="text-[10px] font-bold text-brand-navy/50 uppercase tracking-widest">
+                <span className="text-[10px] font-bold text-muted uppercase tracking-widest">
                   Objectif
                 </span>
                 <span className="text-brand-navy font-medium">{employee.targetRole}</span>
               </div>
             )}
             <div className="flex flex-col gap-1">
-              <span className="text-[10px] font-bold text-brand-navy/50 uppercase tracking-widest">
+              <span className="text-[10px] font-bold text-muted uppercase tracking-widest">
                 Statut
               </span>
               <span className="text-brand-navy font-medium">

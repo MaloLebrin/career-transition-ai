@@ -36,14 +36,21 @@ export function AssignExpertForm({ requestId, experts }: AssignExpertFormProps) 
       <SelectField
         label="Expert"
         name="expertUserId"
-        className="flex-1"
+        className="sm:flex-1"
+        selectClassName="max-sm:min-h-10"
         options={expertOptions(experts)}
         value={data.expertUserId}
         onChange={(value) => setData('expertUserId', value)}
         error={errors.expertUserId}
         showSelectedOptionDescription
       />
-      <Button type="submit" variant="primary" size="sm" isLoading={processing}>
+      <Button
+        type="submit"
+        variant="primary"
+        size="sm"
+        className="max-sm:h-10"
+        isLoading={processing}
+      >
         Assigner
       </Button>
     </form>

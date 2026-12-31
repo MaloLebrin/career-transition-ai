@@ -87,14 +87,12 @@ export default function DashboardEmployees({
 
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="space-y-2">
-              <p className="text-[10px] font-bold text-brand-navy/40 uppercase tracking-[0.25em]">
+              <p className="text-[10px] font-bold text-muted uppercase tracking-[0.25em]">
                 Dashboard conseiller
               </p>
               <h1 className="text-3xl font-bold text-brand-navy tracking-tight">
                 Candidats{' '}
-                <span className="text-brand-navy/30 font-medium text-2xl">
-                  ({pagination.total})
-                </span>
+                <span className="text-muted-soft font-medium text-2xl">({pagination.total})</span>
               </h1>
               <p className="text-brand-navy/60 text-sm font-medium">
                 Cliquez sur une ligne pour accéder à la fiche du candidat.

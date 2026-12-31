@@ -58,9 +58,7 @@ export const VisualIdentity = ({ organization, readOnly = false }: VisualIdentit
 
   return (
     <Card className="p-10 text-center space-y-6">
-      <h3 className="text-sm font-black text-slate-400 uppercase tracking-widest">
-        Identité Visuelle
-      </h3>
+      <h3 className="text-sm font-black text-muted uppercase tracking-widest">Identité Visuelle</h3>
       <div className="relative group mx-auto w-32 h-32">
         <div className="w-32 h-32 bg-slate-50 border-4 border-dashed border-slate-200 rounded-[32px] flex items-center justify-center text-slate-300 group-hover:border-indigo-300 group-hover:text-indigo-400 transition-all overflow-hidden">
           {displayed ? (

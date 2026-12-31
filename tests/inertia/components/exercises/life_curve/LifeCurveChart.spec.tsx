@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { LifeCurveChart } from '~/components/exercises/life_curve/LifeCurveChart'
 
 const POINTS = [
@@ -65,5 +65,26 @@ describe('LifeCurveChart', () => {
       expect(chart.querySelector('.recharts-line-curve')?.getAttribute('d')).toBeTruthy()
     })
     expect(chart.querySelectorAll('.recharts-line-dot')).toHaveLength(3)
+  })
+
+  test('donne la courbe en texte, tracé masqué aux lecteurs d’écran (#243)', () => {
+    render(<LifeCurveChart points={POINTS} />)
+    expect(
+      screen.getByText(
+        'Courbe de vie de 2010 à 2019 : 3 points, 2 au-dessus et 1 au-dessous du niveau neutre (5/10).'
+      )
+    ).toBeInTheDocument()
+
+    const list = within(screen.getByRole('list', { name: 'Points de la courbe' }))
+    expect(list.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      '2010 : Stage, satisfaction 4/10',
+      '2014 : Premier poste, satisfaction 8/10',
+      '2019 : Reconversion, satisfaction 6/10',
+    ])
+
+    const plot = screen.getByTestId('life-curve-chart').querySelector('.recharts-wrapper')!
+    expect(plot.closest('[aria-hidden="true"]')).not.toBeNull()
+    // Rien de focalisable dans une zone masquée.
+    expect(plot.querySelector('[tabindex="0"]')).toBeNull()
   })
 })

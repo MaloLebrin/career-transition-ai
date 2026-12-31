@@ -33,7 +33,7 @@ test.describe('Organisations clientes (#229)', () => {
     await expect(dialog.getByRole('button', { name: 'Supprimer' })).toBeFocused()
 
     await page.keyboard.press('Escape')
-    await expect(dialog).toBeHidden()
+    await expect(dialog).toHaveCount(0)
     await expect(trigger).toBeFocused()
     await expect(row(page, empty)).toBeVisible()
 
@@ -41,7 +41,7 @@ test.describe('Organisations clientes (#229)', () => {
     await expect(dialog.getByRole('button', { name: 'Annuler' })).toBeFocused()
     await page.keyboard.press('Tab')
     await page.keyboard.press('Enter')
-    await expect(dialog).toBeHidden()
+    await expect(dialog).toHaveCount(0)
     await expect(row(page, empty)).toHaveCount(0)
   })
 
