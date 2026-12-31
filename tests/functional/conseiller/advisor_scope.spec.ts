@@ -11,6 +11,7 @@ import type User from '#models/user'
 import { employeeMediaOwner } from '#services/candidate_documents_service'
 import { CloudinaryService } from '#services/cloudinary_service'
 import { pdfExportKey, storePdf } from '#services/pdf_storage_service'
+import { APPOINTMENTS_STATUSES } from '#shared/constants/appointment'
 import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 import { EXERCICE_RESULTS_TYPES, exerciceResultStatusValues } from '#shared/constants/exercises'
 import { NOTE_VISIBILITY } from '#shared/constants/note'
@@ -115,6 +116,12 @@ const ROUTES: ScopedRoute[] = [
   { method: 'post', pattern: '/steps', body: { title: 'Bilan' } },
   { method: 'put', pattern: '/steps/:stepId', body: { title: 'Bilan revu' } },
   { method: 'delete', pattern: '/steps/:stepId' },
+  { method: 'get', pattern: '/steps/:stepId/calendar' },
+  {
+    method: 'put',
+    pattern: '/steps/:stepId/appointment-status',
+    body: { status: APPOINTMENTS_STATUSES.CANCELLED },
+  },
   { method: 'post', pattern: '/steps/:stepId/complete' },
   { method: 'post', pattern: '/steps/:stepId/reopen' },
   { method: 'post', pattern: '/steps/:stepId/unlock' },
@@ -165,7 +172,10 @@ async function cabinet() {
 async function createTarget(advisor: User): Promise<Target> {
   const employee = await createEmployeeFor(advisor)
   await employee.merge({ onboarded: true }).save()
-  const step = await SupportPlanStepFactory.merge({ employeeId: employee.id }).create()
+  const step = await SupportPlanStepFactory.merge({
+    employeeId: employee.id,
+    scheduledAt: DateTime.now().plus({ days: 5 }),
+  }).create()
   await ExerciseResultFactory.apply('analysisFailed')
     .merge({ employeeId: employee.id, type: EXERCICE_RESULTS_TYPES.VALUES })
     .create()

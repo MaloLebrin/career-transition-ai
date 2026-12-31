@@ -3,6 +3,7 @@ import { throttleDocumentUpload, throttleDossierDownload, throttlePdfExport } fr
 import router from '@adonisjs/core/services/router'
 const EmployeesController = () => import('#controllers/employees_controller')
 const SupportPlanStepsController = () => import('#controllers/support_plan_steps_controller')
+const AppointmentCalendarController = () => import('#controllers/appointment_calendar_controller')
 const NotesController = () => import('#controllers/notes_controller')
 const ExerciseResultsController = () => import('#controllers/exercise_results_controller')
 const EmployeeSynthesesController = () => import('#controllers/employee_syntheses_controller')
@@ -62,6 +63,14 @@ router
         router.delete('/steps/:stepId', [SupportPlanStepsController, 'destroy'])
         router.post('/steps/:stepId/complete', [SupportPlanStepsController, 'complete'])
         router.post('/steps/:stepId/reopen', [SupportPlanStepsController, 'reopen'])
+        // Statut du rendez-vous et export agenda (#237)
+        router.put('/steps/:stepId/appointment-status', [
+          SupportPlanStepsController,
+          'updateAppointmentStatus',
+        ])
+        router
+          .get('/steps/:stepId/calendar', [AppointmentCalendarController, 'showForTeam'])
+          .where('stepId', router.matchers.number())
         router.post('/steps/:stepId/unlock', [SupportPlanStepsController, 'unlock'])
         router.post('/steps/:stepId/lock', [SupportPlanStepsController, 'lock'])
 

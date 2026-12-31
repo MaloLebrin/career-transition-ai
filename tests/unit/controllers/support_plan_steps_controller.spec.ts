@@ -1,5 +1,6 @@
 import { test } from '@japa/runner'
 import SupportPlanStepsController from '#controllers/support_plan_steps_controller'
+import { appointmentStatusValidator } from '#validators/support_plan_step/appointment_status_validator'
 import { createStepValidator } from '#validators/support_plan_step/create_step_validator'
 import { updateStepValidator } from '#validators/support_plan_step/update_step_validator'
 
@@ -53,6 +54,9 @@ function makeService() {
     async destroy(...args: unknown[]) {
       calls.push(['destroy', ...args])
     },
+    async setAppointmentStatus(...args: unknown[]) {
+      calls.push(['setAppointmentStatus', ...args])
+    },
     async setLocked(...args: unknown[]) {
       calls.push(['setLocked', ...args])
     },
@@ -84,6 +88,21 @@ test.group('SupportPlanStepsController', () => {
     assert.deepEqual(validators, [updateStepValidator])
     assert.deepEqual(calls, [['update', user, 12, 5, payload]])
     assert.deepEqual(flashes, [['success', 'RDV mis à jour']])
+    assert.isTrue(state.redirectedBack)
+  })
+
+  test('updateAppointmentStatus : valide, délègue et nomme le statut (#237)', async ({
+    assert,
+  }) => {
+    const { calls, controller } = makeService()
+    const params = { id: '12', stepId: '5' }
+    const { ctx, validators, flashes, state } = makeContext(params, { status: 'no_show' })
+
+    await controller.updateAppointmentStatus(ctx)
+
+    assert.deepEqual(validators, [appointmentStatusValidator])
+    assert.deepEqual(calls, [['setAppointmentStatus', user, 12, 5, 'no_show']])
+    assert.deepEqual(flashes, [['success', 'Statut enregistré : Absence au RDV']])
     assert.isTrue(state.redirectedBack)
   })
 

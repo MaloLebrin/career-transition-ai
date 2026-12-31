@@ -14,10 +14,21 @@ import { getExerciseTitle } from '#shared/helpers/exercises'
 import { NOTIFICATION_LINKS } from '#shared/helpers/notification_links'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import { inject } from '@adonisjs/core'
+import type { DateTime } from 'luxon'
+
+/** Date et heure du rendez-vous, à l'heure de Paris. */
+const formatAppointment = (date: DateTime) => formatDateTimeFR(date.toISO() ?? undefined)
+
+/** Titre et lieu du rendez-vous, s'ils sont renseignés. */
+const appointmentDetails = (step: SupportPlanStep): string[] =>
+  [
+    step.title && `Rendez-vous : ${step.title}`,
+    step.locationOrLink && `Lieu ou lien : ${step.locationOrLink}`,
+  ].filter((line) => typeof line === 'string' && line !== '') as string[]
 
 /**
  * Notifications liées au parcours du candidat (#70) : étape débloquée,
- * rendez-vous planifié, synthèse partagée, et demande d'effacement RGPD
+ * rendez-vous (planifié, déplacé, annulé, rappel de la veille), synthèse partagée, et demande d'effacement RGPD
  * adressée à l'équipe.
  *
  * Un candidat sans compte (`employees.user_id` nul, invitation non acceptée)
@@ -43,25 +54,83 @@ export class CandidateNotificationsService {
 
   async appointmentScheduled(employee: Employee, step: SupportPlanStep): Promise<void> {
     if (!employee.userId || !step.scheduledAt) return
-    const when = formatDateTimeFR(step.scheduledAt.toISO() ?? undefined)
-    const opensStep = !isB2cAccount(employee.accountType) || !step.isLocked
-    const body = [
-      step.title ? `Rendez-vous : ${step.title}` : null,
-      step.locationOrLink ? `Lieu ou lien : ${step.locationOrLink}` : null,
-    ]
-      .filter(Boolean)
-      .join('\n')
     await this.notifications.notify({
       userId: employee.userId,
       type: NOTIFICATION_TYPES.APPOINTMENT_SCHEDULED,
-      title: `Rendez-vous planifié le ${when}`,
-      body: body || undefined,
+      title: `Rendez-vous planifié le ${formatAppointment(step.scheduledAt)}`,
+      body: appointmentDetails(step).join('\n') || undefined,
       meta: {
         stepId: step.id,
         scheduledAt: step.scheduledAt.toISO(),
-        href: NOTIFICATION_LINKS.appointment_scheduled.candidate(step.id, opensStep),
+        href: NOTIFICATION_LINKS.appointment_scheduled.candidate(step.id, !step.isLocked),
       },
     })
+  }
+
+  /** Nouvel horaire d'un rendez-vous déjà annoncé (#237). */
+  async appointmentRescheduled(
+    employee: Employee,
+    step: SupportPlanStep,
+    previous: DateTime
+  ): Promise<void> {
+    if (!employee.userId || !step.scheduledAt) return
+    await this.notifications.notify({
+      userId: employee.userId,
+      type: NOTIFICATION_TYPES.APPOINTMENT_RESCHEDULED,
+      title: `Rendez-vous déplacé au ${formatAppointment(step.scheduledAt)}`,
+      body: [`Il était prévu le ${formatAppointment(previous)}.`, ...appointmentDetails(step)].join(
+        '\n'
+      ),
+      meta: {
+        stepId: step.id,
+        scheduledAt: step.scheduledAt.toISO(),
+        href: NOTIFICATION_LINKS.appointment_rescheduled.candidate(step.id, !step.isLocked),
+      },
+    })
+  }
+
+  /**
+   * Rendez-vous qui n'aura pas lieu : annulé, date retirée ou étape supprimée
+   * (`opensStep: false`, il n'y a plus de page à ouvrir) (#237).
+   */
+  async appointmentCancelled(
+    employee: Employee,
+    step: SupportPlanStep,
+    { cancelled, opensStep }: { cancelled: DateTime; opensStep: boolean }
+  ): Promise<void> {
+    if (!employee.userId) return
+    const author = isB2cAccount(employee.accountType) ? 'expert' : 'conseiller'
+    await this.notifications.notify({
+      userId: employee.userId,
+      type: NOTIFICATION_TYPES.APPOINTMENT_CANCELLED,
+      title: `Rendez-vous du ${formatAppointment(cancelled)} annulé`,
+      body: `Ce rendez-vous n’aura pas lieu. Votre ${author} vous proposera une autre date si besoin.`,
+      meta: {
+        stepId: step.id,
+        scheduledAt: cancelled.toISO(),
+        href: NOTIFICATION_LINKS.appointment_cancelled.candidate(step.id, opensStep),
+      },
+    })
+  }
+
+  /**
+   * Rappel de la veille (#237) : l'heure seulement, ni titre, ni consigne, ni lien
+   * de l'étape. Rend `false` si le compte n'a rien reçu (désactivé, archivé).
+   */
+  async appointmentReminder(employee: Employee, step: SupportPlanStep): Promise<boolean> {
+    if (!employee.userId || !step.scheduledAt) return false
+    const sent = await this.notifications.notify({
+      userId: employee.userId,
+      type: NOTIFICATION_TYPES.APPOINTMENT_REMINDER,
+      title: `Rappel : rendez-vous le ${formatAppointment(step.scheduledAt)}`,
+      body: 'Les informations pratiques sont dans votre espace.',
+      meta: {
+        stepId: step.id,
+        scheduledAt: step.scheduledAt.toISO(),
+        href: NOTIFICATION_LINKS.appointment_reminder.candidate(step.id, !step.isLocked),
+      },
+    })
+    return sent !== null
   }
 
   async synthesisShared(employee: Employee): Promise<void> {

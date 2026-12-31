@@ -40,7 +40,7 @@ export class NotificationService {
   constructor(private candidateArchive: CandidateArchiveService = new CandidateArchiveService()) {}
 
   /**
-   * Notifie un compte (cloche, temps réel, e-mail). Un compte désactivé ou
+   * Notifie un compte (cloche, temps réel, e-mail sauf `email: false`). Un compte désactivé ou
    * supprimé (#216), ou un candidat archivé (#213), ne reçoit rien : contrôle fait ici, une fois pour tous les
    * appelants, et `null` rendu.
    */
@@ -64,8 +64,13 @@ export class NotificationService {
 
     transmit.broadcast(`users/${input.userId}/notifications`, serialize(notification) as any)
 
-    const { default: SendNotificationEmailJob } = await import('#jobs/send_notification_email_job')
-    await SendNotificationEmailJob.dispatch({ notificationId: notification.id }).toQueue('default')
+    if (input.email !== false) {
+      const { default: SendNotificationEmailJob } =
+        await import('#jobs/send_notification_email_job')
+      await SendNotificationEmailJob.dispatch({ notificationId: notification.id }).toQueue(
+        'default'
+      )
+    }
 
     return notification
   }

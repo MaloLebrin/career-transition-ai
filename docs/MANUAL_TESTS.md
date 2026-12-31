@@ -211,6 +211,27 @@ Voir § 11.1 (`/inscription`, mot de passe d’au moins 8 caractères, case CGU)
   - La progression du candidat ne compte que les exercices ouverts ; sans exercice ouvert, un
     message remplace la barre.
 
+### 4.4 bis. Statut des rendez-vous, rappel et agenda (#237)
+
+- **Préconditions**
+  - Conseiller connecté, candidat activé avec un RDV passé et un RDV à venir (dans plus de deux jours), étapes ouvertes. Un admin du même cabinet. Worker lancé.
+- **Étapes**
+  1. RDV passé : « Terminé », « Remettre à planifié », puis « Absent ».
+  2. RDV à venir : « Annuler », « Garder le rendez-vous », puis de nouveau « Annuler » et confirmer.
+  3. Candidat : ouvrir l'accueil, la notification, et télécharger « Mettre à jour mon agenda ».
+  4. Conseiller : modifier l'horaire du RDV annulé, puis enregistrer une seconde fois sans rien changer.
+  5. Admin : annuler ce RDV depuis la fiche.
+  6. Prendre un RDV dans deux jours et attendre la veille (à partir de 9 h 05) ; en prendre un autre pour le lendemain.
+  7. Importer un fichier `.ics` dans un agenda, dont un de juillet et un de janvier.
+- **Vérifications**
+  - RDV à venir : ni « Terminé » ni « Absent ».
+  - RDV annulé : absent des prochains rendez-vous de l'accueil conseiller, badge « RDV annulé » et date barrée dans le plan des deux côtés ; ses exercices restent ouverts. Le candidat n'a aucun bouton de statut.
+  - Étape 4 : une seule notification, avec le nouvel horaire ; statut revenu à « planifié ».
+  - Étape 5 : le conseiller est prévenu dans l'application, sans e-mail, avec `candidat #<id>`.
+  - Étape 6 : un seul e-mail de rappel, sans titre ni consigne ni lieu ; aucun pour le RDV du lendemain, déjà annoncé.
+  - Étape 7 : heure de Paris exacte dans les deux saisons ; le fichier d'un RDV annulé l'annule dans l'agenda, sans doublon (selon l'agenda, à retirer à la main).
+  - À 320 px : boutons et confirmation entiers dans l'écran.
+
 ### 4.5. Périmètre du conseiller et notes privées (#230)
 
 - **Préconditions**

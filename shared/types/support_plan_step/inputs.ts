@@ -1,4 +1,3 @@
-import type { AppointmentStatus } from '#shared/constants/appointment'
 import type { ExerciceResultType } from '#shared/constants/exercises'
 
 /**
@@ -11,7 +10,6 @@ export interface CreateSupportPlanStepInput {
   instructions?: string | null
   dueDate?: string | null
   scheduledAt?: string | null
-  status?: AppointmentStatus
   locationOrLink?: string | null
   associatedExercises?: ExerciceResultType[]
   sortOrder?: number
@@ -21,7 +19,8 @@ export interface CreateSupportPlanStepInput {
 /**
  * Modification partielle d'un rendez-vous (payload de `updateStepValidator`) :
  * un champ absent est conservé, `associatedExercises` remplace la liste entière.
- * `completed` n'en fait pas partie : il est calculé, ou posé par une action dédiée (#219).
+ * `completed` n'en fait pas partie : il est calculé, ou posé par une action dédiée (#219) ;
+ * le statut du rendez-vous non plus (`setAppointmentStatus`, #237).
  */
 export interface UpdateSupportPlanStepInput {
   title?: string | null
@@ -30,7 +29,6 @@ export interface UpdateSupportPlanStepInput {
   dueDate?: string | null
   scheduledAt?: string | null
   endedAt?: string | null
-  status?: AppointmentStatus
   locationOrLink?: string | null
   associatedExercises?: ExerciceResultType[]
   sortOrder?: number

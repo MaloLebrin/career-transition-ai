@@ -168,6 +168,10 @@ Planifications en place :
 - `purge-expired-contact-blocks` : `PurgeExpiredContactBlocksJob` (queue `default`), chaque nuit à 3 h 30 (Europe/Paris), lève les blocages d'adresses du formulaire de contact posés il y a plus de `CONTACT_BLOCK_RETENTION_YEARS` (3) ans.
 - `process-pending-file-deletions` : `ProcessPendingFileDeletionsJob` (queue `default`), chaque heure à la 20e minute, retente les suppressions de fichiers Cloudinary restées dans l'outbox `pending_file_deletions` (#175, [CLOUDINARY.md](CLOUDINARY.md#suppression)).
 - `sweep-stale-payments` : `SweepStalePaymentsJob` (queue `default`), chaque heure à la 40e minute (#212, `#services/billing/stale_payments_service`) : recoupe avec Stripe les paiements restés `pending` plus d'une heure et reprend les effets de déblocage qui n'ont pas abouti ; 50 lignes au plus par passage et par balayage ([STRIPE.md](STRIPE.md#paiements-sans-issue-212)).
+- `send-appointment-reminders` : `SendAppointmentRemindersJob` (queue `default`), chaque heure de 9 h 05 à 19 h 05 (Europe/Paris) (#237, `#services/appointment_reminders_service`) : rappelle **au candidat seulement**, par notification et e-mail, son rendez-vous du lendemain (jour civil à Paris, changement d'heure compris).
+  - **Un seul rappel par rendez-vous et par horaire** : `support_plan_steps.reminded_for` prend la valeur de `scheduled_at` par un `UPDATE` conditionnel **avant** l'envoi ; un rejeu ou un second worker ne trouve plus la ligne. Un envoi en échec la libère, le passage suivant réessaie. Un nouvel horaire remet la colonne à `null`.
+  - **Rien** pour un rendez-vous annulé, terminé, absent, déjà passé, ou pris la veille ou le jour même (`remindedSlot`) ; ni pour un compte désactivé ou un candidat de cabinet archivé (un particulier archivé garde ses rappels).
+  - Passages horaires : un worker arrêté le matin se rattrape dans la journée. Aucun passage de la journée = aucun rappel, jamais envoyé en retard.
 
 Exemples d’API (selon la doc AdonisJS queue) :
 

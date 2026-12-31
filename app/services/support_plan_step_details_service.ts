@@ -19,15 +19,7 @@ export class SupportPlanStepDetailsService {
    * (les privées des autres membres exceptées, #230).
    */
   public async forTeam(user: User, employeeId: number, stepId: number) {
-    const employee = await Employee.query()
-      .where('id', employeeId)
-      .where(teamEmployeeScope(user))
-      .firstOrFail()
-    const step = await SupportPlanStep.query()
-      .where('id', stepId)
-      .where('employeeId', employee.id)
-      .preload('exercises', (query) => query.orderBy('sortOrder'))
-      .firstOrFail()
+    const { employee, step } = await this.findForTeam(user, employeeId, stepId)
     const results = await this.resultsOf(step)
     const notes = await this.notes.listForTeam(user, employee.id, {
       supportPlanStepId: step.id,
@@ -42,6 +34,32 @@ export class SupportPlanStepDetailsService {
    * terminés, aucune note (celles de l'équipe peuvent être privées).
    */
   public async forCandidate(user: User, stepId: number) {
+    const { employee, step } = await this.findForCandidate(user, stepId)
+    const results = await this.resultsOf(step)
+
+    return {
+      employee,
+      step,
+      results: results.filter((result) => result.status === exerciceResultStatusValues.COMPLETED),
+    }
+  }
+
+  /** Droit de lecture de l'équipe sur une étape, partagé avec l'export `.ics` (#237). */
+  public async findForTeam(user: User, employeeId: number, stepId: number) {
+    const employee = await Employee.query()
+      .where('id', employeeId)
+      .where(teamEmployeeScope(user))
+      .firstOrFail()
+    const step = await SupportPlanStep.query()
+      .where('id', stepId)
+      .where('employeeId', employee.id)
+      .preload('exercises', (query) => query.orderBy('sortOrder'))
+      .firstOrFail()
+    return { employee, step }
+  }
+
+  /** Droit de lecture du candidat : ses étapes ouvertes seulement. */
+  public async findForCandidate(user: User, stepId: number) {
     const employee = await Employee.query()
       .where('userId', user.id)
       .where(teamEmployeeScope(user))
@@ -52,13 +70,7 @@ export class SupportPlanStepDetailsService {
       .where('isLocked', false)
       .preload('exercises', (query) => query.orderBy('sortOrder'))
       .firstOrFail()
-    const results = await this.resultsOf(step)
-
-    return {
-      employee,
-      step,
-      results: results.filter((result) => result.status === exerciceResultStatusValues.COMPLETED),
-    }
+    return { employee, step }
   }
 
   private async resultsOf(step: SupportPlanStep): Promise<ExerciseResult[]> {

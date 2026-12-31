@@ -1,6 +1,5 @@
 import { test } from '@japa/runner'
 import { updateStepValidator } from '#validators/support_plan_step/update_step_validator'
-import { APPOINTMENTS_STATUSES } from '#shared/constants/appointment'
 import { EXERCICE_RESULTS_TYPES } from '#shared/constants/exercises'
 
 test.group('updateStepValidator', () => {
@@ -12,13 +11,11 @@ test.group('updateStepValidator', () => {
     const result = await updateStepValidator.validate({
       endedAt: '2026-10-01T11:00:00.000Z',
       notes: 'RAS',
-      status: APPOINTMENTS_STATUSES.COMPLETED,
       associatedExercises: [EXERCICE_RESULTS_TYPES.VALUES],
     })
 
     assert.equal(result.endedAt, '2026-10-01T11:00:00.000Z')
     assert.equal(result.notes, 'RAS')
-    assert.equal(result.status, 'completed')
   })
 
   test('accepte des notes et une date de fin nulles', async ({ assert }) => {
@@ -31,8 +28,8 @@ test.group('updateStepValidator', () => {
     assert.deepEqual(await updateStepValidator.validate({ completed: true }), {})
   })
 
-  test('rejette un statut inconnu', async ({ assert }) => {
-    await assert.rejects(() => updateStepValidator.validate({ status: 'done' }))
+  test('ignore `status` : posé par une action dédiée (#237)', async ({ assert }) => {
+    assert.deepEqual(await updateStepValidator.validate({ status: 'cancelled' }), {})
   })
 
   test('rejette un sortOrder non numérique', async ({ assert }) => {

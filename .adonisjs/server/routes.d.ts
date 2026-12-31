@@ -89,6 +89,7 @@ export type ScannedRoutes = {
     'dashboard.candidat_home': { paramsTuple?: []; params?: {} }
     'dashboardEmployeeProfile': { paramsTuple?: []; params?: {} }
     'employees.show_step_detail_candidat': { paramsTuple: [ParamValue]; params: {'stepId': ParamValue} }
+    'appointment_calendar.show_for_candidate': { paramsTuple: [ParamValue]; params: {'stepId': ParamValue} }
     'exercise_results.exercise_list_candidat': { paramsTuple?: []; params?: {} }
     'exercise_results.show_dashboard_candidat': { paramsTuple: [ParamValue]; params: {'type': ParamValue} }
     'exercise_results.show_result_candidat': { paramsTuple: [ParamValue]; params: {'type': ParamValue} }
@@ -147,6 +148,8 @@ export type ScannedRoutes = {
     'support_plan_steps.destroy': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'stepId': ParamValue} }
     'support_plan_steps.complete': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'stepId': ParamValue} }
     'support_plan_steps.reopen': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'stepId': ParamValue} }
+    'support_plan_steps.update_appointment_status': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'stepId': ParamValue} }
+    'appointment_calendar.show_for_team': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'stepId': ParamValue} }
     'support_plan_steps.unlock': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'stepId': ParamValue} }
     'support_plan_steps.lock': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'stepId': ParamValue} }
     'conseiller.employees.documents.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -215,6 +218,7 @@ export type ScannedRoutes = {
     'dashboard.candidat_home': { paramsTuple?: []; params?: {} }
     'dashboardEmployeeProfile': { paramsTuple?: []; params?: {} }
     'employees.show_step_detail_candidat': { paramsTuple: [ParamValue]; params: {'stepId': ParamValue} }
+    'appointment_calendar.show_for_candidate': { paramsTuple: [ParamValue]; params: {'stepId': ParamValue} }
     'exercise_results.exercise_list_candidat': { paramsTuple?: []; params?: {} }
     'exercise_results.show_dashboard_candidat': { paramsTuple: [ParamValue]; params: {'type': ParamValue} }
     'exercise_results.show_result_candidat': { paramsTuple: [ParamValue]; params: {'type': ParamValue} }
@@ -235,6 +239,7 @@ export type ScannedRoutes = {
     'employees.download_dossier': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'employee_syntheses.show_advisor': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'employees.show_step_detail': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'stepId': ParamValue} }
+    'appointment_calendar.show_for_team': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'stepId': ParamValue} }
     'conseiller.employees.documents.download': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'mediaId': ParamValue} }
     'exercise_results.exercise_list_conseiller': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'exercise_results.show_exercise_result_conseiller': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'type': ParamValue} }
@@ -272,6 +277,7 @@ export type ScannedRoutes = {
     'dashboard.candidat_home': { paramsTuple?: []; params?: {} }
     'dashboardEmployeeProfile': { paramsTuple?: []; params?: {} }
     'employees.show_step_detail_candidat': { paramsTuple: [ParamValue]; params: {'stepId': ParamValue} }
+    'appointment_calendar.show_for_candidate': { paramsTuple: [ParamValue]; params: {'stepId': ParamValue} }
     'exercise_results.exercise_list_candidat': { paramsTuple?: []; params?: {} }
     'exercise_results.show_dashboard_candidat': { paramsTuple: [ParamValue]; params: {'type': ParamValue} }
     'exercise_results.show_result_candidat': { paramsTuple: [ParamValue]; params: {'type': ParamValue} }
@@ -292,6 +298,7 @@ export type ScannedRoutes = {
     'employees.download_dossier': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'employee_syntheses.show_advisor': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'employees.show_step_detail': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'stepId': ParamValue} }
+    'appointment_calendar.show_for_team': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'stepId': ParamValue} }
     'conseiller.employees.documents.download': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'mediaId': ParamValue} }
     'exercise_results.exercise_list_conseiller': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'exercise_results.show_exercise_result_conseiller': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'type': ParamValue} }
@@ -418,6 +425,7 @@ export type ScannedRoutes = {
     'organization_team.assign_candidate': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'employee_syntheses.update_advisor': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'support_plan_steps.update': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'stepId': ParamValue} }
+    'support_plan_steps.update_appointment_status': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'stepId': ParamValue} }
   }
   DELETE: {
     'super_admin.destroy_organization': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

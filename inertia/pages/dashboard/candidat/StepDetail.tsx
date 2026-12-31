@@ -28,6 +28,7 @@ export default function StepDetail({ step, results, exerciseAccess }: StepDetail
       <StepDetailView
         breadcrumbItems={breadcrumbItems}
         stepTitle={stepTitle}
+        stepHref={`/dashboard/candidat/steps/${step.id}`}
         step={step}
         results={results}
         sidebarExtras={

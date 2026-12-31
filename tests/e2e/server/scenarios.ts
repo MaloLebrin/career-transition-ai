@@ -411,6 +411,42 @@ export const SCENARIOS: Record<string, Scenario> = {
   },
 
   /**
+   * Candidat B2B dont le plan porte deux rendez-vous ouverts, sans exercice :
+   * le RDV 1 a eu lieu avant-hier, le RDV 2 est dans dix jours (#237).
+   */
+  async 'b2b-appointments'() {
+    const organization = await createOrganization()
+    const advisor = await createAdvisor(organization)
+    const candidate = await createCandidate({ organization, advisor })
+    const morning = DateTime.now()
+      .setZone('Europe/Paris')
+      .set({ hour: 10, minute: 0, second: 0, millisecond: 0 })
+    const common = {
+      employeeId: candidate.employee.id,
+      advisorId: advisor.id,
+      title: null,
+      isLocked: false,
+    }
+    await SupportPlanStepFactory.merge([
+      {
+        ...common,
+        sortOrder: 0,
+        scheduledAt: morning.minus({ days: 2 }),
+        instructions: 'Premier échange sur votre parcours.',
+        locationOrLink: 'Salle 3',
+      },
+      {
+        ...common,
+        sortOrder: 1,
+        scheduledAt: morning.plus({ days: 10 }),
+        instructions: 'Préparez deux pistes de métier.',
+        locationOrLink: 'https://meet.example.test/rdv',
+      },
+    ]).createMany(2)
+    return { advisor: account(advisor), candidate: account(candidate.user, candidate.employee.id) }
+  },
+
+  /**
    * Candidat B2B onboardé avec un plan d'accompagnement : une étape ouverte
    * portant `unlocked` (types d'exercice) et, si `locked` est fourni, une étape
    * verrouillée portant ces exercices-là. `completed` (`{ type: données }`) :

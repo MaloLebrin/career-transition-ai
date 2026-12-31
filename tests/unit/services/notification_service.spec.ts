@@ -3,6 +3,7 @@ import { createB2cCandidate, createCandidate } from '#tests/support/actors'
 import Notification from '#models/notification'
 import Organization from '#models/organization'
 import User from '#models/user'
+import { MailService } from '#services/mail/mail_service'
 import { NotificationService } from '#services/notification_service'
 import { NOTIFICATION_STATUSES, NOTIFICATION_TYPES } from '#shared/constants/notifications'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
@@ -259,5 +260,32 @@ test.group('NotificationService.notify — candidat archivé (#213)', (group) =>
 
     assert.isNull(await notify(b2b.user.id))
     assert.isNotNull(await notify(b2c.user.id))
+  })
+})
+
+test.group('NotificationService.notify — sans e-mail (#237)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  test('email: false crée la notification sans envoyer d’e-mail', async ({ assert }) => {
+    const recipients: string[] = []
+    const original = MailService.prototype.send
+    MailService.prototype.send = async function (mail: never) {
+      recipients.push(JSON.stringify(mail))
+    } as never
+    try {
+      const { user } = await seedAdvisor('no-mail')
+      const base = {
+        userId: user.id,
+        type: NOTIFICATION_TYPES.APPOINTMENT_CANCELLED,
+        title: 'Rendez-vous annulé',
+        meta: { href: '/dashboard/conseiller' },
+      }
+      assert.isNotNull(await new NotificationService().notify({ ...base, email: false }))
+      assert.lengthOf(recipients, 0)
+      await new NotificationService().notify(base)
+      assert.lengthOf(recipients, 1)
+    } finally {
+      MailService.prototype.send = original
+    }
   })
 })

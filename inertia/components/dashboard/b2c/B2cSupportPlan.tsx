@@ -1,10 +1,11 @@
 import { CalendarClock, MapPin } from 'lucide-react'
 import { BILLING_PATHS } from '#shared/constants/billing'
-import { formatDateTimeFR } from '#shared/helpers/date'
 import { getExerciseTitle } from '#shared/helpers/exercises'
 import { requiresPaidPlan } from '#shared/helpers/support_plan'
 import type { ExerciseAccess } from '#shared/types/exercise/access'
 import { ExerciseResultLink } from '~/components/dashboard/exercises/ExerciseResultLink'
+import { AppointmentCalendarLink } from '~/components/dashboard/steps/AppointmentCalendarLink'
+import { AppointmentDate } from '~/components/dashboard/steps/AppointmentDate'
 import AppLink from '~/components/ui/AppLink'
 import Badge from '~/components/ui/Badge'
 import { buttonClassName } from '~/components/ui/Button'
@@ -116,7 +117,7 @@ export function B2cSupportPlan({ plan, exerciseAccess, completedSlugs }: B2cSupp
                     {step.scheduledAt && (
                       <p className="flex items-center gap-2">
                         <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        {formatDateTimeFR(step.scheduledAt)}
+                        <AppointmentDate scheduledAt={step.scheduledAt} status={step.status} />
                       </p>
                     )}
                     {step.locationOrLink && (
@@ -139,13 +140,21 @@ export function B2cSupportPlan({ plan, exerciseAccess, completedSlugs }: B2cSupp
                     Votre expert ouvrira le détail de cette étape. Vos exercices ne changent pas.
                   </p>
                 ) : (
-                  <AppLink
-                    href={`/dashboard/candidat/steps/${step.id}`}
-                    className={buttonClassName({ variant: 'outline', size: 'sm' })}
-                    aria-label={`Voir le ${name}`}
-                  >
-                    Voir l’étape
-                  </AppLink>
+                  <div className="flex flex-wrap items-center gap-4">
+                    <AppLink
+                      href={`/dashboard/candidat/steps/${step.id}`}
+                      className={buttonClassName({ variant: 'outline', size: 'sm' })}
+                      aria-label={`Voir le ${name}`}
+                    >
+                      Voir l’étape
+                    </AppLink>
+                    <AppointmentCalendarLink
+                      stepHref={`/dashboard/candidat/steps/${step.id}`}
+                      name={name}
+                      scheduledAt={step.scheduledAt}
+                      status={step.status}
+                    />
+                  </div>
                 )}
               </Card>
             </li>

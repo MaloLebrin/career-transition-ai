@@ -1,7 +1,9 @@
+import type { AppointmentStatus } from '#shared/constants/appointment'
 import { exerciceResultStatusValues } from '#shared/constants/exercises'
-import { formatDateTimeFR } from '#shared/helpers/date'
 import { getExerciseTitle } from '#shared/helpers/exercises'
 import { ExerciseResultLink } from './exercises/ExerciseResultLink'
+import { AppointmentCalendarLink } from './steps/AppointmentCalendarLink'
+import { AppointmentDate } from './steps/AppointmentDate'
 import AppLink from '../ui/AppLink'
 import Button from '../ui/Button'
 import type { EmployeeData } from '../../types/employee'
@@ -10,6 +12,7 @@ type PlanStep = {
   id: number
   sortOrder?: number | null
   scheduledAt?: string | null
+  status?: AppointmentStatus
   instructions?: string | null
   completed: boolean
   associatedExercises?: string[] | null
@@ -196,11 +199,21 @@ export default function PlanStepItem({
 
         {step.scheduledAt && (
           <p className="text-brand-terracotta font-medium mt-1 text-sm">
-            {formatDateTimeFR(step.scheduledAt)}
+            <AppointmentDate scheduledAt={step.scheduledAt} status={step.status} />
           </p>
         )}
         {step.instructions && (
           <p className="text-brand-navy/60 mt-2 text-sm">{step.instructions}</p>
+        )}
+        {!isLocked && (
+          <div className="mt-2 empty:hidden">
+            <AppointmentCalendarLink
+              stepHref={`/dashboard/candidat/steps/${step.id}`}
+              name={`RDV ${(step.sortOrder ?? index) + 1}`}
+              scheduledAt={step.scheduledAt}
+              status={step.status}
+            />
+          </div>
         )}
 
         {isLocked && !stepDone && (

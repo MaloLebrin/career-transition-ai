@@ -89,4 +89,33 @@ describe('useSupportPlanSteps', () => {
     expect(result.current.isConfirmingDelete).toBe(false)
     expect(routerSpies.delete).not.toHaveBeenCalled()
   })
+
+  test('statut du rendez-vous : direct, sauf l’annulation qui se confirme (#237)', () => {
+    setInertiaOutcome('success')
+    const { result } = renderHook(() => useSupportPlanSteps('5'))
+    const url = '/dashboard/conseiller/employees/5/steps/7/appointment-status'
+
+    act(() => void result.current.changeAppointmentStatus(step(), 'completed'))
+    expect(routerSpies.put).toHaveBeenLastCalledWith(
+      url,
+      { status: 'completed' },
+      { preserveScroll: true }
+    )
+
+    act(() => void result.current.changeAppointmentStatus(step(), 'cancelled'))
+    expect(routerSpies.put).toHaveBeenCalledTimes(1)
+    expect(result.current.cancellingStep?.id).toBe(7)
+    act(() => result.current.keepAppointment())
+    act(() => result.current.confirmCancelAppointment())
+    expect(routerSpies.put).toHaveBeenCalledTimes(1)
+
+    act(() => void result.current.changeAppointmentStatus(step(), 'cancelled'))
+    act(() => result.current.confirmCancelAppointment())
+    expect(routerSpies.put).toHaveBeenLastCalledWith(
+      url,
+      { status: 'cancelled' },
+      expect.objectContaining({ preserveScroll: true })
+    )
+    expect(result.current.cancellingStep).toBeNull()
+  })
 })

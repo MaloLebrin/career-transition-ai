@@ -216,3 +216,57 @@ test.group('TeamNotificationsService (#221)', (group) => {
     assert.deepEqual(notified, [second.id])
   })
 })
+
+test.group('TeamNotificationsService.appointmentChanged (#237)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  const at = DateTime.fromISO('2027-01-15T09:00:00.000Z')
+
+  test('conseiller prévenu d’un changement fait par un autre : ni nom, ni e-mail', async ({
+    assert,
+  }) => {
+    const organization = await createOrganization()
+    const admin = await createAdmin(organization)
+    const advisor = await createAdvisor(organization)
+    const { employee } = await createCandidate({ organization, advisor })
+    const inputs: NotifyInput[] = []
+    const recorder = new TeamNotificationsService({
+      async notify(input: NotifyInput) {
+        inputs.push(input)
+        return null
+      },
+    } as never)
+
+    for (const kind of ['scheduled', 'rescheduled', 'cancelled'] as const) {
+      await recorder.appointmentChanged(employee, { kind, at, stepId: 9 }, admin.id)
+    }
+
+    const sheet = `/dashboard/conseiller/employees/${employee.id}`
+    assert.deepEqual(
+      inputs.map(({ userId, type, email, meta }) => [userId, type, email, meta.href]),
+      [
+        [advisor.id, NOTIFICATION_TYPES.APPOINTMENT_SCHEDULED, false, `${sheet}/steps/9`],
+        [advisor.id, NOTIFICATION_TYPES.APPOINTMENT_RESCHEDULED, false, `${sheet}/steps/9`],
+        [advisor.id, NOTIFICATION_TYPES.APPOINTMENT_CANCELLED, false, sheet],
+      ]
+    )
+    assert.notInclude(JSON.stringify(inputs), employee.name)
+    assert.isTrue(inputs.every(({ meta }) => meta.employeeId === employee.id))
+  })
+
+  test('auteur du changement, conseiller désactivé ou absent : personne', async ({ assert }) => {
+    const organization = await createOrganization()
+    const admin = await createAdmin(organization)
+    const advisor = await createAdvisor(organization)
+    const followed = await createCandidate({ organization, advisor })
+    const orphan = await createCandidate({ organization })
+    const change = { kind: 'cancelled' as const, at, stepId: 9 }
+
+    await service.appointmentChanged(followed.employee, change, advisor.id)
+    await service.appointmentChanged(orphan.employee, change, advisor.id)
+    await advisor.merge({ disabledAt: DateTime.now() }).save()
+    await service.appointmentChanged(followed.employee, change, admin.id)
+
+    assert.lengthOf(await Notification.query().whereIn('userId', [advisor.id, admin.id]), 0)
+  })
+})

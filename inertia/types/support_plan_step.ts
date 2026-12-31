@@ -1,6 +1,5 @@
+import type { AppointmentStatus } from '#shared/constants/appointment'
 import { ExerciseType } from './ExerciseType'
-
-export type SupportPlanStepStatus = 'scheduled' | 'completed' | 'cancelled' | 'no_show'
 
 export interface SupportPlanStep {
   id: number
@@ -10,7 +9,7 @@ export interface SupportPlanStep {
   dueDate?: string
   scheduledAt?: string
   endedAt?: string
-  status: SupportPlanStepStatus
+  status: AppointmentStatus
   locationOrLink?: string
   completed: boolean
   notes?: string

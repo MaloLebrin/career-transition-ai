@@ -124,6 +124,63 @@ test.group('CandidateNotificationsService — parcours du candidat', (group) => 
     assert.equal(sent[1].body, 'Votre expert a débloqué une étape de votre parcours.')
   })
 
+  test('candidat de cabinet : RDV verrouillé → accueil, jamais une page 404 (#237)', async ({
+    assert,
+  }) => {
+    const { user, employee } = await createCandidate()
+    const step = await SupportPlanStepFactory.merge({
+      employeeId: employee.id,
+      isLocked: true,
+      scheduledAt: DateTime.fromISO('2026-10-01T08:00:00.000Z'),
+    }).create()
+
+    await service.appointmentScheduled(employee, step)
+
+    const [notification] = await Notification.query().where('userId', user.id)
+    assert.equal(notification.meta?.href, '/dashboard/candidat')
+  })
+
+  test('appointmentRescheduled : ancien et nouvel horaire (#237)', async ({ assert }) => {
+    const { user, employee } = await createCandidate()
+    const step = await SupportPlanStepFactory.merge({
+      employeeId: employee.id,
+      title: null,
+      locationOrLink: null,
+      isLocked: false,
+      scheduledAt: DateTime.fromISO('2027-07-01T08:00:00.000Z'),
+    }).create()
+
+    await service.appointmentRescheduled(
+      employee,
+      step,
+      DateTime.fromISO('2027-01-15T09:00:00.000Z')
+    )
+
+    const [notification] = await Notification.query().where('userId', user.id)
+    assert.equal(notification.type, NOTIFICATION_TYPES.APPOINTMENT_RESCHEDULED)
+    assert.equal(notification.title, 'Rendez-vous déplacé au 1 juillet 2027 à 10:00')
+    assert.equal(notification.body, 'Il était prévu le 15 janvier 2027 à 10:00.')
+  })
+
+  test('appointmentCancelled : horaire annulé, accueil si l’étape ne s’ouvre plus (#237)', async ({
+    assert,
+  }) => {
+    const { user, employee } = await createB2cCandidate()
+    const step = await SupportPlanStepFactory.merge({ employeeId: employee.id }).create()
+    const cancelled = DateTime.fromISO('2027-01-15T09:00:00.000Z')
+
+    await service.appointmentCancelled(employee, step, { cancelled, opensStep: true })
+    await service.appointmentCancelled(employee, step, { cancelled, opensStep: false })
+
+    const sent = await Notification.query().where('userId', user.id).orderBy('id')
+    assert.equal(sent[0].title, 'Rendez-vous du 15 janvier 2027 à 10:00 annulé')
+    assert.include(sent[0].body!, 'Votre expert')
+    assert.deepEqual(
+      sent.map(({ meta }) => meta?.href),
+      [`/dashboard/candidat/steps/${step.id}`, '/dashboard/candidat']
+    )
+  })
+
   test('appointmentScheduled ignore une étape sans date', async ({ assert }) => {
     const { user, employee } = await createCandidate()
     const step = await SupportPlanStepFactory.merge({

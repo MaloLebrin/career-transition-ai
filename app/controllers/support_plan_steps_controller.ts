@@ -1,4 +1,6 @@
 import { SupportPlanStepsService } from '#services/support_plan_steps_service'
+import { APPOINTMENT_STATUS_LABELS } from '#shared/constants/appointment'
+import { appointmentStatusValidator } from '#validators/support_plan_step/appointment_status_validator'
 import { createStepValidator } from '#validators/support_plan_step/create_step_validator'
 import { updateStepValidator } from '#validators/support_plan_step/update_step_validator'
 import { inject } from '@adonisjs/core'
@@ -71,6 +73,20 @@ export default class SupportPlanStepsController {
     )
 
     session.flash('success', 'RDV rouvert')
+    return response.redirect().back()
+  }
+
+  /** PUT /dashboard/conseiller/employees/:id/steps/:stepId/appointment-status */
+  public async updateAppointmentStatus({ auth, params, request, response, session }: HttpContext) {
+    const { status } = await request.validateUsing(appointmentStatusValidator)
+    await this.supportPlanSteps.setAppointmentStatus(
+      auth.getUserOrFail(),
+      Number(params.id),
+      Number(params.stepId),
+      status
+    )
+
+    session.flash('success', `Statut enregistré : ${APPOINTMENT_STATUS_LABELS[status]}`)
     return response.redirect().back()
   }
 

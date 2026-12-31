@@ -10,8 +10,13 @@ import { SUPER_ADMIN_PATHS } from '#shared/constants/super_admin'
 import { candidateExerciseResultPath } from '#shared/helpers/exercises'
 
 const candidateStep = (stepId: number) => `/dashboard/candidat/steps/${stepId}`
+/** Étape verrouillée ou supprimée : sa page répond 404, l'accueil affiche la feuille de route (#218, #237). */
+const candidateAppointment = (stepId: number, opensStep = true) =>
+  opensStep ? candidateStep(stepId) : '/dashboard/candidat'
 const candidateSynthesis = () => '/dashboard/candidat/synthesis'
 const teamEmployee = (employeeId: number) => `/dashboard/conseiller/employees/${employeeId}`
+const teamStep = (employeeId: number, stepId: number) =>
+  `${teamEmployee(employeeId)}/steps/${stepId}`
 
 /**
  * Un type de notification = un lien par espace destinataire (#221), source
@@ -30,11 +35,14 @@ export const NOTIFICATION_LINKS = {
       `${teamEmployee(employeeId)}/exercises/results/${exerciseType}`,
   },
   [NOTIFICATION_TYPES.STEP_UNLOCKED]: { candidate: candidateStep },
-  [NOTIFICATION_TYPES.APPOINTMENT_SCHEDULED]: {
-    // Étape verrouillée d'un particulier : sa page répond 404, l'accueil affiche le RDV (#218).
-    candidate: (stepId: number, opensStep = true) =>
-      opensStep ? candidateStep(stepId) : '/dashboard/candidat',
+  [NOTIFICATION_TYPES.APPOINTMENT_SCHEDULED]: { candidate: candidateAppointment, team: teamStep },
+  [NOTIFICATION_TYPES.APPOINTMENT_RESCHEDULED]: { candidate: candidateAppointment, team: teamStep },
+  // L'étape a pu être supprimée : l'équipe arrive sur la fiche.
+  [NOTIFICATION_TYPES.APPOINTMENT_CANCELLED]: {
+    candidate: candidateAppointment,
+    team: teamEmployee,
   },
+  [NOTIFICATION_TYPES.APPOINTMENT_REMINDER]: { candidate: candidateAppointment },
   [NOTIFICATION_TYPES.SYNTHESIS_SHARED]: { candidate: candidateSynthesis },
   [NOTIFICATION_TYPES.DATA_ERASURE_REQUESTED]: {
     team: teamEmployee,

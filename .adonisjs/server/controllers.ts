@@ -5,6 +5,7 @@
 
 export const controllers = {
   AiAssist: () => import('#controllers/ai_assist_controller'),
+  AppointmentCalendar: () => import('#controllers/appointment_calendar_controller'),
   Auth: () => import('#controllers/auth_controller'),
   Billing: () => import('#controllers/billing_controller'),
   CandidatOnboarding: () => import('#controllers/candidat_onboarding_controller'),

@@ -1,5 +1,5 @@
 import { exerciceResultStatusValues } from '#shared/constants/exercises'
-import { formatDateTimeFR, formatSessionDate } from '#shared/helpers/date'
+import { formatSessionDate } from '#shared/helpers/date'
 import { getExerciseTitle } from '#shared/helpers/exercises'
 import { requiresPaidPlan } from '#shared/helpers/support_plan'
 import type { ExerciseAccess } from '#shared/types/exercise/access'
@@ -9,11 +9,15 @@ import AppLink from '~/components/ui/AppLink'
 import Badge from '~/components/ui/Badge'
 import Breadcrumb from '~/components/ui/Breadcrumb'
 import ExerciseQualitativeAnalysisCard from './ExerciseQualitativeAnalysisCard'
+import { AppointmentCalendarLink } from './AppointmentCalendarLink'
+import { AppointmentDate } from './AppointmentDate'
 import type { ExerciseResult, SupportPlanStep } from '~/types'
 
 export interface StepDetailViewProps {
   breadcrumbItems: { label: string; href?: string }[]
   stepTitle: string
+  /** Adresse de cette page, base de l'export `.ics` (#237). */
+  stepHref: string
   step: SupportPlanStep
   results: ExerciseResult[]
   /** Optional small badge on header (e.g. dossier id) */
@@ -40,6 +44,7 @@ export interface StepDetailViewProps {
 const StepDetailView = memo(function StepDetailView({
   breadcrumbItems,
   stepTitle,
+  stepHref,
   step,
   results,
   headerMeta,
@@ -113,9 +118,17 @@ const StepDetailView = memo(function StepDetailView({
 
         {step.scheduledAt && (
           <p className="text-brand-terracotta mt-2 text-lg font-medium">
-            {formatDateTimeFR(step.scheduledAt)}
+            <AppointmentDate scheduledAt={step.scheduledAt} status={step.status} />
           </p>
         )}
+        <div className="mt-2 empty:hidden">
+          <AppointmentCalendarLink
+            stepHref={stepHref}
+            name={stepTitle}
+            scheduledAt={step.scheduledAt}
+            status={step.status}
+          />
+        </div>
         {step.instructions && (
           <p className="text-slate-500 mt-4 text-lg font-medium">{step.instructions}</p>
         )}
