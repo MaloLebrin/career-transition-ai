@@ -1,6 +1,10 @@
 import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 import { ImpersonationNotAllowedError, NotImpersonatingError } from '#exceptions/auth_errors'
-import { ImpersonationService, impersonationSession } from '#services/impersonation_service'
+import {
+  ImpersonationService,
+  impersonationSession,
+  isImpersonated,
+} from '#services/impersonation_service'
 import {
   createAdvisor,
   createB2cCandidate,
@@ -131,6 +135,20 @@ test.group('ImpersonationService.resolveImpersonator (#143)', (group) => {
     disabled.disabledAt = DateTime.now()
     await disabled.save()
     assert.isNull(await service.resolveImpersonator(impersonationSession(disabled, target), target))
+  })
+})
+
+test.group('isImpersonated (#195)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  test('vrai seulement pour le compte dont l’identité est prise', async ({ assert }) => {
+    const superAdmin = await createSuperAdmin()
+    const target = await createAdvisor()
+    const raw = impersonationSession(superAdmin, target)
+
+    assert.isTrue(isImpersonated(raw, target.id))
+    assert.isFalse(isImpersonated(raw, superAdmin.id))
+    assert.isFalse(isImpersonated(undefined, target.id))
   })
 })
 

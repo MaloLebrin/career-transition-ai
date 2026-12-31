@@ -1,4 +1,7 @@
 import PurgeExpiredContactBlocksJob from '#jobs/purge_expired_contact_blocks_job'
+import PurgeExpiredContactRequestsJob from '#jobs/purge_expired_contact_requests_job'
+import PurgeExpiredNotificationsJob from '#jobs/purge_expired_notifications_job'
+import SweepInactiveAccountsJob from '#jobs/sweep_inactive_accounts_job'
 import ProcessPendingFileDeletionsJob from '#jobs/process_pending_file_deletions_job'
 import PurgeExpiredPdfExportsJob from '#jobs/purge_expired_pdf_exports_job'
 import RecoverStalePdfExportsJob from '#jobs/recover_stale_pdf_exports_job'
@@ -18,6 +21,9 @@ export const SCHEDULES = {
   recoverStalePdfExports: 'recover-stale-pdf-exports',
   processPendingFileDeletions: 'process-pending-file-deletions',
   sweepStalePayments: 'sweep-stale-payments',
+  purgeExpiredNotifications: 'purge-expired-notifications',
+  purgeExpiredContactRequests: 'purge-expired-contact-requests',
+  sweepInactiveAccounts: 'sweep-inactive-accounts',
 } as const
 
 try {
@@ -48,6 +54,22 @@ try {
   await SweepStalePaymentsJob.schedule({})
     .id(SCHEDULES.sweepStalePayments)
     .cron('40 * * * *')
+    .timezone('Europe/Paris')
+    .run()
+  // Rétention automatique (#195), chaque nuit à 4 h, 4 h 10 et 4 h 30 (heure de Paris).
+  await PurgeExpiredNotificationsJob.schedule({})
+    .id(SCHEDULES.purgeExpiredNotifications)
+    .cron('0 4 * * *')
+    .timezone('Europe/Paris')
+    .run()
+  await PurgeExpiredContactRequestsJob.schedule({})
+    .id(SCHEDULES.purgeExpiredContactRequests)
+    .cron('10 4 * * *')
+    .timezone('Europe/Paris')
+    .run()
+  await SweepInactiveAccountsJob.schedule({})
+    .id(SCHEDULES.sweepInactiveAccounts)
+    .cron('30 4 * * *')
     .timezone('Europe/Paris')
     .run()
 } catch (error) {

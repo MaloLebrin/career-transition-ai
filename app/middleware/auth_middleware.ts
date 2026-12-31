@@ -1,7 +1,8 @@
 import { AccountDisabledError, CandidateArchivedError } from '#exceptions/auth_errors'
 import type User from '#models/user'
 import { CandidateArchiveService } from '#services/candidate_archive_service'
-import { IMPERSONATOR_SESSION_KEY } from '#services/impersonation_service'
+import { IMPERSONATOR_SESSION_KEY, isImpersonated } from '#services/impersonation_service'
+import { UserActivityService } from '#services/user_activity_service'
 import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
 import type { Authenticators } from '@adonisjs/auth/types'
@@ -32,7 +33,14 @@ export default class AuthMiddleware {
       ctx.session.flash('error', refusal.message)
       return ctx.response.redirect(this.redirectTo)
     }
+    if (ctx.auth.user) await this.recordActivity(ctx, ctx.auth.user)
     return next()
+  }
+
+  /** Une session ouverte compte comme activité (#195), sauf « en tant que » par un super admin. */
+  private async recordActivity(ctx: HttpContext, user: User) {
+    if (isImpersonated(ctx.session.get(IMPERSONATOR_SESSION_KEY), user.id)) return
+    await new UserActivityService().recordVisit(user)
   }
 
   /**

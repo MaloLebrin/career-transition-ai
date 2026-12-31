@@ -4,6 +4,12 @@
  * une nouvelle durée ou une nouvelle version des conditions se change ici.
  */
 import { CONTACT_BLOCK_RETENTION_YEARS } from '#shared/constants/contact_request'
+import {
+  CONTACT_REQUEST_RETENTION_YEARS,
+  INACTIVE_ACCOUNT_RETENTION_YEARS,
+  INACTIVITY_WARNING_NOTICE_DAYS,
+  NOTIFICATION_RETENTION_YEARS,
+} from '#shared/constants/retention'
 
 /** Adresse pour exercer ses droits (accès, rectification, effacement…). */
 export const PRIVACY_CONTACT_EMAIL = 'contact@jumpujob.fr'
@@ -104,13 +110,17 @@ export interface RetentionPeriod {
 }
 
 /**
- * Les durées sont des **maximums** : à ce jour, seule la purge des exports PDF
- * est automatique (`PurgeExpiredPdfExportsJob`). Le reste est effacé à la
- * demande de la personne ou par traitement manuel (`candidate:purge`), en
- * attendant une purge automatique. Cf. docs/RGPD.md §3.
+ * Automatique chaque nuit (`start/scheduler.ts`, #195) : comptes particuliers
+ * inactifs, notifications, demandes de contact, adresses bloquées, exports PDF.
+ * Manuel (`candidate:purge`) : dossiers et comptes des cabinets, comptes
+ * particuliers exclus de l'automatisme. Tout changement de l'un ou l'autre se
+ * reporte dans `RETENTION_NOTICE` et docs/RGPD.md §3.
  */
 export const RETENTION_NOTICE =
-  'Ces durées sont des maximums de conservation. Vous pouvez demander l’effacement de vos données à tout moment ; les effacements sont traités à la demande et les purges à l’échéance sont effectuées par notre équipe (automatisation à venir).'
+  'Vous pouvez demander l’effacement de vos données à tout moment, sans attendre ces durées. À l’échéance, un traitement automatique supprime chaque nuit les comptes particuliers inactifs, les notifications, les demandes de contact, les adresses bloquées et les exports PDF. Notre équipe traite elle-même les dossiers et les comptes des cabinets, ainsi que les comptes particuliers désactivés ou dont un accompagnement, une demande ou un paiement est en cours.'
+
+/** Précision affichée sous les durées : comment un compte particulier inactif est effacé (#195). */
+export const INACTIVE_ACCOUNT_NOTICE = `Compte particulier inactif : nous vous écrivons au moins ${INACTIVITY_WARNING_NOTICE_DAYS} jours avant l’effacement, qui concerne aussi un forfait déjà acheté. Vous connecter suffit pour garder votre compte et repartir pour ${INACTIVE_ACCOUNT_RETENTION_YEARS} ans. Pour les comptes créés avant la mise en place de cet effacement automatique, les ${INACTIVE_ACCOUNT_RETENTION_YEARS} ans se comptent à partir de cette mise en place.`
 
 export const RETENTION_PERIODS: RetentionPeriod[] = [
   {
@@ -123,12 +133,11 @@ export const RETENTION_PERIODS: RetentionPeriod[] = [
   },
   {
     data: 'Compte particulier (inscription en libre-service) et son dossier, y compris ses demandes d’accompagnement',
-    duration: '3 ans au maximum après la dernière connexion, ou dès la demande d’effacement',
+    duration: `Effacés automatiquement après ${INACTIVE_ACCOUNT_RETENTION_YEARS} ans sans connexion ni visite, ou dès la demande d’effacement`,
   },
   {
     data: 'Messages du chat avec l’équipe d’experts',
-    duration:
-      'Avec le dossier candidat : 3 ans au maximum après la dernière connexion ou la fin de l’accompagnement, ou dès la demande d’effacement',
+    duration: 'Avec le compte particulier et son dossier : supprimés en même temps qu’eux',
   },
   {
     data: 'Données de paiement et factures du forfait particuliers',
@@ -136,8 +145,12 @@ export const RETENTION_PERIODS: RetentionPeriod[] = [
       '10 ans (art. L123-22 du Code de commerce) ; enregistrement anonymisé après effacement du compte',
   },
   {
-    data: 'Demandes de contact et prospection B2B',
-    duration: '3 ans au maximum après le dernier contact',
+    data: 'Demandes de contact, prospection B2B et liste d’attente',
+    duration: `${CONTACT_REQUEST_RETENTION_YEARS} ans après votre dernier message`,
+  },
+  {
+    data: 'Notifications affichées dans l’application',
+    duration: `${NOTIFICATION_RETENTION_YEARS} an après leur création, ou avec le compte`,
   },
   {
     data: 'Adresses e-mail bloquées pour le formulaire de contact',

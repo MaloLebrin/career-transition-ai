@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'vitest'
 import {
+  CONTACT_REQUEST_RETENTION_YEARS,
+  INACTIVE_ACCOUNT_RETENTION_YEARS,
+  INACTIVITY_WARNING_NOTICE_DAYS,
+  NOTIFICATION_RETENTION_YEARS,
+} from '#shared/constants/retention'
+import {
+  INACTIVE_ACCOUNT_NOTICE,
   PRIVACY_CONTACT_EMAIL,
   PRIVACY_REQUEST_DELAY,
   PRIVATE_NOTES_IN_EXPORT,
@@ -132,13 +139,41 @@ describe('shared/constants/legal (source de /confidentialite et /securite)', () 
       expect(payments?.duration).toMatch(/anonymisé/)
     })
 
-    test('durées annoncées comme des maximums, purge automatique non promise', () => {
-      expect(RETENTION_NOTICE).toMatch(/maximums/)
-      expect(RETENTION_NOTICE).toMatch(/à la demande/)
-      expect(RETENTION_NOTICE).toMatch(/automatisation à venir/)
-      for (const period of RETENTION_PERIODS.filter((r) => /3 ans|1 an/.test(r.duration))) {
-        expect(period.duration, period.data).toMatch(/au maximum/)
+    test('dit ce qui est automatique et ce qui reste manuel (#195)', () => {
+      const [automatic, manual] = RETENTION_NOTICE.split('Notre équipe traite elle-même')
+      for (const pattern of [
+        /comptes particuliers inactifs/,
+        /notifications/,
+        /demandes de contact/,
+        /adresses bloquées/,
+        /exports PDF/,
+      ]) {
+        expect(automatic).toMatch(pattern)
       }
+      expect(manual).toMatch(/dossiers et les comptes des cabinets/)
+      expect(manual).toMatch(/désactivés/)
+      expect(automatic).not.toMatch(/cabinets/)
+      expect(RETENTION_NOTICE).not.toMatch(/automatisation à venir/)
+    })
+
+    test('durées manuelles annoncées comme des maximums', () => {
+      for (const pattern of [
+        /^Dossier candidat/,
+        /^Comptes utilisateurs des cabinets/,
+        /^Journaux/,
+      ]) {
+        const period = RETENTION_PERIODS.find((r) => pattern.test(r.data))
+        expect(period?.duration).toMatch(/au maximum/)
+      }
+    })
+
+    test('durées automatiques reprises des constantes des jobs (#195)', () => {
+      const duration = (pattern: RegExp) =>
+        RETENTION_PERIODS.find((r) => pattern.test(r.data))?.duration
+      expect(duration(/^Compte particulier/)).toContain(`${INACTIVE_ACCOUNT_RETENTION_YEARS} ans`)
+      expect(duration(/^Demandes de contact/)).toContain(`${CONTACT_REQUEST_RETENTION_YEARS} ans`)
+      expect(duration(/^Notifications/)).toContain(`${NOTIFICATION_RETENTION_YEARS} an `)
+      expect(INACTIVE_ACCOUNT_NOTICE).toContain(`${INACTIVITY_WARNING_NOTICE_DAYS} jours avant`)
     })
 
     test('chaque catégorie est unique et a une durée renseignée', () => {
@@ -151,7 +186,9 @@ describe('shared/constants/legal (source de /confidentialite et /securite)', () 
 
     test('aucune durée illimitée : chaque durée est bornée (délai ou événement de fin)', () => {
       for (const period of RETENTION_PERIODS) {
-        expect(period.duration, period.data).toMatch(/\d+ (an|ans|jours|mois)|suppression|Durée/)
+        expect(period.duration, period.data).toMatch(
+          /\d+ (an|ans|jours|mois)|suppression|supprimés|Durée/
+        )
         expect(period.duration, period.data).not.toMatch(/illimit|indéfini/i)
       }
     })

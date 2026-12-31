@@ -1,4 +1,5 @@
 import {
+  INACTIVE_ACCOUNT_NOTICE,
   PRIVACY_CONTACT_EMAIL,
   PRIVACY_REQUEST_DELAY,
   RETENTION_NOTICE,
@@ -84,6 +85,7 @@ export default function PrivacyPolicyPage() {
             </li>
           ))}
         </ul>
+        <p>{INACTIVE_ACCOUNT_NOTICE}</p>
       </LegalSection>
 
       <LegalSection title="Sous-traitants et transferts">

@@ -15,6 +15,11 @@ import type { ImpersonationInfo, ImpersonationSession } from '#shared/types/auth
  */
 export const IMPERSONATOR_SESSION_KEY = 'impersonation'
 
+/** Le compte `currentUserId` est-il utilisé par un super admin (#143) ? */
+export function isImpersonated(raw: unknown, currentUserId: number): boolean {
+  return impersonatorIdFor(raw, currentUserId) !== null
+}
+
 /** Valeur à poser en session au début d'une prise d'identité. */
 export function impersonationSession(impersonator: User, target: User): ImpersonationSession {
   return { impersonatorId: impersonator.id, targetId: target.id }

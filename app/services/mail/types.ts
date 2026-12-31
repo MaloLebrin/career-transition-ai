@@ -14,5 +14,7 @@ export type MailMessage = {
 }
 
 export interface MailProvider {
+  /** Vrai si le destinataire ne reçoit rien (e-mail journalisé ou détourné vers une boîte de test). */
+  readonly simulated?: boolean
   send(message: MailMessage): Promise<void>
 }
