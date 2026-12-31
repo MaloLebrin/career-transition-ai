@@ -1,26 +1,12 @@
 import Notification from '#models/notification'
 import User from '#models/user'
 import { CandidateArchiveService } from '#services/candidate_archive_service'
-import {
-  NOTIFICATION_STATUSES,
-  type NotificationStatus,
-  type NotificationType,
-} from '#shared/constants/notifications'
+import { NOTIFICATION_STATUSES } from '#shared/constants/notifications'
 import type { NotifyInput } from '#shared/types/notification/input'
+import type { SerializedNotification } from '#shared/types/notification/serialized'
 import { inject } from '@adonisjs/core'
 import transmit from '@adonisjs/transmit/services/main'
 import { DateTime } from 'luxon'
-
-export type SerializedNotification = {
-  id: number
-  type: NotificationType
-  status: NotificationStatus
-  title: string
-  body: string | null
-  meta: Record<string, unknown> | null
-  readAt: string | null
-  createdAt: string
-}
 
 function serialize(n: Notification): SerializedNotification {
   return {

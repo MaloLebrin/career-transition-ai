@@ -1,9 +1,10 @@
 import { OrganizationFactory } from '#database/factories/organization_factory'
 import Skill from '#models/skill'
-import { findOrCreateSkills } from '#services/skills_catalog_service'
+import { availableSkills, findOrCreateSkills } from '#services/skills_catalog_service'
 import testUtils from '@adonisjs/core/services/test_utils'
 import db from '@adonisjs/lucid/services/db'
 import { test } from '@japa/runner'
+import { DateTime } from 'luxon'
 
 /** Les ajouts simultanés sont couverts par `tests/functional/concurrency/skills.spec.ts`. */
 test.group('findOrCreateSkills (#226)', (group) => {
@@ -70,5 +71,29 @@ test.group('findOrCreateSkills (#226)', (group) => {
     assert.lengthOf(created, 3)
     // « C++ » et « C » donnent le même slug de base : départagés dans la transaction.
     assert.lengthOf([...new Set(created.map((skill) => skill.slug))], 3)
+  })
+})
+
+test.group('availableSkills (#245)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  test('catalogue global et cabinet, triés ; ni autre cabinet ni compétence supprimée', async ({
+    assert,
+  }) => {
+    const [org, other] = await OrganizationFactory.createMany(2)
+    const add = (organizationId: number | null, name: string, deletedAt: DateTime | null = null) =>
+      Skill.create({ organizationId, name, category: null, deletedAt })
+    const shared = await add(null, 'zz-global')
+    const own = await add(org.id, 'aa-cabinet')
+    const foreign = await add(other.id, 'aa-autre')
+    const deleted = await add(org.id, 'aa-supprimee', DateTime.now())
+
+    const skills = await availableSkills(org.id)
+    const ids = skills.map((skill) => skill.id)
+
+    assert.isBelow(ids.indexOf(own.id), ids.indexOf(shared.id))
+    assert.include(ids, own.id)
+    assert.notInclude(ids, foreign.id)
+    assert.notInclude(ids, deleted.id)
   })
 })

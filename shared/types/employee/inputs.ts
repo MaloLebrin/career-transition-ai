@@ -17,3 +17,8 @@ export type UpdateEmployeeInput = {
   name?: string
   currentRole?: string | null
 }
+
+export type CreateEmployeeOptions = {
+  /** Crée aussi le compte du candidat et lui envoie son lien d'onboarding par e-mail. */
+  sendInvite?: boolean
+}

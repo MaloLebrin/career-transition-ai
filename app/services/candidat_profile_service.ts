@@ -9,45 +9,9 @@ import { findOrCreateSkills } from '#services/skills_catalog_service'
 import { EXPERIENCES_TYPES } from '#shared/constants/experience'
 import { parseCareerDate } from '#shared/helpers/employee/career_items'
 import { skillNameKey } from '#shared/helpers/skill_name'
+import type { UpdateOwnProfileInput, UpdateOwnProfileOptions } from '#shared/types/employee/profile'
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
-
-type Payload = {
-  name?: string
-  /** `null` : champ vidé, à effacer ; absent : conservé (#226). */
-  currentRole?: string | null
-  targetRole?: string | null
-  summary?: string | null
-  experiences?: Array<{
-    title?: string
-    company?: string
-    type?: string
-    startDate?: string
-    endDate?: string | null
-    isCurrent?: boolean
-    description?: string
-  }>
-  educations?: Array<{
-    degree?: string
-    school?: string
-    startDate?: string
-    endDate?: string | null
-    isCurrent?: boolean
-    description?: string
-  }>
-  skills?: Array<{
-    name?: string
-    level?: number
-  }>
-}
-
-type UpdateOptions = {
-  /**
-   * Fin de l'onboarding : active la fiche (`EmployeesService.completeOnboarding`).
-   * Fiche archivée entre-temps → `CandidateArchivedError`, rien n'est enregistré (#213).
-   */
-  forceOnboarded?: boolean
-}
 
 @inject()
 export class CandidatProfileService {
@@ -89,7 +53,11 @@ export class CandidatProfileService {
    * Arrays are synced "exactly" only when provided (delete + recreate).
    * L'adresse e-mail n'en fait pas partie : `EmailVerificationService.requestEmailChange`.
    */
-  public async updateForUser(user: User, effectivePayload: Payload, options?: UpdateOptions) {
+  public async updateForUser(
+    user: User,
+    effectivePayload: UpdateOwnProfileInput,
+    options?: UpdateOwnProfileOptions
+  ) {
     const forceOnboarded = options?.forceOnboarded === true
 
     // Compte, fiche et listes en une transaction, que des listes soient envoyées

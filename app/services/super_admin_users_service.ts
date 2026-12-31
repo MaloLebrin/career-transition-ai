@@ -22,6 +22,7 @@ import { LIST_PAGE_SIZE } from '#shared/constants/pagination'
 import { isSenderAccountInScope } from '#shared/helpers/contact_request/sender_account'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import type { Paginated } from '#shared/types/pagination'
+import type { CreatePlatformUserInput } from '#shared/types/super_admin/inputs'
 import type { UserListItem, UserListParams, UserUpdateInput } from '#shared/types/super_admin/lists'
 import { lockOrganization } from '#utils/organization_lock'
 import { containsPattern, paginationMeta } from '#utils/pagination'
@@ -35,17 +36,6 @@ const OWN_RECORD_TABLES = ['onboarding_tokens', 'password_reset_tokens', 'notifi
 
 /** Code PostgreSQL d'une violation de clé étrangère. */
 const FOREIGN_KEY_VIOLATION = '23503'
-
-type CreatePlatformUserInput = {
-  organizationId: number
-  name: string
-  email: string
-  role: SuperAdminCreatableRole
-  /** Organisation plateforme du super admin : interdite comme cible de création… */
-  platformOrganizationId: number
-  /** …sauf pour l'équipe interne (`PlatformTeamService.invite`, #105). */
-  allowPlatformOrganization?: boolean
-}
 
 /**
  * Comptes des organisations clientes, gérés par le super admin (#73).

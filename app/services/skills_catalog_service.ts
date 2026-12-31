@@ -32,6 +32,14 @@ async function findByKeys(
   return new Map(skills.reverse().map((skill) => [skillNameKey(skill.name), skill]))
 }
 
+/** Compétences proposées à la saisie : catalogue global et organisation, triées par nom. */
+export async function availableSkills(organizationId: number): Promise<Skill[]> {
+  return Skill.query()
+    .where((q) => q.where('organizationId', organizationId).orWhereNull('organizationId'))
+    .whereNull('deletedAt')
+    .orderBy('name', 'asc')
+}
+
 /**
  * Compétence de chaque nom demandé, indexée par `skillNameKey`. Les noms vides
  * sont ignorés. Les créations se font une à la fois sous un verrou tenu jusqu'à

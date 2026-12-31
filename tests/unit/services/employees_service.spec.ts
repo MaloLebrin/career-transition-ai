@@ -538,6 +538,27 @@ test.group('EmployeesService — actions du conseiller (#72)', (group) => {
     await assert.rejects(() => service.findForTeam(advisor, 999999), EmployeeNotFoundError)
   })
 
+  test('updateForTeam : enregistre les champs reçus, hors équipe introuvable (#245)', async ({
+    assert,
+  }) => {
+    const advisor = await createAdvisor()
+    const mine = await createEmployeeFor(advisor)
+    const { name } = mine
+
+    await service.updateForTeam(advisor, mine.id, { summary: 'Résumé' })
+    await mine.refresh()
+    assert.equal(mine.summary, 'Résumé')
+    assert.equal(mine.name, name)
+
+    const intruder = await createAdvisor()
+    await assert.rejects(
+      () => service.updateForTeam(intruder, mine.id, { summary: 'Autre' }),
+      /Row not found/
+    )
+    await mine.refresh()
+    assert.equal(mine.summary, 'Résumé')
+  })
+
   test('archive / restore : statut archivé, puis actif ou onboarding selon l’activation', async ({
     assert,
   }) => {

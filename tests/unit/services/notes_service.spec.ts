@@ -26,6 +26,7 @@ import type { NoteLinks } from '#shared/types/note/inputs'
 import db from '@adonisjs/lucid/services/db'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { test } from '@japa/runner'
+import { DateTime } from 'luxon'
 
 test.group('NotesService — création', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
@@ -336,5 +337,35 @@ test.group('NotesService — notes privées (#230)', (group) => {
     assert.isNull(others.exerciseResultId)
     assert.equal(own.exerciseResultId, result.id)
     assert.equal(shared.exerciseResultId, result.id)
+  })
+})
+
+test.group('NotesService.listShared (#245)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  test('notes partagées de la fiche, récentes d’abord, avec leur auteur', async ({ assert }) => {
+    const advisor = await createAdvisor()
+    const employee = await createEmployeeFor(advisor)
+    const other = await createEmployeeFor(advisor)
+    const add = (employeeId: number, visibility: Note['visibility'], day: number) =>
+      NoteFactory.merge({
+        employeeId,
+        organizationId: advisor.organizationId,
+        authorId: advisor.id,
+        visibility,
+        createdAt: DateTime.fromISO(`2026-01-0${day}T10:00:00Z`),
+      }).create()
+    const old = await add(employee.id, NOTE_VISIBILITY.SHARED, 1)
+    const recent = await add(employee.id, NOTE_VISIBILITY.SHARED, 2)
+    await add(employee.id, NOTE_VISIBILITY.PRIVATE, 3)
+    await add(other.id, NOTE_VISIBILITY.SHARED, 4)
+
+    const notes = await new NotesService().listShared(employee.id)
+
+    assert.deepEqual(
+      notes.map((note) => note.id),
+      [recent.id, old.id]
+    )
+    assert.equal(notes[0].author.id, advisor.id)
   })
 })

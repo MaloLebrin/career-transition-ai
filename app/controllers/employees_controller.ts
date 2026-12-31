@@ -7,9 +7,6 @@ import {
 } from '#mappers/employee_mapper'
 import { mapNoteForTeam } from '#mappers/note_mapper'
 import { redactEmployeePayload, redactExerciseResults } from '#mappers/results_access_mapper'
-import Employee from '#models/employee'
-import Note from '#models/note'
-import Skill from '#models/skill'
 import {
   CANDIDATE_DOCUMENTS_URL,
   CandidateDocumentsService,
@@ -19,9 +16,11 @@ import { AdvisorAssignmentService } from '#services/advisor_assignment_service'
 import { buildDossierArchive, dossierZipFilename } from '#services/dossier_export_service'
 import type { CandidateDataRights } from '#shared/types/candidate_data/requests'
 import { EmailVerificationService } from '#services/email_verification_service'
+import { EmployeeDetailsService } from '#services/employee_details_service'
 import { EmployeesService } from '#services/employees_service'
 import { ExerciseAccessService } from '#services/exercise_access_service'
 import { NotesService } from '#services/notes_service'
+import { availableSkills } from '#services/skills_catalog_service'
 import { SupportPlanStepDetailsService } from '#services/support_plan_step_details_service'
 import { isB2cAccount } from '#shared/helpers/b2c_access'
 import { parseEmployeeListParams } from '#shared/helpers/employee/list_params'
@@ -30,7 +29,6 @@ import { USERS_ROLES } from '#shared/types/advisor/roles'
 import { createEmployeeValidator } from '#validators/employee/employee_create_validator'
 import { updateEmployeeStatusValidator } from '#validators/employee/employee_status_validator'
 import { updateEmployeeValidator } from '#validators/employee/employee_update_validator'
-import { teamEmployeeScope } from '#services/team_employee_scope_service'
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 
@@ -43,7 +41,8 @@ export default class EmployeesController {
     private emailVerification: EmailVerificationService,
     private stepDetails: SupportPlanStepDetailsService,
     private notes: NotesService,
-    private assignments: AdvisorAssignmentService
+    private assignments: AdvisorAssignmentService,
+    private details: EmployeeDetailsService
   ) {}
 
   /**
@@ -136,20 +135,7 @@ export default class EmployeesController {
     if (!user) return response.unauthorized()
 
     const payload = await request.validateUsing(updateEmployeeValidator)
-
-    const employeeQuery = Employee.query()
-      .where('id', Number(params.id))
-      .where(teamEmployeeScope(user))
-      .preload('skills', (q) => q.pivotColumns(['level']))
-      .preload('experiences')
-      .preload('educations')
-      .preload('exerciseResults')
-      .preload('supportPlanSteps', (q) => q.preload('exercises'))
-
-    const employee = await employeeQuery.firstOrFail()
-
-    this.employeesService.applyUpdate(employee, payload)
-    await employee.save()
+    await this.employeesService.updateForTeam(user, Number(params.id), payload)
 
     session.flash('success', 'Candidat mis à jour.')
     return response.redirect(`/dashboard/conseiller/employees/${params.id}`)
@@ -193,30 +179,13 @@ export default class EmployeesController {
 
     const employeeIdFromParam = ctx.params.id ? Number(ctx.params.id) : null
 
-    const employeeQuery = Employee.query()
-      .where(teamEmployeeScope(user))
-      .if(employeeIdFromParam !== null, (q) => q.where('id', employeeIdFromParam!))
-      .if(employeeIdFromParam === null, (q) => q.where('userId', user.id))
-      .preload('skills', (q) => q.pivotColumns(['level']))
-      .preload('experiences')
-      .preload('educations')
-      .preload('exerciseResults')
-      .preload('supportPlanSteps', (q) => q.preload('exercises'))
-
-    const [employee, availableSkills] = await Promise.all([
-      employeeQuery.firstOrFail(),
-      Skill.query()
-        .where((query) => {
-          query.where('organizationId', user.organizationId).orWhereNull('organizationId')
-        })
-        .whereNull('deletedAt')
-        .orderBy('name', 'asc'),
+    const [employee, skills] = await Promise.all([
+      employeeIdFromParam === null
+        ? this.details.forOwnProfile(user)
+        : this.details.forTeam(user, employeeIdFromParam),
+      availableSkills(user.organizationId),
     ])
-    const sharedNotes = await Note.query()
-      .where('employeeId', employee.id)
-      .where('visibility', 'shared')
-      .preload('author')
-      .orderBy('createdAt', 'desc')
+    const sharedNotes = await this.notes.listShared(employee.id)
 
     // #101 : sur son propre profil, un particulier non payé ne reçoit pas les
     // résultats réservés au forfait ; les conseillers voient tout.
@@ -257,7 +226,7 @@ export default class EmployeesController {
         updatedAt: note.updatedAt.toISO(),
         canEdit: false,
       })),
-      availableSkills: availableSkills.map((s) => ({
+      availableSkills: skills.map((s) => ({
         id: s.id,
         name: s.name,
         category: s.category,
@@ -275,14 +244,7 @@ export default class EmployeesController {
       return ctx.response.unauthorized()
     }
 
-    const employee = await Employee.query()
-      .where('id', Number(ctx.params.id))
-      .where(teamEmployeeScope(user))
-      .preload('skills', (q) => q.pivotColumns(['level']))
-      .preload('experiences')
-      .preload('educations')
-      .preload('exerciseResults')
-      .first()
+    const employee = await this.details.forDossier(user, Number(ctx.params.id))
 
     if (!employee) {
       return ctx.response.notFound()
@@ -304,16 +266,7 @@ export default class EmployeesController {
       return ctx.response.unauthorized()
     }
 
-    const employeeQuery = Employee.query()
-      .where('id', Number(ctx.params.id))
-      .where(teamEmployeeScope(user))
-      .preload('skills', (q) => q.pivotColumns(['level']))
-      .preload('experiences')
-      .preload('educations')
-      .preload('exerciseResults')
-      .preload('supportPlanSteps', (q) => q.preload('exercises'))
-
-    const employee = await employeeQuery.firstOrFail()
+    const employee = await this.details.forTeam(user, Number(ctx.params.id))
     const notes = await this.notes.listForTeam(user, employee.id)
     const data = mapEmployee(employee)
 
