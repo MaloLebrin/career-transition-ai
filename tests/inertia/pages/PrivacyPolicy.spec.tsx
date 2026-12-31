@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import PrivacyPolicy from '../../../inertia/pages/PrivacyPolicy'
 import {
   PRIVACY_CONTACT_EMAIL,
+  INACTIVE_ACCOUNT_NOTICE,
   RETENTION_NOTICE,
   RETENTION_PERIODS,
   SUBPROCESSORS,
@@ -63,6 +64,7 @@ describe('PrivacyPolicy page', () => {
       expect(screen.getByText(period.duration)).toBeInTheDocument()
     }
     expect(screen.getByText(RETENTION_NOTICE)).toBeInTheDocument()
+    expect(screen.getByText(INACTIVE_ACCOUNT_NOTICE)).toBeInTheDocument()
   })
 
   test('donne un contact pour exercer ses droits, sans placeholder', () => {

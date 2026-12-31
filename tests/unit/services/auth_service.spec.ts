@@ -73,6 +73,24 @@ test.group('AuthService', (group) => {
     await assert.rejects(attempt, AccountDisabledError)
   })
 
+  test('verifyCredentials enregistre l’activité d’une connexion acceptée (#195)', async ({
+    assert,
+  }) => {
+    const service = new AuthService()
+    const { user } = await createCandidate()
+    await user.merge({ password: 'secret123' }).save()
+    const longAgo = DateTime.now().minus({ years: 2 })
+    await User.query().where('id', user.id).update({ lastActivityAt: longAgo.toSQL() })
+
+    await assert.rejects(() => service.verifyCredentials(user.email, 'faux'))
+    await user.refresh()
+    assert.equal(user.lastActivityAt.toMillis(), longAgo.toMillis())
+
+    await service.verifyCredentials(user.email, 'secret123')
+    await user.refresh()
+    assert.isTrue(user.lastActivityAt > DateTime.now().minus({ minutes: 1 }))
+  })
+
   test('verifyCredentials returns user when credentials are valid', async ({ assert }) => {
     const uniqueEmail = `valid-${Date.now()}-${Math.random().toString(36).slice(2, 9)}@example.com`
     const password = 'secret123'

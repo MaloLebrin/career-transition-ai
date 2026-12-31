@@ -44,6 +44,11 @@ export class MailService {
     return svc
   }
 
+  /** Faux si le fournisseur ne remet rien au destinataire (`console`, mode test de Resend). */
+  get canDeliver(): boolean {
+    return !this.provider.simulated
+  }
+
   async send(message: MailMessage): Promise<void> {
     await this.provider.send(message)
   }

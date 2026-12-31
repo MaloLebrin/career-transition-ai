@@ -188,6 +188,23 @@ test.group('candidate_data_service | purge', (group) => {
     assert.lengthOf(await Media.query().where('entityId', employee.id), 0)
   })
 
+  test('#195 : `confirm` refusé → rien n’est touché ; accepté → effacé ; rejoué → null', async ({
+    assert,
+  }) => {
+    const { employee, user, pdfKey, documentKey } = await seedCandidate()
+
+    assert.isNull(await purgeCandidate(employee.id, { confirm: async () => false }))
+    assert.isNotNull(await Employee.find(employee.id))
+    assert.isNotNull(await User.find(user.id))
+    assert.isTrue(cloud.has(pdfKey))
+    assert.isTrue(cloud.has(documentKey))
+    assert.lengthOf(await PendingFileDeletion.all(), 0)
+
+    assert.isNotNull(await purgeCandidate(employee.id, { confirm: async () => true }))
+    assert.isNull(await User.find(user.id))
+    assert.isNull(await purgeCandidate(employee.id, { confirm: async () => true }))
+  })
+
   test('#175 : un PDF dont la suppression échoue est inscrit dans l’outbox, puis retiré par le job', async ({
     assert,
   }) => {

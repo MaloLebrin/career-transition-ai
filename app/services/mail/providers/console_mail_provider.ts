@@ -33,6 +33,7 @@ type ConsoleMailProviderOptions = {
 
 /** Écrit les e-mails dans le journal Adonis au lieu de les envoyer. */
 export class ConsoleMailProvider implements MailProvider {
+  readonly simulated = true
   private readonly redact: boolean
 
   constructor(options: ConsoleMailProviderOptions = {}) {

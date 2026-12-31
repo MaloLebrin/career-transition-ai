@@ -23,9 +23,13 @@ export class ResendMailProvider implements MailProvider {
     this.client = client ?? (new Resend(resolveResendApiKey()) as any)
   }
 
+  get simulated(): boolean {
+    return !app.inProduction && resolveDevTestMode()
+  }
+
   async send(message: MailMessage): Promise<void> {
     const toList = Array.isArray(message.to) ? message.to : [message.to]
-    const isDevTestMode = !app.inProduction && resolveDevTestMode()
+    const isDevTestMode = this.simulated
     const resolvedTo = isDevTestMode ? [resolveDevTestTo(message)] : toList.map(toResendAddress)
     // En production, l'expéditeur du message (MAIL_FROM_EMAIL, domaine vérifié chez Resend)
     const resolvedFrom = isDevTestMode ? resolveDevTestFrom() : toResendAddress(message.from)

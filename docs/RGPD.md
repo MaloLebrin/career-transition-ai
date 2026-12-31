@@ -55,40 +55,70 @@ nouvel appel serveur à un fournisseur IA passe ses données par
 ## 3. Durées de conservation
 
 Source : `RETENTION_PERIODS` et `RETENTION_NOTICE` (`shared/constants/legal.ts`).
-Les durées publiées (3 ans, 1 an) sont des **durées maximales** de conservation.
+Les valeurs appliquées par les jobs sont dans `shared/constants/retention.ts`, seule source des durées
+automatiques (#195) ; les textes publics et l'e-mail d'avertissement les reprennent.
 
-| Données                                           | Durée                                                                                                                                                                     |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dossier candidat (profil, exercices, notes, plan) | Accompagnement, puis 3 ans après sa fin                                                                                                                                   |
-| Comptes utilisateurs des cabinets                 | Contrat, puis 3 ans                                                                                                                                                       |
-| Compte particulier (libre-service) et son dossier | 3 ans après la dernière connexion, ou dès la demande d'effacement                                                                                                         |
-| Données de paiement et factures (forfait)         | 10 ans (art. L123-22 Code de commerce) ; enregistrement anonymisé après effacement du compte                                                                              |
-| Demandes de contact (prospection B2B)             | 3 ans après le dernier contact                                                                                                                                            |
-| Liste d'attente des particuliers                  | 3 ans après le dernier contact, ou dès la demande de retrait ; adresse e-mail seule (`contact_requests`, type `waitlist`), pour prévenir de l'ouverture (#227)            |
-| Adresses bloquées pour le formulaire de contact   | 3 ans au maximum après le blocage, ou dès sa levée par un super admin (`blocked_contact_emails`, purge nocturne `PurgeExpiredContactBlocksJob`)                           |
-| Demande d'accompagnement par un expert (B2C)      | Avec le dossier candidat : supprimée en cascade avec la fiche (`expert_requests`, #103)                                                                                   |
-| Messages du chat candidat ↔ expert                | Avec le dossier : 3 ans au maximum après la dernière connexion ou la fin de l'accompagnement ; supprimés en cascade avec la fiche (`chat_conversations`, `chat_messages`) |
-| Documents du candidat (table `media`, Cloudinary) | Jusqu'à leur suppression (candidat ou conseiller), celle du dossier ou une demande d'effacement                                                                           |
-| Exports PDF générés                               | 30 jours (purge nocturne automatique, `PurgeExpiredPdfExportsJob`)                                                                                                        |
-| Journaux techniques et de sécurité                | 1 an                                                                                                                                                                      |
+| Données                                                        | Durée                                                                                                                                                         |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dossier candidat d'un cabinet (profil, exercices, notes, plan) | Accompagnement, puis 3 ans après sa fin — **traitement manuel**                                                                                               |
+| Comptes utilisateurs des cabinets                              | Contrat, puis 3 ans — **traitement manuel**                                                                                                                   |
+| Compte particulier (libre-service) et son dossier              | 3 ans sans connexion ni visite, après un avertissement (`SweepInactiveAccountsJob`), ou dès la demande d'effacement                                           |
+| Données de paiement et factures (forfait)                      | 10 ans (art. L123-22 Code de commerce) ; enregistrement anonymisé après effacement du compte                                                                  |
+| Demandes de contact (prospection B2B)                          | 3 ans après le dernier message de l'adresse (purge nocturne `PurgeExpiredContactRequestsJob`)                                                                 |
+| Liste d'attente des particuliers                               | Comme les demandes de contact, ou dès la demande de retrait ; adresse e-mail seule (`contact_requests`, type `waitlist`), pour prévenir de l'ouverture (#227) |
+| Adresses bloquées pour le formulaire de contact                | 3 ans au maximum après le blocage, ou dès sa levée par un super admin (`blocked_contact_emails`, purge nocturne `PurgeExpiredContactBlocksJob`)               |
+| Demande d'accompagnement par un expert (B2C)                   | Avec le dossier candidat : supprimée en cascade avec la fiche (`expert_requests`, #103)                                                                       |
+| Messages du chat candidat ↔ expert                             | Avec le dossier : supprimés en cascade avec la fiche (`chat_conversations`, `chat_messages`)                                                                  |
+| Notifications                                                  | 1 an après leur création, lues ou non (purge nocturne `PurgeExpiredNotificationsJob`), ou avec le compte                                                      |
+| Documents du candidat (table `media`, Cloudinary)              | Jusqu'à leur suppression (candidat ou conseiller), celle du dossier ou une demande d'effacement                                                               |
+| Exports PDF générés                                            | 30 jours (purge nocturne automatique, `PurgeExpiredPdfExportsJob`)                                                                                            |
+| Journaux techniques et de sécurité                             | 1 an                                                                                                                                                          |
 
-**Écart entre durée annoncée et pratique réelle.** Seuls les exports PDF sont
-purgés automatiquement (`PurgeExpiredPdfExportsJob`, `start/scheduler.ts` ;
-un échec Cloudinary n'arrête plus la purge, le fichier est retenté par
-l'outbox `pending_file_deletions`, #175), ainsi que les blocages d'adresses du
-formulaire de contact. Il
-n'existe **pas encore de purge automatique** des comptes particuliers inactifs,
-des dossiers clôturés, des demandes de contact, des notifications ni des journaux. Les pages
-publiques le disent (`RETENTION_NOTICE` : durées maximales, effacement à la
-demande, purges à l'échéance faites par l'équipe, automatisation à venir).
-En pratique :
+### Ce qui est automatique, ce qui reste manuel
 
-- sur demande d'effacement : `node ace candidate:purge <id>` (§5) ;
-- à l'échéance : traitement **manuel** par l'équipe avec la même commande (ou le
-  SQL du §5 pour les demandes de contact) ; la rétention des journaux est celle
-  de l'hébergeur et de Sentry, à vérifier à la mise en production ;
-- tant que l'automatisation n'existe pas, un passage manuel périodique (au moins
-  annuel) doit être planifié ; suivi dans `PRODUCTION_CHECKLIST.md`.
+**Automatique, chaque nuit** (`start/scheduler.ts`, [QUEUES.md](QUEUES.md)) : comptes particuliers
+inactifs, notifications, demandes de contact et liste d'attente, blocages d'adresses, exports PDF.
+Les pages publiques le disent (`RETENTION_NOTICE`, `INACTIVE_ACCOUNT_NOTICE`). Journaux applicatifs :
+ids et compteurs seulement.
+
+**Manuel** : dossiers et comptes des cabinets (`node ace candidate:purge <id>`, §5 — aucune purge
+automatique, c'est un choix), comptes particuliers exclus ci-dessous, rétention des journaux
+(hébergeur et Sentry, à vérifier à la mise en production). Un passage au moins annuel est à prévoir
+([PRODUCTION_CHECKLIST.md](PRODUCTION_CHECKLIST.md)).
+
+### Comptes particuliers inactifs (#195)
+
+- **Activité** : `users.last_activity_at`, écrite à la connexion, à l'activation du compte et à la
+  réinitialisation du mot de passe, puis au plus une fois par 24 h dans une session ouverte
+  (`#services/user_activity_service`). La consultation « en tant que » par un super admin ne compte
+  pas. Les comptes antérieurs à la migration ont pris sa date : aucun n'est effacé avant 3 ans à
+  partir de la mise en ligne.
+- **Avertissement** : 30 jours avant l'échéance, par e-mail (`#services/mail/inactivity_mail_service`).
+  `inactivity_warned_at` n'est posé qu'une fois l'e-mail accepté par le fournisseur. Échec d'envoi, ou
+  fournisseur qui ne remet rien (`console`) : rien n'est marqué, l'erreur est signalée (`reportError`),
+  nouvel essai la nuit suivante, **aucun effacement**.
+- **Effacement** (`#services/inactive_accounts_service`) : 3 ans d'inactivité révolus **et**
+  avertissement parti depuis 30 jours révolus. Un avertissement de plus de 90 jours ne vaut plus : un
+  nouveau part, avec un nouveau délai. Toute connexion ou visite annule le processus, un changement
+  d'adresse aussi (l'avertissement est parti à l'ancienne). Les conditions sont relues sous verrou
+  dans la transaction de `purgeCandidate`.
+- **Périmètre** : rôle candidat, fiche `b2c`, organisation plateforme. Jamais un membre d'équipe, un
+  administrateur, un super admin ni un candidat de cabinet.
+- **Paiements** : conservés 10 ans, anonymisés (§5). Un forfait réglé n'empêche pas l'effacement.
+- **Exclus, à traiter à la main** : compte désactivé ou supprimé logiquement, paiement en attente,
+  demande d'accompagnement en attente, expert assigné tant que la fiche n'est ni `completed` ni
+  `archived`. Ces comptes ne sont ni avertis ni effacés ; à l'échéance, un signalement par nuit donne
+  leur nombre et leurs ids. Clore l'accompagnement (ou la demande) suffit à relancer le processus.
+
+Limite connue : l'acceptation de l'e-mail par le fournisseur ne prouve pas sa réception ; les rejets
+ultérieurs (adresse disparue) ne remontent pas dans l'application.
+
+### Demandes de contact et notifications (#195)
+
+Le « dernier contact » est le dernier **message** de l'adresse (`created_at` le plus récent, casse
+ignorée) : tant qu'il a moins de 3 ans, tout l'échange est gardé. `updated_at` ne compte pas, il
+change quand l'équipe classe la demande. `#services/data_retention_service` supprime par lots de 500,
+10 000 lignes au plus par nuit ; le reste part la nuit suivante.
 
 ### Cookies
 

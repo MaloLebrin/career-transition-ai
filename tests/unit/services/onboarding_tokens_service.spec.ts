@@ -1,3 +1,4 @@
+import { setActivity } from '#tests/support/inactivity'
 import { CandidateArchivedError } from '#exceptions/auth_errors'
 import { EMPLOYEES_STATUS } from '#shared/constants/employee'
 import { OnboardingTokenFactory } from '#database/factories/onboarding_token_factory'
@@ -67,6 +68,26 @@ test.group('OnboardingTokensService.consume', (group) => {
     await token.refresh()
     assert.isNotNull(token.usedAt)
     assert.isFalse(token.isValid())
+  })
+
+  test('activer son compte compte comme activité (#195)', async ({ assert }) => {
+    const { user } = await createCandidate({ onboarded: false })
+    await setActivity(user, {
+      lastActivityAt: DateTime.now().minus({ years: 2 }),
+      inactivityWarnedAt: DateTime.now(),
+    })
+    const token = await OnboardingToken.createForUser(user.id, {
+      purpose: ONBOARDING_TOKEN_PURPOSES.ACTIVATION,
+    })
+
+    await service.consume(
+      (await service.findForOnboarding(token.plainToken!))!,
+      'nouveau-mot-de-passe'
+    )
+
+    await user.refresh()
+    assert.isTrue(user.lastActivityAt > DateTime.now().minus({ minutes: 1 }))
+    assert.isNull(user.inactivityWarnedAt)
   })
 
   test('candidat archivé : refusé, lien et compte inchangés (#213)', async ({ assert }) => {
