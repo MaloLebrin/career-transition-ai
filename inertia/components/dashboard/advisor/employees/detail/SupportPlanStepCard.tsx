@@ -1,6 +1,9 @@
-import { formatDateTimeFR } from '#shared/helpers/date'
+import type { AppointmentStatus } from '#shared/constants/appointment'
 import type { ExerciseAccess } from '#shared/types/exercise/access'
+import { AppointmentCalendarLink } from '~/components/dashboard/steps/AppointmentCalendarLink'
+import { AppointmentDate } from '~/components/dashboard/steps/AppointmentDate'
 import type { SupportPlanStep } from '~/types'
+import { AppointmentStatusActions } from './AppointmentStatusActions'
 import { SupportPlanStepActions } from './SupportPlanStepActions'
 import { SupportPlanStepCompletion } from './SupportPlanStepCompletion'
 import { SupportPlanStepExercises } from './SupportPlanStepExercises'
@@ -13,6 +16,7 @@ interface SupportPlanStepCardProps {
   exerciseAccess?: ExerciseAccess | null
   onToggleLock: (step: SupportPlanStep) => void
   onToggleCompleted: (step: SupportPlanStep) => void
+  onChangeAppointmentStatus: (step: SupportPlanStep, status: AppointmentStatus) => void
   onEdit: (step: SupportPlanStep) => void
   onDelete: (step: SupportPlanStep) => void
 }
@@ -26,6 +30,7 @@ export function SupportPlanStepCard({
   exerciseAccess = null,
   onToggleLock,
   onToggleCompleted,
+  onChangeAppointmentStatus,
   onEdit,
   onDelete,
 }: SupportPlanStepCardProps) {
@@ -69,15 +74,24 @@ export function SupportPlanStepCard({
         </h4>
         {step.scheduledAt && (
           <p className="text-sm text-brand-terracotta font-medium mt-1">
-            {formatDateTimeFR(step.scheduledAt)}
+            <AppointmentDate scheduledAt={step.scheduledAt} status={step.status} />
           </p>
         )}
         {step.instructions && (
           <p className="text-sm text-brand-navy/60 mt-1 line-clamp-2">{step.instructions}</p>
         )}
-        <div className="mt-3 empty:hidden">
+        <div className="mt-3 empty:hidden space-y-3">
+          <AppointmentCalendarLink
+            stepHref={`/dashboard/conseiller/employees/${employeeId}/steps/${step.id}`}
+            name={`RDV ${(step.sortOrder ?? 0) + 1}`}
+            scheduledAt={step.scheduledAt}
+            status={step.status}
+          />
           {canManage && (
-            <SupportPlanStepCompletion step={step} onToggleCompleted={onToggleCompleted} />
+            <>
+              <AppointmentStatusActions step={step} onChange={onChangeAppointmentStatus} />
+              <SupportPlanStepCompletion step={step} onToggleCompleted={onToggleCompleted} />
+            </>
           )}
         </div>
       </div>

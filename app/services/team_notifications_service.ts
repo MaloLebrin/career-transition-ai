@@ -6,11 +6,13 @@ import { NotificationService } from '#services/notification_service'
 import { teamEmployeeScope } from '#services/team_employee_scope_service'
 import { ACCOUNT_TYPES } from '#shared/constants/b2c'
 import { NOTIFICATION_TYPES } from '#shared/constants/notifications'
+import { formatDateTimeFR } from '#shared/helpers/date'
 import { getExerciseTitle } from '#shared/helpers/exercises'
 import { NOTIFICATION_LINKS } from '#shared/helpers/notification_links'
 import { isConseillerDashboardRole } from '#shared/helpers/roles'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import type { NotifyInput } from '#shared/types/notification/input'
+import type { TeamAppointmentChange } from '#shared/types/support_plan_step/appointment'
 import { inject } from '@adonisjs/core'
 
 /** Champs de la fiche nécessaires au choix des destinataires. */
@@ -131,6 +133,54 @@ export class TeamNotificationsService {
         : []),
       this.notifyTeam(employee, teamInput),
     ])
+  }
+
+  /**
+   * Rendez-vous planifié, déplacé ou annulé par quelqu'un d'autre que le
+   * conseiller (ou l'expert) de la fiche (#237) : lui seul est prévenu, dans
+   * l'application. Sans conseiller actif, personne : les admins agissent eux-mêmes.
+   */
+  async appointmentChanged(
+    employee: TeamRecipientEmployee,
+    change: TeamAppointmentChange,
+    actorId: number
+  ): Promise<void> {
+    const { advisorId } = employee
+    if (!advisorId || advisorId === actorId) return
+    const recipientIds = await teamRecipientIds(employee)
+    if (!recipientIds.includes(advisorId)) return
+
+    const { type, title, href } = this.appointmentNotice(employee.id, change)
+    await this.notifications.notify({
+      userId: advisorId,
+      type,
+      title: `${title} — candidat #${employee.id}`,
+      body: `Rendez-vous du ${formatDateTimeFR(change.at.toISO() ?? undefined)}, modifié par un autre membre de l’équipe.`,
+      meta: { employeeId: employee.id, stepId: change.stepId, href },
+      email: false,
+    })
+  }
+
+  private appointmentNotice(employeeId: number, { kind, stepId }: TeamAppointmentChange) {
+    if (kind === 'cancelled') {
+      return {
+        type: NOTIFICATION_TYPES.APPOINTMENT_CANCELLED,
+        title: 'Rendez-vous annulé',
+        href: NOTIFICATION_LINKS.appointment_cancelled.team(employeeId),
+      }
+    }
+    if (kind === 'rescheduled') {
+      return {
+        type: NOTIFICATION_TYPES.APPOINTMENT_RESCHEDULED,
+        title: 'Rendez-vous déplacé',
+        href: NOTIFICATION_LINKS.appointment_rescheduled.team(employeeId, stepId),
+      }
+    }
+    return {
+      type: NOTIFICATION_TYPES.APPOINTMENT_SCHEDULED,
+      title: 'Rendez-vous planifié',
+      href: NOTIFICATION_LINKS.appointment_scheduled.team(employeeId, stepId),
+    }
   }
 
   private async notifyTeam(

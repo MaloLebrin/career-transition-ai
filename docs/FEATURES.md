@@ -32,6 +32,7 @@ Un conseiller n'accède qu'aux candidats **qui lui sont assignés**, partout (li
   - Renvoi de l'invitation, archivage et restauration. L'archivage coupe la connexion et les notifications du candidat, sans rien supprimer ; la restauration rend à la fiche le statut qu'elle avait.
   - Dossier ZIP : profil et résultats terminés en PDF, générés à la demande.
 - **Plan d'accompagnement** : étapes datées, avec ou sans exercices. Une étape avec exercices se termine d'elle-même quand tous le sont ; une étape sans exercice se valide à la main. Les notes de rendez-vous restent internes.
+- **Rendez-vous** : terminé, absent (une fois l'heure passée) ou annulé, avec retour en arrière. Une annulation se confirme, prévient le candidat et quitte les rendez-vous à venir en restant visible dans le plan ; un nouvel horaire remet le rendez-vous à « planifié ». Le statut n'ouvre ni ne ferme aucun exercice. Un changement fait par un collègue est signalé au conseiller dans l'application. Chaque rendez-vous à venir s'ajoute à un agenda (fichier `.ics`).
 - **Exercices** : remplir un exercice avec le candidat, lire résultats et analyse IA, relancer une analyse en échec, réinitialiser un exercice.
 - **Synthèse** : commentaires, résumé facultatif et notes internes. Le candidat la voit après « Partager au talent » ; l'export PDF exige ce partage.
 - **PDF générés** : exports demandés, mis à jour en temps réel ; relance et suppression d'un export en échec.
@@ -51,6 +52,7 @@ Licences par cabinet : 50 candidats et 2 membres. Les ajouts au-delà sont refus
 
 - **Activation** par le lien reçu par e-mail, puis vérification du profil en étapes, pré-rempli par l'import du CV.
 - **Accueil** : feuille de route, progression, expertises.
+- **Rendez-vous** : date, statut et fichier `.ics` sur la feuille de route ; notification s'il est pris, déplacé ou annulé, et rappel par e-mail la veille.
 - **Exercices** : ouverts par le plan d'accompagnement ; ceux d'une étape verrouillée ne le sont pas.
 - **Résultats** : chaque exercice terminé a sa page, avec ses graphiques et son analyse IA. Elle suit les règles de l'exercice : étape verrouillée, page introuvable.
 - **Synthèse** à l'écran et en PDF, au même contenu, une fois partagée par le conseiller.

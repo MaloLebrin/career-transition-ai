@@ -5,6 +5,10 @@ export const NOTIFICATION_TYPES = {
   // Candidat (#70)
   STEP_UNLOCKED: 'step_unlocked',
   APPOINTMENT_SCHEDULED: 'appointment_scheduled',
+  // Rendez-vous déplacé ou annulé, rappel de la veille au candidat (#237)
+  APPOINTMENT_RESCHEDULED: 'appointment_rescheduled',
+  APPOINTMENT_CANCELLED: 'appointment_cancelled',
+  APPOINTMENT_REMINDER: 'appointment_reminder',
   SYNTHESIS_SHARED: 'synthesis_shared',
   // Équipe (super admin, conseiller) : demande d'effacement RGPD d'un candidat (#70)
   DATA_ERASURE_REQUESTED: 'data_erasure_requested',

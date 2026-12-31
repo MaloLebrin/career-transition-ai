@@ -5,6 +5,7 @@ import SweepInactiveAccountsJob from '#jobs/sweep_inactive_accounts_job'
 import ProcessPendingFileDeletionsJob from '#jobs/process_pending_file_deletions_job'
 import PurgeExpiredPdfExportsJob from '#jobs/purge_expired_pdf_exports_job'
 import RecoverStalePdfExportsJob from '#jobs/recover_stale_pdf_exports_job'
+import SendAppointmentRemindersJob from '#jobs/send_appointment_reminders_job'
 import SweepStalePaymentsJob from '#jobs/sweep_stale_payments_job'
 import logger from '@adonisjs/core/services/logger'
 
@@ -21,6 +22,7 @@ export const SCHEDULES = {
   recoverStalePdfExports: 'recover-stale-pdf-exports',
   processPendingFileDeletions: 'process-pending-file-deletions',
   sweepStalePayments: 'sweep-stale-payments',
+  sendAppointmentReminders: 'send-appointment-reminders',
   purgeExpiredNotifications: 'purge-expired-notifications',
   purgeExpiredContactRequests: 'purge-expired-contact-requests',
   sweepInactiveAccounts: 'sweep-inactive-accounts',
@@ -54,6 +56,12 @@ try {
   await SweepStalePaymentsJob.schedule({})
     .id(SCHEDULES.sweepStalePayments)
     .cron('40 * * * *')
+    .timezone('Europe/Paris')
+    .run()
+  // Chaque heure de 9 h 05 à 19 h 05 (heure de Paris) : rendez-vous du lendemain (#237).
+  await SendAppointmentRemindersJob.schedule({})
+    .id(SCHEDULES.sendAppointmentReminders)
+    .cron('5 9-19 * * *')
     .timezone('Europe/Paris')
     .run()
   // Rétention automatique (#195), chaque nuit à 4 h, 4 h 10 et 4 h 30 (heure de Paris).

@@ -60,6 +60,7 @@ export interface ScenarioResults {
   'b2b-synthesis': { advisor: E2eAccount; candidate: E2eAccount }
   'b2b-long-profile': { advisor: E2eAccount; candidate: E2eAccount }
   'b2b-with-plan': { advisor: E2eAccount; candidate: E2eAccount }
+  'b2b-appointments': { advisor: E2eAccount; candidate: E2eAccount }
   'b2b-invited': {
     advisor: E2eAccount
     candidate: { email: string; name: string; employeeId: number }

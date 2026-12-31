@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import {
+  APPOINTMENT_DEFAULT_DURATION_MINUTES,
+  APPOINTMENT_STATUS_LABELS,
   APPOINTMENTS_STATUSES,
   appointmentStatusValues,
   type AppointmentStatus,
@@ -26,5 +28,13 @@ describe('shared/constants/appointment', () => {
     expect(new Set([...terminal, APPOINTMENTS_STATUSES.SCHEDULED])).toEqual(
       new Set(appointmentStatusValues)
     )
+  })
+
+  test('un libellé par statut, « RDV » toujours présent (#237)', () => {
+    expect(Object.keys(APPOINTMENT_STATUS_LABELS)).toEqual(appointmentStatusValues)
+    expect(Object.values(APPOINTMENT_STATUS_LABELS).every((label) => label.includes('RDV'))).toBe(
+      true
+    )
+    expect(APPOINTMENT_DEFAULT_DURATION_MINUTES).toBe(60)
   })
 })

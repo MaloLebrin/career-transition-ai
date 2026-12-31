@@ -1,3 +1,4 @@
+import type { AppointmentStatus } from '#shared/constants/appointment'
 import { exerciceResultStatusValues } from '#shared/constants/exercises'
 import { resultsForStep } from '#shared/helpers/support_plan'
 import type { ExerciseAccess } from '#shared/types/exercise/access'
@@ -18,6 +19,7 @@ interface SupportPlanRoadmapProps {
   onAddStep: () => void
   onToggleLock: (step: SupportPlanStep) => void
   onToggleCompleted: (step: SupportPlanStep) => void
+  onChangeAppointmentStatus: (step: SupportPlanStep, status: AppointmentStatus) => void
   onEditStep: (step: SupportPlanStep) => void
   onDeleteStep: (step: SupportPlanStep) => void
 }
@@ -32,6 +34,7 @@ export function SupportPlanRoadmap({
   onAddStep,
   onToggleLock,
   onToggleCompleted,
+  onChangeAppointmentStatus,
   onEditStep,
   onDeleteStep,
 }: SupportPlanRoadmapProps) {
@@ -73,6 +76,7 @@ export function SupportPlanRoadmap({
             hasResults={resultsForStep(step, finished).length > 0}
             onToggleLock={onToggleLock}
             onToggleCompleted={onToggleCompleted}
+            onChangeAppointmentStatus={onChangeAppointmentStatus}
             onEdit={onEditStep}
             onDelete={onDeleteStep}
           />

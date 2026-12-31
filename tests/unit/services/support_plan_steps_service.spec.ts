@@ -2,6 +2,9 @@ import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { EmployeeNotFoundError } from '#exceptions/employee_errors'
 import {
+  AppointmentNotScheduledError,
+  AppointmentNotStartedError,
+  AppointmentStatusConflictError,
   SupportPlanStepCompletionComputedError,
   SupportPlanStepInvalidDateError,
   SupportPlanStepNotFoundError,
@@ -15,7 +18,8 @@ import { SupportPlanStepsService } from '#services/support_plan_steps_service'
 import { SupportPlanStepFactory } from '#database/factories/support_plan_step_factory'
 import { ExerciseResultFactory } from '#database/factories/exercise_result_factory'
 import { SupportPlanStepExerciseFactory } from '#database/factories/support_plan_step_exercise_factory'
-import { APPOINTMENTS_STATUSES } from '#shared/constants/appointment'
+import type { TeamAppointmentChange } from '#shared/types/support_plan_step/appointment'
+import { APPOINTMENTS_STATUSES, type AppointmentStatus } from '#shared/constants/appointment'
 import { EXERCICE_RESULTS_TYPES } from '#shared/constants/exercises'
 import { ACCOUNT_TYPES } from '#shared/constants/b2c'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
@@ -37,15 +41,32 @@ const fakeCandidateNotifications = {
   async appointmentScheduled(_employee: Employee, step: SupportPlanStep) {
     notified.push(['appointmentScheduled', step.id])
   },
+  async appointmentRescheduled(_employee: Employee, step: SupportPlanStep) {
+    notified.push(['appointmentRescheduled', step.id])
+  },
+  async appointmentCancelled(_employee: Employee, step: SupportPlanStep) {
+    notified.push(['appointmentCancelled', step.id])
+  },
 }
 
-const service = new SupportPlanStepsService(fakeCandidateNotifications as any)
+const teamChanges: Array<[TeamAppointmentChange['kind'], number]> = []
+const fakeTeamNotifications = {
+  async appointmentChanged(_employee: Employee, change: TeamAppointmentChange, actorId: number) {
+    teamChanges.push([change.kind, actorId])
+  },
+}
+
+const service = new SupportPlanStepsService(
+  fakeCandidateNotifications as any,
+  fakeTeamNotifications as any
+)
 
 let advisor: User
 let employee: Employee
 
 async function seed() {
   notified.length = 0
+  teamChanges.length = 0
   advisor = await createAdvisor()
   employee = await createEmployeeFor(advisor)
 }
@@ -187,7 +208,6 @@ test.group('SupportPlanStepsService.update', (group) => {
     await service.update(advisor, employee.id, step.id, {
       title: 'Après',
       endedAt: '2026-10-02T09:30:00.000Z',
-      status: APPOINTMENTS_STATUSES.COMPLETED,
       isLocked: false,
       notes: 'RAS',
       associatedExercises: [EXERCICE_RESULTS_TYPES.TARGETING],
@@ -196,7 +216,6 @@ test.group('SupportPlanStepsService.update', (group) => {
     await step.refresh()
     assert.equal(step.title, 'Après')
     assert.equal(step.description, 'Garder')
-    assert.equal(step.status, APPOINTMENTS_STATUSES.COMPLETED)
     assert.isFalse(step.isLocked)
     assert.equal(step.notes, 'RAS')
     assert.equal(step.endedAt?.toUTC().toISO(), '2026-10-02T09:30:00.000Z')
@@ -401,7 +420,7 @@ test.group('SupportPlanStepsService — notifications du candidat (#70)', (group
   group.each.setup(() => testUtils.db().withGlobalTransaction())
   group.each.setup(seed)
 
-  test('create : RDV déverrouillé et planifié → étape débloquée + rendez-vous', async ({
+  test('create : RDV déverrouillé et planifié → une seule notification, le rendez-vous (#237)', async ({
     assert,
   }) => {
     const step = await service.create(advisor, employee.id, {
@@ -410,10 +429,7 @@ test.group('SupportPlanStepsService — notifications du candidat (#70)', (group
       scheduledAt: '2026-10-01T10:00:00.000Z',
     })
 
-    assert.deepEqual(notified, [
-      ['stepUnlocked', step.id],
-      ['appointmentScheduled', step.id],
-    ])
+    assert.deepEqual(notified, [['appointmentScheduled', step.id]])
   })
 
   test('create : RDV verrouillé sans date → aucune notification', async ({ assert }) => {
@@ -429,10 +445,7 @@ test.group('SupportPlanStepsService — notifications du candidat (#70)', (group
       isLocked: false,
       scheduledAt: '2026-10-01T10:00:00.000Z',
     })
-    assert.deepEqual(notified, [
-      ['stepUnlocked', step.id],
-      ['appointmentScheduled', step.id],
-    ])
+    assert.deepEqual(notified, [['appointmentScheduled', step.id]])
 
     notified.length = 0
     // Même date, étape déjà ouverte : rien de nouveau pour le candidat.
@@ -444,7 +457,9 @@ test.group('SupportPlanStepsService — notifications du candidat (#70)', (group
     assert.deepEqual(notified, [])
   })
 
-  test('update : rendez-vous déplacé → nouvelle notification', async ({ assert }) => {
+  test('update : rendez-vous déplacé → « déplacé », pas « planifié » (#237)', async ({
+    assert,
+  }) => {
     const step = await createStep({
       isLocked: false,
       scheduledAt: DateTime.fromISO('2026-10-01T10:00:00.000Z'),
@@ -454,7 +469,7 @@ test.group('SupportPlanStepsService — notifications du candidat (#70)', (group
       scheduledAt: '2026-11-05T09:30:00.000Z',
     })
 
-    assert.deepEqual(notified, [['appointmentScheduled', step.id]])
+    assert.deepEqual(notified, [['appointmentRescheduled', step.id]])
   })
 
   test('setLocked : notifie seulement si une étape verrouillée s’ouvre', async ({ assert }) => {
@@ -518,5 +533,125 @@ test.group('SupportPlanStepsService — expert (#218)', (group) => {
     await unlock()
     await step.refresh()
     assert.isFalse(step.isLocked)
+  })
+})
+
+test.group('SupportPlanStepsService — statut du rendez-vous (#237)', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+  group.each.setup(seed)
+
+  const { SCHEDULED, COMPLETED, CANCELLED, NO_SHOW } = APPOINTMENTS_STATUSES
+  const future = () => DateTime.now().plus({ days: 10 }).startOf('hour')
+  const past = () => DateTime.now().minus({ days: 1 }).startOf('hour')
+  const setStatus = (step: SupportPlanStep, status: AppointmentStatus) =>
+    service.setAppointmentStatus(advisor, employee.id, step.id, status)
+
+  test('annule puis rétablit : le candidat est prévenu, l’étape ne bouge pas', async ({
+    assert,
+  }) => {
+    const step = await createStep({ isLocked: false, completed: true, scheduledAt: future() })
+
+    await setStatus(step, CANCELLED)
+    await setStatus(step, CANCELLED)
+    await step.refresh()
+    assert.equal(step.status, CANCELLED)
+    assert.isFalse(step.isLocked)
+    assert.isTrue(step.completed)
+
+    await setStatus(step, SCHEDULED)
+    assert.deepEqual(notified, [
+      ['appointmentCancelled', step.id],
+      ['appointmentScheduled', step.id],
+    ])
+    assert.deepEqual(teamChanges, [
+      ['cancelled', advisor.id],
+      ['scheduled', advisor.id],
+    ])
+  })
+
+  test('terminé et absent : seulement l’heure passée, sans notification', async ({ assert }) => {
+    const coming = await createStep({ scheduledAt: future() })
+    const done = await createStep({ scheduledAt: past() })
+    for (const status of [COMPLETED, NO_SHOW]) {
+      await assert.rejects(() => setStatus(coming, status), AppointmentNotStartedError)
+      await setStatus(done, status)
+      await done.refresh()
+      assert.equal(done.status, status)
+      await setStatus(done, SCHEDULED)
+    }
+    await setStatus(done, CANCELLED)
+    assert.deepEqual(notified, [])
+  })
+
+  test('issue déjà notée : revenir d’abord à « planifié » ; étape sans date refusée', async ({
+    assert,
+  }) => {
+    const done = await createStep({ scheduledAt: past(), status: COMPLETED })
+    await assert.rejects(() => setStatus(done, CANCELLED), AppointmentStatusConflictError)
+    const undated = await createStep({ scheduledAt: null })
+    await assert.rejects(() => setStatus(undated, CANCELLED), AppointmentNotScheduledError)
+  })
+
+  test('reprogrammer un rendez-vous annulé le remet à « planifié », annoncé comme tel', async ({
+    assert,
+  }) => {
+    const step = await createStep({ scheduledAt: future(), status: CANCELLED })
+    await service.update(advisor, employee.id, step.id, {
+      scheduledAt: future().plus({ days: 1 }).toISO()!,
+    })
+    await step.refresh()
+    assert.equal(step.status, SCHEDULED)
+    assert.deepEqual(notified, [['appointmentScheduled', step.id]])
+  })
+
+  test('même horaire : statut et rappel conservés, rien d’annoncé', async ({ assert }) => {
+    const at = future()
+    const step = await createStep({ scheduledAt: at, status: CANCELLED, remindedFor: at })
+    await service.update(advisor, employee.id, step.id, {
+      instructions: 'Nouvelle consigne',
+      scheduledAt: at.toUTC().toISO()!,
+    })
+    await step.refresh()
+    assert.equal(step.status, CANCELLED)
+    assert.equal(step.remindedFor?.toMillis(), at.toMillis())
+    assert.deepEqual(notified, [])
+  })
+
+  test('date retirée ou étape supprimée : annulation annoncée si le rendez-vous était à venir', async ({
+    assert,
+  }) => {
+    const cleared = await createStep({ scheduledAt: future() })
+    await service.update(advisor, employee.id, cleared.id, { scheduledAt: null })
+    const deleted = await createStep({ scheduledAt: future() })
+    await service.destroy(advisor, employee.id, deleted.id)
+    assert.deepEqual(notified, [
+      ['appointmentCancelled', cleared.id],
+      ['appointmentCancelled', deleted.id],
+    ])
+
+    notified.length = 0
+    const silent = [
+      await createStep({ scheduledAt: past() }),
+      await createStep({ scheduledAt: future(), status: CANCELLED }),
+      await createStep({ scheduledAt: null }),
+    ]
+    for (const step of silent) await service.destroy(advisor, employee.id, step.id)
+    assert.deepEqual(notified, [])
+  })
+
+  test('droit au rappel : rouvert par un nouvel horaire, fermé s’il est pris trop tard', async ({
+    assert,
+  }) => {
+    const step = await createStep({ scheduledAt: future(), remindedFor: future() })
+    await service.update(advisor, employee.id, step.id, {
+      scheduledAt: future().plus({ days: 2 }).toISO()!,
+    })
+    await step.refresh()
+    assert.isNull(step.remindedFor)
+
+    const soon = DateTime.now().plus({ hours: 1 }).startOf('second')
+    await service.update(advisor, employee.id, step.id, { scheduledAt: soon.toISO()! })
+    await step.refresh()
+    assert.equal(step.remindedFor?.toMillis(), soon.toMillis())
   })
 })

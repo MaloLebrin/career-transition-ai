@@ -41,6 +41,7 @@ export default function StepDetail({
       <StepDetailView
         breadcrumbItems={breadcrumbItems}
         stepTitle={stepTitle}
+        stepHref={`/dashboard/conseiller/employees/${employeeId}/steps/${step.id}`}
         step={step}
         results={results}
         headerMeta={

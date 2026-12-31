@@ -12,6 +12,7 @@ import router from '@adonisjs/core/services/router'
 
 const EmployeesController = () => import('#controllers/employees_controller')
 const DashboardController = () => import('#controllers/dashboard_controller')
+const AppointmentCalendarController = () => import('#controllers/appointment_calendar_controller')
 const AuthController = () => import('#controllers/auth_controller')
 const ExerciseResultsController = () => import('#controllers/exercise_results_controller')
 const CandidatOnboardingController = () => import('#controllers/candidat_onboarding_controller')
@@ -31,6 +32,9 @@ router
           .get('/profile', [EmployeesController, 'showProfileDashboard'])
           .as('dashboardEmployeeProfile')
         router.get('/steps/:stepId', [EmployeesController, 'showStepDetailCandidat'])
+        router
+          .get('/steps/:stepId/calendar', [AppointmentCalendarController, 'showForCandidate'])
+          .where('stepId', router.matchers.number())
         router.get('/exercises', [ExerciseResultsController, 'exerciseListCandidat'])
         router.get('/exercises/:type', [ExerciseResultsController, 'showDashboardCandidat'])
         router.get('/exercises/:type/result', [ExerciseResultsController, 'showResultCandidat'])

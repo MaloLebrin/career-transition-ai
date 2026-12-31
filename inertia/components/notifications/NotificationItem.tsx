@@ -77,6 +77,9 @@ function TypeIcon({ type }: { type: NotificationItemType['type'] }) {
         </svg>
       )
     case NOTIFICATION_TYPES.APPOINTMENT_SCHEDULED:
+    case NOTIFICATION_TYPES.APPOINTMENT_RESCHEDULED:
+    case NOTIFICATION_TYPES.APPOINTMENT_CANCELLED:
+    case NOTIFICATION_TYPES.APPOINTMENT_REMINDER:
       return (
         <svg
           className="w-4 h-4 text-sky-500 shrink-0"

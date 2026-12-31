@@ -28,3 +28,28 @@ export class SupportPlanStepCompletionComputedError extends DomainException {
     super(message, { status: 409, code: 'E_SUPPORT_PLAN_STEP_COMPLETION_COMPUTED' })
   }
 }
+
+/** Étape sans date : il n'y a pas de rendez-vous à terminer ni à annuler (#237) → 409. */
+export class AppointmentNotScheduledError extends DomainException {
+  constructor(message: string = 'Cette étape n’a pas de date de rendez-vous.') {
+    super(message, { status: 409, code: 'E_APPOINTMENT_NOT_SCHEDULED' })
+  }
+}
+
+/** « Terminé » ou « absent » avant l'heure du rendez-vous (#237) → 409. */
+export class AppointmentNotStartedError extends DomainException {
+  constructor(
+    message: string = 'Ce rendez-vous n’a pas encore eu lieu : son issue se note une fois l’heure passée.'
+  ) {
+    super(message, { status: 409, code: 'E_APPOINTMENT_NOT_STARTED' })
+  }
+}
+
+/** Issue déjà notée, par exemple par un collègue : revenir d'abord à « planifié » (#237) → 409. */
+export class AppointmentStatusConflictError extends DomainException {
+  constructor(
+    message: string = 'Le statut de ce rendez-vous a changé. Remettez-le d’abord à « planifié ».'
+  ) {
+    super(message, { status: 409, code: 'E_APPOINTMENT_STATUS_CONFLICT' })
+  }
+}

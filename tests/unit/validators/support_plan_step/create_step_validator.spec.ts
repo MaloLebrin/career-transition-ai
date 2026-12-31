@@ -1,6 +1,5 @@
 import { test } from '@japa/runner'
 import { createStepValidator } from '#validators/support_plan_step/create_step_validator'
-import { APPOINTMENTS_STATUSES } from '#shared/constants/appointment'
 import { EXERCICE_RESULTS_TYPES } from '#shared/constants/exercises'
 
 test.group('createStepValidator', () => {
@@ -15,7 +14,6 @@ test.group('createStepValidator', () => {
       instructions: 'Préparer ses questions',
       dueDate: '2026-10-01',
       scheduledAt: '2026-10-01T10:00:00.000Z',
-      status: APPOINTMENTS_STATUSES.SCHEDULED,
       locationOrLink: 'https://visio.example.com/abc',
       associatedExercises: [EXERCICE_RESULTS_TYPES.DISC, EXERCICE_RESULTS_TYPES.MOTIVATION],
       sortOrder: 2,
@@ -24,7 +22,6 @@ test.group('createStepValidator', () => {
     const result = await createStepValidator.validate(payload)
 
     assert.equal(result.title, 'Entretien bilan')
-    assert.equal(result.status, 'scheduled')
     assert.deepEqual(result.associatedExercises, payload.associatedExercises)
     assert.isTrue(result.isLocked)
   })
@@ -42,8 +39,8 @@ test.group('createStepValidator', () => {
     assert.isNull(result.locationOrLink)
   })
 
-  test('rejette un statut inconnu', async ({ assert }) => {
-    await assert.rejects(() => createStepValidator.validate({ status: 'postponed' }))
+  test('ignore `status` : posé par une action dédiée (#237)', async ({ assert }) => {
+    assert.deepEqual(await createStepValidator.validate({ status: 'cancelled' }), {})
   })
 
   test("rejette un type d'exercice inconnu", async ({ assert }) => {

@@ -5,6 +5,7 @@ import { Head } from '@inertiajs/react'
 import { useMemo } from 'react'
 import { AdvisorAssignmentCard } from '~/components/dashboard/advisor/employees/detail/AdvisorAssignmentCard'
 import { AdvisorNotesField } from '~/components/dashboard/advisor/employees/detail/AdvisorNotesField'
+import { CancelAppointmentModal } from '~/components/dashboard/advisor/employees/detail/CancelAppointmentModal'
 import { EmployeeDetailHeader } from '~/components/dashboard/advisor/employees/detail/EmployeeDetailHeader'
 import { EmployeeSkillsCard } from '~/components/dashboard/advisor/employees/detail/EmployeeSkillsCard'
 import { EmployeeStatusCard } from '~/components/dashboard/advisor/employees/detail/EmployeeStatusCard'
@@ -78,6 +79,7 @@ export default function DashboardEmployeeDetail({
                 onAddStep={steps.openCreate}
                 onToggleLock={steps.toggleLock}
                 onToggleCompleted={steps.toggleCompleted}
+                onChangeAppointmentStatus={steps.changeAppointmentStatus}
                 onEditStep={steps.openEdit}
                 onDeleteStep={steps.askDelete}
               />
@@ -114,6 +116,14 @@ export default function DashboardEmployeeDetail({
             exerciseAccess={exerciseAccess}
           />
         )}
+
+        <CancelAppointmentModal
+          step={steps.cancellingStep}
+          isLoading={steps.isCancelling}
+          refusal={steps.cancelRefusal}
+          onConfirm={steps.confirmCancelAppointment}
+          onClose={steps.keepAppointment}
+        />
 
         <ConfirmModal
           isOpen={steps.isConfirmingDelete}

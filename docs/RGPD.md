@@ -251,6 +251,13 @@ réécrites : elles restent visibles de leur seul destinataire, sans lien, et
 partent avec `candidate:purge` puisqu'elles portent `meta.employeeId`. Les
 e-mails déjà envoyés restent, eux, dans les boîtes des destinataires.
 
+**Rendez-vous (#237).** Les e-mails au candidat ne citent ni consigne ni note : date, titre
+et lieu quand le rendez-vous est pris ou déplacé, date seule pour l'annulation et le rappel
+de la veille. Le conseiller n'y lit que `candidat #<id>`. L'export du plan comprend le statut et la date du
+rappel (`reminded_for`) ; la purge les supprime avec l'étape. Le fichier `.ics` est
+généré à la demande, jamais stocké ni accessible par un lien public ; celui de l'équipe
+porte `candidat #<id>`, et le lieu ou le lien du rendez-vous.
+
 ```bash
 node ace candidate:purge <employeeId>          # affiche ce qui sera supprimé, demande confirmation
 node ace candidate:purge <employeeId> --force  # sans confirmation (scripts, shell non interactif)

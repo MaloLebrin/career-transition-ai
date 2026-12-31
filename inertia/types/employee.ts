@@ -1,3 +1,4 @@
+import type { AppointmentStatus } from '#shared/constants/appointment'
 import type { AccountType } from '#shared/constants/b2c'
 import { type EmployeeStatus } from '#shared/constants/employee'
 import { type ExperienceType } from '#shared/constants/experience'
@@ -65,7 +66,7 @@ export type EmployeeData = {
     description?: string | null
     instructions?: string | null
     scheduledAt?: string | null
-    status?: string
+    status?: AppointmentStatus
     locationOrLink?: string | null
     completed: boolean
     associatedExercises?: string[] | null

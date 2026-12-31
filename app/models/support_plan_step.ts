@@ -34,8 +34,13 @@ export default class SupportPlanStep extends BaseModel {
   @column.dateTime()
   declare endedAt: DateTime | null
 
+  /** Statut du rendez-vous (#237), sans effet sur `isLocked` ni `completed`. */
   @column()
   declare status: AppointmentStatus
+
+  /** Horaire dont le rappel est réglé (#237), écrit avec `scheduledAt` et par `AppointmentRemindersService`. */
+  @column.dateTime()
+  declare remindedFor: DateTime | null
 
   @column()
   declare locationOrLink: string | null

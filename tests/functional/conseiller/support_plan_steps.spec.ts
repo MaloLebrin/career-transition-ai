@@ -94,18 +94,18 @@ test.group('Conseiller — étapes : création', (group) => {
     assert.deepEqual(await exerciseTypesOf(step.id), [])
   })
 
-  test('rejette un statut et un exercice inconnus', async ({ client, assert, db }) => {
+  test('rejette un verrou et un exercice invalides', async ({ client, assert, db }) => {
     const advisor = await createAdvisor()
     const employee = await createEmployeeFor(advisor)
 
     const response = await client
       .post(stepsUrl(employee.id))
-      .json({ title: 'x', status: 'pending', associatedExercises: ['yoga'] })
+      .json({ title: 'x', isLocked: 'peut-être', associatedExercises: ['yoga'] })
       .loginAs(advisor)
       .withInertia()
       .redirects(0)
 
-    assertFieldErrors(assert, response, ['status', 'associatedExercises.0'])
+    assertFieldErrors(assert, response, ['isLocked', 'associatedExercises.0'])
     await db.assertEmpty('support_plan_steps')
   })
 
@@ -161,7 +161,6 @@ test.group('Conseiller — étapes : modification, suppression, verrouillage', (
       .header('referer', `/dashboard/conseiller/employees/${employee.id}`)
       .json({
         title: 'Après',
-        status: APPOINTMENTS_STATUSES.COMPLETED,
         notes: 'Compte rendu',
         endedAt: '2030-02-01T10:00:00.000Z',
         associatedExercises: [EXERCICE_RESULTS_TYPES.TARGETING],
@@ -176,7 +175,6 @@ test.group('Conseiller — étapes : modification, suppression, verrouillage', (
 
     await step.refresh()
     assert.equal(step.title, 'Après')
-    assert.equal(step.status, APPOINTMENTS_STATUSES.COMPLETED)
     assert.equal(step.notes, 'Compte rendu')
     assert.equal(step.endedAt?.toUTC().toISO(), '2030-02-01T10:00:00.000Z')
     assert.deepEqual(await exerciseTypesOf(step.id), [EXERCICE_RESULTS_TYPES.TARGETING])
@@ -205,20 +203,23 @@ test.group('Conseiller — étapes : modification, suppression, verrouillage', (
     assert.deepEqual(await exerciseTypesOf(step.id), [EXERCICE_RESULTS_TYPES.DISC])
   })
 
-  test('rejette un statut invalide à la modification', async ({ client, assert }) => {
+  test('rejette un verrou invalide ; `status` n’est pas modifiable ici (#237)', async ({
+    client,
+    assert,
+  }) => {
     const advisor = await createAdvisor()
     const employee = await createEmployeeFor(advisor)
     const step = await SupportPlanStepFactory.merge({ employeeId: employee.id }).create()
 
     const response = await client
       .put(`${stepsUrl(employee.id)}/${step.id}`)
-      .json({ status: 'done', isLocked: 'peut-être' })
+      .json({ status: APPOINTMENTS_STATUSES.CANCELLED, isLocked: 'peut-être' })
       .loginAs(advisor)
       .withInertia()
       .redirects(0)
 
     response.assertStatus(303)
-    assert.deepEqual(Object.keys(inertiaErrors(response)).sort(), ['isLocked', 'status'])
+    assert.deepEqual(Object.keys(inertiaErrors(response)), ['isLocked'])
     await step.refresh()
     assert.equal(step.status, APPOINTMENTS_STATUSES.SCHEDULED)
   })

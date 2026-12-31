@@ -678,7 +678,7 @@ export class SupportPlanStepExerciseSchema extends BaseModel {
 }
 
 export class SupportPlanStepSchema extends BaseModel {
-  static $columns = ['advisorId', 'completed', 'completedAt', 'createdAt', 'description', 'dueDate', 'employeeId', 'endedAt', 'id', 'instructions', 'isLocked', 'locationOrLink', 'notes', 'scheduledAt', 'sortOrder', 'status', 'title', 'updatedAt'] as const
+  static $columns = ['advisorId', 'completed', 'completedAt', 'createdAt', 'description', 'dueDate', 'employeeId', 'endedAt', 'id', 'instructions', 'isLocked', 'locationOrLink', 'notes', 'remindedFor', 'scheduledAt', 'sortOrder', 'status', 'title', 'updatedAt'] as const
   $columns = SupportPlanStepSchema.$columns
   @column()
   declare advisorId: number | null
@@ -706,6 +706,8 @@ export class SupportPlanStepSchema extends BaseModel {
   declare locationOrLink: string | null
   @column()
   declare notes: string | null
+  @column.dateTime()
+  declare remindedFor: DateTime | null
   @column.dateTime()
   declare scheduledAt: DateTime | null
   @column()
