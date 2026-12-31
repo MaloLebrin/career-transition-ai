@@ -1,6 +1,7 @@
 import { getProgress } from '#shared/helpers/employee/progress'
 import { router } from '@inertiajs/react'
 import { AccompanimentStatusBadge } from '~/components/dashboard/advisor/home/accompaniment/AccompanimentStatusBadge'
+import AppLink from '~/components/ui/AppLink'
 import Badge from '~/components/ui/Badge'
 import type { Employee } from '~/types/employee'
 
@@ -22,25 +23,25 @@ export function EmployeesTable({
       <table className="min-w-full divide-y divide-brand-navy/5 text-sm">
         <thead className="bg-brand-sage/5 border-b border-brand-sage/10">
           <tr>
-            <th className="px-6 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+            <th className="px-6 py-3 text-left text-[10px] font-bold text-muted uppercase tracking-widest">
               Candidat
             </th>
             {showsAdvisor && (
               <th className="px-6 py-3 text-left text-xs font-semibold text-muted">Conseiller</th>
             )}
-            <th className="px-6 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+            <th className="px-6 py-3 text-left text-[10px] font-bold text-muted uppercase tracking-widest">
               Rôle actuel
             </th>
-            <th className="px-6 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+            <th className="px-6 py-3 text-left text-[10px] font-bold text-muted uppercase tracking-widest">
               Objectif
             </th>
-            <th className="px-6 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+            <th className="px-6 py-3 text-left text-[10px] font-bold text-muted uppercase tracking-widest">
               Statut
             </th>
-            <th className="px-6 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+            <th className="px-6 py-3 text-left text-[10px] font-bold text-muted uppercase tracking-widest">
               Progression
             </th>
-            <th className="px-6 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+            <th className="px-6 py-3 text-left text-[10px] font-bold text-muted uppercase tracking-widest">
               Accompagné
             </th>
           </tr>
@@ -48,11 +49,13 @@ export function EmployeesTable({
         <tbody className="divide-y divide-brand-navy/5">
           {employees.map((employee) => {
             const { completed, total, percent } = getProgress(employee.plan)
+            const href = `/dashboard/conseiller/employees/${employee.id}`
             return (
               <tr
                 key={employee.id}
                 className="hover:bg-brand-ivory/60 transition-colors cursor-pointer"
-                onClick={() => router.visit(`/dashboard/conseiller/employees/${employee.id}`)}
+                // Confort de la souris ; au clavier et au lecteur d'écran, le lien du nom suffit.
+                onClick={() => router.visit(href)}
               >
                 <td className="px-6 py-4">
                   <div className="flex items-center gap-3">
@@ -60,8 +63,15 @@ export function EmployeesTable({
                       {employee.name[0]?.toUpperCase()}
                     </div>
                     <div>
-                      <p className="font-bold text-brand-navy leading-tight">{employee.name}</p>
-                      <p className="text-[10px] text-brand-navy/40 mt-0.5">{employee.email}</p>
+                      <AppLink
+                        href={href}
+                        // La ligne ouvre déjà la fiche : une seule visite, et Ctrl+clic reste au lien.
+                        onClick={(event) => event.stopPropagation()}
+                        className="rounded-sm font-bold text-ink leading-tight hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      >
+                        {employee.name}
+                      </AppLink>
+                      <p className="text-[10px] text-muted mt-0.5">{employee.email}</p>
                     </div>
                   </div>
                 </td>
@@ -80,7 +90,7 @@ export function EmployeesTable({
                 )}
                 <td className="px-6 py-4 text-xs text-brand-navy/70">{employee.currentRole}</td>
                 <td className="px-6 py-4 text-xs text-brand-navy/70">
-                  {employee.targetRole ?? <span className="text-brand-navy/30">—</span>}
+                  {employee.targetRole ?? <span className="text-muted">—</span>}
                 </td>
                 <td className="px-6 py-4">
                   <AccompanimentStatusBadge status={employee.status} />
@@ -93,7 +103,7 @@ export function EmployeesTable({
                         style={{ width: `${percent}%` }}
                       />
                     </div>
-                    <span className="text-[10px] text-brand-navy/50 font-medium whitespace-nowrap">
+                    <span className="text-[10px] text-muted font-medium whitespace-nowrap">
                       {completed}/{total}
                     </span>
                   </div>
@@ -115,7 +125,7 @@ export function EmployeesTable({
           {employees.length === 0 && (
             <tr>
               <td
-                className="px-6 py-10 text-center text-xs font-medium text-brand-navy/40"
+                className="px-6 py-10 text-center text-xs font-medium text-muted"
                 colSpan={showsAdvisor ? 7 : 6}
               >
                 {hasFilters

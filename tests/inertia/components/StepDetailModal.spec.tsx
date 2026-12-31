@@ -1,5 +1,6 @@
 import { describe, test, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import StepDetailModal from '../../../inertia/components/modals/StepDetailModal'
 import { ExerciseType } from '../../../inertia/types'
 
@@ -71,5 +72,18 @@ describe('StepDetailModal', () => {
     )
 
     expect(screen.getByText('Aucune cible enregistrée.')).toBeInTheDocument()
+  })
+
+  test('fenêtre nommée par l’étape, fermée par « Fermer » ou Échap (#243)', async () => {
+    const onClose = vi.fn()
+    const user = userEvent.setup()
+    render(<StepDetailModal step={mockStep} onClose={onClose} userRole="advisor" />)
+
+    expect(screen.getByRole('dialog', { name: 'Ciblage Organismes' })).toHaveAccessibleDescription(
+      "Recherche d'organismes de formation."
+    )
+    await user.click(screen.getByRole('button', { name: 'Fermer' }))
+    await user.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalledTimes(2)
   })
 })

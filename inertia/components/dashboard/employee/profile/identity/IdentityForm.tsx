@@ -59,7 +59,7 @@ export function IdentityForm({ employee }: IdentityFormProps) {
       <div className="flex flex-col gap-2">
         <label
           htmlFor="identity-summary"
-          className="text-[10px] font-bold text-brand-navy/50 uppercase tracking-widest"
+          className="text-[10px] font-bold text-muted uppercase tracking-widest"
         >
           Résumé
         </label>

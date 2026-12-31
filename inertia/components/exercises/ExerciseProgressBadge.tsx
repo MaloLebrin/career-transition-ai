@@ -11,7 +11,7 @@ export default function ExerciseProgressBadge({
 
   return (
     <div className="inline-flex items-center gap-3">
-      <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-widest">
+      <span className="text-[10px] font-bold text-success uppercase tracking-widest">
         {label}: {safeValue}%
       </span>
       <div className="w-24 h-1.5 rounded-full bg-brand-navy/10 overflow-hidden">

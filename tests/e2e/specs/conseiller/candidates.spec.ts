@@ -130,7 +130,7 @@ test.describe('candidats du conseiller', () => {
     await expect(field(dialog, 'Nom complet')).toHaveValue('Candidat de trop')
 
     await page.keyboard.press('Escape')
-    await expect(dialog).toBeHidden()
+    await expect(dialog).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Candidats (50)' })).toBeVisible()
   })
 })

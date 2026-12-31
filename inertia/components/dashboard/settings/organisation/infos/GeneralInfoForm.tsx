@@ -63,10 +63,10 @@ export const GeneralInfoForm = ({ organization: org, readOnly = false }: General
             disabled={readOnly}
           />
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2">
+            <label className="text-[10px] font-black text-muted uppercase tracking-widest px-2">
               Date de création
             </label>
-            <div className="p-4 bg-slate-50 border-2 border-transparent rounded-2xl font-bold text-sm text-slate-400">
+            <div className="p-4 bg-slate-50 border-2 border-transparent rounded-2xl font-bold text-sm text-muted">
               {formatInAppTimeZone(org.createdAt)}
             </div>
           </div>

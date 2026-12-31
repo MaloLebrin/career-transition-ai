@@ -48,9 +48,7 @@ export const TeamCard = ({
             />
           ))
         ) : (
-          <p className="text-center py-8 text-slate-400 italic text-sm">
-            Aucun collaborateur trouvé.
-          </p>
+          <p className="text-center py-8 text-muted italic text-sm">Aucun collaborateur trouvé.</p>
         )}
       </div>
     </Card>

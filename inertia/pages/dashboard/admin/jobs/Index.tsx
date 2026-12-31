@@ -159,7 +159,7 @@ export default function PdfExportsList({
       <DashboardLayout>
         <div className="space-y-6 animate-fadeIn">
           <div className="space-y-2">
-            <p className="text-[10px] font-bold text-brand-navy/40 uppercase tracking-[0.25em]">
+            <p className="text-[10px] font-bold text-muted uppercase tracking-[0.25em]">
               Suivi des générations
             </p>
             <h1 className="text-3xl md:text-4xl font-bold text-brand-navy tracking-tight">
@@ -177,31 +177,31 @@ export default function PdfExportsList({
             <table className="min-w-full divide-y divide-brand-navy/5 text-sm">
               <thead className="bg-brand-sage/5 border-b border-brand-sage/10">
                 <tr>
-                  <th className="px-6 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+                  <th className="px-6 py-3 text-left text-[10px] font-bold text-muted uppercase tracking-widest">
                     ID
                   </th>
-                  <th className="px-4 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+                  <th className="px-4 py-3 text-left text-[10px] font-bold text-muted uppercase tracking-widest">
                     Candidat
                   </th>
-                  <th className="px-4 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+                  <th className="px-4 py-3 text-left text-[10px] font-bold text-muted uppercase tracking-widest">
                     Utilisateur
                   </th>
-                  <th className="px-4 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+                  <th className="px-4 py-3 text-left text-[10px] font-bold text-muted uppercase tracking-widest">
                     Statut
                   </th>
-                  <th className="px-4 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+                  <th className="px-4 py-3 text-left text-[10px] font-bold text-muted uppercase tracking-widest">
                     Créé
                   </th>
-                  <th className="px-4 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+                  <th className="px-4 py-3 text-left text-[10px] font-bold text-muted uppercase tracking-widest">
                     Début
                   </th>
-                  <th className="px-4 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+                  <th className="px-4 py-3 text-left text-[10px] font-bold text-muted uppercase tracking-widest">
                     Fin
                   </th>
-                  <th className="px-6 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+                  <th className="px-6 py-3 text-left text-[10px] font-bold text-muted uppercase tracking-widest">
                     Erreur
                   </th>
-                  <th className="px-6 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+                  <th className="px-6 py-3 text-left text-[10px] font-bold text-muted uppercase tracking-widest">
                     Fichier
                   </th>
                 </tr>
@@ -238,7 +238,7 @@ export default function PdfExportsList({
                           {row.errorMessage}
                         </span>
                       ) : (
-                        <span className="text-brand-navy/30">—</span>
+                        <span className="text-muted">—</span>
                       )}
                     </td>
                     <td className="px-6 py-4 text-xs text-brand-navy/60">
@@ -251,7 +251,7 @@ export default function PdfExportsList({
                           Télécharger
                         </a>
                       ) : (
-                        <span className="text-brand-navy/30">—</span>
+                        <span className="text-muted">—</span>
                       )}
                     </td>
                   </tr>
@@ -259,7 +259,7 @@ export default function PdfExportsList({
                 {exports.length === 0 && (
                   <tr>
                     <td
-                      className="px-6 py-10 text-center text-xs font-medium text-brand-navy/40"
+                      className="px-6 py-10 text-center text-xs font-medium text-muted"
                       colSpan={9}
                     >
                       Aucun export PDF pour le moment.

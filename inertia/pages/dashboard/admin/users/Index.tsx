@@ -182,7 +182,7 @@ export default function UsersAdmin({ users, organizations, pagination, filters }
 
           <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
             <div className="min-w-0 space-y-2">
-              <p className="text-[10px] font-bold text-brand-navy/40 uppercase tracking-[0.25em]">
+              <p className="text-[10px] font-bold text-muted uppercase tracking-[0.25em]">
                 Vue Super Admin
               </p>
               <h1 className="text-3xl font-bold text-brand-navy tracking-tight">
@@ -218,22 +218,22 @@ export default function UsersAdmin({ users, organizations, pagination, filters }
             <table className="min-w-full divide-y divide-brand-navy/5 text-sm">
               <thead className="bg-brand-sage/5 border-b border-brand-sage/10">
                 <tr>
-                  <th className="px-6 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+                  <th className="px-6 py-3 text-left text-[10px] font-bold text-muted uppercase tracking-widest">
                     Utilisateur
                   </th>
-                  <th className="px-6 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+                  <th className="px-6 py-3 text-left text-[10px] font-bold text-muted uppercase tracking-widest">
                     Email
                   </th>
-                  <th className="px-6 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+                  <th className="px-6 py-3 text-left text-[10px] font-bold text-muted uppercase tracking-widest">
                     Cabinet
                   </th>
-                  <th className="px-6 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+                  <th className="px-6 py-3 text-left text-[10px] font-bold text-muted uppercase tracking-widest">
                     Rôle
                   </th>
-                  <th className="px-6 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+                  <th className="px-6 py-3 text-left text-[10px] font-bold text-muted uppercase tracking-widest">
                     Accès
                   </th>
-                  <th className="px-6 py-3 text-right text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+                  <th className="px-6 py-3 text-right text-[10px] font-bold text-muted uppercase tracking-widest">
                     Actions
                   </th>
                 </tr>
@@ -245,7 +245,7 @@ export default function UsersAdmin({ users, organizations, pagination, filters }
                       <td className="px-6 py-4">
                         <div className="flex flex-col">
                           <span className="text-sm font-bold text-brand-navy">{u.name}</span>
-                          <span className="text-[10px] font-bold text-brand-navy/30 uppercase tracking-widest">
+                          <span className="text-[10px] font-bold text-muted uppercase tracking-widest">
                             #{u.id}
                           </span>
                         </div>
@@ -311,7 +311,7 @@ export default function UsersAdmin({ users, organizations, pagination, filters }
                 {users.length === 0 && (
                   <tr>
                     <td
-                      className="px-6 py-10 text-center text-xs font-medium text-brand-navy/40"
+                      className="px-6 py-10 text-center text-xs font-medium text-muted"
                       colSpan={6}
                     >
                       Aucun utilisateur ne correspond à vos critères pour le moment.

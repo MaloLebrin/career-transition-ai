@@ -94,7 +94,7 @@ const ValuesTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraftPromise 
               <span className="block mt-2 font-semibold text-accent">
                 Cliquez sur les valeurs dans votre ordre de priorité.
               </span>
-              <span className="block mt-1 text-sm text-muted-soft">Chronométrage actif</span>
+              <span className="block mt-1 text-sm text-muted">Chronométrage actif</span>
             </p>
           </div>
 
@@ -238,7 +238,7 @@ const ValuesTool: React.FC<Props> = ({ onSave, onSaveDraft, initialDraftPromise 
                 className="bg-white p-6 rounded-[32px] border border-brand-navy/5 space-y-4"
               >
                 <div className="flex items-center space-x-4">
-                  <span className="w-10 h-10 rounded-2xl bg-brand-ivory border border-brand-navy/5 flex items-center justify-center font-bold text-brand-navy/40">
+                  <span className="w-10 h-10 rounded-2xl bg-brand-ivory border border-brand-navy/5 flex items-center justify-center font-bold text-muted">
                     {i + 1}
                   </span>
                   <Input

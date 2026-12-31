@@ -207,14 +207,14 @@ export default function EmployeeSynthesisPage({
                 placeholder="Message au talent, recommandations, angles de lecture…"
                 error={errors.expertCommentsShared}
               />
-              <div className="mt-3 text-xs text-brand-navy/50">
+              <div className="mt-3 text-xs text-muted">
                 Statut partage:{' '}
                 <span className="font-bold">{isShared ? 'Partagé' : 'Brouillon'}</span>
               </div>
             </Card>
 
             <Card className="p-6">
-              <h3 className="text-sm font-bold text-brand-navy/40 uppercase tracking-widest mb-3">
+              <h3 className="text-sm font-bold text-muted uppercase tracking-widest mb-3">
                 Résumé exécutif (optionnel)
               </h3>
               <Textarea
@@ -229,7 +229,7 @@ export default function EmployeeSynthesisPage({
             </Card>
 
             <Card className="p-6">
-              <h3 className="text-sm font-bold text-brand-navy/40 uppercase tracking-widest mb-3">
+              <h3 className="text-sm font-bold text-muted uppercase tracking-widest mb-3">
                 Résultats (derniers complétés par type)
               </h3>
               {latestResults.length === 0 ? (
@@ -263,7 +263,7 @@ export default function EmployeeSynthesisPage({
                             </div>
                           </div>
                           {isLatestCompleted && (
-                            <span className="text-[9px] font-bold uppercase tracking-widest text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                            <span className="text-[9px] font-bold uppercase tracking-widest text-success bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                               Dernier
                             </span>
                           )}
@@ -290,7 +290,7 @@ export default function EmployeeSynthesisPage({
                 placeholder="Préparation d’entretien, hypothèses, zones à creuser…"
                 error={errors.expertNotesInternal}
               />
-              <div className="mt-3 text-xs text-brand-navy/50">
+              <div className="mt-3 text-xs text-muted">
                 Ces notes ne seront jamais visibles côté talent ni dans le PDF partageable.
               </div>
             </Card>

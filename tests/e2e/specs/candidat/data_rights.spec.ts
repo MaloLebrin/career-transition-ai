@@ -25,7 +25,7 @@ test.describe('droits RGPD du candidat', () => {
     await page.getByRole('button', { name: 'Demander l’effacement de mes données' }).click()
     const dialog = page.getByRole('dialog', { name: 'Demander l’effacement de vos données ?' })
     await dialog.getByRole('button', { name: 'Annuler' }).click()
-    await expect(dialog).toBeHidden()
+    await expect(dialog).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Demander l’effacement de mes données' }).click()
     await dialog.getByRole('button', { name: 'Envoyer la demande' }).click()
