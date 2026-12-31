@@ -6,7 +6,6 @@ import {
 } from '#exceptions/pdf_export_errors'
 import { mapEmployee, mapEmployeeForCandidate } from '#mappers/employee_mapper'
 import Employee from '#models/employee'
-import type { CandidateEmployeeDto } from '#dtos/employee_dto'
 import EmployeeSynthesis, { EMPLOYEE_SYNTHESIS_SHARE_STATUSES } from '#models/employee_synthesis'
 import ExerciseResult from '#models/exercise_result'
 import PdfExport from '#models/pdf_export'
@@ -20,6 +19,12 @@ import type { ResultsEntitlement } from '#shared/types/billing/entitlement'
 import type { LatestPdfJob } from '#shared/types/pdf_export/latest_job'
 import type { SynthesisExpertTexts } from '#shared/types/employee_synthesis/candidate_view'
 import type { UpdateSynthesisInput } from '#shared/types/employee_synthesis/inputs'
+import type {
+  CandidateSynthesisPayload,
+  EmployeeSynthesisPayload,
+  WithContentFingerprint,
+} from '#shared/types/employee_synthesis/payload'
+import type { PdfExportScope, SynthesisScope } from '#shared/types/employee_synthesis/scope'
 import { forNoKeyUpdate } from '#utils/row_lock'
 import { synthesisContentFingerprint } from '#utils/synthesis_fingerprint'
 import { onUniqueViolation } from '#utils/unique_violation'
@@ -27,42 +32,6 @@ import { isExerciceResultType } from '#shared/constants/exercises'
 import db from '@adonisjs/lucid/services/db'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import { DateTime } from 'luxon'
-
-export type EmployeeSynthesisPayload = {
-  employee: ReturnType<typeof mapEmployee>
-  synthesis: {
-    shareStatus: EmployeeSynthesis['shareStatus']
-    sharedAt: string | null
-    expertCommentsShared: string | null
-    expertNotesInternal: string | null
-    executiveSummaryOverride: string | null
-  }
-  latestCompletedByType: Partial<Record<ExerciseResult['type'], number>>
-}
-
-/**
- * Synthèse destinée au candidat (page et PDF). Les champs réservés à l'équipe
- * sont typés `never` : le payload conseiller n'est pas assignable à ce type.
- */
-export type CandidateSynthesisPayload = {
-  employee: CandidateEmployeeDto
-  synthesis: Omit<EmployeeSynthesisPayload['synthesis'], 'expertNotesInternal'> & {
-    expertNotesInternal?: never
-  }
-  latestCompletedByType: EmployeeSynthesisPayload['latestCompletedByType']
-}
-
-/** Empreinte du contenu qu'un PDF généré maintenant reprendrait (#222). */
-type WithContentFingerprint = { contentFingerprint: string }
-
-type PdfExportScope = { organizationId: number } | { userId: number }
-
-type SynthesisScope = {
-  organizationId: number
-  employeeId: number
-  /** Membre d'équipe qui consulte : applique le cloisonnement de l'organisation plateforme. */
-  viewer?: Pick<User, 'id' | 'role' | 'organizationId'>
-}
 
 /** Index unique d'une synthèse par candidat (migration `create_employee_syntheses_table`). */
 const SYNTHESIS_ROW_UNIQUE = 'employee_syntheses_organization_id_employee_id_unique'

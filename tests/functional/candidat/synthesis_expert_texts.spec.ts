@@ -8,7 +8,7 @@ import EmployeeSynthesis, {
 import PdfExport from '#models/pdf_export'
 import type User from '#models/user'
 import { EmployeeSynthesisPdfService } from '#services/employee_synthesis_pdf_service'
-import type { CandidateSynthesisPayload } from '#services/employee_synthesis_service'
+import type { CandidateSynthesisPayload } from '#shared/types/employee_synthesis/payload'
 import { PDF_EXPORT_STATUSES } from '#shared/constants/pdf_export'
 import type { LatestPdfJob } from '#shared/types/pdf_export/latest_job'
 import {

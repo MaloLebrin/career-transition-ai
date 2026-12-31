@@ -15,6 +15,7 @@ import { UserEmailService } from '#services/user_email_service'
 import { LIST_PAGE_SIZE } from '#shared/constants/pagination'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import type { Paginated } from '#shared/types/pagination'
+import type { CreateOrganizationWithOwnerInput } from '#shared/types/super_admin/inputs'
 import type {
   OrganizationDetail,
   OrganizationListItem,
@@ -32,13 +33,6 @@ import crypto from 'node:crypto'
 
 /** Plus grand identifiant PostgreSQL `integer` : au-delà, une recherche par id ferait échouer la requête. */
 const MAX_INT = 2147483647
-
-type CreateOrganizationWithOwnerInput = {
-  organizationName: string
-  organizationSlug?: string
-  ownerName: string
-  ownerEmail: string
-}
 
 @inject()
 export class SuperAdminOrganizationsService {

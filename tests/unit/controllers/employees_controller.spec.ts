@@ -7,6 +7,7 @@ import Employee from '#models/employee'
 import Organization from '#models/organization'
 import User from '#models/user'
 import OnboardingToken from '#models/onboarding_token'
+import app from '@adonisjs/core/services/app'
 import hash from '@adonisjs/core/services/hash'
 
 type CreateInput = {
@@ -21,7 +22,6 @@ type CreateInput = {
 
 class FakeEmployeesService {
   public createCalls: CreateInput[] = []
-  public applyUpdateCalls: Array<{ payload: Record<string, unknown> }> = []
 
   async create(input: CreateInput): Promise<EmployeeDto> {
     this.createCalls.push(input)
@@ -42,11 +42,6 @@ class FakeEmployeesService {
       plan: [],
       advisorNotes: undefined,
     }
-  }
-
-  applyUpdate(_employee: any, payload: Record<string, unknown>): any {
-    this.applyUpdateCalls.push({ payload })
-    return _employee
   }
 }
 
@@ -305,8 +300,7 @@ test.group('EmployeesController.showProfileDashboard', (group) => {
 test.group('EmployeesController.downloadDossier', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
   test('returns 401 when user is not authenticated', async ({ assert }) => {
-    const service = new FakeEmployeesService()
-    const controller = new EmployeesController(service as any)
+    const controller = await app.container.make(EmployeesController)
     const response = makeResponse()
 
     await controller.downloadDossier({
@@ -343,8 +337,7 @@ test.group('EmployeesController.downloadDossier', (group) => {
       onboarded: false,
     })
 
-    const service = new FakeEmployeesService()
-    const controller = new EmployeesController(service as any)
+    const controller = await app.container.make(EmployeesController)
     const response = makeResponse()
 
     await controller.downloadDossier({
@@ -376,8 +369,7 @@ test.group('EmployeesController.downloadDossier', (group) => {
       onboarded: false,
     })
 
-    const service = new FakeEmployeesService()
-    const controller = new EmployeesController(service as any)
+    const controller = await app.container.make(EmployeesController)
     const response = makeResponse()
 
     await controller.downloadDossier({

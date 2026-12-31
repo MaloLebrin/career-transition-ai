@@ -1,3 +1,4 @@
+import type { CandidateSynthesisPayload } from '#shared/types/employee_synthesis/payload'
 import { DateTime } from 'luxon'
 import { makeEntitlements } from '#tests/support/entitlements'
 import Employee from '#models/employee'
@@ -6,10 +7,7 @@ import Organization from '#models/organization'
 import PdfExport from '#models/pdf_export'
 import { EmployeeSynthesisFactory } from '#database/factories/employee_synthesis_factory'
 import { PdfExportFactory } from '#database/factories/pdf_export_factory'
-import {
-  EmployeeSynthesisService,
-  type CandidateSynthesisPayload,
-} from '#services/employee_synthesis_service'
+import { EmployeeSynthesisService } from '#services/employee_synthesis_service'
 import { EntitlementsService } from '#services/entitlements_service'
 import { PDF_EXPORT_STATUSES } from '#shared/constants/pdf_export'
 import {

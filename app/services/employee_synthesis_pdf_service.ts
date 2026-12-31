@@ -1,4 +1,4 @@
-import type { CandidateSynthesisPayload } from '#services/employee_synthesis_service'
+import type { CandidateSynthesisPayload } from '#shared/types/employee_synthesis/payload'
 import { renderToBuffer } from '@react-pdf/renderer'
 import React from 'react'
 import { SynthesisPdfDocument } from './employee_synthesis_pdf/index.js'
