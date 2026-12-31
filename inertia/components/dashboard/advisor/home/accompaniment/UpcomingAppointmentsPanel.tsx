@@ -1,17 +1,21 @@
-import AppLink from "~/components/ui/AppLink";
-import Card from "~/components/ui/Card";
-import { UpcomingAppointment } from "~/types/employee";
-import { formatDateTimeFR } from "../../../../../../shared/helpers/date";
+import AppLink from '~/components/ui/AppLink'
+import Card from '~/components/ui/Card'
+import { UpcomingAppointment } from '~/types/employee'
+import { formatDateTimeFR } from '../../../../../../shared/helpers/date'
 
-export function UpcomingAppointmentsPanel({ appointments }: { appointments: UpcomingAppointment[] }) {
+export function UpcomingAppointmentsPanel({
+  appointments,
+}: {
+  appointments: UpcomingAppointment[]
+}) {
   return (
     <Card className="p-8">
-      <h3 className="text-sm font-bold text-brand-navy/40 uppercase tracking-widest mb-6 pb-3 border-b border-brand-sage/20">
+      <h3 className="text-sm font-bold text-muted uppercase tracking-widest mb-6 pb-3 border-b border-brand-sage/20">
         Prochains Rendez-vous
       </h3>
       <div className="space-y-4">
         {appointments.length === 0 ? (
-          <p className="text-center py-8 text-brand-navy/40 text-xs font-medium italic">
+          <p className="text-center py-8 text-muted text-xs font-medium italic">
             Aucun rendez-vous planifié
           </p>
         ) : (
@@ -48,7 +52,7 @@ export function UpcomingAppointmentsPanel({ appointments }: { appointments: Upco
                   {formatDateTimeFR(appt.scheduledAt)}
                 </p>
                 {appt.locationOrLink && (
-                  <p className="text-[10px] text-brand-navy/40 mt-0.5 truncate max-w-[120px]">
+                  <p className="text-[10px] text-muted mt-0.5 truncate max-w-[120px]">
                     {appt.locationOrLink}
                   </p>
                 )}

@@ -78,6 +78,10 @@ Voir § 11.1 (`/inscription`, mot de passe d’au moins 8 caractères, case CGU)
 - **Vérifications**
   - Étape 2 : la modale se ferme, on reste connecté.
   - Étape 4 : la session est fermée, on retourne vers une page publique / login.
+- **Au clavier, dans toute fenêtre de l’application** (#243)
+  - À l’ouverture, le focus est sur « Annuler » (confirmation) ou sur le premier champ (formulaire).
+  - Tab et Maj+Tab restent dans la fenêtre ; Échap la ferme et rend le focus au bouton qui l’a ouverte.
+  - Pendant un envoi, ni Échap ni un clic sur le fond ne la ferment.
 
 ### 2.5. Session expirée
 

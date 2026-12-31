@@ -57,9 +57,7 @@ export function NotificationBell() {
 
             <div className="max-h-80 overflow-y-auto divide-y divide-brand-navy/5">
               {notifications.length === 0 ? (
-                <p className="px-4 py-6 text-center text-sm text-brand-navy/40">
-                  Aucune notification
-                </p>
+                <p className="px-4 py-6 text-center text-sm text-muted">Aucune notification</p>
               ) : (
                 notifications.map((n) => (
                   <NotificationItem

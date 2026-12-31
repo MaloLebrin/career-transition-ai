@@ -1,7 +1,7 @@
-import { formatDateTimeFR } from "#shared/helpers/date";
-import { AccompanimentStatusBadge } from "~/components/dashboard/advisor/home/accompaniment/AccompanimentStatusBadge";
-import AppLink from "~/components/ui/AppLink";
-import { AccompanimentProgress } from "~/types/employee";
+import { formatDateTimeFR } from '#shared/helpers/date'
+import { AccompanimentStatusBadge } from '~/components/dashboard/advisor/home/accompaniment/AccompanimentStatusBadge'
+import AppLink from '~/components/ui/AppLink'
+import { AccompanimentProgress } from '~/types/employee'
 
 export function AccompanimentCard({ acc }: { acc: AccompanimentProgress }) {
   return (
@@ -16,16 +16,14 @@ export function AccompanimentCard({ acc }: { acc: AccompanimentProgress }) {
           </div>
           <div>
             <p className="text-sm font-bold text-brand-navy leading-tight">{acc.name}</p>
-            {acc.targetRole && (
-              <p className="text-[10px] text-brand-navy/50 mt-0.5">{acc.targetRole}</p>
-            )}
+            {acc.targetRole && <p className="text-[10px] text-muted mt-0.5">{acc.targetRole}</p>}
           </div>
         </div>
         <AccompanimentStatusBadge status={acc.status} />
       </div>
 
       <div className="mb-2">
-        <div className="flex justify-between text-[10px] font-medium text-brand-navy/50 mb-1">
+        <div className="flex justify-between text-[10px] font-medium text-muted mb-1">
           <span>Progression</span>
           <span>
             {acc.completedSteps}/{acc.totalSteps} étapes
@@ -45,7 +43,7 @@ export function AccompanimentCard({ acc }: { acc: AccompanimentProgress }) {
           {acc.nextAppointment.title && ` — ${acc.nextAppointment.title}`}
         </p>
       ) : (
-        <p className="text-[10px] text-brand-navy/30 mt-2 italic">Aucun RDV planifié</p>
+        <p className="text-[10px] text-muted mt-2 italic">Aucun RDV planifié</p>
       )}
     </AppLink>
   )

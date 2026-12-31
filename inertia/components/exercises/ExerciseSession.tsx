@@ -154,7 +154,6 @@ export function ExerciseSession({
         state={restartState ?? 'idle'}
         errorMessage="L’exercice n’a pas pu être remis à zéro. Vos réponses sont intactes, réessayez dans un instant."
         confirmLabel="Recommencer"
-        closeOnBackdrop={restartState !== 'loading'}
         onCancel={() => setRestartState(null)}
         onConfirm={() => void handleRestart()}
       />

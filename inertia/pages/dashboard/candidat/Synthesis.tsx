@@ -55,9 +55,7 @@ export default function CandidateSynthesisPage(props: CandidateSynthesisProps) {
       <DashboardLayout>
         <Head title="Synthèse" />
         <Card className="p-8">
-          <div className="text-sm font-bold text-brand-navy/40 uppercase tracking-widest">
-            Synthèse
-          </div>
+          <div className="text-sm font-bold text-muted uppercase tracking-widest">Synthèse</div>
           <div className="mt-2 text-brand-navy">
             Votre synthèse n’est pas encore partagée par votre expert. Vous recevrez une
             notification dès qu’elle sera disponible.
@@ -139,7 +137,7 @@ function SharedSynthesis({
 
         {synthesis.executiveSummaryOverride && (
           <Card className="p-8">
-            <div className="text-sm font-bold text-brand-navy/40 uppercase tracking-widest mb-3">
+            <div className="text-sm font-bold text-muted uppercase tracking-widest mb-3">
               Résumé
             </div>
             <div className="text-sm text-brand-navy whitespace-pre-wrap">

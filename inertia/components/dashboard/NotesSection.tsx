@@ -110,9 +110,7 @@ const NotesSection = memo(function NotesSection({
         <div className="flex items-center gap-3">
           <StickyNote className="w-5 h-5 text-brand-sage" />
           {title && (
-            <h3 className="text-sm font-bold text-brand-navy/40 uppercase tracking-[0.15em]">
-              {title}
-            </h3>
+            <h3 className="text-sm font-bold text-muted uppercase tracking-[0.15em]">{title}</h3>
           )}
         </div>
         {isAdvisor && !isAddOpen && !editingNote && (
@@ -185,7 +183,7 @@ const NotesSection = memo(function NotesSection({
           <div className="w-6 h-6 border-2 border-brand-sage border-t-transparent rounded-full animate-spin" />
         </div>
       ) : notes.length === 0 ? (
-        <p className="text-center py-8 text-brand-navy/40 text-sm italic">Aucune note</p>
+        <p className="text-center py-8 text-muted text-sm italic">Aucune note</p>
       ) : (
         <div className="space-y-4">
           {notes.map((note) => (

@@ -94,7 +94,7 @@ export const CreateOrganizationModal: React.FC<Props> = ({ isOpen, onClose }) =>
           <Button
             type="button"
             variant="secondary"
-            className="flex-1"
+            className="sm:flex-1"
             onClick={onClose}
             disabled={processing}
           >
@@ -102,7 +102,7 @@ export const CreateOrganizationModal: React.FC<Props> = ({ isOpen, onClose }) =>
           </Button>
           <Button
             type="submit"
-            className="flex-1"
+            className="sm:flex-1"
             disabled={!canSubmit || processing}
             isLoading={processing}
           >

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, test, vi } from 'vitest'
 import { AddAdvisorModal } from '../../../inertia/components/modals/AddAdvisorModal'
 
@@ -22,7 +23,8 @@ vi.mock('@inertiajs/react', () => ({
 }))
 
 describe('AddAdvisorModal', () => {
-  test('renders modal content and closes with close button and overlay click', () => {
+  test('renders modal content and closes with close button and overlay click', async () => {
+    const user = userEvent.setup()
     const onClose = vi.fn()
     render(<AddAdvisorModal onClose={onClose} />)
 
@@ -31,14 +33,11 @@ describe('AddAdvisorModal', () => {
       screen.getByText(/Définissez l'identité et le niveau d'accès du conseiller./i)
     ).toBeInTheDocument()
 
-    const buttons = screen.getAllByRole('button')
-    // first button is the close button
-    buttons[0].click()
+    await user.click(screen.getByRole('button', { name: 'Fermer' }))
     expect(onClose).toHaveBeenCalledTimes(1)
 
     // overlay click (clicking on the backdrop itself)
-    const backdrop = screen.getByRole('dialog')
-    fireEvent.click(backdrop)
+    await user.click(screen.getByRole('dialog').querySelector('.fixed')!)
     expect(onClose).toHaveBeenCalledTimes(2)
   })
 

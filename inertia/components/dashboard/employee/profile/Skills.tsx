@@ -22,7 +22,7 @@ export const Skills = ({ employee, availableSkills = [] }: SkillsProps) => {
   return (
     <Card className="sm:p-10 rounded-[40px]">
       <div className="flex flex-col items-start gap-4 mb-8 sm:mb-0 sm:flex-row sm:justify-between sm:gap-6">
-        <h2 className="text-sm font-bold text-brand-navy/40 uppercase tracking-[0.2em] sm:mb-8">
+        <h2 className="text-sm font-bold text-muted uppercase tracking-[0.2em] sm:mb-8">
           Compétences
         </h2>
         <Button size="xs" onClick={() => setIsAddOpen(true)} disabled={isAddOpen}>
@@ -31,7 +31,7 @@ export const Skills = ({ employee, availableSkills = [] }: SkillsProps) => {
         </Button>
       </div>
       {employee.skills.length === 0 ? (
-        <p className="text-brand-navy/50 italic">Aucune compétence renseignée.</p>
+        <p className="text-muted italic">Aucune compétence renseignée.</p>
       ) : (
         <div className="space-y-5">
           {employee.skills.map((s, i) => (

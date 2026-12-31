@@ -75,4 +75,12 @@ describe('Modal', () => {
     await user.keyboard('{Escape}')
     expect(onClose).not.toHaveBeenCalled()
   })
+
+  test('`compact` : sans croix, Échap ferme toujours', async () => {
+    const { user, onClose } = renderModal({ compact: true })
+    await screen.findByRole('dialog', { name: 'Titre de test' })
+    expect(screen.queryByRole('button', { name: 'Fermer' })).not.toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalledOnce()
+  })
 })

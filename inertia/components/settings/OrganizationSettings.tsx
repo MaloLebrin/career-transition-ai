@@ -84,7 +84,7 @@ const OrganizationSettings: React.FC<Props> = ({
             <h2 className="text-4xl font-black text-slate-900 tracking-tight italic">
               Mon Cabinet
             </h2>
-            <p className="text-slate-400 font-bold uppercase text-[10px] tracking-widest mt-1">
+            <p className="text-muted font-bold uppercase text-[10px] tracking-widest mt-1">
               Identité visuelle et gestion d'équipe
             </p>
           </div>
