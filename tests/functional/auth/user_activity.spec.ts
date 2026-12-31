@@ -29,17 +29,12 @@ test.group('Auth — dernière activité (functional)', (group) => {
     await client
       .post('/auth/login')
       .form({ email: user.email, password: 'mauvais-mot-de-passe' })
-      .withCsrfToken()
       .redirects(0)
     await user.refresh()
     assert.isFalse(isFresh(user))
     assert.isNotNull(user.inactivityWarnedAt)
 
-    await client
-      .post('/auth/login')
-      .form({ email: user.email, password: PASSWORD })
-      .withCsrfToken()
-      .redirects(0)
+    await client.post('/auth/login').form({ email: user.email, password: PASSWORD }).redirects(0)
     await user.refresh()
     assert.isTrue(isFresh(user))
     assert.isNull(user.inactivityWarnedAt)
@@ -80,7 +75,6 @@ test.group('Auth — dernière activité (functional)', (group) => {
     const response = await client
       .post(`/auth/impersonate/${user.id}`)
       .loginAs(await createSuperAdmin())
-      .withCsrfToken()
       .redirects(0)
 
     response.assertStatus(302)
