@@ -30,6 +30,8 @@ export interface FakeCtxOptions {
   method?: string
   /** En-têtes de la requête (clés en minuscules), lus par `request.header()`. */
   headers?: Record<string, string>
+  /** Valeurs lues par `session.get()`. */
+  session?: Record<string, unknown>
 }
 
 export interface FakeRedirect {
@@ -98,6 +100,7 @@ export function makeCtx(options: FakeCtxOptions = {}): FakeCtx {
       },
     },
     session: {
+      get: (key: string) => options.session?.[key],
       flash: (key: string, value: unknown) => {
         flashed.push({ key, value })
       },

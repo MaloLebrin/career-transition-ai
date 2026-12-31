@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { useState } from 'react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { ROLE_LABELS } from '#shared/helpers/roles'
@@ -10,6 +11,7 @@ import {
   setInertiaOutcome,
   setPageProps,
 } from '../../support/inertia_mock'
+import { expectFocusTrapped } from '../../support/focus'
 
 vi.mock('@inertiajs/react', async () => {
   const { inertiaMock } = await import('../../support/inertia_mock')
@@ -91,5 +93,47 @@ describe('CreateUserModal', () => {
     expect(onClose).not.toHaveBeenCalled()
     expect(screen.getByRole('alert')).toHaveTextContent('Limite de 2 licences conseiller atteinte.')
     expect(screen.getByRole('textbox', { name: /Nom complet/ })).toHaveValue('Sophie Martin')
+  })
+
+  test('parcours clavier : focus sur le premier champ, piégé, Échap rend le focus (#243)', async () => {
+    function CreateUserFlow() {
+      const [open, setOpen] = useState(false)
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Nouvel utilisateur
+          </button>
+          <CreateUserModal
+            isOpen={open}
+            onClose={() => setOpen(false)}
+            organizations={organizations}
+          />
+        </>
+      )
+    }
+    const user = userEvent.setup()
+    render(<CreateUserFlow />)
+    const trigger = screen.getByRole('button', { name: 'Nouvel utilisateur' })
+    trigger.focus()
+    await user.keyboard('{Enter}')
+
+    const dialog = screen.getByRole('dialog', { name: 'Nouvel utilisateur' })
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'Organisation' })).toHaveFocus()
+    )
+    await expectFocusTrapped(user, dialog)
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(trigger).toHaveFocus())
+  })
+
+  test('envoi en cours : Échap et « Fermer » sans effet (#243)', async () => {
+    const onClose = vi.fn()
+    await createUser(onClose)
+
+    expect(screen.getByRole('button', { name: 'Fermer' })).toBeDisabled()
+    await userEvent.setup().keyboard('{Escape}')
+    expect(onClose).not.toHaveBeenCalled()
   })
 })

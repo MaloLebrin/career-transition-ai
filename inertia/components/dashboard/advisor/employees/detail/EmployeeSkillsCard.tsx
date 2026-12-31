@@ -9,7 +9,7 @@ interface EmployeeSkillsCardProps {
 export function EmployeeSkillsCard({ skills }: EmployeeSkillsCardProps) {
   return (
     <Card className="p-8">
-      <h3 className="text-sm font-bold text-brand-navy/40 uppercase tracking-widest mb-6">
+      <h3 className="text-sm font-bold text-muted uppercase tracking-widest mb-6">
         Expertises détectées
       </h3>
       <div className="space-y-5">

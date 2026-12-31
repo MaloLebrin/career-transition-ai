@@ -1,3 +1,4 @@
+import { setActivity } from '#tests/support/inactivity'
 import { CandidateArchivedError } from '#exceptions/auth_errors'
 import { EmployeeArchivedError } from '#exceptions/employee_errors'
 import { EMPLOYEES_STATUS } from '#shared/constants/employee'
@@ -184,6 +185,21 @@ test.group('PasswordsService.resetWithToken', (group) => {
 
     const reloaded = await User.findOrFail(user.id)
     assert.isNotNull(reloaded.onboardingCompletedAt)
+  })
+
+  test('réinitialiser son mot de passe compte comme activité (#195)', async ({ assert }) => {
+    const { user } = await createCandidate()
+    await setActivity(user, {
+      lastActivityAt: DateTime.now().minus({ years: 2 }),
+      inactivityWarnedAt: DateTime.now(),
+    })
+    const token = await PasswordResetToken.createForUser(user.id)
+
+    await makeService().service.resetWithToken(token.plainToken!, NEW_PASSWORD)
+
+    await user.refresh()
+    assert.isTrue(user.lastActivityAt > DateTime.now().minus({ minutes: 1 }))
+    assert.isNull(user.inactivityWarnedAt)
   })
 
   test('lien inconnu, expiré ou déjà utilisé → InvalidPasswordResetTokenError', async ({

@@ -23,7 +23,7 @@ export const EducationsCard = ({ employee }: EducationsCardProps) => {
   return (
     <Card className="sm:p-10 rounded-[40px]">
       <div className="flex flex-col items-start gap-4 mb-8 sm:mb-0 sm:flex-row sm:justify-between sm:gap-6">
-        <h2 className="text-sm font-bold text-brand-navy/40 uppercase tracking-[0.2em] sm:mb-8">
+        <h2 className="text-sm font-bold text-muted uppercase tracking-[0.2em] sm:mb-8">
           Formations
         </h2>
         <Button size="xs" onClick={() => setIsAdding(true)} disabled={isAdding}>
@@ -52,7 +52,7 @@ export const EducationsCard = ({ employee }: EducationsCardProps) => {
         </div>
       )}
       {educations.length === 0 ? (
-        !isAdding && <p className="text-brand-navy/50 italic">Aucune formation renseignée.</p>
+        !isAdding && <p className="text-muted italic">Aucune formation renseignée.</p>
       ) : (
         <ul className="space-y-8">
           {educations.map((edu) => (

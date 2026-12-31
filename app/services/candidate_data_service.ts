@@ -22,6 +22,7 @@ import { PRIVATE_NOTES_IN_EXPORT } from '#shared/constants/legal'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
 import app from '@adonisjs/core/services/app'
 import db from '@adonisjs/lucid/services/db'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import type archiver from 'archiver'
 import type { Readable } from 'node:stream'
 
@@ -111,6 +112,9 @@ export function candidateDataSnapshot(
           termsVersion: user.termsVersion,
           emailVerifiedAt: user.emailVerifiedAt?.toISO() ?? null,
           createdAt: user.createdAt?.toISO() ?? null,
+          // Rétention (#195) : départ du délai d'inactivité et avertissement en cours.
+          lastActivityAt: user.lastActivityAt?.toISO() ?? null,
+          inactivityWarnedAt: user.inactivityWarnedAt?.toISO() ?? null,
         }
       : null,
     skills: (employee.skills ?? []).map((skill) => ({
@@ -338,9 +342,15 @@ function pdfExportFiles(pdfExports: PdfExport[]): CloudinaryAsset[] {
  *   le stockage échoue, `ProcessPendingFileDeletionsJob` les retente — la
  *   cascade sur `pdf_exports` ne laisse plus de PDF orphelin.
  *
- * `null` si le candidat n'existe pas.
+ * `options.confirm` (#195) : dernier contrôle, fiche verrouillée et avant toute
+ * écriture ; `false` abandonne sans rien toucher.
+ *
+ * `null` si le candidat n'existe pas (ou plus), ou si `confirm` a refusé.
  */
-export async function purgeCandidate(employeeId: number): Promise<CandidatePurgeSummary | null> {
+export async function purgeCandidate(
+  employeeId: number,
+  options: { confirm?: (trx: TransactionClientContract) => Promise<boolean> } = {}
+): Promise<CandidatePurgeSummary | null> {
   const summary = await previewCandidatePurge(employeeId)
   if (!summary) return null
 
@@ -353,7 +363,9 @@ export async function purgeCandidate(employeeId: number): Promise<CandidatePurge
     const employee = await Employee.query({ client: trx })
       .where('id', employeeId)
       .forUpdate()
-      .firstOrFail()
+      .first()
+    if (!employee) return null
+    if (options.confirm && !(await options.confirm(trx))) return null
     const user = employee.userId ? await User.find(employee.userId, { client: trx }) : null
     const pdfExports = await PdfExport.query({ client: trx })
       .where('employeeId', employeeId)
@@ -374,6 +386,7 @@ export async function purgeCandidate(employeeId: number): Promise<CandidatePurge
     }
     return allFiles
   })
+  if (!files) return null
 
   const { destroyed } = await outbox.destroy(files)
   return { ...summary, filesDeleted: destroyed }

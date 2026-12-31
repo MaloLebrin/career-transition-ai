@@ -721,7 +721,7 @@ export class SupportPlanStepSchema extends BaseModel {
 }
 
 export class UserSchema extends BaseModel {
-  static $columns = ['createdAt', 'deletedAt', 'disabledAt', 'email', 'emailVerifiedAt', 'id', 'name', 'onboardingCompletedAt', 'organizationId', 'password', 'role', 'termsAcceptedAt', 'termsVersion', 'updatedAt'] as const
+  static $columns = ['createdAt', 'deletedAt', 'disabledAt', 'email', 'emailVerifiedAt', 'id', 'inactivityWarnedAt', 'inactivityWarningAttemptedAt', 'lastActivityAt', 'name', 'onboardingCompletedAt', 'organizationId', 'password', 'role', 'termsAcceptedAt', 'termsVersion', 'updatedAt'] as const
   $columns = UserSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -735,6 +735,12 @@ export class UserSchema extends BaseModel {
   declare emailVerifiedAt: DateTime | null
   @column({ isPrimary: true })
   declare id: number
+  @column.dateTime()
+  declare inactivityWarnedAt: DateTime | null
+  @column.dateTime()
+  declare inactivityWarningAttemptedAt: DateTime | null
+  @column.dateTime()
+  declare lastActivityAt: DateTime
   @column()
   declare name: string
   @column.dateTime()

@@ -49,7 +49,7 @@ export const ExperienceForm = ({ experience, onCancel, onSuccess }: ExperienceFo
         />
 
         <div className="space-y-1.5 w-full">
-          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 block">
+          <label className="text-[10px] font-black text-muted uppercase tracking-widest px-2 block">
             Type de contrat
           </label>
           <select
@@ -124,7 +124,7 @@ export const ExperienceForm = ({ experience, onCancel, onSuccess }: ExperienceFo
       <div className="space-y-1.5 w-full">
         <label
           htmlFor="description"
-          className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 block"
+          className="text-[10px] font-black text-muted uppercase tracking-widest px-2 block"
         >
           Description
         </label>

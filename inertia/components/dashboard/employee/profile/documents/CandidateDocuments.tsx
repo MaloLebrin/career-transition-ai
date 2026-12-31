@@ -56,12 +56,10 @@ export const CandidateDocuments = ({ documents, baseUrl }: CandidateDocumentsPro
 
   return (
     <Card className="sm:p-10 rounded-[40px]">
-      <h2 className="text-sm font-bold text-brand-navy/40 uppercase tracking-[0.2em] mb-8">
-        Documents
-      </h2>
+      <h2 className="text-sm font-bold text-muted uppercase tracking-[0.2em] mb-8">Documents</h2>
 
       {documents.length === 0 ? (
-        <p className="text-brand-navy/50 italic mb-8">Aucun document déposé.</p>
+        <p className="text-muted italic mb-8">Aucun document déposé.</p>
       ) : (
         <ul className="divide-y divide-brand-navy/5 mb-8">
           {documents.map((document) => (
@@ -73,7 +71,7 @@ export const CandidateDocuments = ({ documents, baseUrl }: CandidateDocumentsPro
                 <p className="font-semibold text-brand-navy sm:truncate">
                   {document.originalFilename}
                 </p>
-                <p className="text-xs text-brand-navy/50">
+                <p className="text-xs text-muted">
                   {MEDIA_KIND_LABELS[document.kind]} · {formatFileSize(document.bytes)} ·{' '}
                   {formatInAppTimeZone(document.createdAt)}
                   {document.uploadedByName && ` · déposé par ${document.uploadedByName}`}
@@ -117,7 +115,7 @@ export const CandidateDocuments = ({ documents, baseUrl }: CandidateDocumentsPro
           <div className="space-y-1.5">
             <label
               htmlFor="candidate-document"
-              className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2"
+              className="text-[10px] font-black text-muted uppercase tracking-widest px-2"
             >
               Fichier
             </label>

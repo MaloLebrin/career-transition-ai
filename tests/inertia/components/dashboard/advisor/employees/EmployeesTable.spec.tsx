@@ -1,13 +1,31 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { ComponentProps } from 'react'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { EmployeesTable } from '../../../../../../inertia/components/dashboard/advisor/employees/EmployeesTable'
 import type { Employee } from '../../../../../../inertia/types/employee'
 
-const { mockRouterVisit } = vi.hoisted(() => ({ mockRouterVisit: vi.fn() }))
+const { mockRouterVisit, mockLinkVisit } = vi.hoisted(() => ({
+  mockRouterVisit: vi.fn(),
+  mockLinkVisit: vi.fn(),
+}))
 
 vi.mock('@inertiajs/react', async (importOriginal) => {
   const actual = (await importOriginal()) as object
-  return { ...actual, router: { visit: mockRouterVisit } }
+  const Link = ({ href, onClick, children, ...props }: ComponentProps<'a'>) => (
+    <a
+      href={href}
+      onClick={(event) => {
+        event.preventDefault()
+        onClick?.(event)
+        mockLinkVisit(href)
+      }}
+      {...props}
+    >
+      {children}
+    </a>
+  )
+  return { ...actual, Link, router: { visit: mockRouterVisit } }
 })
 
 vi.mock(
@@ -45,6 +63,7 @@ function makeEmployee(overrides: Partial<Employee> = {}): Employee {
 describe('EmployeesTable', () => {
   beforeEach(() => {
     mockRouterVisit.mockClear()
+    mockLinkVisit.mockClear()
   })
 
   test('affiche les en-têtes de colonnes', () => {
@@ -116,6 +135,28 @@ describe('EmployeesTable', () => {
     render(<EmployeesTable employees={[makeEmployee({ id: 42 })]} />)
     fireEvent.click(screen.getByText('Jean Dupont').closest('tr')!)
     expect(mockRouterVisit).toHaveBeenCalledWith('/dashboard/conseiller/employees/42')
+  })
+
+  test('au clavier : un seul lien par candidat, à son nom, ouvert par Entrée (#243)', async () => {
+    const user = userEvent.setup()
+    render(
+      <EmployeesTable
+        employees={[makeEmployee({ id: 42 }), makeEmployee({ id: 43, name: 'Marie Bernard' })]}
+      />
+    )
+
+    await user.tab()
+    const first = screen.getByRole('link', { name: 'Jean Dupont' })
+    expect(first).toHaveFocus()
+    expect(first).toHaveAttribute('href', '/dashboard/conseiller/employees/42')
+    expect(first).toHaveClass('focus-visible:outline-2')
+    await user.tab()
+    expect(screen.getByRole('link', { name: 'Marie Bernard' })).toHaveFocus()
+
+    await user.keyboard('{Enter}')
+    expect(mockLinkVisit).toHaveBeenCalledExactlyOnceWith('/dashboard/conseiller/employees/43')
+    // Le clic du lien ne remonte pas à la ligne : une seule visite.
+    expect(mockRouterVisit).not.toHaveBeenCalled()
   })
 
   test('affiche le message vide quand employees est vide et qu’un filtre est actif', () => {

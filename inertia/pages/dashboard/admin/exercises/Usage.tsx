@@ -115,7 +115,7 @@ export default function ExercisesUsageAdmin({
       <DashboardLayout>
         <div className="space-y-8 animate-fadeIn">
           <div className="space-y-2">
-            <p className="text-[10px] font-bold text-brand-navy/40 uppercase tracking-[0.25em]">
+            <p className="text-[10px] font-bold text-muted uppercase tracking-[0.25em]">
               Vue Super Admin
             </p>
             <h1 className="text-3xl md:text-4xl font-bold text-brand-navy tracking-tight">
@@ -133,7 +133,7 @@ export default function ExercisesUsageAdmin({
           >
             <div className="flex flex-col md:flex-row gap-3 flex-1">
               <div className="flex flex-col gap-1">
-                <span className="text-[10px] font-bold text-brand-navy/40 uppercase tracking-[0.2em]">
+                <span className="text-[10px] font-bold text-muted uppercase tracking-[0.2em]">
                   Du
                 </span>
                 <Input
@@ -144,7 +144,7 @@ export default function ExercisesUsageAdmin({
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <span className="text-[10px] font-bold text-brand-navy/40 uppercase tracking-[0.2em]">
+                <span className="text-[10px] font-bold text-muted uppercase tracking-[0.2em]">
                   Au
                 </span>
                 <Input
@@ -155,7 +155,7 @@ export default function ExercisesUsageAdmin({
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <span className="text-[10px] font-bold text-brand-navy/40 uppercase tracking-[0.2em]">
+                <span className="text-[10px] font-bold text-muted uppercase tracking-[0.2em]">
                   Organisation
                 </span>
                 <select
@@ -199,18 +199,18 @@ export default function ExercisesUsageAdmin({
             <table className="min-w-full divide-y divide-brand-navy/5 text-sm">
               <thead className="bg-brand-sage/5 border-b border-brand-sage/10">
                 <tr>
-                  <th className="px-6 py-3 text-left text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+                  <th className="px-6 py-3 text-left text-[10px] font-bold text-muted uppercase tracking-widest">
                     Cabinet
                   </th>
                   {EXERCISE_ORDER.map((key) => (
                     <th
                       key={key}
-                      className="px-4 py-3 text-center text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest"
+                      className="px-4 py-3 text-center text-[10px] font-bold text-muted uppercase tracking-widest"
                     >
                       {EXERCISE_LABELS[key] ?? key}
                     </th>
                   ))}
-                  <th className="px-6 py-3 text-right text-[10px] font-bold text-brand-navy/40 uppercase tracking-widest">
+                  <th className="px-6 py-3 text-right text-[10px] font-bold text-muted uppercase tracking-widest">
                     Total
                   </th>
                 </tr>
@@ -252,7 +252,7 @@ export default function ExercisesUsageAdmin({
                 {organizations.length === 0 && (
                   <tr>
                     <td
-                      className="px-6 py-10 text-center text-xs font-medium text-brand-navy/40"
+                      className="px-6 py-10 text-center text-xs font-medium text-muted"
                       colSpan={EXERCISE_ORDER.length + 2}
                     >
                       Aucun exercice complété sur la période sélectionnée.

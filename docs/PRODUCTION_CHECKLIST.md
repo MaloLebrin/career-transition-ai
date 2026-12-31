@@ -169,7 +169,7 @@ Une ligne `paid` de cette liste ouvre un accès jamais encaissé et compte dans 
 
 ## Suivi et décisions ouvertes
 
-- [ ] **Rétention RGPD.** Les durées publiées sur `/confidentialite` sont des maximums. Purges automatiques : exports PDF et blocages d'adresses. Les dossiers clos, les comptes inactifs et les demandes de contact demandent un passage manuel au moins une fois par an ([RGPD.md](RGPD.md) §3 et §5), ainsi que la rétention des journaux (serveur, Sentry).
+- [ ] **Rétention RGPD.** Automatique chaque nuit (#195) : comptes particuliers inactifs (3 ans, avertissement 30 jours avant), notifications (1 an), demandes de contact (3 ans), blocages d'adresses, exports PDF. À prévoir à la main au moins une fois par an ([RGPD.md](RGPD.md) §3 et §5) : dossiers et comptes de cabinet échus, comptes particuliers exclus (accompagnement, demande ou paiement en cours, compte désactivé), rétention des journaux (serveur, Sentry). À la mise en ligne : vérifier que le worker tourne et que les trois tâches apparaissent dans `node ace queue:scheduler:list`.
 - [ ] **Notes privées dans l'export RGPD** (`PRIVATE_NOTES_IN_EXPORT`, #97) : décision à prendre.
 - [ ] **Indexation** : `SEO_INDEXING=false` tant que les points P0 de [SEO_AUDIT.md](SEO_AUDIT.md) ne sont pas clos.
 - [ ] **Contestations bancaires** : l'application n'en est pas prévenue, à surveiller dans Stripe ([STRIPE.md](STRIPE.md#support-107)).

@@ -172,6 +172,9 @@ Planifications en place :
   - **Un seul rappel par rendez-vous et par horaire** : `support_plan_steps.reminded_for` prend la valeur de `scheduled_at` par un `UPDATE` conditionnel **avant** l'envoi ; un rejeu ou un second worker ne trouve plus la ligne. Un envoi en échec la libère, le passage suivant réessaie. Un nouvel horaire remet la colonne à `null`.
   - **Rien** pour un rendez-vous annulé, terminé, absent, déjà passé, ou pris la veille ou le jour même (`remindedSlot`) ; ni pour un compte désactivé ou un candidat de cabinet archivé (un particulier archivé garde ses rappels).
   - Passages horaires : un worker arrêté le matin se rattrape dans la journée. Aucun passage de la journée = aucun rappel, jamais envoyé en retard.
+- `purge-expired-notifications` : `PurgeExpiredNotificationsJob` (queue `default`), chaque nuit à 4 h (Europe/Paris), supprime les notifications de plus de `NOTIFICATION_RETENTION_YEARS` (1) an, lues ou non (#195).
+- `purge-expired-contact-requests` : `PurgeExpiredContactRequestsJob` (queue `default`), chaque nuit à 4 h 10, supprime les demandes de contact et inscriptions en liste d'attente dont l'adresse n'a plus écrit depuis `CONTACT_REQUEST_RETENTION_YEARS` (3) ans (#195). Comme la précédente : lots de 500 lignes, 20 lots au plus par passage.
+- `sweep-inactive-accounts` : `SweepInactiveAccountsJob` (queue `default`), chaque nuit à 4 h 30, efface les comptes particuliers inactifs déjà avertis, puis avertit ceux dont l'échéance approche (#195, `#services/inactive_accounts_service`, règles dans [RGPD.md](RGPD.md) §3) ; 100 effacements et 100 e-mails au plus par passage. Rejouable : chaque compte est relu sous verrou avant effacement, l'avertissement pris par `UPDATE` conditionnel. Aucune durée n'est lue dans le payload.
 
 Exemples d’API (selon la doc AdonisJS queue) :
 

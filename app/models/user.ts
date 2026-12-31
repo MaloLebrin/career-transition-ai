@@ -5,7 +5,7 @@ import type { UserRole } from '#shared/types/advisor/roles'
 import { withAuthFinder } from '@adonisjs/auth/mixins/lucid'
 import { compose } from '@adonisjs/core/helpers'
 import hash from '@adonisjs/core/services/hash'
-import { BaseModel, belongsTo, column, hasMany, hasOne } from '@adonisjs/lucid/orm'
+import { BaseModel, beforeUpdate, belongsTo, column, hasMany, hasOne } from '@adonisjs/lucid/orm'
 import type { BelongsTo, HasMany, HasOne } from '@adonisjs/lucid/types/relations'
 import { DateTime } from 'luxon'
 
@@ -53,6 +53,21 @@ export default class User extends compose(BaseModel, AuthFinder) {
   @column.dateTime()
   declare disabledAt: DateTime | null
 
+  /**
+   * Dernière connexion ou visite (#195), à un jour près ; `now()` en base à la création.
+   * Écrite par `#services/user_activity_service`, jamais pendant une prise d'identité.
+   */
+  @column.dateTime({ serializeAs: null })
+  declare lastActivityAt: DateTime
+
+  /** Avertissement d'effacement réellement envoyé ; `null` sans avertissement en cours. */
+  @column.dateTime({ serializeAs: null })
+  declare inactivityWarnedAt: DateTime | null
+
+  /** Dernier essai d'envoi de l'avertissement, abouti ou non. */
+  @column.dateTime({ serializeAs: null })
+  declare inactivityWarningAttemptedAt: DateTime | null
+
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
 
@@ -73,4 +88,12 @@ export default class User extends compose(BaseModel, AuthFinder) {
 
   @hasMany(() => Notification)
   declare notifications: HasMany<typeof Notification>
+
+  /** L'avertissement est parti à l'ancienne adresse : il ne vaut pas pour la nouvelle (#195). */
+  @beforeUpdate()
+  static forgetInactivityWarning(user: User) {
+    if (user.$dirty.email !== undefined) {
+      user.merge({ inactivityWarnedAt: null, inactivityWarningAttemptedAt: null })
+    }
+  }
 }

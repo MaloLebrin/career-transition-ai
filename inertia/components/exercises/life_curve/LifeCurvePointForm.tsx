@@ -19,16 +19,20 @@ export const LifeCurvePointForm: React.FC<LifeCurvePointFormProps> = ({
   onRemove,
 }) => (
   <div className="lg:col-span-1 space-y-6 bg-slate-50 p-6 rounded-[32px] border border-slate-100 h-fit">
-    <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 mb-4">
+    <h4 className="text-[10px] font-black text-muted uppercase tracking-widest px-2 mb-4">
       Ajouter un point clé
     </h4>
 
     <div className="space-y-4">
       <div>
-        <label className="block text-[10px] font-black text-slate-500 uppercase mb-1 px-1">
+        <label
+          htmlFor="life-curve-year"
+          className="block text-[10px] font-black text-slate-500 uppercase mb-1 px-1"
+        >
           Année
         </label>
         <input
+          id="life-curve-year"
           type="number"
           className="w-full p-3 bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 font-bold"
           value={newPoint.year}
@@ -36,10 +40,14 @@ export const LifeCurvePointForm: React.FC<LifeCurvePointFormProps> = ({
         />
       </div>
       <div>
-        <label className="block text-[10px] font-black text-slate-500 uppercase mb-1 px-1">
+        <label
+          htmlFor="life-curve-label"
+          className="block text-[10px] font-black text-slate-500 uppercase mb-1 px-1"
+        >
           Événement / Période
         </label>
         <input
+          id="life-curve-label"
           placeholder="Ex: Premier poste chez..."
           className="w-full p-3 bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 font-bold"
           value={newPoint.label}
@@ -48,10 +56,16 @@ export const LifeCurvePointForm: React.FC<LifeCurvePointFormProps> = ({
       </div>
       <div>
         <div className="flex justify-between items-center mb-1 px-1">
-          <label className="text-[10px] font-black text-slate-500 uppercase">Satisfaction</label>
+          <label
+            htmlFor="life-curve-satisfaction"
+            className="text-[10px] font-black text-slate-500 uppercase"
+          >
+            Satisfaction
+          </label>
           <span className="text-xs font-black text-indigo-600">{newPoint.satisfaction}/10</span>
         </div>
         <input
+          id="life-curve-satisfaction"
           type="range"
           min="0"
           max="10"
@@ -77,10 +91,18 @@ export const LifeCurvePointForm: React.FC<LifeCurvePointFormProps> = ({
               <span className="font-bold text-slate-700">{p.label}</span>
             </div>
             <button
+              type="button"
+              aria-label={`Supprimer le point ${p.year} : ${p.label}`}
               onClick={() => onRemove(i)}
-              className="text-slate-300 hover:text-red-500 cursor-pointer disabled:cursor-not-allowed"
+              className="text-muted-soft hover:text-danger cursor-pointer disabled:cursor-not-allowed"
             >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg
+                aria-hidden="true"
+                className="w-4 h-4"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"

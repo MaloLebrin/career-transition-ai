@@ -26,28 +26,34 @@ const BASELINE: Record<string, number> = {
   // 278 → 275 (#180) : AddSkillModal migrée sur ui/Modal.
   // 275 → 260 : actions et bandeau d’accueil lisibles sans survol.
   // 260 → 259 (#226) : message d’erreur du formulaire d’identité.
-  'inertia/components/dashboard': 259,
+  // 259 → 207 (#243) : textes trop pâles et modales.
+  'inertia/components/dashboard': 207,
   'inertia/components/design-system': 0,
   'inertia/components/errors': 0,
   // 225 → 219 (#217) : étapes de la cartographie et textes repris avec les outils.
-  'inertia/components/exercises': 218,
+  // 218 → 214 (#243) : textes trop pâles et modales.
+  'inertia/components/exercises': 214,
   'inertia/components/landing': 0,
   'inertia/components/layout': 0,
   'inertia/components/marketing': 0,
   // 86 → 59 (#180) : AddEmployeeModal et StepEditorModal migrées sur ui/Modal.
-  'inertia/components/modals': 50,
-  'inertia/components/notifications': 16,
+  // 50 → 10 (#243) : textes trop pâles et modales.
+  'inertia/components/modals': 10,
+  // 16 → 13 (#243) : textes trop pâles et modales.
+  'inertia/components/notifications': 13,
   'inertia/components/onboarding': 10,
   // 60 → 47 (#180) : AddSkillModal, ExperienceCard et ProfileInfoTab (libellés).
   // 47 → 45 : retrait d’une compétence visible sans survol.
   'inertia/components/profile': 41,
-  'inertia/components/settings': 11,
+  // 11 → 10 (#243) : textes trop pâles et modales.
+  'inertia/components/settings': 10,
   'inertia/components/ui': 0,
   // 209 → 207 : initiale et objectif du profil lisibles sur le bandeau sombre.
   // 207 → 195 (#217) : indicateur « Sauvegarde auto... » des pages d'exercice.
   // 195 → 193 (#222) : états de l'export PDF de la synthèse candidat.
   // 193 → 192 (#229) : bouton « Supprimer » d'une organisation.
-  'inertia/pages': 192,
+  // 192 → 139 (#243) : textes trop pâles et modales.
+  'inertia/pages': 139,
 }
 
 const REMOVED_TOKENS = [

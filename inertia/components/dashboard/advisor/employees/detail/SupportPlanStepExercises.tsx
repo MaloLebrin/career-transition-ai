@@ -47,7 +47,7 @@ export function SupportPlanStepExercises({
   if (exerciseCount === 0) {
     return (
       <div className="pt-4 border-t border-brand-navy/5">
-        <span className="text-[10px] font-medium text-brand-navy/40 uppercase tracking-widest">
+        <span className="text-[10px] font-medium text-muted uppercase tracking-widest">
           Pas d'exercice associé
         </span>
         <StepNotesLink href={stepHref} />
@@ -71,7 +71,7 @@ export function SupportPlanStepExercises({
           return (
             <span
               key={exerciseType}
-              className={`px-2.5 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest border ${colors ? `${colors.bg} ${colors.text} ${colors.border}` : 'bg-brand-navy/5 text-brand-navy/50 border-brand-navy/10'}`}
+              className={`px-2.5 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest border ${colors ? `${colors.bg} ${colors.text} ${colors.border}` : 'bg-brand-navy/5 text-muted border-brand-navy/10'}`}
             >
               {getExerciseTitle(exerciseType)}
             </span>
@@ -84,7 +84,7 @@ export function SupportPlanStepExercises({
         </Badge>
       )}
       {!exerciseAccess && (
-        <p className="mt-3 text-[10px] text-brand-navy/50 uppercase tracking-widest">
+        <p className="mt-3 text-[10px] text-muted uppercase tracking-widest">
           Les experts consultent uniquement les résultats des exercices.
         </p>
       )}

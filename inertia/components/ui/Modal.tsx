@@ -2,13 +2,14 @@ import { Description, Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@
 import { X } from 'lucide-react'
 import React, { type RefObject } from 'react'
 
-export type ModalSize = 'sm' | 'md' | 'lg' | 'xl'
+export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl'
 
 const SIZES: Record<ModalSize, string> = {
-  sm: 'max-w-md',
-  md: 'max-w-lg',
-  lg: 'max-w-xl',
-  xl: 'max-w-2xl',
+  'sm': 'max-w-md',
+  'md': 'max-w-lg',
+  'lg': 'max-w-xl',
+  'xl': 'max-w-2xl',
+  '2xl': 'max-w-6xl',
 }
 
 export interface ModalProps {
@@ -32,6 +33,11 @@ export interface ModalProps {
    * élément marqué `data-autofocus`, sinon le premier élément focalisable du panneau.
    */
   initialFocus?: RefObject<HTMLElement | null>
+  /**
+   * Simple confirmation : titre plus petit et pas de croix. Le contenu doit alors porter
+   * un bouton qui ferme (« Annuler »).
+   */
+  compact?: boolean
   className?: string
 }
 
@@ -49,6 +55,7 @@ export function Modal({
   closeLabel = 'Fermer',
   dismissible = true,
   initialFocus,
+  compact = false,
   className = '',
 }: ModalProps) {
   const handleClose = () => {
@@ -70,20 +77,30 @@ export function Modal({
           >
             <div className="mb-6 flex items-start justify-between gap-4">
               <div className="min-w-0">
-                <DialogTitle className="text-2xl font-extrabold text-ink">{title}</DialogTitle>
+                <DialogTitle
+                  className={
+                    compact ? 'text-xl font-bold text-ink' : 'text-2xl font-extrabold text-ink'
+                  }
+                >
+                  {title}
+                </DialogTitle>
                 {description && (
-                  <Description className="mt-2 text-muted">{description}</Description>
+                  <Description className={`mt-2 text-muted ${compact ? 'text-sm' : ''}`}>
+                    {description}
+                  </Description>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={handleClose}
-                disabled={!dismissible}
-                aria-label={closeLabel}
-                className="shrink-0 cursor-pointer rounded-full p-2 text-muted transition-colors hover:bg-surface-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <X className="h-5 w-5" aria-hidden="true" />
-              </button>
+              {!compact && (
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  disabled={!dismissible}
+                  aria-label={closeLabel}
+                  className="shrink-0 cursor-pointer rounded-full p-2 text-muted transition-colors hover:bg-surface-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <X className="h-5 w-5" aria-hidden="true" />
+                </button>
+              )}
             </div>
             {children}
           </DialogPanel>

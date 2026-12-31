@@ -1,7 +1,10 @@
-import { screen, within } from '@testing-library/react'
+import { useState } from 'react'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { AddAdvisorModal } from '~/components/modals/AddAdvisorModal'
+import { expectFocusTrapped } from '../../support/focus'
 import {
   formSubmissions,
   resetInertiaMock,
@@ -68,5 +71,39 @@ describe('AddAdvisorModal', () => {
 
     await user.click(screen.getByRole('button', { name: 'Fermer' }))
     expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  test('parcours clavier : focus sur le nom, piégé, Échap rend le focus (#243)', async () => {
+    function InviteFlow() {
+      const [open, setOpen] = useState(false)
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Inviter
+          </button>
+          {open && <AddAdvisorModal onClose={() => setOpen(false)} />}
+        </>
+      )
+    }
+    const { user } = renderWithUser(<InviteFlow />)
+    const trigger = screen.getByRole('button', { name: 'Inviter' })
+    trigger.focus()
+    await user.keyboard('{Enter}')
+
+    await waitFor(() => expect(screen.getByRole('textbox', { name: /Nom complet/ })).toHaveFocus())
+    await expectFocusTrapped(user, screen.getByRole('dialog'))
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(trigger).toHaveFocus())
+  })
+
+  test('envoi en cours : Échap et « Fermer » sans effet (#243)', async () => {
+    const onClose = vi.fn()
+    await invite(onClose)
+
+    expect(screen.getByRole('button', { name: 'Fermer' })).toBeDisabled()
+    await userEvent.setup().keyboard('{Escape}')
+    expect(onClose).not.toHaveBeenCalled()
   })
 })

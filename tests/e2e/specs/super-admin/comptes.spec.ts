@@ -23,7 +23,7 @@ test('il crée un compte qui s’active par e-mail, puis le corrige', async ({
   await dialog.getByRole('combobox', { name: /Organisation/ }).selectOption(empty)
   await dialog.getByRole('combobox', { name: /Rôle/ }).selectOption({ label: 'Admin orga' })
   await dialog.getByRole('button', { name: 'Créer et inviter' }).click()
-  await expect(dialog).toBeHidden()
+  await expect(dialog).toHaveCount(0)
   await visit(page, usersPath(email))
   const row = page.getByRole('row').filter({ hasText: email })
   await expect(row).toContainText('En attente')

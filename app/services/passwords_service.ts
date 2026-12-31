@@ -11,6 +11,7 @@ import { reportError } from '#services/error_tracking_service'
 import { PasswordMailService } from '#services/mail/password_mail_service'
 import { OnboardingTokensService } from '#services/onboarding_tokens_service'
 import { PlatformOrganizationService } from '#services/platform_organization_service'
+import { freshActivity } from '#services/user_activity_service'
 import { UserEmailService } from '#services/user_email_service'
 import { isManagedBySuperAdmin } from '#shared/helpers/super_admin/managed_account'
 import type { ChangePasswordInput } from '#shared/types/auth/password'
@@ -106,6 +107,7 @@ export class PasswordsService {
       account.password = password
       // Le lien prouve l'accès à la boîte mail, comme celui de l'onboarding.
       account.onboardingCompletedAt ??= DateTime.now()
+      account.merge(freshActivity())
       await account.save()
       await this.invalidateTokens(account.id, trx)
       await this.onboardingTokens.invalidateOnPasswordChange(account.id, trx)

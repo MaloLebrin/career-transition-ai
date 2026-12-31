@@ -22,7 +22,7 @@ export function OrganizationEditForm({ organization }: OrganizationEditFormProps
     <Card className="space-y-5">
       <h2 className="text-title-md text-ink">Informations</h2>
       <form
-        className="grid gap-4 sm:grid-cols-[1fr_1fr_auto]"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_1fr_auto]"
         aria-label="Modifier l’organisation"
         onSubmit={(event) => {
           event.preventDefault()

@@ -261,11 +261,9 @@ export function NotificationItem({ notification, onMarkAsRead, onOpen }: Props) 
           <p className={titleClassName}>{notification.title}</p>
         )}
         {notification.body && (
-          <p className="text-xs text-brand-navy/50 mt-0.5 line-clamp-2">{notification.body}</p>
+          <p className="text-xs text-muted mt-0.5 line-clamp-2">{notification.body}</p>
         )}
-        <p className="text-xs text-brand-navy/40 mt-1">
-          {formatRelativeTime(notification.createdAt)}
-        </p>
+        <p className="text-xs text-muted mt-1">{formatRelativeTime(notification.createdAt)}</p>
       </div>
       {isUnread && (
         <button

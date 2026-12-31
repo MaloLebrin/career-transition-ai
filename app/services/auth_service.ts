@@ -12,6 +12,7 @@ import { OnboardingTokensService } from '#services/onboarding_tokens_service'
 import { createOrganization } from '#services/organization_identity_service'
 import { PasswordsService } from '#services/passwords_service'
 import { PlatformOrganizationService } from '#services/platform_organization_service'
+import { UserActivityService } from '#services/user_activity_service'
 import { UserEmailService } from '#services/user_email_service'
 import { ACCOUNT_TYPES } from '#shared/constants/b2c'
 import { EMPLOYEES_STATUS } from '#shared/constants/employee'
@@ -36,11 +37,13 @@ export class AuthService {
       new PasswordsService(new PasswordMailService(new MailService()))
     ),
     private userEmails: UserEmailService = new UserEmailService(),
-    private candidateArchive: CandidateArchiveService = new CandidateArchiveService()
+    private candidateArchive: CandidateArchiveService = new CandidateArchiveService(),
+    private activity: UserActivityService = new UserActivityService()
   ) {}
 
   /**
-   * Verifies user credentials and returns the user model.
+   * Verifies user credentials and returns the user model. Une connexion acceptée
+   * compte comme activité (#195).
    * Throws if credentials are invalid.
    */
   public async verifyCredentials(email: string, password: string): Promise<User> {
@@ -57,6 +60,7 @@ export class AuthService {
       throw new AccountDisabledError()
     }
     await this.candidateArchive.assertAccessOpen(user)
+    await this.activity.recordLogin(user)
     return user
   }
 

@@ -6,6 +6,7 @@ import OnboardingToken, {
 } from '#models/onboarding_token'
 import User from '#models/user'
 import { CandidateArchiveService } from '#services/candidate_archive_service'
+import { freshActivity } from '#services/user_activity_service'
 import { UserEmailService } from '#services/user_email_service'
 import db from '@adonisjs/lucid/services/db'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
@@ -101,6 +102,7 @@ export class OnboardingTokensService {
       user.password = password
       user.onboardingCompletedAt = DateTime.now()
       user.emailVerifiedAt ??= DateTime.now()
+      user.merge(freshActivity())
       await user.save()
 
       await this.markUsed(record, trx)

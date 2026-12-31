@@ -209,6 +209,8 @@ Chat candidat ↔ expert (`docs/CHAT.md`) : `#services/chat_service` (`conversat
 
 RGPD (`docs/RGPD.md`) : aucun nom ni e-mail de candidat dans un prompt IA — passer les données par `pseudonymizeForAi` (`#shared/helpers/ai/exercise_profile`). Sous-traitants, durées de conservation et contact : `shared/constants/legal.ts` (source des pages `/confidentialite` et `/securite`). Droits d'accès/effacement : en libre-service depuis le profil candidat (`/dashboard/candidat/data/*`, `#services/candidate_data_requests_service` : export ZIP, demande d'effacement notifiée aux super admins), traités par `node ace candidate:export <id>` (`--without-private-notes` écarte les notes privées des conseillers, politique `PRIVATE_NOTES_IN_EXPORT`, #97) / `node ace candidate:purge <id>` (`app/commands/`, enregistrées via `app/commands/main.ts` dans `adonisrc.ts` — jamais dans `./commands`, cf. commentaire du fichier ; `#services/candidate_data_service`).
 
+Rétention automatique (#195, `docs/RGPD.md` §3) : durées uniquement dans `#shared/constants/retention` (reprises par les textes publics et les jobs). `users.last_activity_at` n'est écrite que par `#services/user_activity_service` (`recordLogin`, `recordVisit` au plus une fois par 24 h depuis `AuthMiddleware`, jamais pendant une prise d'identité ; `freshActivity()` à fusionner quand on enregistre déjà le compte). `#services/inactive_accounts_service` n'efface que des particuliers `b2c` de la plateforme, inactifs depuis 3 ans et réellement avertis depuis 30 jours, conditions relues sous verrou via `purgeCandidate(id, { confirm })` ; paiement ou demande en attente, accompagnement en cours, compte désactivé → exclus et signalés. Toute nouvelle donnée qui doit empêcher l'effacement s'ajoute à `withoutBlocker`. Dossiers de cabinet : jamais de purge automatique. `#services/data_retention_service` : notifications et demandes de contact, par lots.
+
 ---
 
 ## Conventions impératives
@@ -359,6 +361,9 @@ Jobs existants (aucun sur `analytics` depuis #228) :
 - `process_pending_file_deletions_job.ts` → queue `default` (planifié chaque heure : outbox `pending_file_deletions`, #175)
 - `sweep_stale_payments_job.ts` → queue `default` (planifié chaque heure : paiements `pending` anciens recoupés avec Stripe, effets de déblocage manquants, #212)
 - `send_appointment_reminders_job.ts` → queue `default` (planifié chaque heure de 9 h 05 à 19 h 05, Paris : rappel des rendez-vous du lendemain, #237)
+- `purge_expired_notifications_job.ts` → queue `default` (planifié chaque nuit : notifications de plus d'un an, #195)
+- `purge_expired_contact_requests_job.ts` → queue `default` (planifié chaque nuit : demandes de contact, 3 ans, #195)
+- `sweep_inactive_accounts_job.ts` → queue `default` (planifié chaque nuit : comptes particuliers inactifs, avertissement puis effacement, #195)
 - `recover_stale_pdf_exports_job.ts` → queue `pdfs` (planifié toutes les 10 min, exports PDF bloqués, #174)
 
 Export PDF de synthèse (#174, `docs/QUEUES.md`) : création uniquement via `EmployeeSynthesisService.requestPdfExport` (organisation de la fiche) ; le job prend l'export par `UPDATE … WHERE status = 'pending'` (`claimPendingPdfExport`, rejouable sans effet), motif d'échec affiché générique (`PDF_EXPORT_FAILED_MESSAGE`, détail via `reportError`) ; balayage `#services/stale_pdf_exports_service`. Téléchargement candidat = `candidateCanView`, B2B compris ; un seul export actif par fiche (`PdfExportInProgressError` 409) ; « Régénérer » si `content_fingerprint` (`#utils/synthesis_fingerprint`) diffère du contenu actuel : tout champ ajouté au PDF s'ajoute à l'empreinte (#222). Dossier ZIP conseiller (PDF générés dans la requête) limité par `throttleDossierDownload` (10/h par compte).
