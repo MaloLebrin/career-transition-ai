@@ -3,10 +3,7 @@ import Employee from '#models/employee'
 import { EntitlementsService } from '#services/entitlements_service'
 import { reportError } from '#services/error_tracking_service'
 import { MailService } from '#services/mail/mail_service'
-import {
-  TeamAlertMailService,
-  type PaymentAlertInput,
-} from '#services/mail/team_alert_mail_service'
+import { TeamAlertMailService } from '#services/mail/team_alert_mail_service'
 import {
   CHECKOUT_PAYMENT_STATUSES,
   DUPLICATE_PAYMENT_REVOKE_REASON,
@@ -15,6 +12,7 @@ import {
   STRIPE_REFUND_REVOKE_REASON,
 } from '#shared/constants/billing'
 import type { PaymentSettlement } from '#shared/types/billing/checkout'
+import type { PaymentAlertInput } from '#shared/types/billing/alert'
 import { inject } from '@adonisjs/core'
 import { DateTime } from 'luxon'
 

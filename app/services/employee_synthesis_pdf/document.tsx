@@ -1,6 +1,6 @@
 import { Document, Page, Text, View } from '@react-pdf/renderer'
 import type { ExerciseResultDto } from '#dtos/employee_dto'
-import type { CandidateSynthesisPayload } from '#services/employee_synthesis_service'
+import type { CandidateSynthesisPayload } from '#shared/types/employee_synthesis/payload'
 import {
   Footer,
   SectionTitle,

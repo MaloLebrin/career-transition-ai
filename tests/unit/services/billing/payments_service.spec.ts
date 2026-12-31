@@ -6,10 +6,7 @@ import { PaymentsService } from '#services/billing/payments_service'
 import { EntitlementsService } from '#services/entitlements_service'
 import { setErrorReporter, type ErrorContext } from '#services/error_tracking_service'
 import { MailService } from '#services/mail/mail_service'
-import {
-  TeamAlertMailService,
-  type PaymentAlertInput,
-} from '#services/mail/team_alert_mail_service'
+import { TeamAlertMailService } from '#services/mail/team_alert_mail_service'
 import {
   DUPLICATE_PAYMENT_REVOKE_REASON,
   PAYMENT_STATUSES,
@@ -18,6 +15,7 @@ import {
   type PaymentStatus,
 } from '#shared/constants/billing'
 import { createB2cCandidate } from '#tests/support/actors'
+import type { PaymentAlertInput } from '#shared/types/billing/alert'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { test } from '@japa/runner'
 import { DateTime } from 'luxon'

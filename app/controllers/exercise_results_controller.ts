@@ -1,6 +1,6 @@
 import { redactEmployeePayload, redactExerciseResult } from '#mappers/results_access_mapper'
-import Employee from '#models/employee'
 import { mapNoteForTeam } from '#mappers/note_mapper'
+import { EmployeeDetailsService } from '#services/employee_details_service'
 import { EmployeesService } from '#services/employees_service'
 import { ExerciseAccessService } from '#services/exercise_access_service'
 import { ExerciseResultsService } from '#services/exercise_results_service'
@@ -21,8 +21,6 @@ import EmployeeTransformer, { employeeToObject } from '#transformers/employee_tr
 import { saveExerciseDraftValidator } from '#validators/exercise/exercise_draft_validator'
 import { saveExerciseResultValidator } from '#validators/exercise/exercise_result_save_validator'
 import { targetActionsValidator } from '#validators/exercise/target_actions_validator'
-import { teamEmployeeScope } from '#services/team_employee_scope_service'
-import type User from '#models/user'
 import { inject } from '@adonisjs/core'
 import { errors, type HttpContext } from '@adonisjs/core/http'
 
@@ -70,23 +68,9 @@ export default class ExerciseResultsController {
     private service: ExerciseResultsService,
     private employeesService: EmployeesService,
     private access: ExerciseAccessService,
-    private notes: NotesService
+    private notes: NotesService,
+    private details: EmployeeDetailsService
   ) {}
-
-  /**
-   * L'id du candidat vient de l'URL : il doit être dans le périmètre du
-   * conseiller connecté (`teamEmployeeScope`), sinon 404. Sans ce filtre, un
-   * conseiller écrivait des résultats (et déclenchait l'analyse IA et les
-   * notifications) sur le candidat d'un collègue ou d'une autre organisation.
-   */
-  private async employeeIdInScope(user: User, id: string) {
-    const employee = await Employee.query()
-      .select('id')
-      .where('id', Number(id))
-      .where(teamEmployeeScope(user))
-      .firstOrFail()
-    return employee.id
-  }
 
   /**
    * Inertia form: save draft then redirect back.
@@ -96,7 +80,12 @@ export default class ExerciseResultsController {
       return response.unauthorized()
     }
 
-    const employeeId = await this.employeeIdInScope(auth.user, params.id)
+    // L'id vient de l'URL : fiche dans le périmètre du conseiller, sinon 404,
+    // avant toute écriture, analyse IA ou notification.
+    const { id: employeeId } = await this.service.findTeamEmployeeOrFail(
+      auth.user,
+      Number(params.id)
+    )
     const payload = await request.validateUsing(saveExerciseDraftValidator)
 
     await this.service.saveDraft({
@@ -117,7 +106,12 @@ export default class ExerciseResultsController {
       return response.unauthorized()
     }
 
-    const employeeId = await this.employeeIdInScope(auth.user, params.id)
+    // L'id vient de l'URL : fiche dans le périmètre du conseiller, sinon 404,
+    // avant toute écriture, analyse IA ou notification.
+    const { id: employeeId } = await this.service.findTeamEmployeeOrFail(
+      auth.user,
+      Number(params.id)
+    )
     const payload = await request.validateUsing(saveExerciseResultValidator)
 
     const saved = await this.service.saveResult({
@@ -186,11 +180,7 @@ export default class ExerciseResultsController {
       return response.unauthorized()
     }
     const employeeId = Number(params.id)
-    const employee = await Employee.query()
-      .where('id', employeeId)
-      .where(teamEmployeeScope(auth.user))
-      .preload('exerciseResults')
-      .firstOrFail()
+    const employee = await this.details.withExerciseResults(auth.user, employeeId)
     const byType = new Map<string, { date: string; status: string }>()
     for (const r of employee.exerciseResults || []) {
       // Type retiré (#228) : aucun écran ne sait afficher ce résultat.
@@ -291,15 +281,7 @@ export default class ExerciseResultsController {
     const employeeId = Number(params.id)
     const typeParam = String(params.type).toLowerCase()
 
-    const employeeRecord = await Employee.query()
-      .where('id', employeeId)
-      .where(teamEmployeeScope(auth.user))
-      .preload('skills', (q) => q.pivotColumns(['level']))
-      .preload('exerciseResults')
-      .preload('supportPlanSteps', (q) => q.preload('exercises'))
-      .preload('experiences')
-      .preload('educations')
-      .firstOrFail()
+    const employeeRecord = await this.details.forTeam(auth.user, employeeId)
 
     const initialDraftsByType: Record<string, any> = {}
     if (isDraftableType(typeParam)) {
