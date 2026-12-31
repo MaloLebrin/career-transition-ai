@@ -1,7 +1,8 @@
 import { resolveFromAddress } from '#services/mail/from_address'
 import { MailService } from '#services/mail/mail_service'
-import { CONTACT_REQUEST_TYPES, type ContactFormType } from '#shared/constants/contact_request'
+import { CONTACT_REQUEST_TYPES } from '#shared/constants/contact_request'
 import { PRIVACY_CONTACT_EMAIL } from '#shared/constants/legal'
+import type { CreateContactRequestInput } from '#shared/types/contact_request/inputs'
 import env from '#start/env'
 import { inject } from '@adonisjs/core'
 
@@ -19,20 +20,11 @@ function resolveAddresses() {
   }
 }
 
-interface ContactRequestData {
-  name: string
-  email: string
-  phone?: string | null
-  organization?: string | null
-  message: string
-  type: ContactFormType
-}
-
 @inject()
 export class ContactRequestMailService {
   constructor(private mailService: MailService) {}
 
-  async sendAdminNotification(data: ContactRequestData): Promise<void> {
+  async sendAdminNotification(data: CreateContactRequestInput): Promise<void> {
     const typeLabel = data.type === 'demo' ? 'Demande de démo' : 'Prise de contact'
     const { admin, fromEmail, fromName } = resolveAddresses()
 
@@ -46,7 +38,7 @@ export class ContactRequestMailService {
     })
   }
 
-  async sendConfirmationToRequester(data: ContactRequestData): Promise<void> {
+  async sendConfirmationToRequester(data: CreateContactRequestInput): Promise<void> {
     const typeLabel = data.type === 'demo' ? 'demande de démo' : 'message'
     const { fromEmail, fromName } = resolveAddresses()
 
@@ -107,7 +99,7 @@ function buildWaitlistHtml(title: string, paragraphs: string[]): string {
 `
 }
 
-function buildAdminHtml(data: ContactRequestData, typeLabel: string): string {
+function buildAdminHtml(data: CreateContactRequestInput, typeLabel: string): string {
   return `
 <!DOCTYPE html>
 <html lang="fr">
@@ -129,7 +121,7 @@ function buildAdminHtml(data: ContactRequestData, typeLabel: string): string {
 `
 }
 
-function buildAdminText(data: ContactRequestData, typeLabel: string): string {
+function buildAdminText(data: CreateContactRequestInput, typeLabel: string): string {
   return [
     typeLabel,
     '',
@@ -145,7 +137,7 @@ function buildAdminText(data: ContactRequestData, typeLabel: string): string {
     .join('\n')
 }
 
-function buildConfirmationHtml(data: ContactRequestData, typeLabel: string): string {
+function buildConfirmationHtml(data: CreateContactRequestInput, typeLabel: string): string {
   return `
 <!DOCTYPE html>
 <html lang="fr">
@@ -162,7 +154,7 @@ function buildConfirmationHtml(data: ContactRequestData, typeLabel: string): str
 `
 }
 
-function buildConfirmationText(data: ContactRequestData, typeLabel: string): string {
+function buildConfirmationText(data: CreateContactRequestInput, typeLabel: string): string {
   return [
     `Bonjour ${data.name},`,
     '',

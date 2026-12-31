@@ -60,6 +60,18 @@ export class NotesService {
   }
 
   /**
+   * Notes partagées d'une fiche, les plus récentes d'abord, auteur préchargé :
+   * page de profil, celle que le candidat voit aussi.
+   */
+  public async listShared(employeeId: number): Promise<Note[]> {
+    return Note.query()
+      .where('employeeId', employeeId)
+      .where('visibility', NOTE_VISIBILITY.SHARED)
+      .preload('author')
+      .orderBy('createdAt', 'desc')
+  }
+
+  /**
    * Détache de résultats sur le point d'être supprimés les notes privées des
    * autres membres (#230) : la clé étrangère les effacerait en cascade, alors que
    * seul leur auteur peut les supprimer. Il les retrouve parmi les notes de la fiche.

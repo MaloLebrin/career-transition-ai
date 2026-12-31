@@ -106,13 +106,17 @@ async function ownEmployeeCtx(overrides: any = {}) {
   return { ctx, employee }
 }
 
+/** Seul l'enregistrement est simulé : le périmètre du conseiller reste le vrai. */
+function serviceSaving(saveResult: (input: any) => Promise<{ analysisQueued: boolean }>) {
+  const { findTeamEmployeeOrFail } = ExerciseResultsService.prototype
+  return { findTeamEmployeeOrFail, saveResult } as unknown as ExerciseResultsService
+}
+
 test.group('ExerciseResultsController.storeFromDashboard', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
 
   test('returns unauthorized when no auth user', async ({ assert }) => {
-    const service = {
-      saveResult: async () => ({ analysisQueued: true }),
-    } as unknown as ExerciseResultsService
+    const service = serviceSaving(async () => ({ analysisQueued: true }))
     const controller = new ExerciseResultsController(service, fakeEmployeesService, fakeAccess())
     const ctx = makeCtx({ auth: { user: null } })
 
@@ -122,8 +126,7 @@ test.group('ExerciseResultsController.storeFromDashboard', (group) => {
   })
 
   test('calls service and flashes dynamic success message', async ({ assert }) => {
-    const saveResult = async () => ({ analysisQueued: true })
-    const service = { saveResult } as unknown as ExerciseResultsService
+    const service = serviceSaving(async () => ({ analysisQueued: true }))
     const controller = new ExerciseResultsController(service, fakeEmployeesService, fakeAccess())
     const { ctx, employee } = await ownEmployeeCtx()
 
@@ -140,12 +143,10 @@ test.group('ExerciseResultsController.storeFromDashboard', (group) => {
     assert,
   }) => {
     const calls: unknown[] = []
-    const service = {
-      saveResult: async (input: unknown) => {
-        calls.push(input)
-        return { analysisQueued: false }
-      },
-    } as unknown as ExerciseResultsService
+    const service = serviceSaving(async (input: unknown) => {
+      calls.push(input)
+      return { analysisQueued: false }
+    })
     const controller = new ExerciseResultsController(service, fakeEmployeesService, fakeAccess())
     const { ctx } = await ownEmployeeCtx()
     const intruder = await createAdvisor()
@@ -156,9 +157,7 @@ test.group('ExerciseResultsController.storeFromDashboard', (group) => {
   })
 
   test('n’annonce pas d’analyse IA quand aucune n’est lancée (#221)', async ({ assert }) => {
-    const service = {
-      saveResult: async () => ({ analysisQueued: false }),
-    } as unknown as ExerciseResultsService
+    const service = serviceSaving(async () => ({ analysisQueued: false }))
     const controller = new ExerciseResultsController(service, fakeEmployeesService, fakeAccess())
     const { ctx } = await ownEmployeeCtx()
 
@@ -169,12 +168,10 @@ test.group('ExerciseResultsController.storeFromDashboard', (group) => {
 
   test('uses correct label for different exercise types', async ({ assert }) => {
     const calls: any[] = []
-    const service = {
-      saveResult: async (input: any) => {
-        calls.push(input)
-        return { analysisQueued: true }
-      },
-    } as unknown as ExerciseResultsService
+    const service = serviceSaving(async (input: any) => {
+      calls.push(input)
+      return { analysisQueued: true }
+    })
     const controller = new ExerciseResultsController(service, fakeEmployeesService, fakeAccess())
 
     const { ctx: motivationCtx } = await ownEmployeeCtx()

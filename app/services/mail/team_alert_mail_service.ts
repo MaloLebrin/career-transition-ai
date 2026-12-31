@@ -1,5 +1,7 @@
 import { resolveFromAddress } from '#services/mail/from_address'
 import { MailService } from '#services/mail/mail_service'
+import type { PaymentAlertInput } from '#shared/types/billing/alert'
+import type { ExpertRequestAlertInput } from '#shared/types/expert_request/alert'
 import env from '#start/env'
 import { inject } from '@adonisjs/core'
 
@@ -15,22 +17,6 @@ function resolveAddresses() {
     payment: env.get('PAYMENT_ALERT_EMAIL')?.trim() || null,
     expertRequest: env.get('EXPERT_REQUEST_ALERT_EMAIL')?.trim() || null,
   }
-}
-
-export interface PaymentAlertInput {
-  paymentId: number
-  employeeId: number
-  /** Montant réellement encaissé, en centimes. */
-  amountCents: number
-  discountCents: number
-  currency: string
-  promoCode: string | null
-}
-
-export interface ExpertRequestAlertInput {
-  expertRequestId: number
-  employeeId: number
-  availability: string | null
 }
 
 /**
