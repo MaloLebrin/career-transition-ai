@@ -19,10 +19,7 @@ import type User from '#models/user'
 import { CandidateNotificationsService } from '#services/candidate_notifications_service'
 import { EntitlementsService } from '#services/entitlements_service'
 import { MailService } from '#services/mail/mail_service'
-import {
-  TeamAlertMailService,
-  type ExpertRequestAlertInput,
-} from '#services/mail/team_alert_mail_service'
+import { TeamAlertMailService } from '#services/mail/team_alert_mail_service'
 import { ExpertRequestsService } from '#services/expert_requests_service'
 import { PlatformOrganizationService } from '#services/platform_organization_service'
 import { PlatformTeamService } from '#services/platform_team_service'
@@ -40,6 +37,7 @@ import {
   createInHouseExpert,
   createSuperAdmin,
 } from '#tests/support/actors'
+import type { ExpertRequestAlertInput } from '#shared/types/expert_request/alert'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { test } from '@japa/runner'
 import { DateTime } from 'luxon'

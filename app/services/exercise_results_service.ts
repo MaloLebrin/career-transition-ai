@@ -42,8 +42,12 @@ import {
 import { getExerciseProgress } from '#shared/helpers/exercise_progress'
 import type { ExerciseSavedState } from '#shared/types/exercise/access'
 import type { ExerciseAnalysisView } from '#shared/types/exercise/analysis'
+import type {
+  SaveDraftInput,
+  SaveResultInput,
+  UpdateTargetActionsInput,
+} from '#shared/types/exercise/inputs'
 import type { SavedExerciseResult } from '#shared/types/exercise/saved_result'
-import type { TargetAction } from '#shared/types/exercise/tool'
 import { QUEUE_NAMES } from '#utils/queues/queue_names'
 import { forNoKeyUpdate } from '#utils/row_lock'
 import { inject } from '@adonisjs/core'
@@ -71,24 +75,6 @@ export function awaitsQualitativeAnalysisInline(
   inTest: boolean = app.inTest
 ): boolean {
   return driver !== 'sync' || inTest
-}
-
-type SaveResultInput = {
-  employeeId: number
-  type: ExerciseResult['type']
-  status: ExerciseResult['status']
-  date?: string
-  duration?: number
-  data: Record<string, unknown>
-  plan: Array<{ id: number; completed: boolean; lastUpdated?: string }>
-}
-
-type SaveDraftInput = {
-  employeeId: number
-  type: ExerciseResult['type']
-  data: Record<string, unknown>
-  /** Ouvre une nouvelle tentative si l'exercice est déjà terminé (#217). */
-  newAttempt?: boolean
 }
 
 @inject()
@@ -524,11 +510,7 @@ export class ExerciseResultsService {
    * change, par `update` de requête : ni analyse IA relancée ou effacée, ni
    * notification, ni date, et une tentative en cours reste intacte.
    */
-  public async updateTargetActions(input: {
-    employeeId: number
-    target: string
-    actions: TargetAction[]
-  }): Promise<void> {
+  public async updateTargetActions(input: UpdateTargetActionsInput): Promise<void> {
     await db.transaction(async (trx) => {
       const employee = await this.lockEmployee(input.employeeId, trx)
       const result = await ExerciseResult.query({ client: trx })

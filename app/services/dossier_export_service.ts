@@ -1,13 +1,9 @@
 import type Employee from '#models/employee'
 import archiver from 'archiver'
 import { generateProfilPdf, generateResultPdf } from '#services/dossier_pdf_service'
+import type { DossierExtraEntry } from '#shared/types/employee/dossier'
 
 /** Fichier supplémentaire ajouté à l'archive (ex. `donnees.json` de l'export RGPD). */
-export interface DossierExtraEntry {
-  name: string
-  content: string | Buffer
-}
-
 /**
  * Builds a ZIP archive (readable stream) containing profil.pdf and resultats/<type>.pdf.
  * The caller should await this and then pipe the result to the response.

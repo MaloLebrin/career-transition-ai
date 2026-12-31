@@ -2,6 +2,11 @@ import type Employee from '#models/employee'
 import EmployeeSkill from '#models/employee_skill'
 import { findOrCreateSkills } from '#services/skills_catalog_service'
 import { skillNameKey } from '#shared/helpers/skill_name'
+import type {
+  AddSkillByNameInput,
+  EmployeeSkillLevelInput,
+  OwnEmployeeSkillLevelInput,
+} from '#shared/types/skill/inputs'
 import { onUniqueViolation } from '#utils/unique_violation'
 import db from '@adonisjs/lucid/services/db'
 
@@ -10,10 +15,7 @@ export class EmployeeSkillService {
    * Ajoute une compétence désignée par son nom au candidat, ou met à jour son
    * niveau s'il l'a déjà. Le catalogue global prime (`findOrCreateSkills`, #226).
    */
-  async addByName(
-    employee: Employee,
-    { name, category, level }: { name: string; category?: string | null; level: number }
-  ) {
+  async addByName(employee: Employee, { name, category, level }: AddSkillByNameInput) {
     const skill = await db.transaction(async (trx) => {
       const skills = await findOrCreateSkills(trx, employee.organizationId, [{ name, category }])
       return skills.get(skillNameKey(name))!
@@ -28,15 +30,7 @@ export class EmployeeSkillService {
     )
   }
 
-  async updateEmployeeSkillLevel({
-    employeeId,
-    skillId,
-    level,
-  }: {
-    employeeId: number
-    skillId: number
-    level: number
-  }) {
+  async updateEmployeeSkillLevel({ employeeId, skillId, level }: EmployeeSkillLevelInput) {
     const employeeSkill = await EmployeeSkill.updateOrCreate(
       {
         employeeId,
@@ -58,11 +52,7 @@ export class EmployeeSkillService {
     employeeId,
     employeeSkillId,
     level,
-  }: {
-    employeeId: number
-    employeeSkillId: number
-    level: number
-  }) {
+  }: OwnEmployeeSkillLevelInput) {
     const employeeSkill = await EmployeeSkill.query()
       .where('id', employeeSkillId)
       .where('employeeId', employeeId)
@@ -74,7 +64,7 @@ export class EmployeeSkillService {
     return employeeSkill
   }
 
-  async syncSkills(employeeId: number, skills: { skillId: number; level: number }[]) {
+  async syncSkills(employeeId: number, skills: Array<Omit<EmployeeSkillLevelInput, 'employeeId'>>) {
     for (const skill of skills) {
       await this.updateEmployeeSkillLevel({
         employeeId,

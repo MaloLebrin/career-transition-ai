@@ -45,15 +45,14 @@ import { lockOrganization } from '#utils/organization_lock'
 import { forNoKeyUpdate } from '#utils/row_lock'
 import { paginationMeta, whereAnyColumnContains } from '#utils/pagination'
 import { USERS_ROLES } from '#shared/types/advisor/roles'
-import type { CreateEmployeeInput, UpdateEmployeeInput } from '#shared/types/employee/inputs'
+import type {
+  CreateEmployeeInput,
+  CreateEmployeeOptions,
+  UpdateEmployeeInput,
+} from '#shared/types/employee/inputs'
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
-
-type CreateEmployeeOptions = {
-  /** Crée aussi le compte du candidat et lui envoie son lien d'onboarding par e-mail. */
-  sendInvite?: boolean
-}
 
 function randomPassword(): string {
   return Math.random().toString(36).slice(-16) + Date.now().toString(36)
@@ -463,6 +462,22 @@ export class EmployeesService {
     }
 
     return employee
+  }
+
+  /**
+   * Champs libres d'une fiche modifiés par l'équipe (`applyUpdate`). Hors
+   * périmètre → `firstOrFail`, donc la page 404.
+   */
+  public async updateForTeam(
+    user: User,
+    employeeId: number,
+    payload: UpdateEmployeeInput
+  ): Promise<void> {
+    const employee = await Employee.query()
+      .where('id', employeeId)
+      .where(teamEmployeeScope(user))
+      .firstOrFail()
+    await this.applyUpdate(employee, payload).save()
   }
 
   /**

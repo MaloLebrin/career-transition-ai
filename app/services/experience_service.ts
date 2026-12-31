@@ -1,19 +1,8 @@
 import Experience from '#models/experience'
-
-type TempExperience = Pick<
-  Experience,
-  | 'title'
-  | 'company'
-  | 'type'
-  | 'startDate'
-  | 'endDate'
-  | 'isCurrent'
-  | 'description'
-  | 'employeeId'
->
+import type { ExperienceInput } from '#shared/types/employee/career_rows'
 
 export class ExperienceService {
-  async create(data: TempExperience) {
+  async create(data: ExperienceInput) {
     return Experience.create(data)
   }
 
@@ -21,7 +10,7 @@ export class ExperienceService {
    * Toujours restreint au profil `employeeId` : l'identifiant vient du corps de
    * la requête, une expérience d'un autre candidat doit rester introuvable (404).
    */
-  async update(employeeId: number, id: number, data: Omit<TempExperience, 'employeeId'>) {
+  async update(employeeId: number, id: number, data: Omit<ExperienceInput, 'employeeId'>) {
     const experience = await this.findOwned(employeeId, id)
 
     experience.merge(data)

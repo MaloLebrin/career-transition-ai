@@ -3,6 +3,9 @@ node_modules
 build
 tmp
 
+# Généré par le serveur de développement et celui des tests E2E
+.adonisjs/server/routes.json
+
 # Secrets
 .env
 .env.local
